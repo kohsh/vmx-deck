@@ -14,7 +14,8 @@ python3 vmxdeck.py --run docs        # build/docs/html/index.html
 - **Targets** are the `README.md` beside each one's code (`src/<target>/`,
   `apps/<app>/`, `tests/`), so GitHub shows them when browsing the folder.
 - [`docs/navigation.dox`](../navigation.dox) puts both in the site's
-  navigation; a new page is added there too.
+  navigation, by page name: `topic_<file>` for a topic, `target_<folder>` for
+  a target (`target_src_server`). A new page is added there too.
 - **API reference** comes from the Doxygen comments in each library's public
   headers, grouped with `@defgroup` per library.
 - The site's main page is [`docs/index.md`](../index.md); the
@@ -24,8 +25,8 @@ Pages are plain GitHub Markdown, with links and image paths relative to the
 page, so they read the same on GitHub and on the site. A small input filter
 ([`tools/docs/md_filter.py`](../../tools/docs/md_filter.py)) adapts them for
 Doxygen: it reduces image paths to file names, which Doxygen finds in
-`IMAGE_PATH` and copies into the site, and turns links to files outside the
-docs into links to GitHub. Diagrams are Mermaid, which both render.
+`IMAGE_PATH` and copies into the site, turns links to files outside the
+docs into links to GitHub, and names each page. Diagrams are Mermaid, which both render.
 
 ## Demo Media
 

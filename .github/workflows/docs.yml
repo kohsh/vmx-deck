@@ -27,14 +27,20 @@ jobs:
       - name: Check README media freshness (advisory)
         run: python3 tools/media/refresh_media.py --check --github-warning
 
+      # Doxygen's own release, the version local builds use (Ubuntu's lags):
+      # page names, Mermaid and the layout file all depend on it.
       - name: Install Doxygen and Graphviz
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends doxygen graphviz
+          sudo apt-get install -y --no-install-recommends graphviz
+          v=1.18.0
+          curl -fsSL "https://github.com/doxygen/doxygen/releases/download/Release_${v//./_}/doxygen-$v.linux.bin.tar.gz" | tar -xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/doxygen-$v/bin" >> "$GITHUB_PATH"
 
       - name: Generate HTML documentation
         run: |
           mkdir -p build/docs
+          doxygen --version
           doxygen Doxyfile
 
       - name: Verify generated site layout
@@ -43,8 +49,8 @@ jobs:
           test -f build/docs/html/build_dependency_graph.svg
           test -f build/docs/html/project_topics.html
           test -f build/docs/html/project_targets.html
-          test -f build/docs/html/md_docs_2topics_2architecture.html
-          test -f build/docs/html/md_src_2server_2_r_e_a_d_m_e.html
+          test -f build/docs/html/topic_architecture.html
+          test -f build/docs/html/target_src_server.html
           test -f build/docs/html/macos_menu_bar.png
           test -f build/docs/html/group__vmxdeck__wire__protocol.html
           test -f build/docs/html/group__vmxdeck__client__core.html

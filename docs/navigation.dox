@@ -3,14 +3,14 @@
 
 How things work across the project.
 
-- @subpage md_docs_2topics_2architecture
-- @subpage md_docs_2topics_2development
-- @subpage md_docs_2topics_2build__architecture
-- @subpage md_docs_2topics_2testing__strategy
-- @subpage md_docs_2topics_2hardware
-- @subpage md_docs_2topics_2emulation
-- @subpage md_docs_2topics_2coding__style
-- @subpage md_docs_2topics_2documentation
+- @subpage topic_architecture
+- @subpage topic_development
+- @subpage topic_build_architecture
+- @subpage topic_testing_strategy
+- @subpage topic_hardware
+- @subpage topic_emulation
+- @subpage topic_coding_style
+- @subpage topic_documentation
 */
 
 /**
@@ -21,32 +21,32 @@ What the build produces, by C4 level. The API of each library is under
 
 @section targets_apps Applications (containers)
 
-- @subpage md_apps_2macos_2_r_e_a_d_m_e
-- @subpage md_apps_2windows_2_r_e_a_d_m_e
-- @subpage md_src_2web__client_2_r_e_a_d_m_e
+- @subpage target_apps_macos
+- @subpage target_apps_windows
+- @subpage target_src_web_client
 
 @section targets_executables Executables (containers)
 
-- @subpage md_src_2client_2_r_e_a_d_m_e
-- @subpage md_src_2server_2_r_e_a_d_m_e
-- @subpage md_src_2server__test__client_2_r_e_a_d_m_e
-- @subpage md_src_2client__front__panel__sim_2_r_e_a_d_m_e
-- @subpage md_tests_2_r_e_a_d_m_e
+- @subpage target_src_client
+- @subpage target_src_server
+- @subpage target_src_server_test_client
+- @subpage target_src_client_front_panel_sim
+- @subpage target_tests
 
 @section targets_libraries Libraries (components)
 
-- @subpage md_src_2wire__protocol_2_r_e_a_d_m_e
-- @subpage md_src_2client__core_2_r_e_a_d_m_e
-- @subpage md_src_2client__hal_2_r_e_a_d_m_e
-- @subpage md_src_2client__os_2_r_e_a_d_m_e
-- @subpage md_src_2client__drivers_2_r_e_a_d_m_e
-- @subpage md_src_2board__spec_2_r_e_a_d_m_e
-- @subpage md_src_2server__transport_2_r_e_a_d_m_e
-- @subpage md_src_2mixer__host_2_r_e_a_d_m_e
-- @subpage md_src_2mixer__mock_2_r_e_a_d_m_e
-- @subpage md_src_2local__mixer_2_r_e_a_d_m_e
-- @subpage md_src_2host__service_2_r_e_a_d_m_e
-- @subpage md_src_2app__core_2_r_e_a_d_m_e
-- @subpage md_src_2web__service_2_r_e_a_d_m_e
-- @subpage md_src_2web__assets_2_r_e_a_d_m_e
+- @subpage target_src_wire_protocol
+- @subpage target_src_client_core
+- @subpage target_src_client_hal
+- @subpage target_src_client_os
+- @subpage target_src_client_drivers
+- @subpage target_src_board_spec
+- @subpage target_src_server_transport
+- @subpage target_src_mixer_host
+- @subpage target_src_mixer_mock
+- @subpage target_src_local_mixer
+- @subpage target_src_host_service
+- @subpage target_src_app_core
+- @subpage target_src_web_service
+- @subpage target_src_web_assets
 */

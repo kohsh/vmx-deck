@@ -9,7 +9,9 @@ Doxygen on each Markdown file (FILTER_PATTERNS in the Doxyfile), rewrites:
 - image paths to bare file names, which Doxygen looks up in IMAGE_PATH and
   copies into the site;
 - links to files that aren't Doxygen pages into links to them on GitHub;
-- fenced ```mermaid blocks, which GitHub draws, into Doxygen's \\mermaid.
+- fenced ```mermaid blocks, which GitHub draws, into Doxygen's \\mermaid;
+- the page's title, to give the page a stable name (see page_label()), which
+  docs/navigation.dox refers to.
 
 Fenced code blocks are left alone. Usage: md_filter.py <file.md>
 """
@@ -64,8 +66,20 @@ def rewrite_link(page_dir: Path, match: re.Match) -> str:
     return match.group(1) + url + match.group(3)
 
 
+def page_label(page: Path) -> str | None:
+    """The page's name: topic_<file> for docs/topics/, target_<dir> for a
+    target's README.md (target_src_server, target_apps_macos, ...)."""
+    rel = page.relative_to(REPO_ROOT)
+    if rel.parent.as_posix() == "docs/topics":
+        return "topic_" + rel.stem
+    if rel.name == "README.md":
+        return "target_" + "_".join(rel.parent.parts)
+    return None
+
+
 def filter_text(text: str, page: Path) -> str:
     out = []
+    label = page_label(page)
     in_fence = False
     in_mermaid = False
     for line in text.splitlines(keepends=True):
@@ -80,6 +94,9 @@ def filter_text(text: str, page: Path) -> str:
             continue
         if stripped.startswith("```"):
             in_fence = not in_fence
+        if label and not in_fence and line.startswith("# "):
+            line = line.rstrip("\n") + " {#" + label + "}\n"
+            label = None
         if not in_fence:
             line = MD_IMAGE.sub(rewrite_image, line)
             line = HTML_IMAGE.sub(rewrite_image, line)
