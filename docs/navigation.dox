@@ -16,8 +16,8 @@ How things work across the project.
 /**
 @page project_targets Targets
 
-What the build produces, by C4 level. The API of each library is under
-**API Reference**.
+What the build produces, by C4 level. Each library's API is under the
+<b>API Reference</b>.
 
 @section targets_apps Applications (containers)
 
