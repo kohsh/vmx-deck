@@ -15,6 +15,7 @@ is for Linux, scripting and development.
 ./build/host-debug/src/server/server --serial auto --tcp 9000 # decks and TCP clients together
 ./build/host-debug/src/server/server --tcp 9000 --mock-mixer  # animated mock devices and apps, on any platform
 ./build/host-debug/src/server/server --web                    # also serve the web mixer on port 8080
+./build/host-debug/src/server/server --web --pair             # and show a pairing code and QR code for phones
 ```
 
 `-v` adds vmx's debug logs and `-q` silences diagnostics. TCP serves up to
@@ -28,6 +29,13 @@ returns to **Waiting for Host** at once: the server says goodbye
 when the port closes (the OS does this even after a crash), and a 500 ms
 ping with an 1800 ms timeout catches anything else.
 
+Clients on the network must pair before they connect (see
+[Security](../../docs/topics/security.md)); clients on this computer and decks
+on USB never need to. `--pair` keeps a pairing code, its link and a QR code
+on the terminal, making a new one when it is used or expires.
+`--pairing-file <path>` keeps paired clients across runs (in memory
+otherwise), and `--no-pairing` lets any client in, for trusted networks only.
+
 ## Inside
 
 `server/main.cpp` parses options and runs
@@ -35,4 +43,5 @@ ping with an 1800 ms timeout catches anything else.
 `vmxdeck_server_core` (`vmxdeck::server_core`), is the session side shared
 with the apps: `vmxdeck::server::VmxBridge` adapts a vmx mixer to the
 protocol, and `vmxdeck::server::ServerSession` is one client's protocol state
-machine. API: [`vmxdeck_server`](https://kohsh.github.io/vmx-deck/group__vmxdeck__server.html).
+machine, which also checks a network client's token or pairing code with
+[Client Auth](../client_auth/README.md) before it lets the client in. API: [`vmxdeck_server`](https://kohsh.github.io/vmx-deck/group__vmxdeck__server.html).

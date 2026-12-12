@@ -30,6 +30,7 @@ INPUT                  = docs/index.md \
                          src/mixer_mock \
                          src/mixer_host \
                          src/local_mixer \
+                         src/client_auth \
                          src/host_service \
                          src/app_core \
                          src/web_service \

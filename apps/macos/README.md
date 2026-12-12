@@ -15,8 +15,10 @@ To control each app's volume, allow **System Audio Recording** when macOS asks
 until then the panel shows app levels read-only and links to that setting.
 The settings window has launch at login, the serial port (auto-detect by
 default), network clients (off by default; this Mac only or the local
-network) and the web mixer (off by default; when on, it lists the addresses
-to open on a phone).
+network), the web mixer (off by default; when on, it lists the addresses
+to open on a phone) and **Paired Devices**: **Add Device** shows a pairing
+code and QR code for a phone or computer on the network, and each paired
+device has **Revoke** (see [Security](../../docs/topics/security.md)).
 
 ## Installing
 
