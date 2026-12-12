@@ -83,15 +83,22 @@ foreach(suite VmxDeckBridge VmxDeckKit)
   )
 endforeach()
 
-foreach(shot "Flyout;--snapshot;flyout.png" "Settings;--snapshot-settings;settings.png")
+# Each settings tab gets its own image (TAB: --snapshot-tab).
+foreach(shot
+    "Flyout;--snapshot;flyout.png;"
+    "Settings;--snapshot-settings;settings.png;General"
+    "SettingsNetwork;--snapshot-settings;settings-network.png;Network"
+    "SettingsPairing;--snapshot-settings;settings-pairing.png;Pairing")
   list(GET shot 0 name)
   list(GET shot 1 flag)
   list(GET shot 2 png)
+  list(GET shot 3 tab)
   add_test(
     NAME Windows.Snapshot.${name}
     COMMAND ${CMAKE_COMMAND}
       "-DEXE=${vmxdeck_windows_app_dir}/VmxDeckMixer.exe"
       "-DFLAG=${flag}"
+      "-DTAB=${tab}"
       "-DPNG=${vmxdeck_windows_snapshot_dir}/${png}"
       -P "${CMAKE_CURRENT_SOURCE_DIR}/run_snapshot.cmake"
   )

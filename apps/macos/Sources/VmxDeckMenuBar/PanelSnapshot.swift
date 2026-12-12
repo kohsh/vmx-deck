@@ -26,7 +26,8 @@ enum PanelSnapshot {
 
         let store = SettingsStore(defaults: UserDefaults(suiteName: "vmxdeck.snapshot")!)
         store.settings = settings
-        let content: AnyView = settingsWindow ? AnyView(SettingsView()) : AnyView(MixerPanel())
+        let content: AnyView = settingsWindow ? AnyView(
+                SettingsView(tab: LaunchOptions.value(after: "--snapshot-tab").flatMap(SettingsTab.init) ?? .general)) : AnyView(MixerPanel())
         let view = content
             .environment(model)
             .environment(store)

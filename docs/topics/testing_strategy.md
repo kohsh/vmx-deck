@@ -305,7 +305,7 @@ The macOS CI job runs the same preset pair on `macos-26` (the bundle signed ad h
 
 ### Windows App (C#)
 
-The tray app's C# layers have xUnit suites, run on Windows only (they load the C++/CLI bridge). `cmake --build --preset windows-app` builds the bridge and publishes the app; `ctest --preset windows-app` then runs the suites through `dotnet test` (`Windows.VmxDeckBridgeTests`, `Windows.VmxDeckKitTests`) and two smoke tests of the WinUI layer, `Windows.Snapshot.Flyout` and `Windows.Snapshot.Settings`: the published app renders each window on the mock mixer to a PNG in `build/windows-app/snapshots/` (`apps/windows/run_snapshot.cmake` checks the exit code and the image, and prints the app's crash log on failure). `ci-windows-app.yml` runs this preset pair and uploads the app and both images.
+The tray app's C# layers have xUnit suites, run on Windows only (they load the C++/CLI bridge). `cmake --build --preset windows-app` builds the bridge and publishes the app; `ctest --preset windows-app` then runs the suites through `dotnet test` (`Windows.VmxDeckBridgeTests`, `Windows.VmxDeckKitTests`) and four smoke tests of the WinUI layer, `Windows.Snapshot.Flyout` and `Windows.Snapshot.Settings`, `SettingsNetwork` and `SettingsPairing` (one per settings tab): the published app renders each window on the mock mixer to a PNG in `build/windows-app/snapshots/` (`apps/windows/run_snapshot.cmake` checks the exit code and the image, and prints the app's crash log on failure). `ci-windows-app.yml` runs this preset pair and uploads the app and the images.
 
 | Suite | Target | What it covers |
 | :--- | :--- | :--- |

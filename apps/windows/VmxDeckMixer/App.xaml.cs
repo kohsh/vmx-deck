@@ -11,7 +11,8 @@ namespace VmxDeck.Mixer;
 /// Arguments: <c>--startup</c> (started at login: stay in the tray),
 /// <c>--mock</c> (the synthetic mock mixer), <c>--snapshot &lt;png&gt;</c> and
 /// <c>--snapshot-settings &lt;png&gt;</c> (render the flyout or the settings
-/// window on the mock mixer to a PNG, then exit; for the README and CI).
+/// window on the mock mixer to a PNG, then exit; for the README and CI), with
+/// <c>--snapshot-tab General|Network|Pairing</c> for a settings tab.
 /// </remarks>
 public partial class App : Application
 {
@@ -97,6 +98,7 @@ public partial class App : Application
         if (settingsSnapshot is not null)
         {
             OpenSettings();
+            _settingsWindow!.ShowTab(Argument("--snapshot-tab") ?? "General");
             await Snapshot.RenderAsync(_settingsWindow!, settingsSnapshot);
             Quit();
             return;

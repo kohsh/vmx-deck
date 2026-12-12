@@ -2,15 +2,19 @@
 # Windows.Snapshot.* tests (apps/windows/CMakeLists.txt).
 #
 # cmake -DEXE=<VmxDeckMixer.exe> -DFLAG=<--snapshot|--snapshot-settings>
-#       -DPNG=<output.png> -P run_snapshot.cmake
+#       [-DTAB=<General|Network|Pairing>] -DPNG=<output.png> -P run_snapshot.cmake
 
 if(NOT EXISTS "${EXE}")
   message(FATAL_ERROR "${EXE} is missing: build the windows-app preset first.")
 endif()
 
 file(REMOVE "${PNG}")
+set(tab_args "")
+if(TAB)
+  set(tab_args --snapshot-tab "${TAB}")
+endif()
 execute_process(
-  COMMAND "${EXE}" "${FLAG}" "${PNG}"
+  COMMAND "${EXE}" "${FLAG}" "${PNG}" ${tab_args}
   RESULT_VARIABLE result
   TIMEOUT 90
 )

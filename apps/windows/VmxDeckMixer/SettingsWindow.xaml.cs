@@ -34,7 +34,7 @@ public sealed partial class SettingsWindow : Window
 
         WindowChrome.ApplyBackdrop(this, Root, BackdropKind.Window);
         var scale = WindowChrome.Scale(this);
-        AppWindow.Resize(new Windows.Graphics.SizeInt32((int)(520 * scale), (int)(760 * scale)));
+        AppWindow.Resize(new Windows.Graphics.SizeInt32((int)(520 * scale), (int)(600 * scale)));
 
         Load();
         _model.PropertyChanged += OnModelChanged;
@@ -45,6 +45,24 @@ public sealed partial class SettingsWindow : Window
 
     /// <summary>The window's content, for snapshots.</summary>
     public FrameworkElement SnapshotRoot => Root;
+
+    /// <summary>Shows the tab named <paramref name="tag"/> ("General",
+    /// "Network" or "Pairing").</summary>
+    public void ShowTab(string tag)
+    {
+        foreach (var item in Tabs.Items)
+        {
+            item.IsSelected = (item.Tag as string) == tag;
+        }
+    }
+
+    private void OnTabChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        var tag = sender.SelectedItem?.Tag as string ?? "General";
+        GeneralPage.Visibility = tag == "General" ? Visibility.Visible : Visibility.Collapsed;
+        NetworkPage.Visibility = tag == "Network" ? Visibility.Visible : Visibility.Collapsed;
+        PairingPage.Visibility = tag == "Pairing" ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private void Load()
     {

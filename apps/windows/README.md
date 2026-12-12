@@ -5,7 +5,8 @@ opens a flyout like the Windows 11 volume flyout: the output device, its
 master volume and every app playing on it, each with volume, mute (click its
 icon) and a live level meter, then the connections and links to Settings and
 Quit. Like the macOS app, it hosts hardware decks, network clients and the
-web mixer, with the same settings, including **Paired Devices** (see
+web mixer, with the same settings in the same three tabs (**General**,
+**Network** and **Paired Devices**; see
 [Security](../../docs/topics/security.md)).
 
 ![The tray flyout](../../docs/windows_tray.png)

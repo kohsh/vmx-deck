@@ -1,13 +1,50 @@
-// The settings window: launch at login, VMX Deck devices, network clients, the
-// web mixer, paired devices.
+// The settings window, in tabs so none grows taller than a laptop screen:
+// General (launch at login, VMX Deck devices), Network (TCP clients, the web
+// mixer) and Paired Devices.
 
 import ServiceManagement
 import SwiftUI
 import VmxDeckKit
 
+/// The settings tabs.
+enum SettingsTab: String, Hashable {
+    case general, network, pairing
+}
+
 struct SettingsView: View {
+    @State private var tab: SettingsTab
+
+    init(tab: SettingsTab = .general) {
+        _tab = State(initialValue: tab)
+    }
+
+    var body: some View {
+        TabView(selection: $tab) {
+            GeneralSettings()
+                .tabItem { Label("General", systemImage: "gearshape") }
+                .tag(SettingsTab.general)
+            NetworkSettings()
+                .tabItem { Label("Network", systemImage: "network") }
+                .tag(SettingsTab.network)
+            Form { PairingSection() }
+                .formStyle(.grouped)
+                .settingsTabSize()
+                .tabItem { Label("Paired Devices", systemImage: "lock.iphone") }
+                .tag(SettingsTab.pairing)
+        }
+    }
+}
+
+extension View {
+    /// Every tab is as wide as the window, and only as tall as it needs.
+    func settingsTabSize() -> some View {
+        frame(width: 460).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Launch at login, and VMX Deck devices on USB.
+private struct GeneralSettings: View {
     @Environment(SettingsStore.self) private var store
-    @Environment(VmxDeckModel.self) private var model
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var launchError = ""
 
@@ -32,7 +69,34 @@ struct SettingsView: View {
                 Text("Leave the port empty to find VMX Deck devices as they are plugged in.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+        }
+        .formStyle(.grouped)
+        .settingsTabSize()
+    }
 
+    private func setLaunchAtLogin(_ bOn: Bool) {
+        do {
+            if bOn {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+            launchError = ""
+        } catch {
+            launchError = error.localizedDescription
+            launchAtLogin = SMAppService.mainApp.status == .enabled
+        }
+    }
+}
+
+/// Network clients over TCP, and the web mixer.
+private struct NetworkSettings: View {
+    @Environment(SettingsStore.self) private var store
+    @Environment(VmxDeckModel.self) private var model
+
+    var body: some View {
+        @Bindable var store = store
+        Form {
             Section {
                 Toggle("Allow network clients", isOn: $store.settings.tcpEnabled)
                 Group {
@@ -77,33 +141,16 @@ struct SettingsView: View {
             } header: {
                 Text("Web Mixer")
             } footer: {
-                Text("A touch mixer page for a phone or tablet on the same Wi-Fi.")
+                Text("A touch mixer page for a phone or tablet on the same Wi-Fi. Pair it under Paired Devices.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-
-            PairingSection()
         }
         .formStyle(.grouped)
-        .frame(width: 440)
-        .fixedSize(horizontal: false, vertical: true)
+        .settingsTabSize()
     }
 
     private var webURLs: [String] {
         guard model.web.state == .listening else { return [] }
         return LocalNetwork.webMixerURLs(endpoint: model.web.endpoint, addresses: LocalNetwork.ipv4Addresses())
-    }
-
-    private func setLaunchAtLogin(_ bOn: Bool) {
-        do {
-            if bOn {
-                try SMAppService.mainApp.register()
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
-            launchError = ""
-        } catch {
-            launchError = error.localizedDescription
-            launchAtLogin = SMAppService.mainApp.status == .enabled
-        }
     }
 }
