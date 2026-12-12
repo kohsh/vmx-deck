@@ -22,7 +22,7 @@ In the app's settings, or with `server --web`:
 python3 vmxdeck.py --run web-mixer                                       # build and serve the mock mixer
 ```
 
-It is **off by default**. A phone or tablet must pair before it can connect:
+The desktop apps serve it **by default** (`server` needs `--web`). A phone or tablet must pair before it can connect:
 scan the QR code from the app's **Add Device** (or `server --pair`), or open
 the page and enter the code. Or approve it on the host: while the page asks
 for a code it is listed in the app's panel or flyout, with **Approve**. The browser keeps its token, so pairing happens

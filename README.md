@@ -1,6 +1,4 @@
-<img src="docs/app_icon.png" alt="" width="96" align="right">
-
-# VMX Deck
+# <img src="docs/app_icon.png" alt="" width="40" align="top"> VMX Deck
 
 [![Ubuntu CI](https://github.com/kohsh/vmx-deck/actions/workflows/ci-ubuntu.yml/badge.svg)](https://github.com/kohsh/vmx-deck/actions/workflows/ci-ubuntu.yml)
 [![macOS CI](https://github.com/kohsh/vmx-deck/actions/workflows/ci-macos.yml/badge.svg)](https://github.com/kohsh/vmx-deck/actions/workflows/ci-macos.yml)
@@ -35,7 +33,9 @@ off-host clients below. Both apps are built on the same C++ core.
 | macOS 26 or later, in Swift. [More](apps/macos/README.md) | Windows 10 2004 or later, in WinUI 3. [More](apps/windows/README.md) |
 
 Each app's settings turn on the serial port for hardware decks, network
-clients and the web mixer.
+clients and the web mixer. **Add Device…** in the panel or flyout pairs a
+phone, tablet or computer, and a device waiting to be let in shows up there
+with **Approve** (see [Pairing](#pairing)).
 
 ## Off-Host Clients
 
@@ -52,10 +52,29 @@ list, a big level meter, a fader bank, settings and link diagnostics.
 
 Any phone or tablet on the same Wi-Fi can be a volume remote. The page runs
 the same C client code as the hardware deck, compiled to WebAssembly. It is
-off by default, because the protocol has no authentication yet.
+on by default, and a browser must pair before it can control anything.
 [More](src/web_client/README.md)
 
 <p align="center"><img src="docs/web_mixer.png" alt="The web mixer on a phone-sized screen" width="340"></p>
+
+### Pairing
+
+Clients on the network (web browsers, and wire clients over TCP) must pair
+with the desktop app before they connect. The deck over USB and clients on
+the same computer need not. There are two ways:
+
+- **Scan or type a code.** Choose **Add Device…** in the menu bar panel or
+  tray flyout (or Settings → Paired Devices). It shows a QR code and a
+  six-digit code, valid for five minutes. Scanning the QR code opens the web
+  mixer and pairs at once; or open the web mixer's address and type the code.
+- **Approve it on the computer.** Open the web mixer's address on the phone.
+  While it waits for a code, the panel or flyout lists it as "*iPhone ·
+  Safari* wants to pair", with its address, and **Approve** lets it in.
+
+Either way the browser keeps a token and connects on its own from then on;
+**Revoke** under Paired Devices forgets it. Every connection from the
+network is encrypted, and a browser paired by QR code checks it is talking
+to the same computer each time. See [Security](docs/topics/security.md).
 
 ## Quick Start
 
@@ -88,7 +107,10 @@ The firmware runs unmodified in [Renode](https://renode.io/), an emulator of
 the STM32 chip, with a virtual front panel showing the screen and the knobs.
 It is the same `client.elf` you would flash, with no simulator-only code.
 
-![The firmware running in Renode](docs/emulator_demo.gif)
+| Simulator | Actual hardware |
+| :---: | :---: |
+| <img src="docs/emulator_demo.gif" alt="The firmware running in Renode" width="340"> | <img src="docs/hardware_deck.jpg" alt="The deck on a breadboard: a Black Pill, the screen and two knobs" width="340"> |
+| The same `client.elf`, unmodified, in the emulator | On a breadboard, plugged in over USB-C |
 
 ```console
 python3 sim/run_emulator.py --mock-mixer
