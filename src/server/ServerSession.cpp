@@ -351,6 +351,17 @@ ServerSession::onFrameDecoded
         sendAckOrNack(
             msg.header.seq, msg.header.msgType, VMXDECK_STATUS_ERR_INVALID_STATE
         );
+        if (msg.header.msgType == VMXDECK_MSG_PING)
+        {
+            // A heartbeat: the client still thinks it has a session, which
+            // this host dropped (it timed out, e.g. while the computer
+            // slept). Every reply counts as life to the client, so without
+            // this it would never say hello again.
+            log("TX SERVER_GOODBYE (no session: say hello again)");
+            vmxDeckMessage_t bye{};
+            bye.header.msgType = VMXDECK_MSG_SERVER_GOODBYE;
+            (void)sendMessage(bye);
+        }
         return;
     }
 

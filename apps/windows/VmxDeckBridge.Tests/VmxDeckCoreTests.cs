@@ -49,7 +49,7 @@ public sealed class VmxDeckCoreTests : IDisposable
         Assert.Equal("127.0.0.1", settings.TcpBindHost);
         Assert.Equal((ushort)9000, settings.TcpPort);
         Assert.Equal(8U, settings.MaxTcpClients);
-        Assert.False(settings.WebEnabled);
+        Assert.True(settings.WebEnabled);
         Assert.Equal("0.0.0.0", settings.WebBindHost);
         Assert.Equal((ushort)8080, settings.WebPort);
         Assert.True(settings.RequirePairing);

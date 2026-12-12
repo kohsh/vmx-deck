@@ -155,7 +155,12 @@ typedef enum vmxDeckMsgType
     VMXDECK_MSG_ACK = 0x08U,
     /** @brief Command rejected; see `vmxDeckAck_t::status`. */
     VMXDECK_MSG_NACK = 0x09U,
-    /** @brief Server -> Client: orderly host shutdown (0-byte payload). */
+    /**
+     * @brief Server -> Client: the host is shutting down, or has no session
+     *        with this client (sent in reply to its `VMXDECK_MSG_PING`, e.g.
+     *        after the host slept). The client drops its session and says
+     *        `VMXDECK_MSG_CLIENT_HELLO` again. 0-byte payload.
+     */
     VMXDECK_MSG_SERVER_GOODBYE = 0x0AU,
     /**
      * @brief Client -> Host: present the access token from an earlier

@@ -25,6 +25,7 @@
 #include <memory>
 #include <mutex>
 #include <span>
+#include <thread>
 #include <vector>
 
 /* ==== Internal Types ====================================================== */
@@ -884,6 +885,152 @@ TEST(
 
     EXPECT_TRUE(pDev->isMuted());
     EXPECT_LT(pDev->getVolume(), 0.70F);
+
+    pClientTransport->stop();
+    server.stop();
+}
+
+TEST(
+    ClientCoreTest,
+    ReconnectsAfterTheHostDropsItsSessionWhileAsleep
+)
+{
+    using namespace std::chrono_literals;
+    using vmxdeck::server::ServerSession;
+    using vmxdeck::server::ServerSessionConfig;
+    using vmxdeck::server::VmxBridge;
+    using vmxdeck::server_transport::InMemoryTransport;
+    using vmxdeck::server_transport::TransportCallbacks;
+    using vmxdeck::testing::FakeAudioDevice;
+    using vmxdeck::testing::FakeAudioSession;
+    using vmxdeck::testing::FakeVolumeMixer;
+
+    const auto pMixer = std::make_shared<FakeVolumeMixer>();
+    const auto pDev =
+        std::make_shared<FakeAudioDevice>("Monitors", true, 0.70F, false);
+    const auto pSess =
+        std::make_shared<FakeAudioSession>("DAW", 4444U, 0.50F, false);
+    pDev->addFakeSession("daw", pSess);
+    pMixer->addFakeDevice("mon", pDev);
+
+    auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
+
+    const auto pBridge = std::make_shared<VmxBridge>(
+        std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
+    );
+    ServerSessionConfig srvCfg;
+    srvCfg.defaultPeakPeriod = 0ms;
+    srvCfg.heartbeatTimeout  = 300ms;
+    srvCfg.housekeepingTick  = 10ms;
+
+    ServerSession server(pServerTransport, pBridge, srvCfg);
+
+    std::mutex              rxMutex;
+    std::condition_variable rxCv;
+    std::vector<uint8_t>    rxPending;
+    vmxDeckClientState_t    state{};
+    vmxDeckClientStateInit(&state);
+    vmxDeckClientProto_t proto{};
+    vmxDeckClientApp_t   app{};
+    vmxDeckClientAppInit(&app);
+
+    struct TransportCtx
+    {
+        std::shared_ptr<InMemoryTransport> pTransport;
+    } txCtx{pClientTransport};
+
+    const auto c11Tx = [](const uint8_t *pFrame, size_t frameLen,
+                          void *pUd) -> bool
+    {
+        const auto *pCtx = static_cast<const TransportCtx *>(pUd);
+        return pCtx->pTransport->send(
+            std::span<const uint8_t>(pFrame, frameLen)
+        );
+    };
+
+    vmxDeckClientProtoInit(&proto, &state, c11Tx, &txCtx);
+
+    pClientTransport->setCallbacks(
+        TransportCallbacks{
+            .onConnected    = [] {},
+            .onDisconnected = [](const std::string &) {},
+            .onBytesReceived =
+                [&](std::span<const uint8_t> data)
+            {
+                {
+                    const std::scoped_lock lock(rxMutex);
+                    rxPending.insert(rxPending.end(), data.begin(), data.end());
+                }
+                rxCv.notify_all();
+            },
+        }
+    );
+
+    uint32_t   clockMs   = 100U;
+    auto       waitFor   = 2000ms;
+    const auto pumpUntil = [&](const auto &pred) -> bool
+    {
+        const auto deadline = std::chrono::steady_clock::now() + waitFor;
+        while (!pred())
+        {
+            std::vector<uint8_t> chunk;
+            {
+                std::unique_lock<std::mutex> lock(rxMutex);
+                if (rxPending.empty())
+                {
+                    if (!rxCv.wait_until(
+                            lock, deadline, [&] { return !rxPending.empty(); }
+                        ))
+                    {
+                        return pred();
+                    }
+                }
+                chunk.swap(rxPending);
+            }
+            clockMs += 2U;
+            vmxDeckClientProtoFeedBytes(
+                &proto, chunk.data(), chunk.size(), clockMs
+            );
+        }
+        return true;
+    };
+
+    ASSERT_TRUE(server.start());
+    ASSERT_TRUE(pClientTransport->start());
+    vmxDeckClientProtoTick(&proto, clockMs);
+    ASSERT_TRUE(pumpUntil([&]
+                          { return proto.linkState == VMXDECK_LINK_READY; }));
+    EXPECT_EQ(server.sessionEpoch(), 1U);
+
+    // The computer sleeps: the client is silent past the heartbeat timeout,
+    // so the host drops the session. The client never noticed.
+    const auto deadline = std::chrono::steady_clock::now() + 2s;
+    while (server.isSessionConnected() &&
+           (std::chrono::steady_clock::now() < deadline))
+    {
+        std::this_thread::sleep_for(20ms);
+    }
+    ASSERT_FALSE(server.isSessionConnected());
+    {
+        const std::scoped_lock lock(rxMutex);
+        rxPending.clear();
+    }
+    EXPECT_EQ(proto.linkState, VMXDECK_LINK_READY);
+
+    // On waking it pings as usual; the host's goodbye sends it back through
+    // the handshake, and the session is live again.
+    for (int i = 0; (i < 20) && (server.sessionEpoch() < 2U); ++i)
+    {
+        clockMs += VMXDECK_CLIENT_PING_INTERVAL_MS;
+        vmxDeckClientProtoTick(&proto, clockMs);
+        waitFor = 100ms;
+        (void)pumpUntil([&] { return false; });
+        waitFor = 2000ms;
+    }
+    EXPECT_EQ(server.sessionEpoch(), 2U);
+    EXPECT_TRUE(pumpUntil([&]
+                          { return proto.linkState == VMXDECK_LINK_READY; }));
+    EXPECT_TRUE(server.isSessionConnected());
 
     pClientTransport->stop();
     server.stop();

@@ -59,7 +59,7 @@ public sealed class SettingsTests : IDisposable
         File.WriteAllText(path, """{ "TcpEnabled": true, "SomethingNewer": 3 }""");
         var older = new SettingsStore(path).Settings;
         Assert.True(older.TcpEnabled);
-        Assert.False(older.WebEnabled);
+        Assert.True(older.WebEnabled);
         Assert.Equal((ushort)8080, older.WebPort);
 
         File.WriteAllText(path, "{ not json");

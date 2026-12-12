@@ -27,8 +27,9 @@ struct AppSettings
     uint16_t    tcpPort        = 9000U;       /**< TCP port (0: ephemeral). */
     uint32_t    maxTcpClients  = 8U;          /**< Live TCP clients allowed;
                                                    also the web mixer's cap. */
-    bool        bWebEnabled    = false; /**< Serve the web mixer page and its
-                                             browsers (HTTP + WebSocket). */
+    bool        bWebEnabled    = true; /**< Serve the web mixer page and its
+                                            browsers (HTTP + WebSocket); they
+                                            must pair (`bRequirePairing`). */
     std::string webBindHost    = "0.0.0.0"; /**< Web bind address: the local
                                                  network by default. */
     uint16_t    webPort        = 8080U;     /**< Web port (0: ephemeral). */
