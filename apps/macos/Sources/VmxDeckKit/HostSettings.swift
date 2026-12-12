@@ -16,8 +16,8 @@ public struct HostSettings: Codable, Equatable, Sendable {
     public var tcpPort: UInt16 = 9000
     /// How many TCP clients (and browsers) may be connected at once.
     public var maxTcpClients: UInt32 = 8
-    /// Serve the web mixer page to phones and tablets.
-    public var webEnabled = false
+    /// Serve the web mixer page to phones and tablets, which must pair.
+    public var webEnabled = true
     /// The web mixer's bind address: the local network by default.
     public var webBindHost = "0.0.0.0"
     /// The web mixer's port.

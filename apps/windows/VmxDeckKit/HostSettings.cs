@@ -32,8 +32,8 @@ public sealed record HostSettings
     /// <summary>How many TCP clients (and browsers) may be connected at once.</summary>
     public uint MaxTcpClients { get; init; } = 8;
 
-    /// <summary>Serve the web mixer page to phones and tablets.</summary>
-    public bool WebEnabled { get; init; }
+    /// <summary>Serve the web mixer page to phones and tablets, which must pair.</summary>
+    public bool WebEnabled { get; init; } = true;
 
     /// <summary>The web mixer's bind address: the local network by default.</summary>
     public string WebBindHost { get; init; } = AllInterfaces;

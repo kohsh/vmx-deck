@@ -14,7 +14,7 @@ public sealed class MixerPanelTests : IDisposable
     public MixerPanelTests()
     {
         _model = new VmxDeckModel(mockMixer: true, post: _posted.Enqueue);
-        Assert.True(_model.Start(new HostSettings { SerialEnabled = false }), _model.LastError);
+        Assert.True(_model.Start(new HostSettings { SerialEnabled = false, WebEnabled = false }), _model.LastError);
         _panel = new MixerPanel(_model);
     }
 

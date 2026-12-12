@@ -21,6 +21,7 @@ func tcpOnly() -> HostSettings {
     settings.serialEnabled = false
     settings.tcpEnabled = true
     settings.tcpPort = 0
+    settings.webEnabled = false
     return settings
 }
 
@@ -103,7 +104,7 @@ struct VmxDeckModelTests {
 
 @MainActor @Suite struct WebMixerTests {
     @Test func servesTheWebMixerWhenAsked() async throws {
-        #expect(!HostSettings().webEnabled, "off by default")
+        #expect(HostSettings().webEnabled, "on by default")
         #expect(HostSettings().webBindHost == HostSettings.allInterfaces)
         let model = VmxDeckModel(mockMixer: true)
         var settings = tcpOnly()

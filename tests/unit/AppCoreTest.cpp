@@ -62,6 +62,7 @@ tcpOnly()
     settings.bSerialEnabled = false;
     settings.bTcpEnabled    = true;
     settings.tcpPort        = 0U;
+    settings.bWebEnabled    = false;
     return settings;
 }
 
@@ -181,7 +182,7 @@ TEST(
 {
     AppCore core = AppCore::create(true);
     ASSERT_TRUE(core.isValid());
-    EXPECT_FALSE(AppSettings{}.bWebEnabled) << "off by default";
+    EXPECT_TRUE(AppSettings{}.bWebEnabled) << "on by default";
     EXPECT_EQ(AppSettings{}.webBindHost, "0.0.0.0");
     EXPECT_EQ(AppSettings{}.webPort, 8080U);
 

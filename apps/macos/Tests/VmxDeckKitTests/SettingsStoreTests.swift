@@ -41,7 +41,7 @@ struct SettingsStoreTests {
         #expect(settings.tcpEnabled)
         #expect(settings.tcpPort == 9000)
         #expect(settings.serialEnabled)
-        #expect(!settings.webEnabled, "older settings keep the web mixer off")
+        #expect(settings.webEnabled, "the web mixer is on unless turned off")
         #expect(settings.webPort == 8080)
     }
 

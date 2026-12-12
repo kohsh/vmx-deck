@@ -23,7 +23,7 @@ public sealed class VmxDeckModelTests : IDisposable
 
     public void Dispose() => _model.Dispose();
 
-    private static HostSettings Quiet() => new() { SerialEnabled = false };
+    private static HostSettings Quiet() => new() { SerialEnabled = false, WebEnabled = false };
 
     /// <summary>Runs posted hops until <paramref name="done"/> holds, for up
     /// to three seconds.</summary>
