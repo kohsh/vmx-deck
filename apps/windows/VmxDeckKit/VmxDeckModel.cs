@@ -23,6 +23,7 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
 
     private readonly VmxDeckCore? _core;
     private readonly Action<Action> _post;
+    private readonly string _pairingFile;
     private int _wakePending;
     private bool _peaksActive;
 
@@ -33,15 +34,18 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
     private NetworkSource _tcp = NetworkSource.Off;
     private NetworkSource _web = NetworkSource.Off;
     private IReadOnlyList<ClientInfo> _clients = [];
+    private IReadOnlyList<PairedClient> _pairedClients = [];
     private HostSettings _settings = new();
     private bool _isRunning;
     private string _lastError = "";
 
     /// <summary>A model on the system mixer, or the synthetic mock mixer for
-    /// demos, screenshots and tests.</summary>
-    public VmxDeckModel(bool mockMixer, Action<Action> post)
+    /// demos, screenshots and tests. Paired clients are kept in
+    /// <paramref name="pairingFile"/>; without one they last until the app quits.</summary>
+    public VmxDeckModel(bool mockMixer, Action<Action> post, string? pairingFile = null)
     {
         _post = post;
+        _pairingFile = pairingFile ?? "";
         _core = VmxDeckCore.Create(mockMixer);
         if (_core is null)
         {
@@ -78,6 +82,9 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
     /// <summary>Connected clients, oldest first.</summary>
     public IReadOnlyList<ClientInfo> Clients { get => _clients; private set => Set(ref _clients, value); }
 
+    /// <summary>Network clients paired with this PC, most recently paired first.</summary>
+    public IReadOnlyList<PairedClient> PairedClients { get => _pairedClients; private set => Set(ref _pairedClients, value); }
+
     /// <summary>The settings last started or applied.</summary>
     public HostSettings Settings { get => _settings; private set => Set(ref _settings, value); }
 
@@ -98,7 +105,7 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
             return false;
         }
         Settings = settings;
-        var ok = _core.Start(settings.ToBridge());
+        var ok = _core.Start(ToBridge(settings));
         RefreshCore(force: true);
         return ok;
     }
@@ -123,7 +130,7 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
             return false;
         }
         Settings = settings;
-        var ok = _core.ApplySettings(settings.ToBridge());
+        var ok = _core.ApplySettings(ToBridge(settings));
         RefreshCore(force: true);
         return ok;
     }
@@ -137,6 +144,37 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
         }
         _core.Wake -= OnWake;
         _core.Dispose();
+    }
+
+    private Settings ToBridge(HostSettings settings)
+    {
+        var bridge = settings.ToBridge();
+        bridge.PairingFile = _pairingFile;
+        return bridge;
+    }
+
+    // ---- Pairing ----
+
+    /// <summary>Makes a new pairing code, replacing any shown before; null if
+    /// none could be made.</summary>
+    public PairingOffer? BeginPairing()
+    {
+        var offer = _core?.BeginPairing();
+        return offer is null ? null : PairingOffer.From(offer);
+    }
+
+    /// <summary>Withdraws the pairing code.</summary>
+    public void CancelPairing() => _core?.CancelPairing();
+
+    /// <summary>Forgets a paired client and disconnects it.</summary>
+    public void Revoke(PairedClient client)
+    {
+        if (_core is null)
+        {
+            return;
+        }
+        _core.RevokePairedClient(client.Id);
+        RefreshCore(force: true);
     }
 
     // ---- Mixer commands ----
@@ -261,6 +299,11 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
         if (!clients.SequenceEqual(Clients))
         {
             Clients = clients;
+        }
+        var paired = (_core?.GetPairedClients() ?? []).Select(PairedClient.From).ToList();
+        if (!paired.SequenceEqual(PairedClients))
+        {
+            PairedClients = paired;
         }
     }
 

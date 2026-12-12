@@ -22,8 +22,10 @@ In the app's settings, or with `server --web`:
 python3 vmxdeck.py --run web-mixer                                       # build and serve the mock mixer
 ```
 
-It is **off by default**: the wire protocol has no authentication yet, so
-anyone who can reach the port can change volumes.
+It is **off by default**. A phone or tablet must pair before it can connect:
+scan the QR code from the app's **Add Device** (or `server --pair`), or open
+the page and enter the code. The browser keeps its token, so pairing happens
+once per browser. See [Security](../../docs/topics/security.md).
 
 ## Building
 

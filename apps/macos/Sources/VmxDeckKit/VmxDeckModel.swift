@@ -61,17 +61,22 @@ public final class VmxDeckModel {
     /// The web mixer source.
     public private(set) var web = WebSourceStatus()
     public private(set) var clients: [ClientInfo] = []
+    /// Network clients paired with this Mac, most recently paired first.
+    public private(set) var pairedClients: [PairedClient] = []
     public private(set) var settings = HostSettings()
     public private(set) var isRunning = false
     /// The last failure, for showing to the user; empty if none.
     public private(set) var lastError = ""
 
     @ObservationIgnored private let handle: CoreHandle?
+    @ObservationIgnored private let pairingFile: String
     @ObservationIgnored private var peakTimer: Timer?
 
     /// A model on the system mixer, or the synthetic mock mixer for
-    /// previews, demos and tests.
-    public init(mockMixer: Bool = false) {
+    /// previews, demos and tests. Paired clients are kept in `pairingFile`;
+    /// without one they last until the app quits.
+    public init(mockMixer: Bool = false, pairingFile: URL? = nil) {
+        self.pairingFile = pairingFile?.path ?? ""
         let core = vmxdeck.app_core.AppCore.create(mockMixer)
         if core.isValid() {
             handle = CoreHandle(core)
@@ -92,7 +97,7 @@ public final class VmxDeckModel {
     public func start(_ settings: HostSettings) -> Bool {
         guard let handle else { return false }
         self.settings = settings
-        let bOk = handle.core.start(settings.cxx)
+        let bOk = handle.core.start(coreSettings(settings))
         isRunning = handle.core.isRunning()
         refresh()
         return bOk
@@ -112,9 +117,37 @@ public final class VmxDeckModel {
     public func apply(_ settings: HostSettings) -> Bool {
         guard let handle else { return false }
         self.settings = settings
-        let bOk = handle.core.applySettings(settings.cxx)
+        let bOk = handle.core.applySettings(coreSettings(settings))
         refresh()
         return bOk
+    }
+
+    private func coreSettings(_ settings: HostSettings) -> vmxdeck.app_core.AppSettings {
+        var s = settings.cxx
+        s.pairingFile = vmxDeckString(pairingFile)
+        return s
+    }
+
+    // MARK: Pairing
+
+    /// Makes a new pairing code, replacing any shown before; nil if none
+    /// could be made.
+    public func beginPairing() -> PairingOffer? {
+        guard let handle else { return nil }
+        let offer = handle.core.beginPairing()
+        return offer.bValid ? PairingOffer(offer) : nil
+    }
+
+    /// Withdraws the pairing code.
+    public func cancelPairing() {
+        handle?.core.cancelPairing()
+    }
+
+    /// Forgets a paired client and disconnects it.
+    public func revoke(_ client: PairedClient) {
+        guard let handle else { return }
+        _ = handle.core.revokePairedClient(vmxDeckString(client.id))
+        refresh()
     }
 
     // MARK: Mixer commands
@@ -219,6 +252,12 @@ public final class VmxDeckModel {
         let nextWeb = WebSourceStatus(snapshot.web)
         var nextClients: [ClientInfo] = []
         for i in 0..<snapshot.clients.size() { nextClients.append(ClientInfo(snapshot.clients[i])) }
+        if let handle {
+            let paired = handle.core.pairedClients()
+            var nextPaired: [PairedClient] = []
+            for i in 0..<paired.size() { nextPaired.append(PairedClient(paired[i])) }
+            if nextPaired != pairedClients { pairedClients = nextPaired }
+        }
         if nextSerial != serial { serial = nextSerial }
         if nextTcp != tcp { tcp = nextTcp }
         if nextWeb != web { web = nextWeb }

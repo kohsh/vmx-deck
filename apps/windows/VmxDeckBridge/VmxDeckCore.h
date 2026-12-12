@@ -108,6 +108,22 @@ public ref class VmxDeckCore sealed
     /** @brief Drains the queued client events; true if there were any. */
     bool TakeClientChanges();
 
+    // ---- Pairing ----
+
+    /** @brief Makes a new pairing code, replacing any active one; null if
+     *         none could be made. */
+    PairingOffer ^BeginPairing();
+
+    /** @brief Withdraws the active pairing code. */
+    void CancelPairing();
+
+    /** @brief The paired network clients, most recently paired first. */
+    System::Collections::Generic::List<PairedClient ^> ^GetPairedClients();
+
+    /** @brief Forgets paired client @p id and disconnects it; false if
+     *         there is no such client. */
+    bool RevokePairedClient(System::String ^id);
+
   internal:
     /** @brief Raises `Wake`; called by the native wake handler. */
     void RaiseWake();

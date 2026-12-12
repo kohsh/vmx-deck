@@ -80,6 +80,7 @@ struct ConnectionsSection: View {
     }
 
     private func clientTitle(_ client: ClientInfo) -> String {
+        if !client.pairedName.isEmpty { return client.pairedName }
         if !client.deviceDescription.isEmpty { return client.deviceDescription }
         return client.endpoint
             .replacingOccurrences(of: "serial://", with: "")

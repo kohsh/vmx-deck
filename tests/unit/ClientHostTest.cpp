@@ -11,8 +11,10 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
+#include <vmxdeck/client_auth/PairingStore.h>
 #include <vmxdeck/client_core/client_proto.h>
 #include <vmxdeck/host_service/ClientHost.h>
+#include <vmxdeck/host_service/PairingLink.h>
 #include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/server_transport/ITransport.h>
 #include <vmxdeck/server_transport/TcpClientTransport.h>
@@ -714,6 +716,81 @@ TEST(
     const auto events = host.takeEvents();
     ASSERT_FALSE(events.empty());
     EXPECT_EQ(events.back().kind, ClientHostEventKind::ClientRemoved);
+    host.stop();
+}
+
+TEST(
+    ClientHostTest,
+    NetworkClientsMustPairAndCanBeRevoked
+)
+{
+    const auto address =
+        vmxdeck::host_service::PairingLink::localNetworkAddress();
+    if (address.empty())
+    {
+        GTEST_SKIP() << "no local network address to connect from";
+    }
+    std::shared_ptr<FakeAudioDevice> pDevice;
+    ClientHostConfig                 cfg;
+    cfg.tcp      = {.bEnabled = true, .bindHost = "0.0.0.0"};
+    cfg.pPairing = std::make_shared<vmxdeck::client_auth::PairingStore>();
+    ClientHost host(makeMixerHost(pDevice), cfg);
+    ASSERT_TRUE(host.start());
+    const auto port = portOf(host.snapshot().tcp.endpoint);
+
+    // From the network: refused until paired.
+    const auto     pLink = std::make_shared<TcpClientTransport>(address, port);
+    MockWireClient client(pLink);
+    ASSERT_TRUE(client.start());
+    ASSERT_TRUE(
+        waitForHost(host, [](const auto &s) { return !s.clients.empty(); })
+    );
+    client.sendHello();
+    ASSERT_TRUE(client.waitUntil(
+        [](const auto &msgs) { return hasMsgType(msgs, VMXDECK_MSG_NACK); }
+    ));
+    EXPECT_FALSE(hasMsgType(client.takeMessages(), VMXDECK_MSG_SERVER_HELLO));
+
+    const auto code = cfg.pPairing->beginPairing();
+    ASSERT_TRUE(code.has_value());
+    vmxDeckMessage_t pair{};
+    pair.header.msgType = VMXDECK_MSG_PAIR;
+    pair.body.pair.code = code->code;
+    vmxDeckCopyName(pair.body.pair.name, &pair.body.pair.nameLen, "Tablet", 6U);
+    (void)client.send(pair);
+    ASSERT_TRUE(
+        client.waitUntil([](const auto &msgs)
+                         { return hasMsgType(msgs, VMXDECK_MSG_AUTH_RESULT); })
+    );
+    ASSERT_TRUE(handshake(client, *pLink));
+    ASSERT_TRUE(waitForHost(
+        host,
+        [](const auto &s)
+        {
+            return (s.clients.size() == 1U) &&
+                   (s.clients[0].pairedDeviceName == "Tablet");
+        }
+    ));
+
+    // From this computer: no pairing needed.
+    const auto pLocal = std::make_shared<TcpClientTransport>("127.0.0.1", port);
+    MockWireClient local(pLocal);
+    ASSERT_TRUE(local.start());
+    ASSERT_TRUE(handshake(local, *pLocal));
+
+    // Revoking the device drops its client, and only its client.
+    const auto devices = cfg.pPairing->devices();
+    ASSERT_EQ(devices.size(), 1U);
+    EXPECT_TRUE(host.revokePairedDevice(devices[0].id));
+    ASSERT_TRUE(waitForHost(
+        host,
+        [](const auto &s)
+        {
+            return (s.clients.size() == 1U) &&
+                   s.clients[0].pairedDeviceName.empty();
+        }
+    ));
+    EXPECT_FALSE(host.revokePairedDevice(devices[0].id));
     host.stop();
 }
 

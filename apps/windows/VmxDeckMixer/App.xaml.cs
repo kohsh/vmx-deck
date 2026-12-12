@@ -79,7 +79,8 @@ public partial class App : Application
         }
 
         _store = rendering ? new SettingsStore(Path.Combine(Path.GetTempPath(), "vmxdeck-mixer-snapshot.json")) : new SettingsStore();
-        _model = new VmxDeckModel(mockMixer: rendering || HasFlag("--mock"), post: a => dispatcher.TryEnqueue(() => a()));
+        var pairingFile = rendering ? null : Path.Combine(Path.GetDirectoryName(SettingsStore.DefaultPath)!, "paired-clients.txt");
+        _model = new VmxDeckModel(mockMixer: rendering || HasFlag("--mock"), post: a => dispatcher.TryEnqueue(() => a()), pairingFile);
         if (rendering)
         {
             _store.Settings = Snapshot.Settings;

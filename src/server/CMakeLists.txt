@@ -75,6 +75,7 @@ target_include_directories(vmxdeck_server_core
 
 target_link_libraries(vmxdeck_server_core
   PUBLIC vmx::core
+  PUBLIC vmxdeck::client_auth
   PUBLIC vmxdeck::mixer_host
   PUBLIC vmxdeck::wire_protocol
   PUBLIC vmxdeck::server_transport

@@ -8,16 +8,21 @@
 #include <vmxdeck/app_core/AppCore.h>
 
 /* ==== Library Includes ==================================================== */
+#include <vmxdeck/client_auth/PairingStore.h>
 #include <vmxdeck/host_service/ClientHost.h>
+#include <vmxdeck/host_service/PairingLink.h>
 #include <vmxdeck/local_mixer/LocalMixerObserver.h>
 #include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/mixer_mock/MockVolumeMixer.h>
 #include <vmxdeck/web_assets/WebAssets.h>
 
 /* ==== Standard Library Includes =========================================== */
+#include <charconv>
 #include <chrono>
 #include <exception>
+#include <memory>
 #include <mutex>
+#include <string_view>
 #include <utility>
 
 namespace vmxdeck::app_core
@@ -31,9 +36,13 @@ vmxdeck::host_service::SerialSourceConfig
 serialConfig(const AppSettings &settings);
 vmxdeck::host_service::TcpSourceConfig tcpConfig(const AppSettings &settings);
 vmxdeck::host_service::WebSourceConfig webConfig(const AppSettings &settings);
-bool sameSerial(const AppSettings &a, const AppSettings &b);
-bool sameTcp(const AppSettings &a, const AppSettings &b);
-bool sameWeb(const AppSettings &a, const AppSettings &b);
+vmxdeck::host_service::ClientHostConfig
+hostConfig(const std::shared_ptr<vmxdeck::client_auth::PairingStore> &pPairing);
+uint16_t endpointPort(std::string_view endpoint);
+int64_t  unixMs(std::chrono::system_clock::time_point time);
+bool     sameSerial(const AppSettings &a, const AppSettings &b);
+bool     sameTcp(const AppSettings &a, const AppSettings &b);
+bool     sameWeb(const AppSettings &a, const AppSettings &b);
 
 /** @brief Why the last `AppCore::create()` failed. */
 struct CreateError
@@ -53,9 +62,11 @@ void         storeError(
 
 struct AppCore::Impl
 {
-    std::shared_ptr<vmxdeck::mixer_host::MixerHost> pMixerHost;
-    vmxdeck::local_mixer::LocalMixerObserver        observer;
-    vmxdeck::host_service::ClientHost               clientHost;
+    std::shared_ptr<vmxdeck::mixer_host::MixerHost>     pMixerHost;
+    std::shared_ptr<vmxdeck::client_auth::PairingStore> pPairing =
+        std::make_shared<vmxdeck::client_auth::PairingStore>();
+    vmxdeck::local_mixer::LocalMixerObserver observer;
+    vmxdeck::host_service::ClientHost        clientHost;
 
     mutable std::mutex mutex; /**< Guards the members below. */
     AppSettings        settings;
@@ -69,7 +80,8 @@ struct AppCore::Impl
     explicit Impl(
         const std::shared_ptr<vmxdeck::mixer_host::MixerHost> &pHost
     )
-    : pMixerHost(pHost), observer(pHost), clientHost(pHost, {})
+    : pMixerHost(pHost), observer(pHost),
+      clientHost(pHost, hostConfig(pPairing))
     {
         observer.setWakeCallback([this] { wake(); });
         clientHost.setWakeCallback([this] { wake(); });
@@ -203,6 +215,8 @@ AppCore::start
             m_pImpl->settings = settings;
             m_pImpl->lastError.clear();
         }
+        m_pImpl->pPairing->setFile(settings.pairingFile);
+        m_pImpl->clientHost.setRequirePairing(settings.bRequirePairing);
         m_pImpl->observer.start();
         m_pImpl->clientHost.setSerialSource(serialConfig(settings));
         (void)m_pImpl->clientHost.setTcpSource(tcpConfig(settings));
@@ -278,6 +292,11 @@ AppCore::applySettings
             bRunning          = m_pImpl->bRunning;
             m_pImpl->lastError.clear();
         }
+        if (old.pairingFile != settings.pairingFile)
+        {
+            m_pImpl->pPairing->setFile(settings.pairingFile);
+        }
+        m_pImpl->clientHost.setRequirePairing(settings.bRequirePairing);
         if (!sameSerial(old, settings))
         {
             m_pImpl->clientHost.setSerialSource(serialConfig(settings));
@@ -530,6 +549,111 @@ AppCore::takeClientEvents() noexcept
     }
 }
 
+PairingOffer
+AppCore::beginPairing() noexcept
+{
+    PairingOffer offer;
+    if (!m_pImpl)
+    {
+        return offer;
+    }
+    try
+    {
+        const auto code = m_pImpl->pPairing->beginPairing();
+        if (!code)
+        {
+            return offer;
+        }
+        offer.bValid          = true;
+        offer.code            = code->text();
+        offer.expiresAtUnixMs = unixMs(code->expiresAt);
+
+        const auto web = m_pImpl->clientHost.snapshot().web;
+        if (web.state == vmxdeck::host_service::WebSourceState::Listening)
+        {
+            offer.url = vmxdeck::host_service::PairingLink::webUrl(
+                settings().webBindHost, endpointPort(web.endpoint), offer.code
+            );
+        }
+        if (!offer.url.empty())
+        {
+            auto qr = vmxdeck::host_service::PairingLink::qrCode(offer.url);
+            offer.qrSize    = qr.size;
+            offer.qrModules = std::move(qr.modules);
+        }
+    }
+    catch (const std::exception &e)
+    {
+        storeError(m_pImpl->mutex, m_pImpl->lastError, e.what());
+    }
+    catch (...) // NOLINT(bugprone-empty-catch)
+    {
+        // Out of memory: whatever the offer holds so far.
+    }
+    return offer;
+}
+
+void
+AppCore::cancelPairing() noexcept
+{
+    try
+    {
+        if (m_pImpl)
+        {
+            m_pImpl->pPairing->cancelPairing();
+        }
+    }
+    catch (...) // NOLINT(bugprone-empty-catch)
+    {
+        // Nothing may escape into the binding.
+    }
+}
+
+std::vector<PairedClient>
+AppCore::pairedClients() const noexcept
+{
+    std::vector<PairedClient> out;
+    if (!m_pImpl)
+    {
+        return out;
+    }
+    try
+    {
+        for (const auto &device : m_pImpl->pPairing->devices())
+        {
+            out.push_back(
+                {
+                    .id             = device.id,
+                    .name           = device.name,
+                    .pairedAtUnixMs = unixMs(device.pairedAt),
+                    .lastSeenUnixMs = unixMs(device.lastSeen),
+                }
+            );
+        }
+    }
+    catch (...)
+    {
+        out.clear();
+    }
+    return out;
+}
+
+bool
+AppCore::revokePairedClient
+(
+    const std::string &id
+) noexcept
+{
+    try
+    {
+        return m_pImpl && m_pImpl->clientHost.revokePairedDevice(id);
+    }
+    catch (...)
+    {
+        return false;
+    }
+}
+
 /* ==== Static Function Implementations ===================================== */
 
 namespace
@@ -575,6 +699,49 @@ webConfig
         .maxConnections = settings.maxTcpClients,
         .assets         = vmxdeck::web_assets::findWebAsset,
     };
+}
+
+vmxdeck::host_service::ClientHostConfig
+hostConfig
+(
+    const std::shared_ptr<vmxdeck::client_auth::PairingStore> &pPairing
+)
+{
+    vmxdeck::host_service::ClientHostConfig cfg;
+    cfg.pPairing = pPairing;
+    return cfg;
+}
+
+/** @brief The port at the end of `scheme://host:port`; 0 if none. */
+uint16_t
+endpointPort
+(
+    std::string_view endpoint
+)
+{
+    const auto colon = endpoint.rfind(':');
+    if (colon == std::string_view::npos)
+    {
+        return 0U;
+    }
+    uint16_t   port = 0U;
+    const auto tail = endpoint.substr(colon + 1U);
+    const auto [pEnd, ec] =
+        std::from_chars(tail.data(), tail.data() + tail.size(), port);
+    return ((ec == std::errc()) && (pEnd == tail.data() + tail.size())) ? port
+                                                                        : 0U;
+}
+
+int64_t
+unixMs
+(
+    std::chrono::system_clock::time_point time
+)
+{
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+               time.time_since_epoch()
+    )
+        .count();
 }
 
 bool

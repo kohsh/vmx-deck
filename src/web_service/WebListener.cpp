@@ -9,6 +9,7 @@
 #include "WebSocketTransport.h"
 
 #include <vmxdeck/web_service/WebListener.h>
+#include <vmxdeck/web_service/WebOriginPolicy.h>
 
 /* ==== Library Includes ==================================================== */
 #include <crow.h>
@@ -34,6 +35,42 @@ namespace
 /** @brief How often Crow's thread checks for a stop request; `stop()` waits
  *         up to this long. */
 constexpr std::chrono::milliseconds kStopPollInterval{20};
+/** @brief Largest WebSocket message accepted; frames are far smaller. */
+constexpr uint64_t kMaxMessageBytes = uint64_t{64U} * 1024U;
+/** @brief The page's policy: its own scripts, styles, module and socket. */
+constexpr const char *kContentSecurityPolicy =
+    "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; "
+    "style-src 'self'; img-src 'self' data:; connect-src 'self' ws: wss:; "
+    "manifest-src 'self'; base-uri 'none'; form-action 'none'; "
+    "frame-ancestors 'none'";
+} // namespace
+
+/* ==== Static Function Implementations ===================================== */
+
+namespace
+{
+
+/** @brief True if @p ip is a loopback address (IPv4-mapped included). */
+bool
+isLoopbackAddress
+(
+    const std::string &ip
+)
+{
+    asio::error_code ec;
+    const auto       address = asio::ip::make_address(ip, ec);
+    if (ec)
+    {
+        return false;
+    }
+    if (address.is_v6() && address.to_v6().is_v4_mapped())
+    {
+        return asio::ip::make_address_v4(asio::ip::v4_mapped, address.to_v6())
+            .is_loopback();
+    }
+    return address.is_loopback();
+}
+
 } // namespace
 
 /* ==== Internal Types ====================================================== */
@@ -303,9 +340,18 @@ WebListener::Impl::buildRoutes
 )
 {
     CROW_WEBSOCKET_ROUTE(app, "/ws")
+        // The wire protocol's frames are small; nothing needs more.
+        .max_payload(kMaxMessageBytes)
         .onaccept(
-            [this](const crow::request & /*req*/, void ** /*ppUserData*/)
+            [this](const crow::request &req, void ** /*ppUserData*/)
             {
+                if (!WebOriginPolicy::isAllowedUpgrade(
+                        req.get_header_value("Host"),
+                        req.get_header_value("Origin")
+                    ))
+                {
+                    return false; // another site, or DNS rebinding
+                }
                 const std::scoped_lock lock(mutex);
                 return liveCountLocked() < config.maxConnections;
             }
@@ -313,9 +359,12 @@ WebListener::Impl::buildRoutes
         .onopen(
             [this](crow::websocket::connection &conn)
             {
+                const auto remoteIp   = conn.get_remote_ip();
                 const auto pTransport = std::make_shared<WebSocketTransport>(
-                    &conn, "ws://" + conn.get_remote_ip() + ":" +
-                               std::to_string(conn.get_remote_port())
+                    &conn,
+                    "ws://" + remoteIp + ":" +
+                        std::to_string(conn.get_remote_port()),
+                    isLoopbackAddress(remoteIp)
                 );
                 AcceptHandler handler;
                 {
@@ -416,6 +465,14 @@ WebListener::Impl::serveAsset
         res.code = 200;
         res.set_header("Content-Type", std::string(asset->contentType));
         res.set_header("Cache-Control", "no-cache");
+        // Only this host's own files and WebSocket (and the WebAssembly
+        // module), no framing by other sites (clickjacking), no MIME
+        // sniffing, and no address of this page sent to the sites it links
+        // to.
+        res.set_header("Content-Security-Policy", kContentSecurityPolicy);
+        res.set_header("X-Frame-Options", "DENY");
+        res.set_header("X-Content-Type-Options", "nosniff");
+        res.set_header("Referrer-Policy", "no-referrer");
         res.body = std::string(asset->body);
     }
     // Crow ends the response once the catch-all handler returns.

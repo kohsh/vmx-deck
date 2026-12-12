@@ -142,6 +142,40 @@ struct VmxDeckModelTests {
     }
 }
 
+@MainActor @Suite struct PairingTests {
+    @Test func offersCodesAndQRCodes() async throws {
+        #expect(HostSettings().requirePairing, "on by default")
+        let model = VmxDeckModel(mockMixer: true)
+        var settings = tcpOnly()
+        model.start(settings)
+        let plain = try #require(model.beginPairing())
+        #expect(plain.code.count == 6)
+        #expect(plain.expiresAt > Date())
+        #expect(plain.url.isEmpty && plain.qrSize == 0, "no web mixer, no link")
+
+        settings.webEnabled = true
+        settings.webBindHost = HostSettings.loopback
+        settings.webPort = 0
+        model.apply(settings)
+        #expect(await eventually { model.web.state == .listening })
+        let linked = try #require(model.beginPairing())
+        #expect(linked.url.hasSuffix("/#pair=\(linked.code)"))
+        #expect(linked.qrSize > 20 && linked.qrModules.count == linked.qrSize * linked.qrSize)
+        model.cancelPairing()
+        #expect(model.pairedClients.isEmpty)
+        model.stop()
+    }
+
+    @Test func keepsTheRequirePairingSetting() throws {
+        var settings = HostSettings()
+        settings.requirePairing = false
+        let decoded = try JSONDecoder().decode(HostSettings.self, from: JSONEncoder().encode(settings))
+        #expect(!decoded.requirePairing)
+        let old = try JSONDecoder().decode(HostSettings.self, from: Data("{}".utf8))
+        #expect(old.requirePairing, "settings saved before pairing existed require it")
+    }
+}
+
 /// A blocking loopback TCP connection, for the client test.
 func connectLoopback(port: UInt16) throws -> Int32 {
     let fd = socket(AF_INET, SOCK_STREAM, 0)

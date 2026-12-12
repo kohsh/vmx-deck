@@ -27,6 +27,8 @@ struct TestClientOptions
     bool        bHeadless            = false;   /**< `--headless`. */
     bool        bNoReconnect         = false;   /**< `--no-reconnect`. */
     bool        bLogPeaks            = false;   /**< `--log-peaks`. */
+    std::string token;         /**< `--token`: 64 hex digits from a pairing. */
+    int64_t     pairCode = -1; /**< `--pair`: the host's six-digit code. */
 };
 
 /**

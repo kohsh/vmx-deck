@@ -36,6 +36,8 @@ struct vmxDeckWebClient
     uint32_t             txSize;
     uint32_t             lastTickMs;
     bool                 bTicked;
+    uint8_t              credential[VMXDECK_TOKEN_SIZE];
+    char                 name[VMXDECK_MAX_NAME_LEN + 1U];
 };
 
 /* ==== Forward Declarations ================================================ */
@@ -94,6 +96,86 @@ vmxDeckWebClientLinkDown
 {
     (void)vmxDeckClientProtoNotifyLinkDown(&pClient->proto, nowMs);
     pClient->txSize = 0U; // Nothing queued for the old link is worth sending.
+}
+
+uint8_t *
+vmxDeckWebClientCredentialBuffer
+(
+    vmxDeckWebClient_t *pClient
+)
+{
+    return pClient->credential;
+}
+
+bool
+vmxDeckWebClientAuthenticate
+(
+    vmxDeckWebClient_t *pClient,
+    uint32_t            nowMs
+)
+{
+    return vmxDeckClientProtoSendAuth(
+        &pClient->proto, pClient->credential, nowMs
+    );
+}
+
+char *
+vmxDeckWebClientNameBuffer
+(
+    vmxDeckWebClient_t *pClient
+)
+{
+    return pClient->name;
+}
+
+uint32_t
+vmxDeckWebClientNameCapacity
+(
+    void
+)
+{
+    return (uint32_t)VMXDECK_MAX_NAME_LEN;
+}
+
+bool
+vmxDeckWebClientPair
+(
+    vmxDeckWebClient_t *pClient,
+    uint32_t            code,
+    uint32_t            nameLen,
+    uint32_t            nowMs
+)
+{
+    const size_t len = (nameLen > (uint32_t)VMXDECK_MAX_NAME_LEN)
+                           ? VMXDECK_MAX_NAME_LEN
+                           : (size_t)nameLen;
+    return vmxDeckClientProtoSendPair(
+        &pClient->proto, code, pClient->name, len, nowMs
+    );
+}
+
+uint32_t
+vmxDeckWebClientAuthState
+(
+    const vmxDeckWebClient_t *pClient
+)
+{
+    return (uint32_t)pClient->proto.authState;
+}
+
+bool
+vmxDeckWebClientTakeIssuedToken
+(
+    vmxDeckWebClient_t *pClient
+)
+{
+    if (!pClient->proto.bTokenIssued)
+    {
+        return false;
+    }
+    pClient->proto.bTokenIssued = false;
+    memcpy(pClient->credential, pClient->proto.issuedToken, VMXDECK_TOKEN_SIZE);
+    return true;
 }
 
 uint8_t *

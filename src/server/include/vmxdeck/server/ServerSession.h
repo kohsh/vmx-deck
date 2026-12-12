@@ -27,6 +27,11 @@
 #include <string>
 #include <thread>
 
+namespace vmxdeck::client_auth
+{
+class PairingStore;
+} // namespace vmxdeck::client_auth
+
 namespace vmxdeck::server
 {
 
@@ -55,6 +60,13 @@ enum class SessionStatusKind : uint8_t
     SessionClosed,
     /** @brief The transport link went down. */
     LinkDown,
+    /** @brief The client authenticated (`VMXDECK_MSG_AUTH`) or paired
+     *         (`VMXDECK_MSG_PAIR`); `ServerSessionStatus::deviceId` says as
+     *         which paired device. */
+    Authenticated,
+    /** @brief The client failed to authenticate too often, or did not in
+     *         time; the host should drop the link. */
+    Rejected,
 };
 
 /**
@@ -66,7 +78,10 @@ struct ServerSessionStatus
     SessionStatusKind kind = SessionStatusKind::LinkUp; /**< What changed. */
     std::string       endpoint;   /**< The transport's endpoint description. */
     uint32_t          epoch = 0U; /**< Session epoch (`SessionOpened`). */
-    std::string       reason;     /**< Why (`SessionClosed`, `LinkDown`). */
+    std::string       reason;     /**< Why (`SessionClosed`, `LinkDown`,
+                                       `Rejected`). */
+    std::string       deviceId;   /**< The paired device, once authenticated. */
+    std::string       deviceName; /**< Its name, once authenticated. */
 };
 
 /** @brief Tuning and diagnostic callback options for ServerSession. */
@@ -94,6 +109,21 @@ struct ServerSessionConfig
                         host's sessions so epochs stay unique and increasing
                         across its clients. Empty: this session counts its
                         own, from 1. Must be thread-safe. */
+    std::shared_ptr<vmxdeck::client_auth::PairingStore>
+         pPairing; /**< Checks `VMXDECK_MSG_AUTH` tokens and `VMXDECK_MSG_PAIR`
+                     codes; null refuses both. */
+    bool bRequireAuth = false; /**< Until the client authenticates or pairs,
+                                  refuse every other message with
+                                  `VMXDECK_STATUS_ERR_UNAUTHORIZED` (network
+                                  clients). */
+    std::chrono::milliseconds authTimeout = std::chrono::seconds(
+        120
+    ); /**< With `bRequireAuth`: report `SessionStatusKind::Rejected` if
+          the client has not authenticated this long after its link came
+          up (time enough to type a pairing code). `0ms` disables it. */
+    uint32_t maxAuthFailures = 5U; /**< Wrong tokens or codes before the
+                                      session reports
+                                      `SessionStatusKind::Rejected`. */
 };
 
 /**
@@ -164,7 +194,15 @@ class ServerSession
     void onBridgeEvent(const vmxDeckMessage_t &msg);
 
     void handleClientHello(const vmxDeckMessage_t &msg);
-    void sendSnapshot(uint32_t snapshotId);
+    void handleAuth(const vmxDeckMessage_t &msg);
+    void sendAuthResult(
+        const vmxDeckMessage_t &request,
+        vmxDeckStatus_t         status,
+        const uint8_t          *pToken
+    );
+    [[nodiscard]] bool isAuthorized() const;
+    void               reject(const std::string &reason);
+    void               sendSnapshot(uint32_t snapshotId);
     void
     sendAckOrNack(uint8_t refSeq, uint8_t refMsgType, vmxDeckStatus_t status);
     bool sendMessage(vmxDeckMessage_t msg);
@@ -195,6 +233,13 @@ class ServerSession
     uint32_t                              m_nextSnapshotId  = 0U;
     uint32_t                              m_snapshotsSent   = 0U;
     uint32_t                              m_commandsHandled = 0U;
+    bool                                  m_bLinkUp         = false;
+    std::chrono::steady_clock::time_point m_linkUpAt;
+    bool                                  m_bAuthenticated = false;
+    bool                                  m_bRejected      = false;
+    uint32_t                              m_authFailures   = 0U;
+    std::string                           m_deviceId;
+    std::string                           m_deviceName;
 
     mutable std::mutex    m_rxMutex;
     vmxDeckFrameDecoder_t m_decoder{};

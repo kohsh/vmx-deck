@@ -38,7 +38,7 @@
                 <NumberBox x:Name="MaxClientsBox" Header="Clients at once" Minimum="1" Maximum="64"
                            SpinButtonPlacementMode="Inline" ValueChanged="OnNumberChanged" />
                 <TextBlock Style="{StaticResource Hint}"
-                           Text="Network clients are not authenticated: allow them only on networks you trust." />
+                           Text="Wire clients over TCP, such as another computer running a VMX Deck client." />
 
                 <TextBlock Text="Web Mixer" Style="{StaticResource SectionTitle}" />
                 <ToggleSwitch x:Name="WebSwitch" Header="Serve the web mixer" Toggled="OnChanged" />
@@ -52,7 +52,13 @@
                 <TextBlock x:Name="ErrorText" TextWrapping="Wrap" Visibility="Collapsed"
                            Foreground="{StaticResource VmxDeckBadBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                 <TextBlock Style="{StaticResource Hint}"
-                           Text="A touch mixer page for a phone or tablet on the same Wi-Fi. Anyone who can reach it can change volumes." />
+                           Text="A touch mixer page for a phone or tablet on the same Wi-Fi." />
+
+                <TextBlock Text="Paired Devices" Style="{StaticResource SectionTitle}" />
+                <ToggleSwitch x:Name="RequirePairingSwitch" Header="Require pairing" Toggled="OnChanged" />
+                <StackPanel x:Name="PairedList" Spacing="4" />
+                <Button x:Name="AddDeviceButton" Content="Add Device…" Click="OnAddDevice" />
+                <TextBlock x:Name="PairingHint" Style="{StaticResource Hint}" />
             </StackPanel>
         </ScrollViewer>
     </Grid>

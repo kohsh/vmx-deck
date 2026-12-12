@@ -111,6 +111,16 @@ class ITransport
      * @return Endpoint descriptor string.
      */
     [[nodiscard]] virtual std::string endpointDescription() const = 0;
+
+    /**
+     * @brief True if the peer is on this computer (a loopback address), so
+     *        a host may let it in without pairing. Serial and in-memory
+     *        transports, and the default, say false.
+     */
+    [[nodiscard]] virtual bool isLoopbackPeer() const
+    {
+        return false;
+    }
 };
 
 } // namespace vmxdeck::server_transport

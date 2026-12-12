@@ -21,10 +21,18 @@ namespace vmxdeck::web_service
 WebSocketTransport::WebSocketTransport
 (
     crow::websocket::connection *pConnection,
-    std::string                  description
+    std::string                  description,
+    bool                         bLoopbackPeer
 )
-: m_description(std::move(description)), m_pConnection(pConnection)
+: m_description(std::move(description)), m_bLoopbackPeer(bLoopbackPeer),
+  m_pConnection(pConnection)
 {
+}
+
+bool
+WebSocketTransport::isLoopbackPeer() const
+{
+    return m_bLoopbackPeer;
 }
 
 WebSocketTransport::~WebSocketTransport()

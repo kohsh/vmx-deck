@@ -20,6 +20,7 @@ set(vmxdeck_unit_test_sources
   unit/Crc16Test.cpp
   unit/FrameTest.cpp
   unit/CodecTest.cpp
+  unit/ClientAuthTest.cpp
   unit/TcpListenerTest.cpp
   unit/TransportTest.cpp
   unit/EndpointRecorder.h
@@ -42,6 +43,7 @@ set(vmxdeck_unit_test_sources
   unit/WebAssetsTest.cpp
   unit/WebClientTest.cpp
   unit/WebListenerTest.cpp
+  unit/WebOriginPolicyTest.cpp
   support/PseudoTerminal.h
   support/TestSocket.h
   support/WebSocketTestClient.cpp
@@ -122,6 +124,7 @@ if (VMXDECK_BUILD_SERVER_TEST_CLIENT)
 endif()
 list(APPEND vmxdeck_unit_test_libraries
   vmxdeck::server_transport
+  vmxdeck::client_auth
   vmxdeck::wire_protocol
   asio_standalone
 )

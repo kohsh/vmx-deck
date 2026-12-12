@@ -22,6 +22,7 @@ add_subdirectory(client_drivers)
 
 if(VMXDECK_TARGET STREQUAL "host")
   add_subdirectory(server_transport)
+  add_subdirectory(client_auth)
   add_subdirectory(web_client)
   add_subdirectory(web_service)
   add_subdirectory(web_assets)

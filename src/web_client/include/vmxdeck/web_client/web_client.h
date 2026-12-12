@@ -51,6 +51,36 @@ void vmxDeckWebClientLinkUp(vmxDeckWebClient_t *pClient, uint32_t nowMs);
 /** @brief The socket closed: forget the mixer and wait for the next link. */
 void vmxDeckWebClientLinkDown(vmxDeckWebClient_t *pClient, uint32_t nowMs);
 
+/**
+ * @brief The `VMXDECK_TOKEN_SIZE`-byte token buffer: JavaScript writes the
+ *        saved token here before `Authenticate()`, and reads a new one here
+ *        after `TakeIssuedToken()`.
+ */
+uint8_t *vmxDeckWebClientCredentialBuffer(vmxDeckWebClient_t *pClient);
+/** @brief Presents the token in the credential buffer (`VMXDECK_MSG_AUTH`);
+ *         the handshake follows once the host accepts it. */
+bool vmxDeckWebClientAuthenticate(vmxDeckWebClient_t *pClient, uint32_t nowMs);
+/** @brief Where JavaScript writes this client's UTF-8 name for `Pair()`. */
+char *vmxDeckWebClientNameBuffer(vmxDeckWebClient_t *pClient);
+/** @brief Most name bytes `Pair()` sends. */
+uint32_t vmxDeckWebClientNameCapacity(void);
+/** @brief Pairs with the host's @p code, sending the first @p nameLen bytes
+ *         of the name buffer (`VMXDECK_MSG_PAIR`). */
+bool vmxDeckWebClientPair(
+    vmxDeckWebClient_t *pClient,
+    uint32_t            code,
+    uint32_t            nameLen,
+    uint32_t            nowMs
+);
+/** @brief `vmxDeckClientAuthState_t`: 0 none, 1 pending, 2 accepted,
+ *         3 pairing required. */
+uint32_t vmxDeckWebClientAuthState(const vmxDeckWebClient_t *pClient);
+/**
+ * @brief If a pairing just issued a token, copies it to the credential
+ *        buffer (for JavaScript to save) and returns true, once.
+ */
+bool vmxDeckWebClientTakeIssuedToken(vmxDeckWebClient_t *pClient);
+
 /** @brief Where JavaScript copies received bytes before `Feed()`. */
 uint8_t *vmxDeckWebClientRxBuffer(vmxDeckWebClient_t *pClient);
 /** @brief Size of the receive buffer, in bytes. */

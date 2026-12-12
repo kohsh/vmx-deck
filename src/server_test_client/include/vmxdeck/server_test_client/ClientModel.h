@@ -159,13 +159,19 @@ struct ClientModelConfig
         std::chrono::milliseconds(3500); /**< Server inactivity timeout (`0ms`
                                               disables). */
     std::chrono::milliseconds housekeepingTick =
-        std::chrono::milliseconds(50); /**< Background housekeeping loop
+        std::chrono::milliseconds(50);     /**< Background housekeeping loop
                                             period. */
-    size_t maxProtocolEvents = 200U;   /**< Rolling capacity of
+    size_t      maxProtocolEvents = 200U;  /**< Rolling capacity of
                                             `ClientSnapshot::recentEvents`. */
-    bool   bLogPeakBatches   = false;  /**< When true, logs every
+    bool        bLogPeakBatches   = false; /**< When true, logs every
                                             `VMXDECK_MSG_PEAK_BATCH` frame in the
                                             event feed. */
+    std::string token; /**< Hex token sent as `VMXDECK_MSG_AUTH` before each
+                            handshake (hosts that require pairing); empty
+                            sends none. */
+    int64_t     pairCode = -1; /**< Six-digit code sent as `VMXDECK_MSG_PAIR`
+                                on the first link; -1 sends none. The token
+                                it earns is logged and then used. */
 };
 
 /**
@@ -275,6 +281,8 @@ class ClientModel
         const vmxDeckSnapshotEnd_t           &snapshotEnd,
         std::chrono::steady_clock::time_point now
     );
+    void handleAuthResult(const vmxDeckMessage_t &msg);
+    void authenticate();
     void handleAckNack(const vmxDeckMessage_t &msg);
     void handleDeviceAdded(const vmxDeckDeviceAdded_t &added);
     void handleDeviceUpdated(const vmxDeckDeviceUpdated_t &updated);
@@ -315,6 +323,8 @@ class ClientModel
     std::chrono::steady_clock::time_point m_lastServerActivity;
     std::chrono::steady_clock::time_point m_lastPingSent;
     std::chrono::steady_clock::time_point m_lastHelloSent;
+    std::string m_token; /**< Hex; from the config or a pairing. */
+    bool        m_bPairPending = false; /**< `pairCode` not yet used. */
 
     mutable std::mutex    m_rxMutex;
     vmxDeckFrameDecoder_t m_decoder{};

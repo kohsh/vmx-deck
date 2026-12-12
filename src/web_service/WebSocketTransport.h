@@ -37,7 +37,8 @@ class WebSocketTransport final : public vmxdeck::server_transport::ITransport
   public:
     WebSocketTransport(
         crow::websocket::connection *pConnection,
-        std::string                  description
+        std::string                  description,
+        bool                         bLoopbackPeer
     );
     ~WebSocketTransport() override;
 
@@ -55,6 +56,7 @@ class WebSocketTransport final : public vmxdeck::server_transport::ITransport
     bool                      send(std::span<const uint8_t> data) override;
     [[nodiscard]] bool        isConnected() const override;
     [[nodiscard]] std::string endpointDescription() const override;
+    [[nodiscard]] bool        isLoopbackPeer() const override;
 
     // ---- From WebListener (on the connection's I/O thread) ----
 
@@ -73,6 +75,7 @@ class WebSocketTransport final : public vmxdeck::server_transport::ITransport
     void reportDisconnect(const std::string &reason);
 
     const std::string m_description;
+    const bool        m_bLoopbackPeer;
 
     /** Guards m_pConnection: Crow frees the connection after onClosed().
         Recursive: on the connection's own thread, Crow's close() can run

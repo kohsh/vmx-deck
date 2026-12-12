@@ -214,3 +214,29 @@ TEST(
     EXPECT_NE(outcome.out.find('.'), std::string::npos);
     EXPECT_EQ(outcome.out.back(), '\n');
 }
+
+TEST(
+    ServerOptionsTest,
+    PairingOptions
+)
+{
+    {
+        const auto outcome = parse({});
+        ASSERT_TRUE(outcome.result.options.has_value());
+        EXPECT_FALSE(outcome.result.options->bPair);
+        EXPECT_TRUE(outcome.result.options->bRequirePairing);
+        EXPECT_TRUE(outcome.result.options->pairingFile.empty());
+    }
+    {
+        const auto outcome =
+            parse({"--tcp", "0", "--pair", "--pairing-file", "paired.txt"});
+        ASSERT_TRUE(outcome.result.options.has_value()) << outcome.err;
+        EXPECT_TRUE(outcome.result.options->bPair);
+        EXPECT_EQ(outcome.result.options->pairingFile, "paired.txt");
+    }
+    {
+        const auto outcome = parse({"--tcp", "0", "--no-pairing"});
+        ASSERT_TRUE(outcome.result.options.has_value()) << outcome.err;
+        EXPECT_FALSE(outcome.result.options->bRequirePairing);
+    }
+}

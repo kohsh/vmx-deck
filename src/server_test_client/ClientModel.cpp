@@ -17,6 +17,8 @@
 #include <chrono>
 #include <cstdio>
 #include <ctime>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -115,6 +117,7 @@ statusToString
         case VMXDECK_STATUS_ERR_BACKEND_FAILED: return "ERR_BACKEND_FAILED";
         case VMXDECK_STATUS_ERR_INVALID_STATE: return "ERR_INVALID_STATE";
         case VMXDECK_STATUS_ERR_VERSION_MISMATCH: return "ERR_VERSION_MISMATCH";
+        case VMXDECK_STATUS_ERR_UNAUTHORIZED: return "ERR_UNAUTHORIZED";
         default: return "ERR_UNKNOWN";
     }
 }
@@ -137,6 +140,9 @@ msgTypeToString
         case VMXDECK_MSG_ACK: return "ACK";
         case VMXDECK_MSG_NACK: return "NACK";
         case VMXDECK_MSG_SERVER_GOODBYE: return "SERVER_GOODBYE";
+        case VMXDECK_MSG_AUTH: return "AUTH";
+        case VMXDECK_MSG_PAIR: return "PAIR";
+        case VMXDECK_MSG_AUTH_RESULT: return "AUTH_RESULT";
         case VMXDECK_MSG_DEVICE_ADDED: return "DEVICE_ADDED";
         case VMXDECK_MSG_DEVICE_REMOVED: return "DEVICE_REMOVED";
         case VMXDECK_MSG_DEVICE_UPDATED: return "DEVICE_UPDATED";
@@ -158,8 +164,9 @@ ClientModel::ClientModel
     std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport,
     ClientModelConfig                                      config
 )
-: m_pTransport(std::move(pTransport)), m_config(config),
-  m_startTime(std::chrono::steady_clock::now())
+: m_pTransport(std::move(pTransport)), m_config(std::move(config)),
+  m_startTime(std::chrono::steady_clock::now()), m_token(m_config.token),
+  m_bPairPending(m_config.pairCode >= 0)
 {
     vmxDeckFrameDecoderInit(&m_decoder);
 }
@@ -436,7 +443,76 @@ ClientModel::onTransportConnected()
     }
 
     recordEvent("SYS", "LINK_UP", m_pTransport->endpointDescription());
+    authenticate();
     rehandshake();
+}
+
+void
+ClientModel::authenticate()
+{
+    std::string token;
+    bool        bPair = false;
+    {
+        const std::scoped_lock lock(m_mutex);
+        token          = m_token;
+        bPair          = m_bPairPending;
+        m_bPairPending = false;
+    }
+    if (bPair)
+    {
+        vmxDeckMessage_t msg{};
+        msg.header.msgType = VMXDECK_MSG_PAIR;
+        msg.body.pair.code = static_cast<uint32_t>(m_config.pairCode);
+        static constexpr std::string_view kName = "server_test_client";
+        vmxDeckCopyName(
+            msg.body.pair.name, &msg.body.pair.nameLen, kName.data(),
+            kName.size()
+        );
+        (void)sendMessage(msg, "code=" + std::to_string(m_config.pairCode));
+        return;
+    }
+    if (token.size() != (2U * VMXDECK_TOKEN_SIZE))
+    {
+        return;
+    }
+    vmxDeckMessage_t msg{};
+    msg.header.msgType = VMXDECK_MSG_AUTH;
+    for (size_t i = 0U; i < VMXDECK_TOKEN_SIZE; ++i)
+    {
+        msg.body.auth.token[i] = static_cast<uint8_t>(
+            std::stoul(token.substr(2U * i, 2U), nullptr, 16)
+        );
+    }
+    (void)sendMessage(msg, "token");
+}
+
+void
+ClientModel::handleAuthResult
+(
+    const vmxDeckMessage_t &msg
+)
+{
+    const auto &result = msg.body.authResult;
+    std::string token;
+    bool        bIssued = false;
+    for (const uint8_t b : result.token)
+    {
+        std::array<char, 3U> hex{};
+        (void)std::snprintf(hex.data(), hex.size(), "%02x", b);
+        token   += hex.data();
+        bIssued  = bIssued || (b != 0U);
+    }
+    std::string detail = std::string("status=") + statusToString(result.status);
+    if ((result.status == VMXDECK_STATUS_OK) && bIssued)
+    {
+        {
+            const std::scoped_lock lock(m_mutex);
+            m_token = token;
+        }
+        detail += " token=" + token + " (reuse with --token)";
+    }
+    recordEvent("RX", "AUTH_RESULT", detail);
+    notifyModelUpdated();
 }
 
 void
@@ -574,6 +650,8 @@ ClientModel::handleMessage
 
         case VMXDECK_MSG_ACK:
         case VMXDECK_MSG_NACK: handleAckNack(msg); break;
+
+        case VMXDECK_MSG_AUTH_RESULT: handleAuthResult(msg); break;
 
         case VMXDECK_MSG_SERVER_GOODBYE:
         {

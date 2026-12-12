@@ -11,6 +11,7 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
+#include <vmxdeck/app_core/AppPairing.h>
 #include <vmxdeck/app_core/AppSettings.h>
 #include <vmxdeck/host_service/ClientHostStatus.h>
 #include <vmxdeck/local_mixer/LocalMixerTypes.h>
@@ -128,6 +129,24 @@ class AppCore
     /** @brief Client changes since the last call. */
     std::vector<vmxdeck::host_service::ClientHostEvent>
     takeClientEvents() noexcept;
+
+    // ---- Pairing ----
+
+    /**
+     * @brief Makes a new pairing code (replacing any active one), with the
+     *        web mixer's pairing link and QR code while it serves. Pairing
+     *        changes come as `ClientHostEventKind::PairingChanged`.
+     */
+    PairingOffer beginPairing() noexcept;
+    /** @brief Withdraws the active pairing code. */
+    void cancelPairing() noexcept;
+    /** @brief The paired network clients, most recently paired first. */
+    [[nodiscard]] std::vector<PairedClient> pairedClients() const noexcept;
+    /**
+     * @brief Forgets paired client @p id and disconnects it.
+     * @return False if there is no such client.
+     */
+    bool revokePairedClient(const std::string &id) noexcept;
 
   private:
     struct Impl;

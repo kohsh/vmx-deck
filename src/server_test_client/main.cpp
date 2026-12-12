@@ -118,6 +118,8 @@ runClient
     modelCfg.heartbeatTimeout =
         std::chrono::milliseconds(opts.heartbeatTimeoutMs);
     modelCfg.bLogPeakBatches = opts.bLogPeaks;
+    modelCfg.token           = opts.token;
+    modelCfg.pairCode        = opts.pairCode;
 
     vmxdeck::server_test_client::ClientModel model(pTransport, modelCfg);
 
