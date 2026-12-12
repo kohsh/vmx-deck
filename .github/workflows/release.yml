@@ -56,9 +56,38 @@ jobs:
             fi
           fi
 
+  # The web client's .wasm, built once and embedded by every host build
+  # below (the web mixer). Without it the page only says how to add it.
+  web:
+    name: Web client
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      EMSDK_VERSION: 7.0.5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Emscripten ${{ env.EMSDK_VERSION }}
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+          echo "EMSDK=$RUNNER_TEMP/emsdk" >> "$GITHUB_ENV"
+
+      - name: Build (web)
+        run: |
+          cmake --preset web -DVMXDECK_BUILD_TESTS=OFF
+          cmake --build --preset web --parallel --target vmxdeck_web_client_wasm
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-client
+          path: build/web/src/web_client/vmxdeck_web_client.wasm
+          if-no-files-found: error
+
   macos:
     name: macOS
-    needs: version
+    needs: [ version, web ]
     runs-on: macos-26
     env:
       HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE_P12 != '' }}
@@ -92,14 +121,20 @@ jobs:
         if: env.HAS_SIGNING != 'true'
         run: echo "VMXDECK_SIGN_IDENTITY=-" >> "$GITHUB_ENV"
 
+      - name: Fetch the web client
+        uses: actions/download-artifact@v8
+        with:
+          name: web-client
+          path: build/web/src/web_client
+
       - name: Build the app (macos-app)
         run: |
-          cmake --preset macos-app
+          cmake --preset macos-app -DVMXDECK_BUILD_WEB_CLIENT=OFF
           cmake --build --preset macos-app --parallel
 
       - name: Build the server (host-release)
         run: |
-          cmake --preset host-release -DVMXDECK_BUILD_TESTS=OFF -DVMXDECK_BUILD_SERVER_TEST_CLIENT=OFF
+          cmake --preset host-release -DVMXDECK_BUILD_WEB_CLIENT=OFF -DVMXDECK_BUILD_TESTS=OFF -DVMXDECK_BUILD_SERVER_TEST_CLIENT=OFF
           cmake --build --preset host-release --parallel --target server
 
       - name: Sign the server
@@ -131,7 +166,7 @@ jobs:
 
   windows:
     name: Windows
-    needs: version
+    needs: [ version, web ]
     runs-on: windows-latest
     env:
       HAS_SIGNING: ${{ secrets.AZURE_CLIENT_ID != '' }}
@@ -142,14 +177,20 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Fetch the web client
+        uses: actions/download-artifact@v8
+        with:
+          name: web-client
+          path: build/web/src/web_client
+
       - name: Build the app (windows-app)
         run: |
-          cmake --preset windows-app
+          cmake --preset windows-app -DVMXDECK_BUILD_WEB_CLIENT=OFF
           cmake --build --preset windows-app --parallel
 
       - name: Build the server (host-release)
         run: |
-          cmake --preset host-release -DVMXDECK_BUILD_TESTS=OFF -DVMXDECK_BUILD_SERVER_TEST_CLIENT=OFF
+          cmake --preset host-release -DVMXDECK_BUILD_WEB_CLIENT=OFF -DVMXDECK_BUILD_TESTS=OFF -DVMXDECK_BUILD_SERVER_TEST_CLIENT=OFF
           cmake --build --preset host-release --parallel --target server
 
       # Azure Artifact Signing (formerly Trusted Signing); off until the
@@ -206,14 +247,20 @@ jobs:
 
   linux:
     name: Linux
-    needs: version
+    needs: [ version, web ]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
+      - name: Fetch the web client
+        uses: actions/download-artifact@v8
+        with:
+          name: web-client
+          path: build/web/src/web_client
+
       - name: Build the server (host-release)
         run: |
-          cmake --preset host-release -DVMXDECK_BUILD_TESTS=OFF -DVMXDECK_BUILD_SERVER_TEST_CLIENT=OFF
+          cmake --preset host-release -DVMXDECK_BUILD_WEB_CLIENT=OFF -DVMXDECK_BUILD_TESTS=OFF -DVMXDECK_BUILD_SERVER_TEST_CLIENT=OFF
           cmake --build --preset host-release --parallel --target server
 
       - name: Package
@@ -251,7 +298,7 @@ jobs:
 
   release:
     name: Release
-    needs: [ version, macos, windows, linux, firmware ]
+    needs: [ version, web, macos, windows, linux, firmware ]
     runs-on: ubuntu-latest
     permissions:
       contents: write

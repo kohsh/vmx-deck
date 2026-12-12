@@ -15,7 +15,8 @@ Platforms and what each needs built first (CMake presets):
   firmware  firmware-release         vmxdeck-firmware-<v>-blackpill-f411.{elf,bin,hex},
                                      vmxdeck-firmware-<v>-licenses.zip
 
-The version comes from project() in CMakeLists.txt. Signing is not done here:
+Host builds must embed the web client's .wasm (the web mixer); packaging
+refuses one that doesn't. The version comes from project() in CMakeLists.txt. Signing is not done here:
 the macOS app is signed when it is bundled (tools/macos/bundle_app.sh, with
 $VMXDECK_SIGN_IDENTITY), and the workflow signs Windows files when its signing
 secrets are set (see docs/topics/releasing.md).
@@ -56,6 +57,15 @@ def find(preset: str, rel_dir: str, name: str) -> Path:
 # Fetched sources that are build tools or test-only, not part of a binary.
 NOT_SHIPPED = {"googletest", "stm32-cmake", "ninja", "ftxui", "sdl2"}
 LICENSE_NAME = re.compile(r"^(licen[cs]e|copying)([._-].*)?$", re.I)
+
+
+def require_web_client(preset: str) -> None:
+    """Refuses a host build without the web client's .wasm embedded: the web
+    mixer page would only say how to add it."""
+    data = BUILD / preset / "src/web_assets/generated/web_assets_data.inc"
+    if not data.is_file() or '.pPath = "/vmxdeck_web_client.wasm"' not in data.read_text(encoding="utf-8"):
+        sys.exit(f"{preset}: built without the web client's .wasm (see src/web_assets/CMakeLists.txt); "
+                 "build the web preset or install Emscripten, then rebuild")
 
 
 def with_licenses(folder: Path, *presets: str) -> None:
@@ -113,6 +123,8 @@ def msvc_runtime_dlls() -> list[Path]:
 
 
 def package_macos(version: str, out: Path, work: Path) -> None:
+    require_web_client("macos-app")
+    require_web_client("host-release")
     app = find("macos-app", "", "VMX Deck.app")
     stage = work / "dmg"
     stage.mkdir()
@@ -128,6 +140,8 @@ def package_macos(version: str, out: Path, work: Path) -> None:
 
 
 def package_windows(version: str, out: Path, work: Path) -> None:
+    require_web_client("windows-app")
+    require_web_client("host-release")
     runtime = msvc_runtime_dlls()
     app = work / "VMX Deck"
     shutil.copytree(BUILD / "windows-app/VmxDeckMixer", app)
@@ -148,6 +162,7 @@ def package_windows(version: str, out: Path, work: Path) -> None:
 
 
 def package_linux(version: str, out: Path, work: Path) -> None:
+    require_web_client("host-release")
     folder = server_folder(work, find("host-release", "src/server", "server"), version)
     with tarfile.open(out / f"vmxdeck-server-{version}-linux-x64.tar.gz", "w:gz") as archive:
         archive.add(folder, arcname=folder.name)

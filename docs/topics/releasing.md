@@ -38,6 +38,9 @@ started by hand. Nothing is released on a push.
 packaging; it runs locally too (`python3 tools/release/package.py macos`
 after building the presets the table names). The Windows packages carry the
 Visual C++ runtime DLLs beside the executables, so users need not install it.
+Every host build embeds the web mixer's .wasm, which a `web` job builds once
+with Emscripten and hands to the others; packaging refuses a host build
+without it, since its web mixer would only say how to add it.
 Every package carries [`LICENSE`](../../LICENSE),
 [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) and the license
 text of each library it links. The release notes start from
