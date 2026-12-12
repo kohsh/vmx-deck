@@ -48,7 +48,8 @@ PairingLink::webUrl
 (
     const std::string &bindHost,
     uint16_t           port,
-    const std::string &code
+    const std::string &code,
+    const std::string &hostFingerprint
 )
 {
     if (port == 0U)
@@ -68,7 +69,13 @@ PairingLink::webUrl
     {
         host = "[" + host + "]"; // an IPv6 address
     }
-    return "http://" + host + ":" + std::to_string(port) + "/#pair=" + code;
+    std::string url =
+        "http://" + host + ":" + std::to_string(port) + "/#pair=" + code;
+    if (!hostFingerprint.empty())
+    {
+        url += "&key=" + hostFingerprint;
+    }
+    return url;
 }
 
 QrModules

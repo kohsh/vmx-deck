@@ -123,6 +123,12 @@ class ClientHost
     void setRequirePairing(bool bRequire);
 
     /**
+     * @brief The host's secure-channel key (see `ClientHostConfig::pHostKey`)
+     *        for clients that connect from now on.
+     */
+    void setHostKey(std::shared_ptr<const vmxdeck::client_auth::HostKey> pKey);
+
+    /**
      * @brief Forgets the paired device @p deviceId and disconnects its
      *        clients.
      * @return False if there is no pairing store or no such device.

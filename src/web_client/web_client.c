@@ -10,6 +10,7 @@
 /* ==== Library Includes ==================================================== */
 #include <vmxdeck/client_core/client_proto.h>
 #include <vmxdeck/client_core/client_state.h>
+#include <vmxdeck/secure_channel/secure_channel.h>
 #include <vmxdeck/wire_protocol/vmx_serial_if.h>
 
 /* ==== Standard Library Includes =========================================== */
@@ -22,6 +23,8 @@
 #define VMXDECK_WEB_RX_CAPACITY (4096U)
 /** @brief Outgoing bytes held between JavaScript drains. */
 #define VMXDECK_WEB_TX_CAPACITY (8192U)
+/** @brief Frames held while the secure channel's handshake runs. */
+#define VMXDECK_WEB_PENDING_CAPACITY (2048U)
 /** @brief Peak-hold decay runs at most this far behind, per tick. */
 #define VMXDECK_WEB_MAX_PEAK_DT_MS (250U)
 
@@ -29,20 +32,35 @@
 
 struct vmxDeckWebClient
 {
-    vmxDeckClientState_t state;
-    vmxDeckClientProto_t proto;
-    uint8_t              rx[VMXDECK_WEB_RX_CAPACITY];
-    uint8_t              tx[VMXDECK_WEB_TX_CAPACITY];
-    uint32_t             txSize;
-    uint32_t             lastTickMs;
-    bool                 bTicked;
-    uint8_t              credential[VMXDECK_TOKEN_SIZE];
-    char                 name[VMXDECK_MAX_NAME_LEN + 1U];
+    vmxDeckClientState_t   state;
+    vmxDeckClientProto_t   proto;
+    uint8_t                rx[VMXDECK_WEB_RX_CAPACITY];
+    uint8_t                tx[VMXDECK_WEB_TX_CAPACITY];
+    uint32_t               txSize;
+    uint32_t               lastTickMs;
+    bool                   bTicked;
+    uint8_t                credential[VMXDECK_TOKEN_SIZE];
+    char                   name[VMXDECK_MAX_NAME_LEN + 1U];
+    vmxDeckSecureChannel_t secure;
+    uint8_t                secureState; /**< `vmxDeckWebSecureState_t`. */
+    bool                   bPinned;     /**< `hostKey` holds the expected
+                                             fingerprint. */
+    bool                   bFeedChanged;
+    uint8_t                random[VMXDECK_SECURE_KEY_SIZE];
+    uint8_t                hostKey[VMXDECK_SECURE_FINGERPRINT_SIZE];
+    uint8_t                pending[VMXDECK_WEB_PENDING_CAPACITY];
+    uint32_t               pendingSize;
 };
 
 /* ==== Forward Declarations ================================================ */
 
-static bool  s_queueTx(const uint8_t *pFrame, size_t frameLen, void *pUserData);
+static bool s_queueTx(const uint8_t *pFrame, size_t frameLen, void *pUserData);
+static bool
+s_appendTx(vmxDeckWebClient_t *pClient, const uint8_t *pData, size_t len);
+static bool
+s_sealTx(vmxDeckWebClient_t *pClient, const uint8_t *pFrame, size_t frameLen);
+static void  s_onPlain(const uint8_t *pData, size_t len, void *pUserData);
+static void  s_onEstablished(vmxDeckWebClient_t *pClient);
 static float s_unit(vmxDeckUq115_t value);
 static const vmxDeckClientDevice_t *
 s_deviceAt(const vmxDeckWebClient_t *pClient, uint32_t index);
@@ -96,6 +114,53 @@ vmxDeckWebClientLinkDown
 {
     (void)vmxDeckClientProtoNotifyLinkDown(&pClient->proto, nowMs);
     pClient->txSize = 0U; // Nothing queued for the old link is worth sending.
+    pClient->pendingSize = 0U;
+    vmxDeckSecureWipe(&pClient->secure);
+    pClient->secureState = (uint8_t)VMXDECK_WEB_SECURE_OFF;
+}
+
+uint8_t *
+vmxDeckWebClientRandomBuffer
+(
+    vmxDeckWebClient_t *pClient
+)
+{
+    return pClient->random;
+}
+
+uint8_t *
+vmxDeckWebClientHostKeyBuffer
+(
+    vmxDeckWebClient_t *pClient
+)
+{
+    return pClient->hostKey;
+}
+
+void
+vmxDeckWebClientSecureStart
+(
+    vmxDeckWebClient_t *pClient,
+    bool                bPinned
+)
+{
+    vmxDeckSecureInitClient(&pClient->secure, pClient->random);
+    memset(pClient->random, 0, sizeof(pClient->random));
+    pClient->bPinned     = bPinned;
+    pClient->pendingSize = 0U;
+    pClient->secureState = (uint8_t)VMXDECK_WEB_SECURE_HANDSHAKING;
+    uint8_t hello[VMXDECK_SECURE_CLIENT_HELLO_SIZE];
+    vmxDeckSecureClientHello(&pClient->secure, hello);
+    (void)s_appendTx(pClient, hello, sizeof(hello));
+}
+
+uint32_t
+vmxDeckWebClientSecureState
+(
+    const vmxDeckWebClient_t *pClient
+)
+{
+    return pClient->secureState;
 }
 
 uint8_t *
@@ -208,9 +273,32 @@ vmxDeckWebClientFeed
     {
         len = VMXDECK_WEB_RX_CAPACITY;
     }
-    return vmxDeckClientProtoFeedBytes(
-        &pClient->proto, pClient->rx, len, nowMs
+    if (pClient->secureState == (uint8_t)VMXDECK_WEB_SECURE_OFF)
+    {
+        return vmxDeckClientProtoFeedBytes(
+            &pClient->proto, pClient->rx, len, nowMs
+        );
+    }
+    if (pClient->secureState != (uint8_t)VMXDECK_WEB_SECURE_HANDSHAKING &&
+        pClient->secureState != (uint8_t)VMXDECK_WEB_SECURE_ESTABLISHED)
+    {
+        return false; // Failed: JavaScript closes the socket.
+    }
+    pClient->bFeedChanged            = false;
+    pClient->lastTickMs              = nowMs;
+    const vmxDeckSecureState_t state = vmxDeckSecureFeed(
+        &pClient->secure, pClient->rx, len, s_onPlain, NULL, pClient
     );
+    if (state == VMXDECK_SECURE_FAILED)
+    {
+        pClient->secureState = (uint8_t)VMXDECK_WEB_SECURE_FAILED;
+    }
+    else if ((state == VMXDECK_SECURE_ESTABLISHED) &&
+             (pClient->secureState == (uint8_t)VMXDECK_WEB_SECURE_HANDSHAKING))
+    {
+        s_onEstablished(pClient);
+    }
+    return pClient->bFeedChanged;
 }
 
 bool
@@ -530,13 +618,127 @@ s_queueTx
 )
 {
     vmxDeckWebClient_t *pClient = (vmxDeckWebClient_t *)pUserData;
-    if ((size_t)(VMXDECK_WEB_TX_CAPACITY - pClient->txSize) < frameLen)
+    switch ((vmxDeckWebSecureState_t)pClient->secureState)
+    {
+        case VMXDECK_WEB_SECURE_OFF:
+            return s_appendTx(pClient, pFrame, frameLen);
+        case VMXDECK_WEB_SECURE_HANDSHAKING:
+            // Held until the host proves its key, then sealed.
+            if ((size_t)(VMXDECK_WEB_PENDING_CAPACITY - pClient->pendingSize) <
+                frameLen)
+            {
+                return false;
+            }
+            memcpy(&pClient->pending[pClient->pendingSize], pFrame, frameLen);
+            pClient->pendingSize += (uint32_t)frameLen;
+            return true;
+        case VMXDECK_WEB_SECURE_ESTABLISHED:
+            return s_sealTx(pClient, pFrame, frameLen);
+        case VMXDECK_WEB_SECURE_FAILED:
+        case VMXDECK_WEB_SECURE_WRONG_HOST:
+        default: return false;
+    }
+}
+
+/** @brief Appends raw bytes for JavaScript to send. */
+static bool
+s_appendTx
+(
+    vmxDeckWebClient_t *pClient,
+    const uint8_t      *pData,
+    size_t              len
+)
+{
+    if ((size_t)(VMXDECK_WEB_TX_CAPACITY - pClient->txSize) < len)
     {
         return false; // JavaScript has not drained; the proto retries.
     }
-    memcpy(&pClient->tx[pClient->txSize], pFrame, frameLen);
-    pClient->txSize += (uint32_t)frameLen;
+    memcpy(&pClient->tx[pClient->txSize], pData, len);
+    pClient->txSize += (uint32_t)len;
     return true;
+}
+
+/** @brief Seals frames (in records of at most `VMXDECK_SECURE_MAX_PLAIN`)
+ *         onto the outgoing bytes. */
+static bool
+s_sealTx
+(
+    vmxDeckWebClient_t *pClient,
+    const uint8_t      *pFrame,
+    size_t              frameLen
+)
+{
+    size_t at = 0U;
+    while (at < frameLen)
+    {
+        size_t take = frameLen - at;
+        if (take > VMXDECK_SECURE_MAX_PLAIN)
+        {
+            take = VMXDECK_SECURE_MAX_PLAIN;
+        }
+        const size_t room   = VMXDECK_WEB_TX_CAPACITY - pClient->txSize;
+        const size_t sealed = vmxDeckSecureSeal(
+            &pClient->secure, &pFrame[at], take, &pClient->tx[pClient->txSize],
+            room
+        );
+        if (sealed == 0U)
+        {
+            return false;
+        }
+        pClient->txSize += (uint32_t)sealed;
+        at              += take;
+    }
+    return true;
+}
+
+/** @brief A record opened: its bytes are wire frames for the client core. */
+static void
+s_onPlain
+(
+    const uint8_t *pData,
+    size_t         len,
+    void          *pUserData
+)
+{
+    vmxDeckWebClient_t *pClient = (vmxDeckWebClient_t *)pUserData;
+    if (vmxDeckClientProtoFeedBytes(
+            &pClient->proto, pData, len, pClient->lastTickMs
+        ))
+    {
+        pClient->bFeedChanged = true;
+    }
+}
+
+/**
+ * @brief The host answered: check its key against the pinned one, then send
+ *        what waited. Nothing (not even a token) leaves for a wrong host.
+ */
+static void
+s_onEstablished
+(
+    vmxDeckWebClient_t *pClient
+)
+{
+    uint8_t fingerprint[VMXDECK_SECURE_FINGERPRINT_SIZE];
+    vmxDeckSecureFingerprint(
+        vmxDeckSecureHostKey(&pClient->secure), fingerprint
+    );
+    if (pClient->bPinned &&
+        (memcmp(fingerprint, pClient->hostKey, sizeof(fingerprint)) != 0))
+    {
+        vmxDeckSecureWipe(&pClient->secure);
+        pClient->pendingSize = 0U;
+        pClient->secureState = (uint8_t)VMXDECK_WEB_SECURE_WRONG_HOST;
+        return;
+    }
+    memcpy(pClient->hostKey, fingerprint, sizeof(fingerprint));
+    pClient->secureState = (uint8_t)VMXDECK_WEB_SECURE_ESTABLISHED;
+    if (pClient->pendingSize > 0U)
+    {
+        // Whole frames, one record each (a frame fits in a record).
+        (void)s_sealTx(pClient, pClient->pending, pClient->pendingSize);
+        pClient->pendingSize = 0U;
+    }
 }
 
 static float

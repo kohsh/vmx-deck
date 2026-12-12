@@ -47,7 +47,8 @@ void
 showPairingCode
 (
     vmxdeck::client_auth::PairingStore   &pairing,
-    const vmxdeck::server::ServerOptions &opts
+    const vmxdeck::server::ServerOptions &opts,
+    const std::string                    &hostFingerprint
 )
 {
     const auto code = pairing.beginPairing();
@@ -63,8 +64,9 @@ showPairingCode
     if (opts.bServeWeb)
     {
         using vmxdeck::host_service::PairingLink;
-        const auto url =
-            PairingLink::webUrl(opts.webBindAddr, opts.webPort, code->text());
+        const auto url = PairingLink::webUrl(
+            opts.webBindAddr, opts.webPort, code->text(), hostFingerprint
+        );
         if (!url.empty())
         {
             fmt::print(
@@ -161,6 +163,7 @@ runServer
     }
     auto       hostConfig = makeClientHostConfig(opts, std::move(logFn));
     const auto pPairing   = hostConfig.pPairing;
+    const auto pHostKey   = hostConfig.pHostKey;
     vmxdeck::host_service::ClientHost host(pMixerHost, std::move(hostConfig));
 
     installShutdownHandlers();
@@ -205,16 +208,21 @@ runServer
     {
         fmt::print(stderr, "Pairing: {}\n", pPairing->lastError());
     }
-    (void)std::fflush(stdout);
-
     const bool bServesNetwork =
         (snap.tcp.state == vmxdeck::host_service::TcpSourceState::Listening) ||
         (snap.web.state == vmxdeck::host_service::WebSourceState::Listening);
+    if (bServesNetwork)
+    {
+        // What a TCP client pins (server_test_client --host-key).
+        fmt::print("HOST KEY {}\n", pHostKey->fingerprint());
+    }
+    (void)std::fflush(stdout);
+
     while (!isShutdownRequested())
     {
         if (opts.bPair && bServesNetwork && !pPairing->activeCode())
         {
-            showPairingCode(*pPairing, opts);
+            showPairingCode(*pPairing, opts, pHostKey->fingerprint());
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }

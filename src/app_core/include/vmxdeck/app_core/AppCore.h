@@ -147,6 +147,11 @@ class AppCore
      * @return False if there is no such client.
      */
     bool revokePairedClient(const std::string &id) noexcept;
+    /**
+     * @brief The host key's fingerprint (hex), which pairing links carry and
+     *        network clients pin; empty before the first `start()`.
+     */
+    [[nodiscard]] std::string hostKeyFingerprint() const noexcept;
 
   private:
     struct Impl;

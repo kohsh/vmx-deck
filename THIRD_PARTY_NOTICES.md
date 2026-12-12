@@ -9,6 +9,7 @@ license texts of the libraries it links, under `licenses/`.
 | [vmx](https://github.com/kohsh/vmx) | Host apps, server | MIT |
 | [asio](https://github.com/chriskohlhoff/asio) | Host apps, server | Boost Software License 1.0 |
 | [Crow](https://github.com/CrowCpp/Crow) | Host apps, server (web mixer) | BSD 3-Clause |
+| [Monocypher](https://github.com/LoupVaillant/Monocypher) | Host apps, server, web mixer (encryption) | BSD 2-Clause or CC0 |
 | [QR Code generator](https://github.com/nayuki/QR-Code-generator) | Host apps, server (pairing) | MIT (text below) |
 | [CLI11](https://github.com/CLIUtils/CLI11) | Server | BSD 3-Clause |
 | [{fmt}](https://github.com/fmtlib/fmt) | Server | MIT |

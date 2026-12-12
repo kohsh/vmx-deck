@@ -131,6 +131,30 @@ parseTestClientOptions
            "or the app); prints the token to reuse with --token"
     )
         ->check(CLI::Range(int64_t{0}, int64_t{999999}));
+    cli.add_option(
+           "--host-key", opts.hostKey,
+           "Connect only to the host with this key fingerprint (32 hex "
+           "digits, the server's HOST KEY line)"
+    )
+        ->check(
+            CLI::Validator(
+                [](const std::string &value)
+                {
+                    return ((value.size() == 32U) &&
+                            (value.find_first_not_of(
+                                 "0123456789abcdefABCDEF"
+                             ) == std::string::npos))
+                               ? std::string()
+                               : std::string("must be 32 hex digits");
+                },
+                "HEX32"
+            )
+        );
+    cli.add_flag(
+        "--plain", opts.bPlain,
+        "Speak plain wire frames over TCP, without encryption (hosts take "
+        "these only from this computer or with pairing off)"
+    );
 
     try
     {

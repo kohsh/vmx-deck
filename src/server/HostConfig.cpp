@@ -48,6 +48,17 @@ makeClientHostConfig
     cfg.pPairing =
         std::make_shared<vmxdeck::client_auth::PairingStore>(opts.pairingFile);
     cfg.bRequirePairing = opts.bRequirePairing;
+    std::string keyError;
+    cfg.pHostKey =
+        vmxdeck::client_auth::HostKey::loadOrCreate(opts.hostKeyFile, keyError);
+    if (!cfg.pHostKey)
+    {
+        throw std::runtime_error("Host key: " + keyError);
+    }
+    if (!keyError.empty() && cfg.logCallback)
+    {
+        cfg.logCallback("Host key: " + keyError);
+    }
     return cfg;
 }
 

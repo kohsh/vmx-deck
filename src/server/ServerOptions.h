@@ -41,6 +41,8 @@ struct ServerOptions
     std::string pairingFile; /**< `--pairing-file`; empty keeps paired
                                   clients in memory only. */
     bool        bRequirePairing = true; /**< False with `--no-pairing`. */
+    std::string hostKeyFile; /**< `--host-key-file`; empty makes a new host
+                                  key every run. */
 };
 
 /**

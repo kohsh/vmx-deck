@@ -8,6 +8,18 @@ const encoder = new TextEncoder();
 /** Token length in bytes (`VMXDECK_TOKEN_SIZE`). */
 export const TOKEN_SIZE = 32;
 
+/** Host key fingerprint length in bytes (`VMXDECK_SECURE_FINGERPRINT_SIZE`). */
+export const FINGERPRINT_SIZE = 16;
+
+/** Secure channel states, as `vmxDeckWebSecureState_t`. */
+export const SecureState = Object.freeze({
+  off: 0,
+  handshaking: 1,
+  established: 2,
+  failed: 3,
+  wrongHost: 4,
+});
+
 /** Link states, as `vmxDeckClientLinkState_t`. */
 export const LinkState = Object.freeze({
   disconnected: 0,
@@ -52,6 +64,25 @@ export class VmxDeckClient {
     this.p = this.x.vmxDeckWebClientCreate();
     if (!this.p) throw new Error("vmxDeckWebClientCreate failed");
     this.rxCapacity = this.x.vmxDeckWebClientRxCapacity();
+  }
+
+  /** Opens the encrypted channel on a new socket, before `linkUp`,
+   *  `authenticate` or `pair`. With `pinned` (a FINGERPRINT_SIZE
+   *  Uint8Array), a host with another key gets nothing. */
+  startSecure(pinned) {
+    crypto.getRandomValues(new Uint8Array(this.memory.buffer, this.x.vmxDeckWebClientRandomBuffer(this.p), 32));
+    if (pinned) {
+      new Uint8Array(this.memory.buffer, this.x.vmxDeckWebClientHostKeyBuffer(this.p), FINGERPRINT_SIZE).set(pinned);
+    }
+    this.x.vmxDeckWebClientSecureStart(this.p, pinned ? 1 : 0);
+  }
+
+  /** `SecureState`. */
+  get secureState() { return this.x.vmxDeckWebClientSecureState(this.p); }
+
+  /** The host key's fingerprint (a copy), once the channel is established. */
+  hostKeyFingerprint() {
+    return new Uint8Array(this.memory.buffer, this.x.vmxDeckWebClientHostKeyBuffer(this.p), FINGERPRINT_SIZE).slice();
   }
 
   /** The socket opened. */

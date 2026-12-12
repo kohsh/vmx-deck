@@ -8,11 +8,12 @@ endif()
 # ==== Subdirectories ==========================================================
 
 # Toolchain-agnostic C11 libraries (compiled for host and firmware; the web
-# target needs only the protocol and the client core)
+# target needs only the protocol, the client core and the secure channel)
 add_subdirectory(board_spec)
 add_subdirectory(wire_protocol)
 add_subdirectory(client_core)
 if(VMXDECK_TARGET STREQUAL "web")
+  add_subdirectory(secure_channel)
   add_subdirectory(web_client)
   return()
 endif()
@@ -21,6 +22,7 @@ add_subdirectory(client_os)
 add_subdirectory(client_drivers)
 
 if(VMXDECK_TARGET STREQUAL "host")
+  add_subdirectory(secure_channel)
   add_subdirectory(server_transport)
   add_subdirectory(client_auth)
   add_subdirectory(web_client)

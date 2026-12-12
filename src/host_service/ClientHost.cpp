@@ -14,6 +14,7 @@
 #include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/server/ServerSession.h>
 #include <vmxdeck/server/VmxBridge.h>
+#include <vmxdeck/server_transport/SecureHostTransport.h>
 #include <vmxdeck/server_transport/SerialPortWatcher.h>
 #include <vmxdeck/server_transport/SerialTransport.h>
 #include <vmxdeck/server_transport/TcpListener.h>
@@ -298,6 +299,16 @@ ClientHost::setRequirePairing
 {
     m_pImpl->worker.run([this, bRequire]
                         { m_pImpl->config.bRequirePairing = bRequire; });
+}
+
+void
+ClientHost::setHostKey
+(
+    std::shared_ptr<const vmxdeck::client_auth::HostKey> pKey
+)
+{
+    m_pImpl->worker.run([this, &pKey]
+                        { m_pImpl->config.pHostKey = std::move(pKey); });
 }
 
 bool
@@ -695,6 +706,16 @@ ClientHost::Impl::onNetworkAccepted
     std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport
 )
 {
+    if (config.pHostKey)
+    {
+        // Encrypted unless pairing is off or the client is on this computer.
+        const bool bRequireSecure =
+            config.bRequirePairing && !pTransport->isLoopbackPeer();
+        pTransport =
+            std::make_shared<vmxdeck::server_transport::SecureHostTransport>(
+                std::move(pTransport), config.pHostKey, bRequireSecure
+            );
+    }
     ClientStatus status;
     status.kind     = kind;
     status.state    = ClientState::LinkUp;

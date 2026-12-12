@@ -11,12 +11,14 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
+#include <vmxdeck/client_auth/HostKey.h>
 #include <vmxdeck/client_auth/PairingStore.h>
 #include <vmxdeck/client_core/client_proto.h>
 #include <vmxdeck/host_service/ClientHost.h>
 #include <vmxdeck/host_service/PairingLink.h>
 #include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/server_transport/ITransport.h>
+#include <vmxdeck/server_transport/SecureClientTransport.h>
 #include <vmxdeck/server_transport/TcpClientTransport.h>
 #include <vmxdeck/web_client/web_client.h>
 #include <vmxdeck/wire_protocol/codec.h>
@@ -59,6 +61,7 @@ using vmxdeck::host_service::WebSourceConfig;
 using vmxdeck::host_service::WebSourceState;
 using vmxdeck::mixer_host::MixerHost;
 using vmxdeck::server_transport::ITransport;
+using vmxdeck::server_transport::SecureClientTransport;
 using vmxdeck::server_transport::SerialPortInfo;
 using vmxdeck::server_transport::TcpClientTransport;
 using vmxdeck::server_transport::TransportCallbacks;
@@ -721,7 +724,7 @@ TEST(
 
 TEST(
     ClientHostTest,
-    NetworkClientsMustPairAndCanBeRevoked
+    NetworkClientsMustEncryptPairAndCanBeRevoked
 )
 {
     const auto address =
@@ -734,17 +737,58 @@ TEST(
     ClientHostConfig                 cfg;
     cfg.tcp      = {.bEnabled = true, .bindHost = "0.0.0.0"};
     cfg.pPairing = std::make_shared<vmxdeck::client_auth::PairingStore>();
+    cfg.pHostKey = vmxdeck::client_auth::HostKey::fromSecret({1U, 2U, 3U});
     ClientHost host(makeMixerHost(pDevice), cfg);
     ASSERT_TRUE(host.start());
     const auto port = portOf(host.snapshot().tcp.endpoint);
 
-    // From the network: refused until paired.
-    const auto     pLink = std::make_shared<TcpClientTransport>(address, port);
+    // From the network without encryption: dropped.
+    {
+        const auto pPlain =
+            std::make_shared<TcpClientTransport>(address, port, false, 100ms);
+        MockWireClient plain(pPlain);
+        ASSERT_TRUE(plain.start());
+        auto deadline = std::chrono::steady_clock::now() + 3s;
+        while (!pPlain->isConnected() &&
+               (std::chrono::steady_clock::now() < deadline))
+        {
+            std::this_thread::sleep_for(10ms);
+        }
+        ASSERT_TRUE(pPlain->isConnected());
+        plain.sendHello();
+        deadline = std::chrono::steady_clock::now() + 3s;
+        while (pPlain->isConnected() &&
+               (std::chrono::steady_clock::now() < deadline))
+        {
+            std::this_thread::sleep_for(10ms);
+        }
+        EXPECT_FALSE(pPlain->isConnected());
+        EXPECT_FALSE(
+            hasMsgType(plain.takeMessages(), VMXDECK_MSG_SERVER_HELLO)
+        );
+    }
+    ASSERT_TRUE(
+        waitForHost(host, [](const auto &s) { return s.clients.empty(); })
+    );
+
+    // Encrypted, pinned to the host's key: refused until paired.
+    const auto pLink = std::make_shared<SecureClientTransport>(
+        std::make_shared<TcpClientTransport>(address, port),
+        cfg.pHostKey->fingerprint()
+    );
     MockWireClient client(pLink);
     ASSERT_TRUE(client.start());
     ASSERT_TRUE(
         waitForHost(host, [](const auto &s) { return !s.clients.empty(); })
     );
+    // Connected once the host has answered the handshake.
+    const auto linkDeadline = std::chrono::steady_clock::now() + 3s;
+    while (!pLink->isConnected() &&
+           (std::chrono::steady_clock::now() < linkDeadline))
+    {
+        std::this_thread::sleep_for(10ms);
+    }
+    ASSERT_TRUE(pLink->isConnected());
     client.sendHello();
     ASSERT_TRUE(client.waitUntil(
         [](const auto &msgs) { return hasMsgType(msgs, VMXDECK_MSG_NACK); }

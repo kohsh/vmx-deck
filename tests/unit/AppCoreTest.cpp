@@ -240,6 +240,11 @@ TEST(
     ASSERT_TRUE(linked.bValid);
     EXPECT_EQ(linked.url.rfind("http://127.0.0.1:", 0U), 0U) << linked.url;
     EXPECT_NE(linked.url.find("/#pair=" + linked.code), std::string::npos);
+    // The link pins this host's key.
+    EXPECT_EQ(core.hostKeyFingerprint().size(), 32U);
+    EXPECT_NE(
+        linked.url.find("&key=" + core.hostKeyFingerprint()), std::string::npos
+    ) << linked.url;
     EXPECT_GT(linked.qrSize, 20U);
     EXPECT_EQ(linked.qrModules.size(), size_t{linked.qrSize} * linked.qrSize);
 

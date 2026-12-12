@@ -16,6 +16,13 @@ SHA-256 hash, so the file it saves cannot be used to connect.
   a `vmxdeck-pairing 1` header, then one device per line
   (`id`, token hash, paired and last-seen times, name).
 
+`HostKey` is the host's long-term key for the
+[Secure Channel](../secure_channel/README.md): made from the random generator
+the first time and kept in its own owner-only file
+(`vmxdeck-host-key 1 <secret, hex>`), so paired clients recognise the host
+after a restart. A damaged key file is reported and never overwritten.
+`Hex` writes and reads the hex text both files use.
+
 Used by the session library in [Server](../server/README.md), which checks
 `VMXDECK_MSG_AUTH` and `VMXDECK_MSG_PAIR`, and by
 [Host Service](../host_service/README.md) and [App Core](../app_core/README.md),

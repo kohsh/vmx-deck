@@ -8,6 +8,7 @@
 #include <vmxdeck/app_core/AppCore.h>
 
 /* ==== Library Includes ==================================================== */
+#include <vmxdeck/client_auth/HostKey.h>
 #include <vmxdeck/client_auth/PairingStore.h>
 #include <vmxdeck/host_service/ClientHost.h>
 #include <vmxdeck/host_service/PairingLink.h>
@@ -20,6 +21,7 @@
 #include <charconv>
 #include <chrono>
 #include <exception>
+#include <filesystem>
 #include <memory>
 #include <mutex>
 #include <string_view>
@@ -73,6 +75,10 @@ struct AppCore::Impl
     std::string        lastError;
     bool               bRunning = false;
 
+    /** @brief The host key, kept beside the pairing file (guarded by
+     *         `mutex`). */
+    std::shared_ptr<const vmxdeck::client_auth::HostKey> pHostKey;
+
     std::mutex wakeMutex; /**< Guards the wake handler. */
     WakeFn     pWake        = nullptr;
     void      *pWakeContext = nullptr;
@@ -85,6 +91,38 @@ struct AppCore::Impl
     {
         observer.setWakeCallback([this] { wake(); });
         clientHost.setWakeCallback([this] { wake(); });
+    }
+
+    /**
+     * @brief Loads (or makes) the host key in `host-key.txt` beside the
+     *        pairing file; with no pairing file, a key for this run only.
+     */
+    void loadHostKey(
+        const std::string &pairingFile
+    )
+    {
+        std::filesystem::path keyFile;
+        if (!pairingFile.empty())
+        {
+            keyFile = std::filesystem::path(pairingFile).parent_path() /
+                      "host-key.txt";
+        }
+        std::string error;
+        auto pKey = vmxdeck::client_auth::HostKey::loadOrCreate(keyFile, error);
+        if (!pKey)
+        {
+            // An unreadable key file is kept; this run uses its own key.
+            pKey = vmxdeck::client_auth::HostKey::loadOrCreate({}, error);
+        }
+        if (!error.empty())
+        {
+            storeError(mutex, lastError, ("Host key: " + error).c_str());
+        }
+        {
+            const std::scoped_lock lock(mutex);
+            pHostKey = pKey;
+        }
+        clientHost.setHostKey(std::move(pKey));
     }
 
     ~Impl()
@@ -216,6 +254,7 @@ AppCore::start
             m_pImpl->lastError.clear();
         }
         m_pImpl->pPairing->setFile(settings.pairingFile);
+        m_pImpl->loadHostKey(settings.pairingFile);
         m_pImpl->clientHost.setRequirePairing(settings.bRequirePairing);
         m_pImpl->observer.start();
         m_pImpl->clientHost.setSerialSource(serialConfig(settings));
@@ -295,6 +334,7 @@ AppCore::applySettings
         if (old.pairingFile != settings.pairingFile)
         {
             m_pImpl->pPairing->setFile(settings.pairingFile);
+            m_pImpl->loadHostKey(settings.pairingFile);
         }
         m_pImpl->clientHost.setRequirePairing(settings.bRequirePairing);
         if (!sameSerial(old, settings))
@@ -572,7 +612,8 @@ AppCore::beginPairing() noexcept
         if (web.state == vmxdeck::host_service::WebSourceState::Listening)
         {
             offer.url = vmxdeck::host_service::PairingLink::webUrl(
-                settings().webBindHost, endpointPort(web.endpoint), offer.code
+                settings().webBindHost, endpointPort(web.endpoint), offer.code,
+                hostKeyFingerprint()
             );
         }
         if (!offer.url.empty())
@@ -606,6 +647,21 @@ AppCore::cancelPairing() noexcept
     catch (...) // NOLINT(bugprone-empty-catch)
     {
         // Nothing may escape into the binding.
+    }
+}
+
+std::string
+AppCore::hostKeyFingerprint() const noexcept
+{
+    try
+    {
+        const std::scoped_lock lock(m_pImpl->mutex);
+        return m_pImpl->pHostKey ? m_pImpl->pHostKey->fingerprint()
+                                 : std::string{};
+    }
+    catch (...) // NOLINT(bugprone-empty-catch)
+    {
+        return {};
     }
 }
 

@@ -6,7 +6,8 @@ wake callback. It also owns the paired devices
 ([Client Auth](../client_auth/README.md)): `beginPairing()` gives the code,
 link and QR code the apps' **Add Device** sheet shows, and
 `pairedClients()` and `revokePairedClient()` back their **Paired Devices**
-list. `vmxdeck_app_core_sdk` packages it as a dynamic library for
+list. The host key for the encrypted channel is kept as `host-key.txt` beside
+the pairing file (`hostKeyFingerprint()`). `vmxdeck_app_core_sdk` packages it as a dynamic library for
 the macOS app.
 
 Used by the [macOS App](../../apps/macos/README.md) and the [Windows App](../../apps/windows/README.md).

@@ -35,6 +35,10 @@ on USB never need to. `--pair` keeps a pairing code, its link and a QR code
 on the terminal, making a new one when it is used or expires.
 `--pairing-file <path>` keeps paired clients across runs (in memory
 otherwise), and `--no-pairing` lets any client in, for trusted networks only.
+Network clients must also encrypt (the
+[Secure Channel](../secure_channel/README.md)); `--host-key-file <path>` keeps
+the host key, printed as `HOST KEY <fingerprint>`, across runs (a new one
+every run otherwise, which makes clients pair again).
 
 ## Inside
 

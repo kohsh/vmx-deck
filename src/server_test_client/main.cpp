@@ -15,6 +15,7 @@
 /* ==== Library Includes ==================================================== */
 #include <fmt/core.h>
 #include <vmxdeck/server_test_client/ClientModel.h>
+#include <vmxdeck/server_transport/SecureClientTransport.h>
 #include <vmxdeck/server_transport/SerialTransport.h>
 #include <vmxdeck/server_transport/TcpClientTransport.h>
 
@@ -110,6 +111,13 @@ runClient
                 std::chrono::milliseconds(300)
             );
         pTransport = pTcpTransport;
+        if (!opts.bPlain)
+        {
+            pTransport = std::make_shared<
+                vmxdeck::server_transport::SecureClientTransport>(
+                pTcpTransport, opts.hostKey
+            );
+        }
     }
 
     vmxdeck::server_test_client::ClientModelConfig modelCfg;

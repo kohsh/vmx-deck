@@ -51,6 +51,35 @@ void vmxDeckWebClientLinkUp(vmxDeckWebClient_t *pClient, uint32_t nowMs);
 /** @brief The socket closed: forget the mixer and wait for the next link. */
 void vmxDeckWebClientLinkDown(vmxDeckWebClient_t *pClient, uint32_t nowMs);
 
+/** @brief The secure channel, as `vmxDeckWebClientSecureState()` reports it. */
+typedef enum vmxDeckWebSecureState
+{
+    VMXDECK_WEB_SECURE_OFF         = 0U, /**< Plain (no `SecureStart()`). */
+    VMXDECK_WEB_SECURE_HANDSHAKING = 1U, /**< Frames wait for the host. */
+    VMXDECK_WEB_SECURE_ESTABLISHED = 2U, /**< Encrypted. */
+    VMXDECK_WEB_SECURE_FAILED      = 3U, /**< A bad record: close. */
+    /** The host's key is not the pinned one: close, send nothing. */
+    VMXDECK_WEB_SECURE_WRONG_HOST = 4U,
+} vmxDeckWebSecureState_t;
+
+/** @brief Where JavaScript writes 32 random bytes before `SecureStart()`. */
+uint8_t *vmxDeckWebClientRandomBuffer(vmxDeckWebClient_t *pClient);
+/**
+ * @brief The host key's `VMXDECK_SECURE_FINGERPRINT_SIZE`-byte fingerprint:
+ *        JavaScript writes the expected one here before a pinned
+ *        `SecureStart()`; once established it holds the host's.
+ */
+uint8_t *vmxDeckWebClientHostKeyBuffer(vmxDeckWebClient_t *pClient);
+/**
+ * @brief Opens the secure channel on a new socket, before `LinkUp()`,
+ *        `Authenticate()` or `Pair()`: queues the client's hello, and holds
+ *        later frames until the host answers. With @p bPinned, a host whose
+ *        key does not match the host key buffer gets nothing.
+ */
+void vmxDeckWebClientSecureStart(vmxDeckWebClient_t *pClient, bool bPinned);
+/** @brief `vmxDeckWebSecureState_t`. */
+uint32_t vmxDeckWebClientSecureState(const vmxDeckWebClient_t *pClient);
+
 /**
  * @brief The `VMXDECK_TOKEN_SIZE`-byte token buffer: JavaScript writes the
  *        saved token here before `Authenticate()`, and reads a new one here

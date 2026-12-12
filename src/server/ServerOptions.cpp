@@ -66,6 +66,11 @@ parseServerOptions
         "--pairing-file", opts.pairingFile,
         "Keep paired clients in this file across runs (default: in memory)"
     );
+    cli.add_option(
+        "--host-key-file", opts.hostKeyFile,
+        "Keep the host's encryption key in this file, so paired clients "
+        "recognise it across runs (default: a new key every run)"
+    );
     bool bNoPairing = false;
     cli.add_flag(
         "--no-pairing", bNoPairing,

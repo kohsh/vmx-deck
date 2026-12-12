@@ -1,14 +1,19 @@
 # Targets:
 # - vmxdeck_client_auth (`vmxdeck::client_auth`): PairingStore, the host's
 #   pairing codes and paired clients (tokens kept as SHA-256 hashes), with
-#   the SHA-256 and OS random generator it needs.
+#   the SHA-256 and OS random generator it needs; HostKey, the host's
+#   long-term secure-channel key, kept in a file.
 
 # ==== Sources =================================================================
 
 set(vmxdeck_client_auth_sources
+  Hex.cpp
+  HostKey.cpp
   PairingStore.cpp
   PairingTypes.cpp
   Sha256.cpp
+  include/vmxdeck/client_auth/Hex.h
+  include/vmxdeck/client_auth/HostKey.h
   include/vmxdeck/client_auth/PairingStore.h
   include/vmxdeck/client_auth/PairingTypes.h
   include/vmxdeck/client_auth/SecureRandom.h
@@ -40,6 +45,7 @@ target_include_directories(vmxdeck_client_auth
 
 target_link_libraries(vmxdeck_client_auth
   PUBLIC vmxdeck::wire_protocol
+  PRIVATE vmxdeck::secure_channel
   PRIVATE ${vmxdeck_client_auth_platform_libs}
 )
 

@@ -47,6 +47,7 @@ What the build produces, by C4 level. Each library's API is under the
 - @subpage target_src_mixer_host
 - @subpage target_src_mixer_mock
 - @subpage target_src_local_mixer
+- @subpage target_src_secure_channel
 - @subpage target_src_client_auth
 - @subpage target_src_host_service
 - @subpage target_src_app_core

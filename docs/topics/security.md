@@ -20,7 +20,7 @@ Pairing is on by default. **Require pairing** in the apps' settings (or
 1. On the host, choose **Add Device** in the app's settings (or run
    `server --pair`). It shows a six-digit code, valid for five minutes, and,
    while the web mixer serves, a QR code of the link
-   `http://<this computer>:<port>/#pair=<code>`.
+   `http://<this computer>:<port>/#pair=<code>&key=<host key fingerprint>`.
 2. The client sends the code with a name for itself
    (`VMXDECK_MSG_PAIR`). The web mixer takes it from the link, or asks for it.
 3. The host answers with a random 256-bit token (`VMXDECK_MSG_AUTH_RESULT`)
@@ -60,14 +60,48 @@ other web pages in the same browser:
 - **Limits.** WebSocket messages are capped at 64 KiB, and the number of
   clients at once at **Clients at once** (8).
 
-## What Is Not Covered Yet
+## Encryption
 
-Traffic is not encrypted. Someone who can watch the network can see volume
-changes and copy a token as it is sent, so pair only on networks you trust,
-such as your home Wi-Fi. Encrypting TCP and web traffic is planned.
+Network clients talk to the host through the
+[Secure Channel](../../src/secure_channel/README.md): an X25519 key agreement
+with the host's long-term **host key**, then XChaCha20-Poly1305 records. The
+pairing code, the token and every volume change travel encrypted, and an
+altered or replayed record ends the connection.
 
-Implemented by [Client Auth](../../src/client_auth/README.md) (codes and
-tokens), [Server](../../src/server/README.md) (the session's check),
+- **Who must encrypt.** While pairing is required, the host drops a network
+  client that does not start the secure channel. Clients on this computer
+  may still speak plain frames; USB decks always do. With pairing off, plain
+  network clients are let in too.
+- **Pinning the host.** The pairing link carries the host key's fingerprint
+  (`#pair=<code>&key=<fingerprint>`), and the web mixer keeps it with its
+  token. From then on it sends nothing, not even its token, to a host with
+  another key, and says so. `server_test_client --host-key` pins the same
+  way; `server` prints the fingerprint as `HOST KEY`.
+- **The host key** lives beside the paired devices file, readable only by
+  you. Deleting it makes a new one, and every client must pair again.
+
+| App | Host key file |
+| :-- | :-- |
+| macOS | `~/Library/Application Support/VMX Deck/host-key.txt` |
+| Windows | `%LOCALAPPDATA%\VMX Deck\host-key.txt` |
+| `server` | `--host-key-file`, else a new key every run |
+
+## What Is Not Covered
+
+- **The page itself.** The web mixer's page and script come over plain
+  HTTP, because browsers trust no certificate a host on your network could
+  have. Someone who controls your network as you first open the page could
+  serve a changed page. A page pinned to the host key detects a changed host
+  later, and passive listeners see nothing useful, but pair on a network you
+  trust.
+- **This computer.** Anything running as you can read the token and key
+  files, and clients on loopback are trusted.
+
+Implemented by [Secure Channel](../../src/secure_channel/README.md)
+(encryption), [Client Auth](../../src/client_auth/README.md) (codes, tokens
+and the host key), [Server Transport](../../src/server_transport/README.md)
+(the encrypting transports), [Server](../../src/server/README.md) (the
+session's check),
 [Host Service](../../src/host_service/README.md) (who must pair, links and
 QR codes) and [Web Service](../../src/web_service/README.md) (the web
 checks). The messages are in [Wire Protocol](../../src/wire_protocol/README.md).

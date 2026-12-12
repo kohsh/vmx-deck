@@ -39,6 +39,10 @@ find_package(Threads REQUIRED)
 
 set(vmxdeck_server_transport_sources
   InMemoryTransport.cpp
+  SecureClientTransport.cpp
+  SecureHostTransport.cpp
+  SecureLink.cpp
+  SecureLink.h
   TcpConnectionTransport.cpp
   TcpConnectionTransport.h
   TcpListener.cpp
@@ -53,6 +57,8 @@ set(vmxdeck_server_transport_sources
   SerialTransport.cpp
   include/vmxdeck/server_transport/ITransport.h
   include/vmxdeck/server_transport/InMemoryTransport.h
+  include/vmxdeck/server_transport/SecureClientTransport.h
+  include/vmxdeck/server_transport/SecureHostTransport.h
   include/vmxdeck/server_transport/TcpListener.h
   include/vmxdeck/server_transport/TcpServerTransport.h
   include/vmxdeck/server_transport/TcpClientTransport.h
@@ -101,6 +107,8 @@ target_include_directories(vmxdeck_server_transport
 # ==== Link Libraries ==========================================================
 
 target_link_libraries(vmxdeck_server_transport
+  PUBLIC vmxdeck::client_auth
+  PRIVATE vmxdeck::secure_channel
   PRIVATE asio_standalone
   PRIVATE Threads::Threads
   PRIVATE ${vmxdeck_server_transport_platform_libs}

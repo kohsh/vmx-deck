@@ -21,6 +21,7 @@ set(vmxdeck_unit_test_sources
   unit/FrameTest.cpp
   unit/CodecTest.cpp
   unit/ClientAuthTest.cpp
+  unit/SecureChannelTest.cpp
   unit/TcpListenerTest.cpp
   unit/TransportTest.cpp
   unit/EndpointRecorder.h
@@ -125,6 +126,7 @@ endif()
 list(APPEND vmxdeck_unit_test_libraries
   vmxdeck::server_transport
   vmxdeck::client_auth
+  vmxdeck::secure_channel
   vmxdeck::wire_protocol
   asio_standalone
 )
