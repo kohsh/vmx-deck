@@ -42,7 +42,10 @@ public sealed partial class FlyoutWindow : Window
         _quit = quit;
         _panel = new MixerPanel(model);
 
-        AppWindow.SetPresenter(OverlappedPresenter.CreateForContextMenu());
+        // Above other windows, as the system's own tray flyouts are.
+        var presenter = OverlappedPresenter.CreateForContextMenu();
+        presenter.IsAlwaysOnTop = true;
+        AppWindow.SetPresenter(presenter);
         AppWindow.IsShownInSwitchers = false;
         AppWindow.Closing += (_, e) =>
         {
@@ -102,6 +105,7 @@ public sealed partial class FlyoutWindow : Window
         PlaceNearTray();
         AppWindow.Show();
         Activate();
+        WindowChrome.BringToFront(this);
         _isOpen = true;
         // Content can change size while hidden; place it again once laid out.
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, PlaceNearTray);

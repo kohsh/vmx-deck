@@ -53,6 +53,17 @@ internal static class WindowChrome
         _ = DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, ref preference, sizeof(int));
     }
 
+    /// <summary>Brings the window to the front with the keyboard focus.</summary>
+    /// <remarks>Windows lets a background process take the foreground only
+    /// in some cases; the app whose tray icon was just clicked is one. Without
+    /// this the window can open behind the focused one, and never gets the
+    /// focus whose loss would close it.</remarks>
+    public static void BringToFront(Window window)
+    {
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
+        _ = SetForegroundWindow(hwnd);
+    }
+
     /// <summary>The window's scale: 1.0 at 96 DPI.</summary>
     public static double Scale(Window window)
     {
@@ -66,4 +77,8 @@ internal static class WindowChrome
 
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(nint hwnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(nint hwnd);
 }
