@@ -18,6 +18,13 @@ default), network clients (off by default; this Mac only or the local
 network) and the web mixer (off by default; when on, it lists the addresses
 to open on a phone).
 
+## Installing
+
+Each [release](https://github.com/kohsh/vmx-deck/releases/latest) has a disk
+image (`VMX-Deck-<version>-macos.dmg`): open it and drag VMX Deck to
+Applications. See [Releasing](../../docs/topics/releasing.md) for how it is
+built and signed.
+
 ## Building
 
 The Command Line Tools are enough; Xcode isn't needed.

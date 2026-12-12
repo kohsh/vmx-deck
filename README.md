@@ -1,3 +1,5 @@
+<img src="docs/app_icon.png" alt="" width="96" align="right">
+
 # VMX Deck
 
 [![Ubuntu CI](https://github.com/kohsh/vmx-deck/actions/workflows/ci-ubuntu.yml/badge.svg)](https://github.com/kohsh/vmx-deck/actions/workflows/ci-ubuntu.yml)
@@ -13,6 +15,14 @@ dedicated hardware deck with a screen and two knobs, or from a phone.
 
 It is built on [`vmx`](https://github.com/kohsh/vmx), a C++ library for
 per-app volume control on macOS (CoreAudio) and Windows (WASAPI).
+
+## Download
+
+Get the latest release from the
+[Releases page](https://github.com/kohsh/vmx-deck/releases/latest): a disk
+image for macOS, an installer for Windows, the command-line server for macOS,
+Windows and Linux, and the deck's firmware. The release notes say how to open
+the apps, which aren't code-signed yet.
 
 ## Desktop Apps
 
@@ -104,5 +114,6 @@ developer guides and the reference for every app, program and library:
 - [Hardware](docs/topics/hardware.md) and [Emulation](docs/topics/emulation.md)
 - [Host server](src/server/README.md) and [test client](src/server_test_client/README.md): running without an app
 - [Build Architecture](docs/topics/build_architecture.md) and [Coding Style](docs/topics/coding_style.md)
+- [Releasing](docs/topics/releasing.md): packaging, installers, signing and publishing a release
 
 Contributors and coding agents start at [`AGENTS.md`](AGENTS.md).

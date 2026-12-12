@@ -12,6 +12,14 @@ web mixer, with the same settings.
 On Windows 10 it uses acrylic or a solid background in place of Mica, and
 square corners.
 
+## Installing
+
+Each [release](https://github.com/kohsh/vmx-deck/releases/latest) has an
+installer (`VMX-Deck-<version>-windows-x64-setup.exe`), which installs for the
+current user without administrator rights, and the same app as a portable zip.
+The installer is built from [`installer/VmxDeck.iss`](installer/VmxDeck.iss);
+see [Releasing](../../docs/topics/releasing.md).
+
 ## Building
 
 It needs Visual Studio with the C++/CLI component and the .NET 10 SDK.

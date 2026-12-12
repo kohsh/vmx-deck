@@ -1,0 +1,303 @@
+name: Release
+
+# Builds and packages every release asset, then (unless this is a dry run)
+# tags the commit v<version> and creates the GitHub release. Started by hand
+# only: Actions > Release > Run workflow, or
+#
+#   gh workflow run release.yml -f mode=dry-run   # build and package; assets on the run
+#   gh workflow run release.yml -f mode=draft     # ...and a draft release to review
+#   gh workflow run release.yml -f mode=publish   # ...and a published release
+#
+# The version is project()'s in CMakeLists.txt; bump it there first. Signing
+# steps run only when their secrets are set (docs/topics/releasing.md).
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry-run builds and packages only; draft and publish also tag and create the release"
+        type: choice
+        options: [ dry-run, draft, publish ]
+        default: dry-run
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read the version, and check its tag is free
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -nE '/^project\(/,/\)/s/^ *VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
+          [[ -n "$version" ]] || { echo "::error::no VERSION in project()"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version $version (${{ inputs.mode }}) from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}"
+          if [[ "${{ inputs.mode }}" != dry-run ]]; then
+            [[ "$GITHUB_REF_NAME" == main ]] || { echo "::error::releases come from main"; exit 1; }
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" >/dev/null 2>&1; then
+              echo "::error::tag v$version exists: bump VERSION in CMakeLists.txt"; exit 1
+            fi
+          fi
+
+  macos:
+    name: macOS
+    needs: version
+    runs-on: macos-26
+    env:
+      HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE_P12 != '' }}
+      HAS_NOTARY: ${{ secrets.APPLE_API_KEY_P8 != '' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Developer ID signing (off until the secrets exist; until then the app
+      # is signed ad hoc). Imports the certificate into a temporary keychain.
+      - name: Import the Developer ID certificate
+        if: env.HAS_SIGNING == 'true'
+        env:
+          P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(openssl rand -hex 16)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+          echo "VMXDECK_SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          echo "VMXDECK_SIGN_HARDENED=1" >> "$GITHUB_ENV"
+
+      - name: Sign ad hoc (no Developer ID yet)
+        if: env.HAS_SIGNING != 'true'
+        run: echo "VMXDECK_SIGN_IDENTITY=-" >> "$GITHUB_ENV"
+
+      - name: Build the app (macos-app)
+        run: |
+          cmake --preset macos-app
+          cmake --build --preset macos-app --parallel
+
+      - name: Build the server (host-release)
+        run: |
+          cmake --preset host-release -DVMXDECK_BUILD_TESTS=OFF -DVMXDECK_BUILD_SERVER_TEST_CLIENT=OFF
+          cmake --build --preset host-release --parallel --target server
+
+      - name: Sign the server
+        if: env.HAS_SIGNING == 'true'
+        run: codesign --force --options runtime --timestamp --sign "$VMXDECK_SIGN_IDENTITY" build/host-release/src/server/server
+
+      - name: Package
+        run: python3 tools/release/package.py macos --out dist
+
+      - name: Notarize
+        if: env.HAS_SIGNING == 'true' && env.HAS_NOTARY == 'true'
+        env:
+          KEY: ${{ secrets.APPLE_API_KEY_P8 }}
+          KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          echo "$KEY" > "$RUNNER_TEMP/key.p8"
+          for file in dist/*.dmg dist/*.zip; do
+            xcrun notarytool submit "$file" --key "$RUNNER_TEMP/key.p8" --key-id "$KEY_ID" --issuer "$ISSUER" --wait
+          done
+          xcrun stapler staple dist/*.dmg
+          rm "$RUNNER_TEMP/key.p8"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-macos
+          path: dist/
+          if-no-files-found: error
+
+  windows:
+    name: Windows
+    needs: version
+    runs-on: windows-latest
+    env:
+      HAS_SIGNING: ${{ secrets.AZURE_CLIENT_ID != '' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the app (windows-app)
+        run: |
+          cmake --preset windows-app
+          cmake --build --preset windows-app --parallel
+
+      - name: Build the server (host-release)
+        run: |
+          cmake --preset host-release -DVMXDECK_BUILD_TESTS=OFF -DVMXDECK_BUILD_SERVER_TEST_CLIENT=OFF
+          cmake --build --preset host-release --parallel --target server
+
+      # Azure Artifact Signing (formerly Trusted Signing); off until the
+      # secrets exist. Signs the files the archives and installer carry.
+      - name: Sign the app and server
+        if: env.HAS_SIGNING == 'true'
+        uses: azure/artifact-signing-action@v2
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_CERTIFICATE_PROFILE }}
+          files: |
+            ${{ github.workspace }}\build\windows-app\VmxDeckMixer\VmxDeckMixer.exe
+            ${{ github.workspace }}\build\windows-app\VmxDeckMixer\VmxDeckMixer.dll
+            ${{ github.workspace }}\build\windows-app\VmxDeckMixer\VmxDeckKit.dll
+            ${{ github.workspace }}\build\windows-app\VmxDeckMixer\VmxDeckBridge.dll
+            ${{ github.workspace }}\build\host-release\src\server\Release\server.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
+      - name: Package
+        run: python tools/release/package.py windows --out dist
+
+      - name: Sign the installer
+        if: env.HAS_SIGNING == 'true'
+        uses: azure/artifact-signing-action@v2
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_CERTIFICATE_PROFILE }}
+          files-folder: ${{ github.workspace }}\dist
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-windows
+          path: dist/
+          if-no-files-found: error
+
+  linux:
+    name: Linux
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the server (host-release)
+        run: |
+          cmake --preset host-release -DVMXDECK_BUILD_TESTS=OFF -DVMXDECK_BUILD_SERVER_TEST_CLIENT=OFF
+          cmake --build --preset host-release --parallel --target server
+
+      - name: Package
+        run: python3 tools/release/package.py linux --out dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-linux
+          path: dist/
+          if-no-files-found: error
+
+  firmware:
+    name: Firmware
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: Build (firmware-release)
+        run: |
+          cmake --preset firmware-release
+          cmake --build --preset firmware-release --parallel
+
+      - name: Package
+        run: python3 tools/release/package.py firmware --out dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-firmware
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    name: Release
+    needs: [ version, macos, windows, linux, firmware ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: |
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Upload every asset together
+        if: inputs.mode == 'dry-run'
+        uses: actions/upload-artifact@v7
+        with:
+          name: vmxdeck-${{ env.VERSION }}-dry-run
+          path: dist/
+
+      # Build provenance: `gh attestation verify <file> -R kohsh/vmx-deck`
+      # shows the file came from this workflow at this commit.
+      - name: Attest build provenance
+        if: inputs.mode != 'dry-run'
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/*
+
+      - name: Create the release
+        if: inputs.mode != 'dry-run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sed "s/@VERSION@/$VERSION/g" tools/release/release_notes.md > "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "VMX Deck $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --generate-notes \
+            ${{ inputs.mode == 'draft' && '--draft' || '' }}

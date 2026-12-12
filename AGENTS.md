@@ -16,6 +16,7 @@ this file to match.
 | [`docs/topics/coding_style.md`](docs/topics/coding_style.md) | Formatting, naming, file section order, **host C++ file organization & platform selection** |
 | [`docs/topics/build_architecture.md`](docs/topics/build_architecture.md) | CMake pipeline, target inventory, header visibility walls, **CMake file layout and warning helpers** |
 | [`docs/topics/testing_strategy.md`](docs/topics/testing_strategy.md) | Test tiers, what each test covers, CI workflows |
+| [`docs/topics/releasing.md`](docs/topics/releasing.md) | The version, the manual Release workflow, packaging and installers, the app icon, signing |
 | [`docs/future_work/`](docs/future_work/) | Plans queued for execution |
 | [`docs/agent_archive/`](docs/agent_archive/) | Plans already executed (historical only; may be stale) |
 

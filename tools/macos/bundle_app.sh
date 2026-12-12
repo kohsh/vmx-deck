@@ -7,7 +7,9 @@
 #
 # Signs with $VMXDECK_SIGN_IDENTITY if set ("-" for ad hoc), else with
 # "VMX Deck Local Signing" if that identity exists (see make_signing_cert.sh),
-# else ad hoc.
+# else ad hoc. With $VMXDECK_SIGN_HARDENED=1 (the Release workflow, with a
+# Developer ID) it signs for notarization: hardened runtime, a secure
+# timestamp, and apps/macos/Resources/VmxDeck.entitlements.
 set -euo pipefail
 
 bin_dir="$1"
@@ -17,9 +19,10 @@ version="$4"
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resources"
 sed "s/@VERSION@/${version:-0.0.0}/g" "$repo/apps/macos/Resources/Info.plist" >"$app/Contents/Info.plist"
 cp "$bin_dir/VmxDeckMenuBar" "$app/Contents/MacOS/VmxDeckMenuBar"
+cp "$repo/apps/macos/Resources/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 cp "$sdk_dir/lib/libvmxdeck_app_core.dylib" "$app/Contents/Frameworks/"
 
 # Load the dylib from the bundle, not from the build tree.
@@ -37,7 +40,14 @@ if [[ -z "$identity" ]]; then
     echo "  audio permission survives rebuilds." >&2
   fi
 fi
-codesign --force --sign "$identity" "$app/Contents/Frameworks/libvmxdeck_app_core.dylib"
-codesign --force --sign "$identity" "$app"
+hardened=()
+if [[ "${VMXDECK_SIGN_HARDENED:-}" == 1 ]]; then
+  hardened=(--options runtime --timestamp)
+fi
+codesign --force ${hardened[@]+"${hardened[@]}"} --sign "$identity" "$app/Contents/Frameworks/libvmxdeck_app_core.dylib"
+if [[ "${VMXDECK_SIGN_HARDENED:-}" == 1 ]]; then
+  hardened+=(--entitlements "$repo/apps/macos/Resources/VmxDeck.entitlements")
+fi
+codesign --force ${hardened[@]+"${hardened[@]}"} --sign "$identity" "$app"
 codesign --verify --strict "$app"
 echo "Built $app (signed: $identity)"

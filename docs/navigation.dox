@@ -10,6 +10,7 @@ How things work across the project.
 - @subpage topic_hardware
 - @subpage topic_emulation
 - @subpage topic_coding_style
+- @subpage topic_releasing
 - @subpage topic_documentation
 */
 

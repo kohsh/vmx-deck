@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Packages built VMX Deck binaries into release assets. The Release workflow
+(.github/workflows/release.yml) runs this once per platform after building;
+it works locally too, on the same platform as the build.
+
+  python3 tools/release/package.py <platform> [--out dist]
+
+Platforms and what each needs built first (CMake presets):
+
+  macos     macos-app, host-release  VMX-Deck-<v>-macos.dmg, vmxdeck-server-<v>-macos-arm64.zip
+  windows   windows-app, host-release  VMX-Deck-<v>-windows-x64-setup.exe (Inno Setup),
+                                     VMX-Deck-<v>-windows-x64.zip (portable),
+                                     vmxdeck-server-<v>-windows-x64.zip
+  linux     host-release             vmxdeck-server-<v>-linux-x64.tar.gz
+  firmware  firmware-release         vmxdeck-firmware-<v>-blackpill-f411.{elf,bin,hex},
+                                     vmxdeck-firmware-<v>-licenses.zip
+
+The version comes from project() in CMakeLists.txt. Signing is not done here:
+the macOS app is signed when it is bundled (tools/macos/bundle_app.sh, with
+$VMXDECK_SIGN_IDENTITY), and the workflow signs Windows files when its signing
+secrets are set (see docs/topics/releasing.md).
+"""
+
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import zipfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+BUILD = REPO / "build"
+LICENSE_FILES = ("LICENSE", "THIRD_PARTY_NOTICES.md")
+
+
+def project_version() -> str:
+    text = (REPO / "CMakeLists.txt").read_text(encoding="utf-8")
+    match = re.search(r"project\(\s*vmx-deck\s+VERSION\s+([0-9.]+)", text)
+    if not match:
+        sys.exit("CMakeLists.txt: no project(vmx-deck VERSION ...)")
+    return match.group(1)
+
+
+def find(preset: str, rel_dir: str, name: str) -> Path:
+    base = BUILD / preset / rel_dir
+    for folder in (base, base / "Release", base / "RelWithDebInfo"):
+        if (folder / name).exists():
+            return folder / name
+    sys.exit(f"{name} not found under {base}: build the {preset} preset first")
+
+
+# Fetched sources that are build tools or test-only, not part of a binary.
+NOT_SHIPPED = {"googletest", "stm32-cmake", "ninja", "ftxui", "sdl2"}
+LICENSE_NAME = re.compile(r"^(licen[cs]e|copying)([._-].*)?$", re.I)
+
+
+def with_licenses(folder: Path, *presets: str) -> None:
+    """VMX Deck's license and notices, plus the license text of each library
+    the presets fetched and linked (licenses/<library>/...)."""
+    for name in LICENSE_FILES:
+        shutil.copy2(REPO / name, folder / name)
+    for preset in presets:
+        for src in sorted((BUILD / preset / "_deps").glob("*-src")):
+            library = src.name[: -len("-src")]
+            if library in NOT_SHIPPED:
+                continue
+            texts = [p for p in list(src.iterdir()) + list(src.glob("*/*")) if p.is_file() and LICENSE_NAME.match(p.name)]
+            for text in texts[:2]:
+                target = folder / "licenses" / library / text.name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(text, target)
+
+
+def zip_folder(folder: Path, out: Path, keep_parent: bool) -> None:
+    """Zips folder; on macOS with ditto, which keeps bundles' symlinks and
+    signatures intact."""
+    if sys.platform == "darwin":
+        args = ["ditto", "-c", "-k", "--sequesterRsrc"] + (["--keepParent"] if keep_parent else [])
+        subprocess.run(args + [str(folder), str(out)], check=True)
+        return
+    root = folder.parent if keep_parent else folder
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(folder.rglob("*")):
+            archive.write(path, path.relative_to(root))
+
+
+def server_folder(work: Path, exe: Path, version: str, extra: list[Path] = ()) -> Path:
+    """The server's archive folder: the executable, extra files, licenses."""
+    folder = work / f"vmxdeck-server-{version}"
+    folder.mkdir()
+    shutil.copy2(exe, folder / exe.name)
+    for path in extra:
+        shutil.copy2(path, folder / path.name)
+    with_licenses(folder, "host-release")
+    return folder
+
+
+def msvc_runtime_dlls() -> list[Path]:
+    """The Visual C++ runtime DLLs, shipped beside the executables (app-local
+    deployment) so users need not install the redistributable."""
+    vswhere = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Microsoft Visual Studio/Installer/vswhere.exe"
+    result = subprocess.run(
+        [str(vswhere), "-latest", "-products", "*", "-find", r"VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT"],
+        check=True, capture_output=True, text=True)
+    folders = [Path(line) for line in result.stdout.splitlines() if line.strip()]
+    if not folders:
+        sys.exit("vswhere: no Visual C++ x64 runtime (VC\\Redist\\MSVC\\*\\x64\\Microsoft.VC*.CRT) found")
+    return sorted(folders[-1].glob("*.dll"))
+
+
+def package_macos(version: str, out: Path, work: Path) -> None:
+    app = find("macos-app", "", "VMX Deck.app")
+    stage = work / "dmg"
+    stage.mkdir()
+    subprocess.run(["ditto", str(app), str(stage / app.name)], check=True)
+    (stage / "Applications").symlink_to("/Applications")
+    (stage / "Licenses").mkdir()
+    with_licenses(stage / "Licenses", "macos-app")
+    dmg = out / f"VMX-Deck-{version}-macos.dmg"
+    subprocess.run(["hdiutil", "create", "-volname", f"VMX Deck {version}", "-srcfolder", str(stage),
+                    "-fs", "HFS+", "-format", "UDZO", "-ov", str(dmg)], check=True)
+    folder = server_folder(work, find("host-release", "src/server", "server"), version)
+    zip_folder(folder, out / f"vmxdeck-server-{version}-macos-arm64.zip", keep_parent=True)
+
+
+def package_windows(version: str, out: Path, work: Path) -> None:
+    runtime = msvc_runtime_dlls()
+    app = work / "VMX Deck"
+    shutil.copytree(BUILD / "windows-app/VmxDeckMixer", app)
+    for dll in runtime:
+        if not (app / dll.name).exists():
+            shutil.copy2(dll, app / dll.name)
+    with_licenses(app, "windows-app", "host-release")
+    zip_folder(app, out / f"VMX-Deck-{version}-windows-x64.zip", keep_parent=True)
+
+    iscc = shutil.which("iscc") or r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+    if not Path(iscc).is_file():
+        sys.exit("Inno Setup's ISCC.exe not found: choco install innosetup")
+    subprocess.run([iscc, "/Qp", f"/DAppVersion={version}", f"/DSourceDir={app}", f"/DOutputDir={out}",
+                    str(REPO / "apps/windows/installer/VmxDeck.iss")], check=True)
+
+    folder = server_folder(work, find("host-release", "src/server", "server.exe"), version, runtime)
+    zip_folder(folder, out / f"vmxdeck-server-{version}-windows-x64.zip", keep_parent=True)
+
+
+def package_linux(version: str, out: Path, work: Path) -> None:
+    folder = server_folder(work, find("host-release", "src/server", "server"), version)
+    with tarfile.open(out / f"vmxdeck-server-{version}-linux-x64.tar.gz", "w:gz") as archive:
+        archive.add(folder, arcname=folder.name)
+
+
+def package_firmware(version: str, out: Path, work: Path) -> None:
+    for suffix in ("elf", "bin", "hex"):
+        shutil.copy2(find("firmware-release", "src/client", f"client.{suffix}"),
+                     out / f"vmxdeck-firmware-{version}-blackpill-f411.{suffix}")
+    folder = work / f"vmxdeck-firmware-{version}-licenses"
+    folder.mkdir()
+    with_licenses(folder, "firmware-release")
+    zip_folder(folder, out / f"{folder.name}.zip", keep_parent=True)
+
+
+PACKAGERS = {"macos": package_macos, "windows": package_windows, "linux": package_linux, "firmware": package_firmware}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("platform", choices=PACKAGERS)
+    parser.add_argument("--out", type=Path, default=REPO / "dist")
+    args = parser.parse_args()
+    version = project_version()
+    args.out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        PACKAGERS[args.platform](version, args.out.resolve(), Path(tmp))
+    for path in sorted(args.out.iterdir()):
+        print(f"{path.stat().st_size:>12,}  {path.name}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
