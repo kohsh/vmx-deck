@@ -8,6 +8,8 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using VmxDeck.Bridge;
 using VmxDeck.Kit;
+using PairedClient = VmxDeck.Kit.PairedClient;
+using PairingOffer = VmxDeck.Kit.PairingOffer;
 
 namespace VmxDeck.Mixer;
 
