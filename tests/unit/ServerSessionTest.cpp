@@ -10,6 +10,7 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
+#include <vmxdeck/client_auth/PairingStore.h>
 #include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/server/ServerSession.h>
 #include <vmxdeck/server/VmxBridge.h>
@@ -935,4 +936,247 @@ TEST(
     client.stop();
     EXPECT_EQ(statusLog.waitFor(10U, 50ms).size(), 9U)
         << "stop() reports nothing";
+}
+
+/* ==== Authentication ====================================================== */
+
+namespace
+{
+
+/** @brief A session that requires authentication, and a client for it. */
+struct AuthFixture
+{
+    std::shared_ptr<FakeVolumeMixer> pMixer =
+        std::make_shared<FakeVolumeMixer>();
+    std::shared_ptr<vmxdeck::client_auth::PairingStore> pStore =
+        std::make_shared<vmxdeck::client_auth::PairingStore>();
+    StatusLog                       statusLog;
+    std::unique_ptr<ServerSession>  pSession;
+    std::unique_ptr<MockWireClient> pClient;
+
+    explicit AuthFixture(
+        std::chrono::milliseconds authTimeout = 120s
+    )
+    {
+        pMixer->addFakeDevice(
+            "d1",
+            std::make_shared<FakeAudioDevice>("Speakers", true, 0.5F, false)
+        );
+        auto [pServerTransport, pClientTransport] =
+            InMemoryTransport::createPair();
+        ServerSessionConfig cfg;
+        cfg.heartbeatTimeout = 0ms;
+        cfg.pPairing         = pStore;
+        cfg.bRequireAuth     = true;
+        cfg.authTimeout      = authTimeout;
+        cfg.maxAuthFailures  = 2U;
+        cfg.statusCallback   = statusLog.callback();
+        pSession             = std::make_unique<ServerSession>(
+            pServerTransport,
+            std::make_shared<VmxBridge>(
+                std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
+            ),
+            cfg
+        );
+        pClient = std::make_unique<MockWireClient>(pClientTransport);
+        EXPECT_TRUE(pSession->start());
+        EXPECT_TRUE(pClient->start());
+    }
+
+    ~AuthFixture()
+    {
+        pSession->stop();
+        pClient->stop();
+    }
+
+    AuthFixture(const AuthFixture &)            = delete;
+    AuthFixture &operator=(const AuthFixture &) = delete;
+
+    /** @brief Waits for the next AUTH_RESULT and returns it. */
+    [[nodiscard]] vmxDeckAuthResult_t waitAuthResult() const
+    {
+        EXPECT_TRUE(pClient->waitUntil(
+            [](const auto &msgs)
+            { return hasMsgType(msgs, VMXDECK_MSG_AUTH_RESULT); }
+        ));
+        for (const auto &msg : pClient->takeMessages())
+        {
+            if (msg.header.msgType == VMXDECK_MSG_AUTH_RESULT)
+            {
+                return msg.body.authResult;
+            }
+        }
+        return {};
+    }
+
+    void sendPair(
+        uint32_t code
+    ) const
+    {
+        vmxDeckMessage_t msg{};
+        msg.header.msgType = VMXDECK_MSG_PAIR;
+        msg.body.pair.code = code;
+        vmxDeckCopyName(
+            msg.body.pair.name, &msg.body.pair.nameLen, "Tablet", 6U
+        );
+        (void)pClient->send(msg);
+    }
+
+    void sendAuth(
+        const vmxdeck::client_auth::AccessToken &token
+    ) const
+    {
+        vmxDeckMessage_t msg{};
+        msg.header.msgType = VMXDECK_MSG_AUTH;
+        std::ranges::copy(token, std::begin(msg.body.auth.token));
+        (void)pClient->send(msg);
+    }
+
+    bool sawStatus(
+        SessionStatusKind kind
+    )
+    {
+        for (int i = 0; i < 40; ++i)
+        {
+            for (const auto &status : statusLog.waitFor(1U, 50ms))
+            {
+                if (status.kind == kind)
+                {
+                    return true;
+                }
+            }
+            std::this_thread::sleep_for(50ms);
+        }
+        return false;
+    }
+};
+
+} // namespace
+
+TEST(
+    ServerSessionTest,
+    UnauthenticatedHelloIsRefused
+)
+{
+    AuthFixture f;
+    f.pClient->sendHello();
+    ASSERT_TRUE(f.pClient->waitUntil(
+        [](const auto &msgs) { return hasMsgType(msgs, VMXDECK_MSG_NACK); }
+    ));
+    const auto msgs = f.pClient->takeMessages();
+    EXPECT_FALSE(hasMsgType(msgs, VMXDECK_MSG_SERVER_HELLO));
+    for (const auto &msg : msgs)
+    {
+        if (msg.header.msgType == VMXDECK_MSG_NACK)
+        {
+            EXPECT_EQ(msg.body.ack.status, VMXDECK_STATUS_ERR_UNAUTHORIZED);
+        }
+    }
+    EXPECT_FALSE(f.pSession->isSessionConnected());
+}
+
+TEST(
+    ServerSessionTest,
+    PairingThenTokenOpensTheSession
+)
+{
+    AuthFixture f;
+    const auto  code = f.pStore->beginPairing();
+    ASSERT_TRUE(code.has_value());
+
+    f.sendPair(code->code);
+    const auto paired = f.waitAuthResult();
+    EXPECT_EQ(paired.status, VMXDECK_STATUS_OK);
+    vmxdeck::client_auth::AccessToken token{};
+    std::ranges::copy(paired.token, token.begin());
+    EXPECT_TRUE(f.pStore->authenticate(token).has_value());
+    EXPECT_TRUE(f.sawStatus(SessionStatusKind::Authenticated));
+
+    f.pClient->sendHello();
+    EXPECT_TRUE(f.pClient->waitUntil(
+        [](const auto &msgs)
+        { return hasMsgType(msgs, VMXDECK_MSG_SNAPSHOT_END); }
+    ));
+}
+
+TEST(
+    ServerSessionTest,
+    ApprovedPairingRequestGetsATokenAndOpensTheSession
+)
+{
+    AuthFixture f;
+    EXPECT_FALSE(f.pSession->approvePairing()) << "nothing asked yet";
+
+    vmxDeckMessage_t request{};
+    request.header.msgType = VMXDECK_MSG_PAIR_REQUEST;
+    vmxDeckCopyName(
+        request.body.pair.name, &request.body.pair.nameLen, "Tablet", 6U
+    );
+    (void)f.pClient->send(request);
+    ASSERT_TRUE(f.sawStatus(SessionStatusKind::PairingRequested));
+
+    ASSERT_TRUE(f.pSession->approvePairing());
+    const auto approved = f.waitAuthResult();
+    EXPECT_EQ(approved.status, VMXDECK_STATUS_OK);
+    vmxdeck::client_auth::AccessToken token{};
+    std::ranges::copy(approved.token, token.begin());
+    const auto device = f.pStore->authenticate(token);
+    ASSERT_TRUE(device.has_value());
+    EXPECT_EQ(device->name, "Tablet");
+    EXPECT_FALSE(f.pSession->approvePairing()) << "already in";
+
+    f.pClient->sendHello();
+    EXPECT_TRUE(f.pClient->waitUntil(
+        [](const auto &msgs)
+        { return hasMsgType(msgs, VMXDECK_MSG_SNAPSHOT_END); }
+    ));
+}
+
+TEST(
+    ServerSessionTest,
+    SavedTokenAuthenticates
+)
+{
+    AuthFixture f;
+    const auto  code = f.pStore->beginPairing();
+    ASSERT_TRUE(code.has_value());
+    const auto pairing = f.pStore->pair(code->code, "Phone");
+    ASSERT_TRUE(pairing.has_value());
+
+    f.sendAuth(pairing->token);
+    const auto result = f.waitAuthResult();
+    EXPECT_EQ(result.status, VMXDECK_STATUS_OK);
+    EXPECT_TRUE(
+        std::ranges::all_of(result.token, [](uint8_t b) { return b == 0U; })
+    ) << "AUTH does not issue a new token";
+
+    f.pClient->sendHello();
+    EXPECT_TRUE(f.pClient->waitUntil(
+        [](const auto &msgs)
+        { return hasMsgType(msgs, VMXDECK_MSG_SNAPSHOT_END); }
+    ));
+}
+
+TEST(
+    ServerSessionTest,
+    RepeatedWrongCredentialsRejectTheClient
+)
+{
+    AuthFixture                       f;
+    vmxdeck::client_auth::AccessToken bogus{};
+    bogus.fill(0x5AU);
+    f.sendAuth(bogus);
+    EXPECT_EQ(f.waitAuthResult().status, VMXDECK_STATUS_ERR_UNAUTHORIZED);
+    f.sendPair(123456U);
+    EXPECT_EQ(f.waitAuthResult().status, VMXDECK_STATUS_ERR_UNAUTHORIZED);
+    EXPECT_TRUE(f.sawStatus(SessionStatusKind::Rejected));
+}
+
+TEST(
+    ServerSessionTest,
+    SilentClientIsRejectedAfterAuthTimeout
+)
+{
+    AuthFixture f(200ms);
+    EXPECT_TRUE(f.sawStatus(SessionStatusKind::Rejected));
 }

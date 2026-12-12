@@ -8,12 +8,15 @@
 #include <vmxdeck/server/ServerSession.h>
 
 /* ==== Library Includes ==================================================== */
+#include <vmxdeck/client_auth/PairingStore.h>
 #include <vmxdeck/wire_protocol/codec.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -199,8 +202,21 @@ ServerSession::onTransportConnected()
         const std::scoped_lock lock(m_rxMutex);
         vmxDeckFrameDecoderReset(&m_decoder);
     }
+    {
+        const std::scoped_lock lock(m_stateMutex);
+        m_bLinkUp        = true;
+        m_linkUpAt       = std::chrono::steady_clock::now();
+        m_bAuthenticated = false;
+        m_bRejected      = false;
+        m_authFailures   = 0U;
+        m_deviceId.clear();
+        m_deviceName.clear();
+        m_bPairRequested = false;
+        m_requestedName.clear();
+    }
     log("Transport link up (" + m_pTransport->endpointDescription() +
-        "), awaiting CLIENT_HELLO");
+        (m_config.bRequireAuth ? "), awaiting AUTH or PAIR"
+                               : "), awaiting CLIENT_HELLO"));
     reportStatus(SessionStatusKind::LinkUp, 0U, {});
 }
 
@@ -213,6 +229,11 @@ ServerSession::onTransportDisconnected
     {
         const std::scoped_lock lock(m_rxMutex);
         vmxDeckFrameDecoderReset(&m_decoder);
+    }
+    {
+        const std::scoped_lock lock(m_stateMutex);
+        m_bLinkUp        = false;
+        m_bAuthenticated = false;
     }
     transitionToDisconnected("transport disconnected: " + reason);
     reportStatus(SessionStatusKind::LinkDown, 0U, reason);
@@ -293,6 +314,28 @@ ServerSession::onFrameDecoded
     {
         const std::scoped_lock lock(m_stateMutex);
         m_lastClientActivity = now;
+    }
+
+    if ((msg.header.msgType == VMXDECK_MSG_AUTH) ||
+        (msg.header.msgType == VMXDECK_MSG_PAIR))
+    {
+        handleAuth(msg);
+        return;
+    }
+    if (msg.header.msgType == VMXDECK_MSG_PAIR_REQUEST)
+    {
+        handlePairRequest(msg);
+        return;
+    }
+
+    if (!isAuthorized())
+    {
+        log(std::string("RX ") + msgTypeToString(msg.header.msgType) +
+            " before AUTH -> NACK(ERR_UNAUTHORIZED)");
+        sendAckOrNack(
+            msg.header.seq, msg.header.msgType, VMXDECK_STATUS_ERR_UNAUTHORIZED
+        );
+        return;
     }
 
     if (msg.header.msgType == VMXDECK_MSG_CLIENT_HELLO)
@@ -541,6 +584,179 @@ ServerSession::sendMessage
 }
 
 void
+ServerSession::handleAuth
+(
+    const vmxDeckMessage_t &msg
+)
+{
+    const bool bPair = (msg.header.msgType == VMXDECK_MSG_PAIR);
+    if (!m_config.pPairing)
+    {
+        log(std::string("RX ") + msgTypeToString(msg.header.msgType) +
+            " but this host has no pairing -> ERR_UNAUTHORIZED");
+        sendAuthResult(msg, VMXDECK_STATUS_ERR_UNAUTHORIZED, nullptr);
+        return;
+    }
+
+    std::optional<vmxdeck::client_auth::PairedDevice> device;
+    std::optional<vmxdeck::client_auth::Pairing>      pairing;
+    if (bPair)
+    {
+        pairing = m_config.pPairing->pair(
+            msg.body.pair.code,
+            std::string_view(msg.body.pair.name, msg.body.pair.nameLen)
+        );
+        if (pairing)
+        {
+            device = pairing->device;
+        }
+    }
+    else
+    {
+        device = m_config.pPairing->authenticate(msg.body.auth.token);
+    }
+
+    if (!device)
+    {
+        bool bTooMany = false;
+        {
+            const std::scoped_lock lock(m_stateMutex);
+            bTooMany = (++m_authFailures >= m_config.maxAuthFailures);
+        }
+        log(std::string("RX ") +
+            (bPair ? "PAIR with a wrong or expired code"
+                   : "AUTH with an unknown token") +
+            " -> ERR_UNAUTHORIZED");
+        sendAuthResult(msg, VMXDECK_STATUS_ERR_UNAUTHORIZED, nullptr);
+        if (bTooMany && m_config.bRequireAuth)
+        {
+            reject("too many failed authentication attempts");
+        }
+        return;
+    }
+
+    {
+        const std::scoped_lock lock(m_stateMutex);
+        m_bAuthenticated = true;
+        m_authFailures   = 0U;
+        m_deviceId       = device->id;
+        m_deviceName     = device->name;
+    }
+    log(std::string(bPair ? "Paired" : "Authenticated") + " \"" + device->name +
+        "\" (" + m_pTransport->endpointDescription() + ")");
+    sendAuthResult(
+        msg, VMXDECK_STATUS_OK, pairing ? pairing->token.data() : nullptr
+    );
+    reportStatus(SessionStatusKind::Authenticated, 0U, {});
+}
+
+void
+ServerSession::handlePairRequest
+(
+    const vmxDeckMessage_t &msg
+)
+{
+    const std::string name(msg.body.pair.name, msg.body.pair.nameLen);
+    if (!m_config.pPairing || isAuthorized())
+    {
+        log("RX PAIR_REQUEST \"" + name + "\" (nothing to approve)");
+        return;
+    }
+    {
+        const std::scoped_lock lock(m_stateMutex);
+        m_bPairRequested = true;
+        m_requestedName  = name;
+    }
+    log("RX PAIR_REQUEST \"" + name + "\" (" +
+        m_pTransport->endpointDescription() + "): waiting for approval");
+    reportStatus(SessionStatusKind::PairingRequested, 0U, {});
+}
+
+bool
+ServerSession::approvePairing()
+{
+    std::string name;
+    {
+        const std::scoped_lock lock(m_stateMutex);
+        if (!m_config.pPairing || !m_bPairRequested || m_bAuthenticated ||
+            m_bRejected)
+        {
+            return false;
+        }
+        name = m_requestedName;
+    }
+    const auto pairing = m_config.pPairing->approve(name);
+    if (!pairing)
+    {
+        return false;
+    }
+    {
+        const std::scoped_lock lock(m_stateMutex);
+        m_bAuthenticated = true;
+        m_bPairRequested = false;
+        m_authFailures   = 0U;
+        m_deviceId       = pairing->device.id;
+        m_deviceName     = pairing->device.name;
+    }
+    log("Approved \"" + pairing->device.name + "\" (" +
+        m_pTransport->endpointDescription() + ")");
+    vmxDeckMessage_t request{}; // unsolicited: no request to answer
+    request.header.msgType = VMXDECK_MSG_PAIR_REQUEST;
+    sendAuthResult(request, VMXDECK_STATUS_OK, pairing->token.data());
+    reportStatus(SessionStatusKind::Authenticated, 0U, {});
+    return true;
+}
+
+void
+ServerSession::sendAuthResult
+(
+    const vmxDeckMessage_t &request,
+    vmxDeckStatus_t         status,
+    const uint8_t          *pToken
+)
+{
+    vmxDeckMessage_t reply{};
+    reply.header.msgType         = VMXDECK_MSG_AUTH_RESULT;
+    reply.header.seq             = request.header.seq;
+    reply.body.authResult.status = static_cast<uint8_t>(status);
+    if (pToken != nullptr)
+    {
+        std::copy_n(pToken, VMXDECK_TOKEN_SIZE, reply.body.authResult.token);
+    }
+    sendMessage(reply);
+}
+
+bool
+ServerSession::isAuthorized() const
+{
+    if (!m_config.bRequireAuth)
+    {
+        return true;
+    }
+    const std::scoped_lock lock(m_stateMutex);
+    return m_bAuthenticated;
+}
+
+void
+ServerSession::reject
+(
+    const std::string &reason
+)
+{
+    {
+        const std::scoped_lock lock(m_stateMutex);
+        if (m_bRejected)
+        {
+            return;
+        }
+        m_bRejected = true;
+    }
+    log("Rejecting " + m_pTransport->endpointDescription() + ": " + reason);
+    transitionToDisconnected(reason);
+    reportStatus(SessionStatusKind::Rejected, 0U, reason);
+}
+
+void
 ServerSession::transitionToDisconnected
 (
     const std::string &reason
@@ -576,6 +792,17 @@ ServerSession::housekeepingLoop()
         if (m_bStopping.load(std::memory_order_acquire))
         {
             break;
+        }
+
+        if (m_config.bRequireAuth && m_bLinkUp && !m_bAuthenticated &&
+            !m_bRejected && (m_config.authTimeout.count() > 0) &&
+            ((std::chrono::steady_clock::now() - m_linkUpAt) >
+             m_config.authTimeout))
+        {
+            lock.unlock();
+            reject("did not authenticate in time");
+            lock.lock();
+            continue;
         }
 
         if (!isSessionConnected())
@@ -640,14 +867,25 @@ ServerSession::reportStatus
     {
         return;
     }
-    m_config.statusCallback(
-        ServerSessionStatus{
-            .kind     = kind,
-            .endpoint = m_pTransport->endpointDescription(),
-            .epoch    = epoch,
-            .reason   = reason,
+    ServerSessionStatus status{
+        .kind          = kind,
+        .endpoint      = m_pTransport->endpointDescription(),
+        .epoch         = epoch,
+        .reason        = reason,
+        .deviceId      = {},
+        .deviceName    = {},
+        .requestedName = {},
+    };
+    {
+        const std::scoped_lock lock(m_stateMutex);
+        status.deviceId   = m_deviceId;
+        status.deviceName = m_deviceName;
+        if (m_bPairRequested)
+        {
+            status.requestedName = m_requestedName;
         }
-    );
+    }
+    m_config.statusCallback(status);
 }
 
 /* ==== Static Function Implementations ===================================== */
@@ -671,6 +909,7 @@ statusToString
         case VMXDECK_STATUS_ERR_BACKEND_FAILED: return "ERR_BACKEND_FAILED";
         case VMXDECK_STATUS_ERR_INVALID_STATE: return "ERR_INVALID_STATE";
         case VMXDECK_STATUS_ERR_VERSION_MISMATCH: return "ERR_VERSION_MISMATCH";
+        case VMXDECK_STATUS_ERR_UNAUTHORIZED: return "ERR_UNAUTHORIZED";
         default: return "ERR_UNKNOWN";
     }
 }
@@ -693,6 +932,10 @@ msgTypeToString
         case VMXDECK_MSG_ACK: return "ACK";
         case VMXDECK_MSG_NACK: return "NACK";
         case VMXDECK_MSG_SERVER_GOODBYE: return "SERVER_GOODBYE";
+        case VMXDECK_MSG_AUTH: return "AUTH";
+        case VMXDECK_MSG_PAIR: return "PAIR";
+        case VMXDECK_MSG_PAIR_REQUEST: return "PAIR_REQUEST";
+        case VMXDECK_MSG_AUTH_RESULT: return "AUTH_RESULT";
         case VMXDECK_MSG_DEVICE_ADDED: return "DEVICE_ADDED";
         case VMXDECK_MSG_DEVICE_REMOVED: return "DEVICE_REMOVED";
         case VMXDECK_MSG_DEVICE_UPDATED: return "DEVICE_UPDATED";

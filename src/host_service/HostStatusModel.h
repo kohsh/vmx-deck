@@ -53,6 +53,8 @@ class HostStatusModel
     updateClient(uint64_t id, const std::function<void(ClientStatus &)> &edit);
     /** @brief Removes client @p id (queued only if it existed). */
     void removeClient(uint64_t id);
+    /** @brief Queues `ClientHostEventKind::PairingChanged`. */
+    void notifyPairingChanged();
     /** @brief Client @p id, if present. */
     [[nodiscard]] std::optional<ClientStatus> client(uint64_t id) const;
     /** @brief Every client, oldest first. */

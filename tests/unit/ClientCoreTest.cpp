@@ -888,3 +888,70 @@ TEST(
     pClientTransport->stop();
     server.stop();
 }
+
+TEST(
+    ClientCoreTest,
+    PairsWhenTheHostRequiresIt
+)
+{
+    vmxDeckClientState_t state{};
+    vmxDeckClientStateInit(&state);
+    CaptureTx            tx;
+    vmxDeckClientProto_t proto{};
+    vmxDeckClientProtoInit(&proto, &state, &CaptureTx::txFn, &tx);
+
+    // The host refuses the hello: pairing required, and hellos pause.
+    (void)vmxDeckClientProtoTick(&proto, 100U);
+    ASSERT_EQ(tx.sent.size(), 1U);
+    vmxDeckMessage_t nack{};
+    nack.header.version      = VMXDECK_PROTOCOL_VERSION;
+    nack.header.msgType      = VMXDECK_MSG_NACK;
+    nack.body.ack.refMsgType = VMXDECK_MSG_CLIENT_HELLO;
+    nack.body.ack.status     = VMXDECK_STATUS_ERR_UNAUTHORIZED;
+    feedMessage(proto, nack, 110U);
+    EXPECT_EQ(proto.authState, VMXDECK_AUTH_REQUIRED);
+    (void)vmxDeckClientProtoTick(&proto, 5000U);
+    EXPECT_EQ(tx.sent.size(), 1U) << "no hello retries while unpaired";
+
+    // Asking for approval leaves the client waiting, code form and all.
+    tx.sent.clear();
+    ASSERT_TRUE(vmxDeckClientProtoSendPairRequest(&proto, "Deck", 4U));
+    ASSERT_EQ(tx.sent.size(), 1U);
+    EXPECT_EQ(tx.sent[0].header.msgType, VMXDECK_MSG_PAIR_REQUEST);
+    EXPECT_STREQ(tx.sent[0].body.pair.name, "Deck");
+    EXPECT_EQ(proto.authState, VMXDECK_AUTH_REQUIRED);
+
+    // Pairing: PAIR goes out, then the host's token comes back.
+    tx.sent.clear();
+    ASSERT_TRUE(vmxDeckClientProtoSendPair(&proto, 123456U, "Deck", 4U, 5100U));
+    ASSERT_EQ(tx.sent.size(), 1U);
+    EXPECT_EQ(tx.sent[0].header.msgType, VMXDECK_MSG_PAIR);
+    EXPECT_EQ(tx.sent[0].body.pair.code, 123456U);
+    EXPECT_STREQ(tx.sent[0].body.pair.name, "Deck");
+    EXPECT_EQ(proto.authState, VMXDECK_AUTH_PENDING);
+
+    vmxDeckMessage_t result{};
+    result.header.version           = VMXDECK_PROTOCOL_VERSION;
+    result.header.msgType           = VMXDECK_MSG_AUTH_RESULT;
+    result.body.authResult.status   = VMXDECK_STATUS_OK;
+    result.body.authResult.token[0] = 0x42U;
+    feedMessage(proto, result, 5110U);
+    EXPECT_EQ(proto.authState, VMXDECK_AUTH_OK);
+    EXPECT_TRUE(proto.bTokenIssued);
+    EXPECT_EQ(proto.issuedToken[0], 0x42U);
+    ASSERT_EQ(tx.sent.size(), 2U);
+    EXPECT_EQ(tx.sent[1].header.msgType, VMXDECK_MSG_CLIENT_HELLO)
+        << "the handshake follows at once";
+
+    // A refused token asks for pairing again.
+    uint8_t token[VMXDECK_TOKEN_SIZE] = {};
+    ASSERT_TRUE(vmxDeckClientProtoSendAuth(&proto, token, 5200U));
+    EXPECT_EQ(tx.sent.back().header.msgType, VMXDECK_MSG_AUTH);
+    result.body.authResult.status = VMXDECK_STATUS_ERR_UNAUTHORIZED;
+    feedMessage(proto, result, 5210U);
+    EXPECT_EQ(proto.authState, VMXDECK_AUTH_REQUIRED);
+
+    // The link dropping forgets it all.
+    (void)vmxDeckClientProtoNotifyLinkDown(&proto, 5300U);
+    EXPECT_EQ(proto.authState, VMXDECK_AUTH_NONE);
+}

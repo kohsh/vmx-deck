@@ -9,6 +9,23 @@
 
 find_package(Threads REQUIRED)
 
+# Nayuki's QR Code generator (MIT): the pairing QR codes. Only its C++ file
+# is built; SOURCE_SUBDIR keeps the rest of the repository out.
+include(FetchContent)
+FetchContent_Declare(
+  qrcodegen
+  GIT_REPOSITORY https://github.com/nayuki/QR-Code-generator.git
+  GIT_TAG        v1.8.0
+  GIT_SHALLOW    TRUE
+  SOURCE_SUBDIR  do-not-build
+)
+vmxdeck_make_third_party_available(qrcodegen)
+if (NOT TARGET qrcodegen_cpp)
+  add_library(qrcodegen_cpp STATIC ${qrcodegen_SOURCE_DIR}/cpp/qrcodegen.cpp)
+  target_include_directories(qrcodegen_cpp SYSTEM PUBLIC ${qrcodegen_SOURCE_DIR}/cpp)
+  target_compile_features(qrcodegen_cpp PUBLIC cxx_std_11)
+endif()
+
 # ==== Sources =================================================================
 
 set(vmxdeck_host_service_sources
@@ -17,9 +34,11 @@ set(vmxdeck_host_service_sources
   HostStatusModel.h
   HostWorker.cpp
   HostWorker.h
+  PairingLink.cpp
   include/vmxdeck/host_service/ClientHost.h
   include/vmxdeck/host_service/ClientHostStatus.h
   include/vmxdeck/host_service/ClientHostTypes.h
+  include/vmxdeck/host_service/PairingLink.h
 )
 
 # ==== Target Definition =======================================================
@@ -38,10 +57,13 @@ target_include_directories(vmxdeck_host_service
 
 target_link_libraries(vmxdeck_host_service
   PUBLIC vmxdeck::server_core
+  PUBLIC vmxdeck::client_auth
   PUBLIC vmxdeck::server_transport
   PUBLIC vmxdeck::web_service
   PUBLIC vmxdeck::mixer_host
   PRIVATE vmxdeck::wire_protocol
+  PRIVATE qrcodegen_cpp
+  PRIVATE asio_standalone
   PRIVATE Threads::Threads
 )
 

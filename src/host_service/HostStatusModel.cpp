@@ -121,6 +121,28 @@ HostStatusModel::setWeb
     }
 }
 
+void
+HostStatusModel::notifyPairingChanged()
+{
+    bool bWake = false;
+    {
+        const std::scoped_lock lock(m_mutex);
+        bWake = pushLocked(
+            {
+                .kind   = ClientHostEventKind::PairingChanged,
+                .serial = {},
+                .tcp    = {},
+                .web    = {},
+                .client = {},
+            }
+        );
+    }
+    if (bWake)
+    {
+        wake();
+    }
+}
+
 SerialSourceStatus
 HostStatusModel::serial() const
 {

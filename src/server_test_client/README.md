@@ -14,7 +14,12 @@ the same commands, and shows the protocol as it happens.
 python3 vmxdeck.py --run paired-tcp-mock                            # or both at once
 ```
 
-`--log-peaks` also logs the level batches. Over a serial link instead, with a
+`--log-peaks` also logs the level batches. A host that requires pairing (a
+client from another computer) needs `--pair <code>` the first time, which
+logs the token to pass as `--token <hex>` afterwards. TCP is encrypted (the
+[Secure Channel](../secure_channel/README.md)) unless `--plain`;
+`--host-key <fingerprint>` (the server's `HOST KEY` line) refuses any other
+host, and the link-up line shows the host's key either way. Over a serial link instead, with a
 pair of pseudo-terminals from `socat -d -d pty,raw,echo=0 pty,raw,echo=0`:
 
 ```console

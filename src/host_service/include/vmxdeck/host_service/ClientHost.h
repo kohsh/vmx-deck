@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace vmxdeck::mixer_host
@@ -113,6 +114,34 @@ class ClientHost
      *         failed.
      */
     bool setWebSource(WebSourceConfig config);
+
+    /**
+     * @brief Whether network clients must authenticate or pair (see
+     *        `ClientHostConfig::bRequirePairing`). Applies to clients that
+     *        connect from now on.
+     */
+    void setRequirePairing(bool bRequire);
+
+    /**
+     * @brief The host's secure-channel key (see `ClientHostConfig::pHostKey`)
+     *        for clients that connect from now on.
+     */
+    void setHostKey(std::shared_ptr<const vmxdeck::client_auth::HostKey> pKey);
+
+    /**
+     * @brief Forgets the paired device @p deviceId and disconnects its
+     *        clients.
+     * @return False if there is no pairing store or no such device.
+     */
+    bool revokePairedDevice(const std::string &deviceId);
+
+    /**
+     * @brief Approves client @p clientId, which asked to pair without a code
+     *        (`ClientStatus::pairingRequestName`): pairs it under that name
+     *        and lets it in.
+     * @return False if there is no such client or it has not asked.
+     */
+    bool approveClient(uint64_t clientId);
 
     /** @brief Current sources and clients, with live session counters. */
     [[nodiscard]] ClientHostSnapshot snapshot() const;

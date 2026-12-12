@@ -33,9 +33,11 @@ target_link_libraries(crow_headers INTERFACE asio_standalone)
 
 set(vmxdeck_web_service_sources
   WebListener.cpp
+  WebOriginPolicy.cpp
   WebSocketTransport.cpp
   WebSocketTransport.h
   include/vmxdeck/web_service/WebListener.h
+  include/vmxdeck/web_service/WebOriginPolicy.h
 )
 
 # ==== Target Definition =======================================================

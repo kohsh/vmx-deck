@@ -1,11 +1,12 @@
-// The settings window: launch at login, the serial port, network clients
-// and the web mixer. Every change is saved and applied at once.
+// The settings window: launch at login, the serial port, network clients,
+// the web mixer and paired devices. Every change is saved and applied at once.
 
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using VmxDeck.Bridge;
 using VmxDeck.Kit;
+using PairedClient = VmxDeck.Kit.PairedClient;
 
 namespace VmxDeck.Mixer;
 
@@ -30,16 +31,43 @@ public sealed partial class SettingsWindow : Window
 
         WindowChrome.ApplyBackdrop(this, Root, BackdropKind.Window);
         var scale = WindowChrome.Scale(this);
-        AppWindow.Resize(new Windows.Graphics.SizeInt32((int)(520 * scale), (int)(760 * scale)));
+        AppWindow.Resize(new Windows.Graphics.SizeInt32((int)(520 * scale), (int)(600 * scale)));
 
         Load();
         _model.PropertyChanged += OnModelChanged;
         Closed += (_, _) => _model.PropertyChanged -= OnModelChanged;
         ShowWebStatus();
+        ShowPairedClients();
     }
 
     /// <summary>The window's content, for snapshots.</summary>
     public FrameworkElement SnapshotRoot => Root;
+
+    /// <summary>Shows the tab named <paramref name="tag"/> ("General",
+    /// "Network" or "Pairing").</summary>
+    public void ShowTab(string tag)
+    {
+        foreach (var item in Tabs.Items)
+        {
+            if ((item.Tag as string) == tag)
+            {
+                Tabs.SelectedItem = item;
+            }
+        }
+        ApplyTab(tag);
+    }
+
+    private void OnTabChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        ApplyTab(sender.SelectedItem?.Tag as string ?? "General");
+    }
+
+    private void ApplyTab(string tag)
+    {
+        GeneralPage.Visibility = tag == "General" ? Visibility.Visible : Visibility.Collapsed;
+        NetworkPage.Visibility = tag == "Network" ? Visibility.Visible : Visibility.Collapsed;
+        PairingPage.Visibility = tag == "Pairing" ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private void Load()
     {
@@ -55,6 +83,7 @@ public sealed partial class SettingsWindow : Window
         WebSwitch.IsOn = s.WebEnabled;
         Select(WebReach, s.WebBindHost);
         WebPortBox.Value = s.WebPort;
+        RequirePairingSwitch.IsOn = s.RequirePairing;
         ShowEnabled();
         _loading = false;
     }
@@ -74,6 +103,10 @@ public sealed partial class SettingsWindow : Window
         SerialPortBox.IsEnabled = SerialSwitch.IsOn;
         TcpReach.IsEnabled = TcpPortBox.IsEnabled = MaxClientsBox.IsEnabled = TcpSwitch.IsOn;
         WebReach.IsEnabled = WebPortBox.IsEnabled = WebSwitch.IsOn;
+        AddDeviceButton.IsEnabled = RequirePairingSwitch.IsOn;
+        PairingHint.Text = RequirePairingSwitch.IsOn
+            ? "Phones, tablets and computers on the network connect only after pairing. Apps on this PC never need to."
+            : "Anyone who can reach this PC can connect and change volumes. Turn this off only on networks you trust.";
     }
 
     private void Save()
@@ -94,6 +127,7 @@ public sealed partial class SettingsWindow : Window
             WebEnabled = WebSwitch.IsOn,
             WebBindHost = Selected(WebReach),
             WebPort = Port(WebPortBox, old.WebPort),
+            RequirePairing = RequirePairingSwitch.IsOn,
         };
         ShowEnabled();
         if (next == old)
@@ -130,6 +164,63 @@ public sealed partial class SettingsWindow : Window
         if (e.PropertyName is nameof(VmxDeckModel.Web) or nameof(VmxDeckModel.Tcp) or nameof(VmxDeckModel.LastError))
         {
             ShowWebStatus();
+        }
+        if (e.PropertyName is nameof(VmxDeckModel.PairedClients))
+        {
+            ShowPairedClients();
+            _pairingDialog?.Hide(); // Paired: done.
+        }
+    }
+
+    private ContentDialog? _pairingDialog;
+
+    private void ShowPairedClients()
+    {
+        PairedList.Children.Clear();
+        if (_model.PairedClients.Count == 0)
+        {
+            PairedList.Children.Add(new TextBlock { Text = "No paired devices", Opacity = 0.7 });
+        }
+        foreach (var client in _model.PairedClients)
+        {
+            var row = new Grid { ColumnSpacing = 12 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var text = new StackPanel();
+            text.Children.Add(new TextBlock { Text = client.Name });
+            text.Children.Add(new TextBlock
+            {
+                Text = $"Last connected {client.LastSeen.LocalDateTime:g}",
+                Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                Opacity = 0.7,
+            });
+            var revoke = new Button { Content = "Revoke", VerticalAlignment = VerticalAlignment.Center };
+            revoke.Click += (_, _) => _model.Revoke(client);
+            Grid.SetColumn(revoke, 1);
+            row.Children.Add(text);
+            row.Children.Add(revoke);
+            PairedList.Children.Add(row);
+        }
+    }
+
+    private async void OnAddDevice(object sender, RoutedEventArgs e)
+    {
+        _pairingDialog = new ContentDialog
+        {
+            Title = "Add Device",
+            Content = PairingCodeView.Build(_model.BeginPairing()),
+            CloseButtonText = "Done",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = Root.XamlRoot,
+        };
+        try
+        {
+            await _pairingDialog.ShowAsync();
+        }
+        finally
+        {
+            _pairingDialog = null;
+            _model.CancelPairing();
         }
     }
 

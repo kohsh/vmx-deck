@@ -51,6 +51,7 @@ static bool s_readU32(vmxDeckReader_t *pReader, uint32_t *pOut);
 static bool s_readBoolU8(vmxDeckReader_t *pReader, uint8_t *pOut);
 static bool s_readUq115(vmxDeckReader_t *pReader, vmxDeckUq115_t *pOut);
 static bool s_readName(vmxDeckReader_t *pReader, char *pDst, uint8_t *pOutLen);
+static bool s_readBytes(vmxDeckReader_t *pReader, uint8_t *pDst, size_t count);
 
 static bool s_isValidDeviceState(uint8_t state);
 static bool s_isValidSessionState(uint8_t state);
@@ -196,6 +197,32 @@ vmxDeckEncodePacket
             bOk = s_writeU8(&writer, pMsg->body.ack.refSeq) &&
                   s_writeU8(&writer, pMsg->body.ack.refMsgType) &&
                   s_writeU8(&writer, pMsg->body.ack.status);
+            break;
+
+        case VMXDECK_MSG_AUTH:
+            bOk = s_writeBytes(
+                &writer, pMsg->body.auth.token, VMXDECK_TOKEN_SIZE
+            );
+            break;
+
+        case VMXDECK_MSG_PAIR:
+            bOk = s_writeU32(&writer, pMsg->body.pair.code) &&
+                  s_writeName(
+                      &writer, pMsg->body.pair.name, pMsg->body.pair.nameLen
+                  );
+            break;
+
+        case VMXDECK_MSG_PAIR_REQUEST:
+            bOk = s_writeName(
+                &writer, pMsg->body.pair.name, pMsg->body.pair.nameLen
+            );
+            break;
+
+        case VMXDECK_MSG_AUTH_RESULT:
+            bOk = s_writeU8(&writer, pMsg->body.authResult.status) &&
+                  s_writeBytes(
+                      &writer, pMsg->body.authResult.token, VMXDECK_TOKEN_SIZE
+                  );
             break;
 
         case VMXDECK_MSG_DEVICE_ADDED:
@@ -357,6 +384,35 @@ vmxDeckDecodePacket
             bOk = s_readU8(&reader, &pOutMsg->body.ack.refSeq) &&
                   s_readU8(&reader, &pOutMsg->body.ack.refMsgType) &&
                   s_readU8(&reader, &pOutMsg->body.ack.status);
+            break;
+
+        case VMXDECK_MSG_AUTH:
+            bOk = s_readBytes(
+                &reader, pOutMsg->body.auth.token, VMXDECK_TOKEN_SIZE
+            );
+            break;
+
+        case VMXDECK_MSG_PAIR:
+            bOk = s_readU32(&reader, &pOutMsg->body.pair.code) &&
+                  s_readName(
+                      &reader, pOutMsg->body.pair.name,
+                      &pOutMsg->body.pair.nameLen
+                  );
+            break;
+
+        case VMXDECK_MSG_PAIR_REQUEST:
+            pOutMsg->body.pair.code = 0U;
+            bOk                     = s_readName(
+                &reader, pOutMsg->body.pair.name, &pOutMsg->body.pair.nameLen
+            );
+            break;
+
+        case VMXDECK_MSG_AUTH_RESULT:
+            bOk =
+                s_readU8(&reader, &pOutMsg->body.authResult.status) &&
+                s_readBytes(
+                    &reader, pOutMsg->body.authResult.token, VMXDECK_TOKEN_SIZE
+                );
             break;
 
         case VMXDECK_MSG_DEVICE_ADDED:
@@ -623,6 +679,23 @@ s_readUq115
         return false;
     }
     *pOut = value;
+    return true;
+}
+
+static bool
+s_readBytes
+(
+    vmxDeckReader_t *pReader,
+    uint8_t         *pDst,
+    size_t           count
+)
+{
+    if ((pReader->pos + count) > pReader->len)
+    {
+        return false;
+    }
+    memcpy(pDst, &pReader->pBuf[pReader->pos], count);
+    pReader->pos += count;
     return true;
 }
 

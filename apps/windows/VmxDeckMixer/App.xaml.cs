@@ -11,7 +11,8 @@ namespace VmxDeck.Mixer;
 /// Arguments: <c>--startup</c> (started at login: stay in the tray),
 /// <c>--mock</c> (the synthetic mock mixer), <c>--snapshot &lt;png&gt;</c> and
 /// <c>--snapshot-settings &lt;png&gt;</c> (render the flyout or the settings
-/// window on the mock mixer to a PNG, then exit; for the README and CI).
+/// window on the mock mixer to a PNG, then exit; for the README and CI), with
+/// <c>--snapshot-tab General|Network|Pairing</c> for a settings tab.
 /// </remarks>
 public partial class App : Application
 {
@@ -22,6 +23,7 @@ public partial class App : Application
     private TrayIcon? _tray;
     private FlyoutWindow? _flyout;
     private SettingsWindow? _settingsWindow;
+    private AddDeviceWindow? _addDeviceWindow;
 
     /// <summary>Creates the app.</summary>
     public App()
@@ -79,14 +81,15 @@ public partial class App : Application
         }
 
         _store = rendering ? new SettingsStore(Path.Combine(Path.GetTempPath(), "vmxdeck-mixer-snapshot.json")) : new SettingsStore();
-        _model = new VmxDeckModel(mockMixer: rendering || HasFlag("--mock"), post: a => dispatcher.TryEnqueue(() => a()));
+        var pairingFile = rendering ? null : Path.Combine(Path.GetDirectoryName(SettingsStore.DefaultPath)!, "paired-clients.txt");
+        _model = new VmxDeckModel(mockMixer: rendering || HasFlag("--mock"), post: a => dispatcher.TryEnqueue(() => a()), pairingFile);
         if (rendering)
         {
             _store.Settings = Snapshot.Settings;
         }
         _model.Start(_store.Settings);
 
-        _flyout = new FlyoutWindow(_model, OpenSettings, Quit);
+        _flyout = new FlyoutWindow(_model, OpenSettings, AddDevice, Quit);
         if (snapshot is not null)
         {
             await Snapshot.RenderAsync(_flyout, snapshot);
@@ -96,6 +99,7 @@ public partial class App : Application
         if (settingsSnapshot is not null)
         {
             OpenSettings();
+            _settingsWindow!.ShowTab(Argument("--snapshot-tab") ?? "General");
             await Snapshot.RenderAsync(_settingsWindow!, settingsSnapshot);
             Quit();
             return;
@@ -123,8 +127,21 @@ public partial class App : Application
         _settingsWindow.Activate();
     }
 
+    // Add Device from the flyout: its own small window, not Settings.
+    private void AddDevice()
+    {
+        _flyout?.HideFlyout();
+        if (_addDeviceWindow is null)
+        {
+            _addDeviceWindow = new AddDeviceWindow(_model!);
+            _addDeviceWindow.Closed += (_, _) => _addDeviceWindow = null;
+        }
+        _addDeviceWindow.Activate();
+    }
+
     private void Quit()
     {
+        _addDeviceWindow?.Close();
         _settingsWindow?.Close();
         _flyout?.CloseForGood();
         _tray?.Dispose();

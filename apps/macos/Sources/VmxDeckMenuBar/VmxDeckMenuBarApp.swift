@@ -38,6 +38,14 @@ struct VmxDeckMenuBarApp: App {
                 .environment(app.model)
                 .environment(app.store)
         }
+
+        // Add Device from the menu bar panel, without opening Settings.
+        Window("Add Device", id: AddDeviceWindow.id) {
+            PairingSheet()
+                .environment(app.model)
+        }
+        .windowResizability(.contentSize)
+        .defaultLaunchBehavior(.suppressed)
     }
 }
 
@@ -49,11 +57,22 @@ final class AppState {
     let store: SettingsStore
 
     init() {
-        model = VmxDeckModel(mockMixer: LaunchOptions.mockMixer)
+        model = VmxDeckModel(mockMixer: LaunchOptions.mockMixer, pairingFile: Self.pairingFile)
         store = SettingsStore()
         model.start(store.settings)
         // Apply every settings change as it is made.
         observeSettings()
+    }
+
+    /// Where paired clients are kept: Application Support/VMX Deck.
+    private static var pairingFile: URL? {
+        guard
+            let base = try? FileManager.default.url(
+                for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        else { return nil }
+        let folder = base.appendingPathComponent("VMX Deck", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.appendingPathComponent("paired-clients.txt")
     }
 
     private func observeSettings() {

@@ -7,6 +7,8 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
+#include <vmxdeck/client_auth/HostKey.h>
+#include <vmxdeck/client_auth/PairingStore.h>
 #include <vmxdeck/host_service/ClientHostStatus.h>
 #include <vmxdeck/server_transport/SerialDiscovery.h>
 #include <vmxdeck/web_service/WebListener.h>
@@ -16,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -66,6 +69,17 @@ struct ClientHostConfig
     SerialSourceConfig serial; /**< Serial source (off by default). */
     TcpSourceConfig    tcp;    /**< TCP source (off by default). */
     WebSourceConfig    web;    /**< Web source (off by default). */
+    /** @brief The paired clients and pairing code; null: no client can
+     *         pair, so with `bRequirePairing` only loopback and serial
+     *         clients get in. */
+    std::shared_ptr<vmxdeck::client_auth::PairingStore> pPairing;
+    /** @brief Network clients (TCP and web, except from this computer) must
+     *         authenticate or pair before anything else, over the secure
+     *         channel when there is a host key. */
+    bool bRequirePairing = true;
+    /** @brief The host's secure-channel key; null: network clients speak
+     *         plain wire frames (tests). */
+    std::shared_ptr<const vmxdeck::client_auth::HostKey> pHostKey;
     /** @brief Peak period used when a client asks for 0. */
     std::chrono::milliseconds defaultPeakPeriod =
         std::chrono::milliseconds(125);

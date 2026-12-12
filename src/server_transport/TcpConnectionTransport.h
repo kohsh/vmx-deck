@@ -56,6 +56,7 @@ class TcpConnectionTransport final : public ITransport
     void               flush(std::chrono::milliseconds timeout) override;
     [[nodiscard]] bool isConnected() const override;
     [[nodiscard]] std::string endpointDescription() const override;
+    [[nodiscard]] bool        isLoopbackPeer() const override;
 
     /**
      * @brief Closes the connection from the server side, reporting
@@ -68,7 +69,8 @@ class TcpConnectionTransport final : public ITransport
 
   private:
     TcpStreamSession   m_session{"client disconnected"};
-    std::string        m_description = "tcp://(not connected)";
+    std::string        m_description   = "tcp://(not connected)";
+    bool               m_bLoopbackPeer = false;
     mutable std::mutex m_mutex; /**< Guards m_bStarted. */
     bool               m_bStarted = false;
     std::atomic<bool>  m_bClosed{false};

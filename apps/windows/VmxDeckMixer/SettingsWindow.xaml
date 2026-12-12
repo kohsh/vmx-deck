@@ -5,9 +5,25 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="VMX Deck Settings">
     <Grid x:Name="Root">
-        <ScrollViewer>
-            <StackPanel x:Name="Sections" Padding="24,20,24,24" Spacing="6" MaxWidth="560">
-                <StackPanel.Resources>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <!-- Tabs, so no page grows taller than the screen. -->
+        <SelectorBar x:Name="Tabs" Margin="16,8,16,0" SelectionChanged="OnTabChanged">
+            <SelectorBarItem x:Name="GeneralTab" Text="General" IsSelected="True" Tag="General">
+                <SelectorBarItem.Icon><SymbolIcon Symbol="Setting" /></SelectorBarItem.Icon>
+            </SelectorBarItem>
+            <SelectorBarItem x:Name="NetworkTab" Text="Network" Tag="Network">
+                <SelectorBarItem.Icon><FontIcon Glyph="&#xE968;" /></SelectorBarItem.Icon>
+            </SelectorBarItem>
+            <SelectorBarItem x:Name="PairingTab" Text="Paired Devices" Tag="Pairing">
+                <SelectorBarItem.Icon><FontIcon Glyph="&#xE72E;" /></SelectorBarItem.Icon>
+            </SelectorBarItem>
+        </SelectorBar>
+        <ScrollViewer Grid.Row="1">
+            <Grid Padding="24,8,24,24" MaxWidth="560">
+                <Grid.Resources>
                     <Style x:Key="SectionTitle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
                         <Setter Property="Margin" Value="0,18,0,4" />
                     </Style>
@@ -15,8 +31,9 @@
                         <Setter Property="Opacity" Value="0.7" />
                         <Setter Property="TextWrapping" Value="Wrap" />
                     </Style>
-                </StackPanel.Resources>
+                </Grid.Resources>
 
+                <StackPanel x:Name="GeneralPage" Spacing="6">
                 <ToggleSwitch x:Name="LaunchAtLoginSwitch" Header="Start VMX Deck when I sign in"
                               Toggled="OnLaunchAtLoginToggled" />
 
@@ -26,7 +43,9 @@
                          LostFocus="OnChanged" />
                 <TextBlock Style="{StaticResource Hint}"
                            Text="Leave the port empty to find VMX Deck devices as they are plugged in." />
+                </StackPanel>
 
+                <StackPanel x:Name="NetworkPage" Spacing="6" Visibility="Collapsed">
                 <TextBlock Text="Network Clients" Style="{StaticResource SectionTitle}" />
                 <ToggleSwitch x:Name="TcpSwitch" Header="Allow network clients" Toggled="OnChanged" />
                 <ComboBox x:Name="TcpReach" Header="Reachable from" SelectionChanged="OnSelectionChanged">
@@ -38,7 +57,7 @@
                 <NumberBox x:Name="MaxClientsBox" Header="Clients at once" Minimum="1" Maximum="64"
                            SpinButtonPlacementMode="Inline" ValueChanged="OnNumberChanged" />
                 <TextBlock Style="{StaticResource Hint}"
-                           Text="Network clients are not authenticated: allow them only on networks you trust." />
+                           Text="Wire clients over TCP, such as another computer running a VMX Deck client." />
 
                 <TextBlock Text="Web Mixer" Style="{StaticResource SectionTitle}" />
                 <ToggleSwitch x:Name="WebSwitch" Header="Serve the web mixer" Toggled="OnChanged" />
@@ -52,8 +71,17 @@
                 <TextBlock x:Name="ErrorText" TextWrapping="Wrap" Visibility="Collapsed"
                            Foreground="{StaticResource VmxDeckBadBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
                 <TextBlock Style="{StaticResource Hint}"
-                           Text="A touch mixer page for a phone or tablet on the same Wi-Fi. Anyone who can reach it can change volumes." />
-            </StackPanel>
+                           Text="A touch mixer page for a phone or tablet on the same Wi-Fi. Pair it under Paired Devices." />
+                </StackPanel>
+
+                <StackPanel x:Name="PairingPage" Spacing="6" Visibility="Collapsed">
+                <TextBlock Text="Paired Devices" Style="{StaticResource SectionTitle}" />
+                <ToggleSwitch x:Name="RequirePairingSwitch" Header="Require pairing" Toggled="OnChanged" />
+                <StackPanel x:Name="PairedList" Spacing="4" />
+                <Button x:Name="AddDeviceButton" Content="Add Device…" Click="OnAddDevice" />
+                <TextBlock x:Name="PairingHint" Style="{StaticResource Hint}" />
+                </StackPanel>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </Window>

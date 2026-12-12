@@ -84,6 +84,10 @@ TEST(
         core.setDeviceVolume("d", 0.5F), LocalCommandStatus::UnknownTarget
     );
     core.setWakeHandler(nullptr, nullptr);
+    EXPECT_FALSE(core.beginPairing().bValid);
+    EXPECT_TRUE(core.pairedClients().empty());
+    EXPECT_FALSE(core.revokePairedClient("x"));
+    core.cancelPairing();
     core.stop();
 }
 
@@ -207,5 +211,45 @@ TEST(
     EXPECT_EQ(core.clientSnapshot().web.state, WebSourceState::Error);
     EXPECT_NE(core.lastError().find("not-an-address"), std::string::npos)
         << core.lastError();
+    core.stop();
+}
+
+TEST(
+    AppCoreTest,
+    OffersPairingCodesWithTheWebLink
+)
+{
+    AppCore core = AppCore::create(true);
+    ASSERT_TRUE(core.isValid());
+    EXPECT_TRUE(AppSettings{}.bRequirePairing) << "on by default";
+
+    auto settings = tcpOnly();
+    ASSERT_TRUE(core.start(settings)) << core.lastError();
+    const auto plain = core.beginPairing();
+    ASSERT_TRUE(plain.bValid);
+    EXPECT_EQ(plain.code.size(), 6U);
+    EXPECT_GT(plain.expiresAtUnixMs, 0);
+    EXPECT_TRUE(plain.url.empty()) << "no web mixer, no link";
+    EXPECT_EQ(plain.qrSize, 0U);
+
+    settings.bWebEnabled = true;
+    settings.webBindHost = "127.0.0.1";
+    settings.webPort     = 0U;
+    ASSERT_TRUE(core.applySettings(settings)) << core.lastError();
+    const auto linked = core.beginPairing();
+    ASSERT_TRUE(linked.bValid);
+    EXPECT_EQ(linked.url.rfind("http://127.0.0.1:", 0U), 0U) << linked.url;
+    EXPECT_NE(linked.url.find("/#pair=" + linked.code), std::string::npos);
+    // The link pins this host's key.
+    EXPECT_EQ(core.hostKeyFingerprint().size(), 32U);
+    EXPECT_NE(
+        linked.url.find("&key=" + core.hostKeyFingerprint()), std::string::npos
+    ) << linked.url;
+    EXPECT_GT(linked.qrSize, 20U);
+    EXPECT_EQ(linked.qrModules.size(), size_t{linked.qrSize} * linked.qrSize);
+
+    core.cancelPairing();
+    EXPECT_TRUE(core.pairedClients().empty());
+    EXPECT_FALSE(core.revokePairedClient("nobody"));
     core.stop();
 }

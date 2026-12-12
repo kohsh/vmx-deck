@@ -60,7 +60,9 @@ async function startServer() {
 }
 
 /** One browser: the page's loader and module on a WebSocket. */
-async function openBrowser(VmxDeckClient, wasm, endpoint) {
+/** `secure`: undefined for plain frames, null for an encrypted channel to any
+ *  host, or a fingerprint (Uint8Array) to pin. */
+async function openBrowser(VmxDeckClient, wasm, endpoint, secure) {
   const client = await VmxDeckClient.load(wasm);
   const socket = new WebSocket(endpoint.replace("http://", "ws://") + "/ws");
   socket.binaryType = "arraybuffer";
@@ -78,6 +80,7 @@ async function openBrowser(VmxDeckClient, wasm, endpoint) {
     socket.onopen = resolve;
     socket.onerror = () => reject(new Error("WebSocket failed to open"));
   });
+  if (secure !== undefined) client.startSecure(secure);
   client.linkUp(now());
   flush();
   const timer = setInterval(() => {
@@ -117,11 +120,13 @@ async function main() {
 
     // Import the loader exactly as the server serves it.
     const loaderSource = await (await fetch(`${endpoint}/vmxdeck-client.mjs`)).text();
-    const { VmxDeckClient, LinkState } = await import(
+    const { VmxDeckClient, LinkState, SecureState, FINGERPRINT_SIZE } = await import(
       `data:text/javascript;charset=utf-8,${encodeURIComponent(loaderSource)}`
     );
 
-    const a = await openBrowser(VmxDeckClient, wasm, endpoint);
+    // A encrypts, as the page does; B speaks plain frames, which the host
+    // takes from this computer.
+    const a = await openBrowser(VmxDeckClient, wasm, endpoint, null);
     const b = await openBrowser(VmxDeckClient, wasm, endpoint);
     browsers.push(a, b);
     for (const [name, browser] of [["A", a], ["B", b]]) {
@@ -130,6 +135,19 @@ async function main() {
         `browser ${name} to sync the mock mixer`,
       );
     }
+    check(a.client.secureState === SecureState.established, "browser A is not encrypted");
+    check(b.client.secureState === SecureState.off, "browser B is not plain");
+
+    // Pinned to another host's key: refused, and nothing synced.
+    const wrong = await openBrowser(VmxDeckClient, wasm, endpoint, new Uint8Array(FINGERPRINT_SIZE));
+    browsers.push(wrong);
+    await waitFor(() => wrong.client.secureState === SecureState.wrongHost, "a wrong host key to be refused");
+    check(wrong.client.devices().length === 0, "a wrong host got the mixer");
+    // Pinned to the right one: synced.
+    const pinned = await openBrowser(VmxDeckClient, wasm, endpoint, a.client.hostKeyFingerprint());
+    browsers.push(pinned);
+    await waitFor(() => pinned.client.linkState === LinkState.ready, "a pinned browser to sync");
+
     const device = a.client.devices()[0];
     console.log(`synced: ${a.client.devices().length} devices, ${a.client.sessions().length} sessions`);
     check(device.name.length > 0, "a device has no name");
@@ -149,6 +167,10 @@ async function main() {
       () => a.client.devices().some((d) => d.peak > 0) || a.client.sessions().some((s) => s.peak > 0),
       "peak levels to arrive",
     );
+
+    // Asking for approval is a no-op for a loopback browser that needs none.
+    check(b.client.requestPairing("Integration test"), "requestPairing was not sent");
+    b.flush();
 
     const muted = !device.muted;
     check(a.client.setMute(true, device.handle, muted), "setMute was not sent");

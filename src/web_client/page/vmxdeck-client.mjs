@@ -3,6 +3,22 @@
 // no imports and needs no runtime; this file is all the glue there is.
 
 const decoder = new TextDecoder();
+const encoder = new TextEncoder();
+
+/** Token length in bytes (`VMXDECK_TOKEN_SIZE`). */
+export const TOKEN_SIZE = 32;
+
+/** Host key fingerprint length in bytes (`VMXDECK_SECURE_FINGERPRINT_SIZE`). */
+export const FINGERPRINT_SIZE = 16;
+
+/** Secure channel states, as `vmxDeckWebSecureState_t`. */
+export const SecureState = Object.freeze({
+  off: 0,
+  handshaking: 1,
+  established: 2,
+  failed: 3,
+  wrongHost: 4,
+});
 
 /** Link states, as `vmxDeckClientLinkState_t`. */
 export const LinkState = Object.freeze({
@@ -10,6 +26,14 @@ export const LinkState = Object.freeze({
   handshaking: 1,
   syncing: 2,
   ready: 3,
+});
+
+/** Authentication states, as `vmxDeckClientAuthState_t`. */
+export const AuthState = Object.freeze({
+  none: 0,
+  pending: 1,
+  accepted: 2,
+  required: 3,
 });
 
 export class VmxDeckClient {
@@ -42,8 +66,60 @@ export class VmxDeckClient {
     this.rxCapacity = this.x.vmxDeckWebClientRxCapacity();
   }
 
+  /** Opens the encrypted channel on a new socket, before `linkUp`,
+   *  `authenticate` or `pair`. With `pinned` (a FINGERPRINT_SIZE
+   *  Uint8Array), a host with another key gets nothing. */
+  startSecure(pinned) {
+    crypto.getRandomValues(new Uint8Array(this.memory.buffer, this.x.vmxDeckWebClientRandomBuffer(this.p), 32));
+    if (pinned) {
+      new Uint8Array(this.memory.buffer, this.x.vmxDeckWebClientHostKeyBuffer(this.p), FINGERPRINT_SIZE).set(pinned);
+    }
+    this.x.vmxDeckWebClientSecureStart(this.p, pinned ? 1 : 0);
+  }
+
+  /** `SecureState`. */
+  get secureState() { return this.x.vmxDeckWebClientSecureState(this.p); }
+
+  /** The host key's fingerprint (a copy), once the channel is established. */
+  hostKeyFingerprint() {
+    return new Uint8Array(this.memory.buffer, this.x.vmxDeckWebClientHostKeyBuffer(this.p), FINGERPRINT_SIZE).slice();
+  }
+
   /** The socket opened. */
   linkUp(nowMs) { this.x.vmxDeckWebClientLinkUp(this.p, nowMs >>> 0); }
+
+  /** Presents a saved token (Uint8Array of TOKEN_SIZE); the handshake
+   *  follows once the host accepts it. */
+  authenticate(token, nowMs) {
+    new Uint8Array(this.memory.buffer, this.x.vmxDeckWebClientCredentialBuffer(this.p), TOKEN_SIZE).set(token);
+    return this.x.vmxDeckWebClientAuthenticate(this.p, nowMs >>> 0) !== 0;
+  }
+
+  /** Pairs with the host's six-digit code, naming this browser `name`. */
+  pair(code, name, nowMs) {
+    const capacity = this.x.vmxDeckWebClientNameCapacity();
+    const bytes = encoder.encode(name).subarray(0, capacity);
+    new Uint8Array(this.memory.buffer, this.x.vmxDeckWebClientNameBuffer(this.p), bytes.length).set(bytes);
+    return this.x.vmxDeckWebClientPair(this.p, code >>> 0, bytes.length, nowMs >>> 0) !== 0;
+  }
+
+  /** Asks the host to list this browser, named `name`, for approval there
+   *  (no code). An approval arrives like a pairing (`takeIssuedToken`). */
+  requestPairing(name) {
+    const capacity = this.x.vmxDeckWebClientNameCapacity();
+    const bytes = encoder.encode(name).subarray(0, capacity);
+    new Uint8Array(this.memory.buffer, this.x.vmxDeckWebClientNameBuffer(this.p), bytes.length).set(bytes);
+    return this.x.vmxDeckWebClientRequestPairing(this.p, bytes.length) !== 0;
+  }
+
+  /** `AuthState`. */
+  get authState() { return this.x.vmxDeckWebClientAuthState(this.p); }
+
+  /** The token a pairing just issued (a copy, to save), once; else null. */
+  takeIssuedToken() {
+    if (this.x.vmxDeckWebClientTakeIssuedToken(this.p) === 0) return null;
+    return new Uint8Array(this.memory.buffer, this.x.vmxDeckWebClientCredentialBuffer(this.p), TOKEN_SIZE).slice();
+  }
 
   /** The socket closed. */
   linkDown(nowMs) { this.x.vmxDeckWebClientLinkDown(this.p, nowMs >>> 0); }

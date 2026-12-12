@@ -2,7 +2,9 @@
 
 **Container.** The VMX Deck menu bar app for macOS 26 and later: a panel with
 the output device and every app playing on it, each with volume, mute and a
-live level meter, and the status of each connection. It is also the host for
+live level meter, and the status of each connection. **Add Device…** there
+shows a pairing code without opening Settings, and a network client waiting to
+be approved is listed with **Approve**, which pairs it without a code. It is also the host for
 hardware decks, network clients and the web mixer, so `server` isn't needed
 alongside it.
 
@@ -13,10 +15,12 @@ alongside it.
 To control each app's volume, allow **System Audio Recording** when macOS asks
 (System Settings → Privacy & Security → Screen & System Audio Recording);
 until then the panel shows app levels read-only and links to that setting.
-The settings window has launch at login, the serial port (auto-detect by
-default), network clients (off by default; this Mac only or the local
-network) and the web mixer (off by default; when on, it lists the addresses
-to open on a phone).
+The settings window has three tabs: **General** (launch at login, the serial
+port, auto-detected by default), **Network** (network clients, off by
+default, this Mac only or the local network; the web mixer, off by default,
+listing the addresses to open on a phone when on) and **Paired Devices**: **Add Device** shows a pairing
+code and QR code for a phone or computer on the network, and each paired
+device has **Revoke** (see [Security](../../docs/topics/security.md)).
 
 ## Installing
 

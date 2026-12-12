@@ -16,7 +16,9 @@
 
 /* ==== Library Includes ==================================================== */
 #include <fmt/core.h>
+#include <vmxdeck/client_auth/PairingStore.h>
 #include <vmxdeck/host_service/ClientHost.h>
+#include <vmxdeck/host_service/PairingLink.h>
 #include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/mixer_mock/MockVolumeMixer.h>
 #include <vmxdeck/web_assets/WebAssets.h>
@@ -38,6 +40,43 @@
 
 namespace
 {
+
+/** @brief Makes a new pairing code and prints it, with the web mixer's
+ *         pairing link and its QR code when the web mixer is on. */
+void
+showPairingCode
+(
+    vmxdeck::client_auth::PairingStore   &pairing,
+    const vmxdeck::server::ServerOptions &opts,
+    const std::string                    &hostFingerprint
+)
+{
+    const auto code = pairing.beginPairing();
+    if (!code)
+    {
+        fmt::print(stderr, "Pairing: could not make a code\n");
+        return;
+    }
+    fmt::print(
+        "PAIRING CODE {} (valid {} minutes)\n", code->text(),
+        vmxdeck::client_auth::PairingStore::kCodeLifetime.count()
+    );
+    if (opts.bServeWeb)
+    {
+        using vmxdeck::host_service::PairingLink;
+        const auto url = PairingLink::webUrl(
+            opts.webBindAddr, opts.webPort, code->text(), hostFingerprint
+        );
+        if (!url.empty())
+        {
+            fmt::print(
+                "Scan to pair a phone, or open {}\n{}", url,
+                PairingLink::terminalArt(PairingLink::qrCode(url))
+            );
+        }
+    }
+    (void)std::fflush(stdout);
+}
 
 int runServer(const vmxdeck::server::ServerOptions &opts);
 
@@ -122,9 +161,10 @@ runServer
             logServerLine(logMutex, line);
         };
     }
-    vmxdeck::host_service::ClientHost host(
-        pMixerHost, makeClientHostConfig(opts, std::move(logFn))
-    );
+    auto       hostConfig = makeClientHostConfig(opts, std::move(logFn));
+    const auto pPairing   = hostConfig.pPairing;
+    const auto pHostKey   = hostConfig.pHostKey;
+    vmxdeck::host_service::ClientHost host(pMixerHost, std::move(hostConfig));
 
     installShutdownHandlers();
     const bool bStarted = host.start();
@@ -164,10 +204,26 @@ runServer
             );
         }
     }
+    if (!pPairing->lastError().empty())
+    {
+        fmt::print(stderr, "Pairing: {}\n", pPairing->lastError());
+    }
+    const bool bServesNetwork =
+        (snap.tcp.state == vmxdeck::host_service::TcpSourceState::Listening) ||
+        (snap.web.state == vmxdeck::host_service::WebSourceState::Listening);
+    if (bServesNetwork)
+    {
+        // What a TCP client pins (server_test_client --host-key).
+        fmt::print("HOST KEY {}\n", pHostKey->fingerprint());
+    }
     (void)std::fflush(stdout);
 
     while (!isShutdownRequested())
     {
+        if (opts.bPair && bServesNetwork && !pPairing->activeCode())
+        {
+            showPairingCode(*pPairing, opts, pHostKey->fingerprint());
+        }
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
 

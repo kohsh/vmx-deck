@@ -14,6 +14,7 @@
 #include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/server/ServerSession.h>
 #include <vmxdeck/server/VmxBridge.h>
+#include <vmxdeck/server_transport/SecureHostTransport.h>
 #include <vmxdeck/server_transport/SerialPortWatcher.h>
 #include <vmxdeck/server_transport/SerialTransport.h>
 #include <vmxdeck/server_transport/TcpListener.h>
@@ -43,6 +44,7 @@ struct ClientEntry
 {
     ClientKind                                      kind = ClientKind::Serial;
     std::string                                     portPath;
+    std::string                                     pairedDeviceId;
     std::unique_ptr<vmxdeck::server::ServerSession> pSession;
 };
 
@@ -117,6 +119,7 @@ struct ClientHost::Impl
     );
     /** @brief Stops and forgets client @p id. */
     void removeClient(uint64_t id);
+    void removeClientsOfDevice(const std::string &deviceId);
     /** @brief Stops and forgets every client of @p kind. */
     void removeClients(ClientKind kind);
     /** @brief Recomputes the serial source's state from its clients. */
@@ -147,12 +150,22 @@ ClientHost::ClientHost
         throw std::invalid_argument("ClientHost needs a MixerHost");
     }
     m_pImpl = std::make_unique<Impl>(std::move(pMixerHost), std::move(config));
+    if (m_pImpl->config.pPairing)
+    {
+        m_pImpl->config.pPairing->setChangeCallback(
+            [pImpl = m_pImpl.get()] { pImpl->model.notifyPairingChanged(); }
+        );
+    }
 }
 
 ClientHost::~ClientHost()
 {
     try
     {
+        if (m_pImpl->config.pPairing)
+        {
+            m_pImpl->config.pPairing->setChangeCallback({});
+        }
         stop();
         m_pImpl->worker.shutdown();
     }
@@ -273,6 +286,73 @@ ClientHost::setWebSource
             {
                 bOk = m_pImpl->startWeb();
             }
+        }
+    );
+    return bOk;
+}
+
+void
+ClientHost::setRequirePairing
+(
+    bool bRequire
+)
+{
+    m_pImpl->worker.run([this, bRequire]
+                        { m_pImpl->config.bRequirePairing = bRequire; });
+}
+
+void
+ClientHost::setHostKey
+(
+    std::shared_ptr<const vmxdeck::client_auth::HostKey> pKey
+)
+{
+    m_pImpl->worker.run([this, &pKey]
+                        { m_pImpl->config.pHostKey = std::move(pKey); });
+}
+
+bool
+ClientHost::revokePairedDevice
+(
+    const std::string &deviceId
+)
+{
+    bool bOk = false;
+    m_pImpl->worker.run(
+        [this, &deviceId, &bOk]
+        {
+            if (!m_pImpl->config.pPairing)
+            {
+                return;
+            }
+            bOk = m_pImpl->config.pPairing->revoke(deviceId);
+            m_pImpl->removeClientsOfDevice(deviceId);
+        }
+    );
+    return bOk;
+}
+
+bool
+ClientHost::approveClient
+(
+    uint64_t clientId
+)
+{
+    bool bOk = false;
+    m_pImpl->worker.run(
+        [this, clientId, &bOk]
+        {
+            vmxdeck::server::ServerSession *pSession = nullptr;
+            {
+                const std::scoped_lock lock(m_pImpl->clientsMutex);
+                const auto             it = m_pImpl->clients.find(clientId);
+                if (it != m_pImpl->clients.end())
+                {
+                    pSession = it->second.pSession.get();
+                }
+            }
+            // Sessions are removed only on this worker, so it stays valid.
+            bOk = (pSession != nullptr) && pSession->approvePairing();
         }
     );
     return bOk;
@@ -652,6 +732,16 @@ ClientHost::Impl::onNetworkAccepted
     std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport
 )
 {
+    if (config.pHostKey)
+    {
+        // Encrypted unless pairing is off or the client is on this computer.
+        const bool bRequireSecure =
+            config.bRequirePairing && !pTransport->isLoopbackPeer();
+        pTransport =
+            std::make_shared<vmxdeck::server_transport::SecureHostTransport>(
+                std::move(pTransport), config.pHostKey, bRequireSecure
+            );
+    }
     ClientStatus status;
     status.kind     = kind;
     status.state    = ClientState::LinkUp;
@@ -672,10 +762,40 @@ ClientHost::Impl::onSessionStatus
     {
         return; // already removed
     }
-    if ((status.kind == SessionStatusKind::LinkDown) &&
+    if (((status.kind == SessionStatusKind::LinkDown) ||
+         (status.kind == SessionStatusKind::Rejected)) &&
         (current->kind != ClientKind::Serial))
     {
         removeClient(id); // a network connection is single-use
+        return;
+    }
+    if (status.kind == SessionStatusKind::Authenticated)
+    {
+        {
+            const std::scoped_lock lock(clientsMutex);
+            const auto             it = clients.find(id);
+            if (it != clients.end())
+            {
+                it->second.pairedDeviceId = status.deviceId;
+            }
+        }
+        (void)model.updateClient(
+            id,
+            [&status](ClientStatus &client)
+            {
+                client.pairedDeviceId   = status.deviceId;
+                client.pairedDeviceName = status.deviceName;
+                client.pairingRequestName.clear();
+            }
+        );
+        return;
+    }
+    if (status.kind == SessionStatusKind::PairingRequested)
+    {
+        (void)model.updateClient(
+            id, [&status](ClientStatus &client)
+            { client.pairingRequestName = status.requestedName; }
+        );
         return;
     }
     (void)model.updateClient(
@@ -697,6 +817,9 @@ ClientHost::Impl::onSessionStatus
                     client.lastReason = status.reason;
                     break;
                 case SessionStatusKind::LinkDown:
+                case SessionStatusKind::Authenticated:
+                case SessionStatusKind::PairingRequested:
+                case SessionStatusKind::Rejected:
                 default:
                     client.state      = ClientState::WaitingForLink;
                     client.lastReason = status.reason;
@@ -729,6 +852,10 @@ ClientHost::Impl::addClient
     {
         return ++epochCounter;
     };
+    sessionCfg.pPairing     = config.pPairing;
+    sessionCfg.bRequireAuth = config.bRequirePairing &&
+                              (status.kind != ClientKind::Serial) &&
+                              !pTransport->isLoopbackPeer();
     sessionCfg.statusCallback =
         [this, id](const vmxdeck::server::ServerSessionStatus &sessionStatus)
     {
@@ -750,9 +877,10 @@ ClientHost::Impl::addClient
         const std::scoped_lock lock(clientsMutex);
         clients.emplace(
             id, ClientEntry{
-                    .kind     = kind,
-                    .portPath = std::move(portPath),
-                    .pSession = nullptr,
+                    .kind           = kind,
+                    .portPath       = std::move(portPath),
+                    .pairedDeviceId = {},
+                    .pSession       = nullptr,
                 }
         );
     }
@@ -768,6 +896,30 @@ ClientHost::Impl::addClient
     }
     const std::scoped_lock lock(clientsMutex);
     clients.at(id).pSession = std::move(pSession);
+}
+
+void
+ClientHost::Impl::removeClientsOfDevice
+(
+    const std::string &deviceId
+)
+{
+    std::vector<uint64_t> ids;
+    {
+        const std::scoped_lock lock(clientsMutex);
+        for (const auto &[id, entry] : clients)
+        {
+            if (entry.pairedDeviceId == deviceId)
+            {
+                ids.push_back(id);
+            }
+        }
+    }
+    for (const auto id : ids)
+    {
+        log("Disconnecting a client of revoked device " + deviceId);
+        removeClient(id);
+    }
 }
 
 void

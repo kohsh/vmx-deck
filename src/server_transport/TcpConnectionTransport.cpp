@@ -55,8 +55,14 @@ TcpConnectionTransport::adoptSocket
     const auto       peer = socket.remote_endpoint(ec);
     if (!ec)
     {
-        m_description = "tcp://" + peer.address().to_string() + ":" +
-                        std::to_string(peer.port());
+        m_description      = "tcp://" + peer.address().to_string() + ":" +
+                             std::to_string(peer.port());
+        const auto address = peer.address();
+        m_bLoopbackPeer =
+            address.is_loopback() ||
+            (address.is_v6() && address.to_v6().is_v4_mapped() &&
+             asio::ip::make_address_v4(asio::ip::v4_mapped, address.to_v6())
+                 .is_loopback());
     }
     m_session.socket() = std::move(socket);
 }
@@ -138,6 +144,12 @@ bool
 TcpConnectionTransport::isConnected() const
 {
     return m_session.isConnected();
+}
+
+bool
+TcpConnectionTransport::isLoopbackPeer() const
+{
+    return m_bLoopbackPeer;
 }
 
 std::string

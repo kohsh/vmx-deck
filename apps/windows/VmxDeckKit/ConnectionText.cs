@@ -47,10 +47,24 @@ public static class ConnectionText
     /// <summary>A client's name: its USB device, else its address.</summary>
     public static string ClientTitle(ClientInfo client)
     {
+        if (client.PairedName.Length > 0)
+        {
+            return client.PairedName;
+        }
+        if (client.AwaitsApproval)
+        {
+            return $"{client.PairingRequestName} wants to pair";
+        }
         if (client.DeviceDescription.Length > 0)
         {
             return client.DeviceDescription;
         }
+        return Address(client);
+    }
+
+    /// <summary>A client's address, without its scheme.</summary>
+    public static string Address(ClientInfo client)
+    {
         return client.Endpoint
             .Replace("serial://", "", StringComparison.Ordinal)
             .Replace("tcp://", "", StringComparison.Ordinal)

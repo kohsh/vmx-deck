@@ -32,6 +32,7 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(core.WebEnabled, kit.WebEnabled);
         Assert.Equal(core.WebBindHost, kit.WebBindHost);
         Assert.Equal(core.WebPort, kit.WebPort);
+        Assert.Equal(core.RequirePairing, kit.RequirePairing);
     }
 
     [Fact]

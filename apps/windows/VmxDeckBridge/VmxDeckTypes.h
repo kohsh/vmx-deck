@@ -166,6 +166,12 @@ public ref class ClientStatus sealed
     property System::String ^DeviceDescription;
     property unsigned int     Epoch;
     property System::String ^LastReason;
+    property System::String ^PairedName; /**< The paired device it signed in
+                                              as; empty if none. */
+    property System::String ^PairingRequestName; /**< The name it gave when
+                                                     it asked to be approved
+                                                     without a code; empty
+                                                     unless it waits. */
     property unsigned int     FramesRx;
     property unsigned int     FramesTx;
     property unsigned int     CommandsHandled;
@@ -179,6 +185,31 @@ public ref class ClientSnapshot sealed
     property NetworkSourceStatus ^Tcp;
     property NetworkSourceStatus ^Web;
     property System::Collections::Generic::List<ClientStatus ^> ^Clients;
+};
+
+/* ==== Pairing ============================================================= */
+
+/** @brief `vmxdeck::app_core::PairedClient`. */
+public ref class PairedClient sealed
+{
+  public:
+    property System::String ^Id;
+    property System::String ^Name; /**< e.g. "iPhone · Safari". */
+    property System::DateTimeOffset PairedAt;
+    property System::DateTimeOffset LastSeen;
+};
+
+/** @brief `vmxdeck::app_core::PairingOffer`: a code to show, with the web
+ *         mixer's pairing link and QR code while it serves. */
+public ref class PairingOffer sealed
+{
+  public:
+    property System::String ^Code; /**< Six digits. */
+    property System::DateTimeOffset ExpiresAt;
+    property System::String ^Url; /**< Empty while the web mixer is off. */
+    property int QrSize; /**< Modules per side; 0 without a `Url`. */
+    property array<bool> ^QrModules; /**< `QrSize * QrSize`, row by row;
+                                          true is dark. */
 };
 
 /* ==== Settings ============================================================ */
@@ -199,6 +230,10 @@ public ref class Settings sealed
     property bool             WebEnabled;
     property System::String ^WebBindHost;
     property unsigned short   WebPort;
+    property bool             RequirePairing; /**< Network clients must
+                                                   pair first. */
+    property System::String ^PairingFile; /**< Where paired clients are
+                                               kept; empty: memory only. */
 };
 
 } // namespace VmxDeck::Bridge

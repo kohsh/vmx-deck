@@ -17,6 +17,12 @@ set(vmxdeck_web_client_sources
 set(vmxdeck_web_client_exports
   vmxDeckWebClientCreate vmxDeckWebClientDestroy
   vmxDeckWebClientLinkUp vmxDeckWebClientLinkDown
+  vmxDeckWebClientRandomBuffer vmxDeckWebClientHostKeyBuffer
+  vmxDeckWebClientSecureStart vmxDeckWebClientSecureState
+  vmxDeckWebClientCredentialBuffer vmxDeckWebClientAuthenticate
+  vmxDeckWebClientNameBuffer vmxDeckWebClientNameCapacity vmxDeckWebClientPair
+  vmxDeckWebClientRequestPairing
+  vmxDeckWebClientAuthState vmxDeckWebClientTakeIssuedToken
   vmxDeckWebClientRxBuffer vmxDeckWebClientRxCapacity vmxDeckWebClientFeed vmxDeckWebClientTick
   vmxDeckWebClientTxData vmxDeckWebClientTxSize vmxDeckWebClientTxClear
   vmxDeckWebClientRevision vmxDeckWebClientLinkState vmxDeckWebClientEpoch
@@ -59,10 +65,11 @@ endif()
 
 target_link_libraries(vmxdeck_web_client
   PUBLIC vmxdeck::client_core
+  PRIVATE vmxdeck::secure_channel
 )
 
 if (TARGET vmxdeck_web_client_wasm)
-  target_link_libraries(vmxdeck_web_client_wasm PRIVATE vmxdeck::client_core)
+  target_link_libraries(vmxdeck_web_client_wasm PRIVATE vmxdeck::client_core vmxdeck::secure_channel)
   list(TRANSFORM vmxdeck_web_client_exports PREPEND "_" OUTPUT_VARIABLE _exports)
   list(JOIN _exports "," _exports)
   target_link_options(vmxdeck_web_client_wasm PRIVATE

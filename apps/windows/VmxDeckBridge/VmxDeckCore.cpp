@@ -32,6 +32,7 @@ SerialSourceStatus ^toManaged(
 );
 NetworkSourceStatus ^toManaged(const vmxdeck::host_service::TcpSourceStatus &status);
 ClientStatus ^toManaged(const vmxdeck::host_service::ClientStatus &client);
+System::DateTimeOffset fromUnixMs(long long unixMs);
 } // namespace
 
 /* ==== Public Function Implementations ===================================== */
@@ -49,6 +50,8 @@ Settings::Settings()
     WebEnabled     = defaults.bWebEnabled;
     WebBindHost    = VmxDeck::Bridge::toManaged(defaults.webBindHost);
     WebPort        = defaults.webPort;
+    RequirePairing = defaults.bRequirePairing;
+    PairingFile    = VmxDeck::Bridge::toManaged(defaults.pairingFile);
 }
 
 VmxDeckCore ^VmxDeckCore::Create(bool mockMixer)
@@ -281,6 +284,71 @@ VmxDeckCore::TakeClientChanges()
     return (m_pCore != nullptr) && !m_pCore->takeClientEvents().empty();
 }
 
+PairingOffer ^VmxDeckCore::BeginPairing()
+{
+    if (m_pCore == nullptr)
+    {
+        return nullptr;
+    }
+    const auto native = m_pCore->beginPairing();
+    if (!native.bValid)
+    {
+        return nullptr;
+    }
+    auto offer       = gcnew PairingOffer();
+    offer->Code      = VmxDeck::Bridge::toManaged(native.code);
+    offer->ExpiresAt = fromUnixMs(native.expiresAtUnixMs);
+    offer->Url       = VmxDeck::Bridge::toManaged(native.url);
+    offer->QrSize    = static_cast<int>(native.qrSize);
+    offer->QrModules = gcnew array<bool>(static_cast<int>(native.qrModules.size()));
+    for (int i = 0; i < offer->QrModules->Length; ++i)
+    {
+        offer->QrModules[i] = native.qrModules[static_cast<size_t>(i)] != 0U;
+    }
+    return offer;
+}
+
+void
+VmxDeckCore::CancelPairing()
+{
+    if (m_pCore != nullptr)
+    {
+        m_pCore->cancelPairing();
+    }
+}
+
+List<PairedClient ^> ^VmxDeckCore::GetPairedClients()
+{
+    auto out = gcnew List<PairedClient ^>();
+    if (m_pCore == nullptr)
+    {
+        return out;
+    }
+    for (const auto &client : m_pCore->pairedClients())
+    {
+        auto managed      = gcnew PairedClient();
+        managed->Id       = VmxDeck::Bridge::toManaged(client.id);
+        managed->Name     = VmxDeck::Bridge::toManaged(client.name);
+        managed->PairedAt = fromUnixMs(client.pairedAtUnixMs);
+        managed->LastSeen = fromUnixMs(client.lastSeenUnixMs);
+        out->Add(managed);
+    }
+    return out;
+}
+
+bool
+VmxDeckCore::RevokePairedClient(System::String ^id)
+{
+    return (m_pCore != nullptr) &&
+           m_pCore->revokePairedClient(VmxDeck::Bridge::toNative(id));
+}
+
+bool
+VmxDeckCore::ApproveClient(unsigned long long clientId)
+{
+    return (m_pCore != nullptr) && m_pCore->approveClient(clientId);
+}
+
 void
 VmxDeckCore::RaiseWake()
 {
@@ -323,6 +391,8 @@ toNative(Settings ^settings)
     native.bWebEnabled    = settings->WebEnabled;
     native.webBindHost    = VmxDeck::Bridge::toNative(settings->WebBindHost);
     native.webPort        = settings->WebPort;
+    native.bRequirePairing = settings->RequirePairing;
+    native.pairingFile     = VmxDeck::Bridge::toNative(settings->PairingFile);
     return native;
 }
 
@@ -339,6 +409,8 @@ Settings ^toManaged(const vmxdeck::app_core::AppSettings &settings)
     managed->WebEnabled     = settings.bWebEnabled;
     managed->WebBindHost    = VmxDeck::Bridge::toManaged(settings.webBindHost);
     managed->WebPort        = settings.webPort;
+    managed->RequirePairing = settings.bRequirePairing;
+    managed->PairingFile    = VmxDeck::Bridge::toManaged(settings.pairingFile);
     return managed;
 }
 
@@ -402,10 +474,19 @@ ClientStatus ^toManaged(const vmxdeck::host_service::ClientStatus &client)
         VmxDeck::Bridge::toManaged(client.deviceDescription);
     managed->Epoch           = client.epoch;
     managed->LastReason      = VmxDeck::Bridge::toManaged(client.lastReason);
+    managed->PairedName = VmxDeck::Bridge::toManaged(client.pairedDeviceName);
+    managed->PairingRequestName =
+        VmxDeck::Bridge::toManaged(client.pairingRequestName);
     managed->FramesRx        = client.stats.framesRx;
     managed->FramesTx        = client.stats.framesTx;
     managed->CommandsHandled = client.stats.commandsHandled;
     return managed;
+}
+
+System::DateTimeOffset
+fromUnixMs(long long unixMs)
+{
+    return System::DateTimeOffset::FromUnixTimeMilliseconds(unixMs);
 }
 
 } // namespace

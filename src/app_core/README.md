@@ -2,7 +2,12 @@
 
 **Component** (C++20, host). `AppCore`: the shared mixer, the apps' observer and the `ClientHost` behind
 one handle the native apps bind to, with no exceptions, plain values and a C
-wake callback. `vmxdeck_app_core_sdk` packages it as a dynamic library for
+wake callback. It also owns the paired devices
+([Client Auth](../client_auth/README.md)): `beginPairing()` gives the code,
+link and QR code the apps' **Add Device** sheet shows, and
+`pairedClients()` and `revokePairedClient()` back their **Paired Devices**
+list. The host key for the encrypted channel is kept as `host-key.txt` beside
+the pairing file (`hostKeyFingerprint()`). `vmxdeck_app_core_sdk` packages it as a dynamic library for
 the macOS app.
 
 Used by the [macOS App](../../apps/macos/README.md) and the [Windows App](../../apps/windows/README.md).

@@ -89,6 +89,15 @@ struct ClientStatus
     /** @brief The USB device, for an auto-detected serial port. */
     std::string deviceDescription;
     uint32_t    epoch = 0U; /**< Session epoch of the last handshake. */
+    /** @brief The paired device this client authenticated as (empty for
+     *         unauthenticated clients: serial, and loopback without a
+     *         token). */
+    std::string pairedDeviceId;
+    std::string pairedDeviceName; /**< That device's name. */
+    /** @brief The name a network client gave when it asked to pair without
+     *         a code (`VMXDECK_MSG_PAIR_REQUEST`); non-empty while it waits
+     *         for `ClientHost::approveClient()`. */
+    std::string pairingRequestName;
     std::string lastReason; /**< Why the last session or link ended. */
     /** @brief Frame and command counters (filled in by `snapshot()`). */
     vmxdeck::server::ServerSessionStats stats;
@@ -112,6 +121,9 @@ enum class ClientHostEventKind : uint8_t
     ClientAdded,         /**< `ClientHostEvent::client` appeared. */
     ClientUpdated,       /**< `ClientHostEvent::client` changed. */
     ClientRemoved,       /**< `ClientHostEvent::client` is gone. */
+    /** @brief The paired devices or the pairing code changed; re-read them
+     *         from the `vmxdeck::client_auth::PairingStore`. */
+    PairingChanged,
     /** @brief Events were dropped because nobody took them; re-read
      *         `ClientHost::snapshot()`. */
     Resync,

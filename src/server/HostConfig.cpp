@@ -13,6 +13,7 @@
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
+#include <memory>
 #include <utility>
 
 namespace vmxdeck::server
@@ -44,6 +45,20 @@ makeClientHostConfig
         std::chrono::milliseconds(opts.peakSamplingPeriodMs);
     cfg.heartbeatTimeout = std::chrono::milliseconds(opts.heartbeatTimeoutMs);
     cfg.logCallback      = std::move(logFn);
+    cfg.pPairing =
+        std::make_shared<vmxdeck::client_auth::PairingStore>(opts.pairingFile);
+    cfg.bRequirePairing = opts.bRequirePairing;
+    std::string keyError;
+    cfg.pHostKey =
+        vmxdeck::client_auth::HostKey::loadOrCreate(opts.hostKeyFile, keyError);
+    if (!cfg.pHostKey)
+    {
+        throw std::runtime_error("Host key: " + keyError);
+    }
+    if (!keyError.empty() && cfg.logCallback)
+    {
+        cfg.logCallback("Host key: " + keyError);
+    }
     return cfg;
 }
 

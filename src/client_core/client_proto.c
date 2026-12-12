@@ -112,7 +112,10 @@ vmxDeckClientProtoTick
     if ((pProto->linkState == VMXDECK_LINK_DISCONNECTED) ||
         (pProto->linkState == VMXDECK_LINK_HANDSHAKING))
     {
-        if ((nowMs - pProto->lastHelloTxMs) >= VMXDECK_CLIENT_HELLO_RETRY_MS)
+        const bool bAuthWait = (pProto->authState == VMXDECK_AUTH_PENDING) ||
+                               (pProto->authState == VMXDECK_AUTH_REQUIRED);
+        if (!bAuthWait &&
+            ((nowMs - pProto->lastHelloTxMs) >= VMXDECK_CLIENT_HELLO_RETRY_MS))
         {
             (void)s_sendClientHello(pProto, nowMs);
         }
@@ -177,6 +180,7 @@ vmxDeckClientProtoNotifyLinkDown
     pProto->bVolPending = false;
     pProto->bVolHeld    = false;
     pProto->bRxSeen     = false;
+    pProto->authState   = (uint8_t)VMXDECK_AUTH_NONE;
     /* Pace next automatic CLIENT_HELLO retry cleanly from nowMs. */
     pProto->lastHelloTxMs = nowMs;
     vmxDeckFrameDecoderReset(&pProto->decoder);
@@ -381,6 +385,76 @@ vmxDeckClientProtoSendSnapshotRequest
 }
 
 bool
+vmxDeckClientProtoSendAuth
+(
+    vmxDeckClientProto_t *pProto,
+    const uint8_t        *pToken,
+    uint32_t              nowMs
+)
+{
+    (void)nowMs;
+    if ((pProto == NULL) || (pToken == NULL))
+    {
+        return false;
+    }
+    vmxDeckMessage_t msg;
+    memset(&msg, 0, sizeof(msg));
+    msg.header.msgType = (uint8_t)VMXDECK_MSG_AUTH;
+    memcpy(msg.body.auth.token, pToken, VMXDECK_TOKEN_SIZE);
+    pProto->authState = (uint8_t)VMXDECK_AUTH_PENDING;
+    return s_sendMessage(pProto, &msg);
+}
+
+bool
+vmxDeckClientProtoSendPair
+(
+    vmxDeckClientProto_t *pProto,
+    uint32_t              code,
+    const char           *pName,
+    size_t                nameLen,
+    uint32_t              nowMs
+)
+{
+    (void)nowMs;
+    if (pProto == NULL)
+    {
+        return false;
+    }
+    vmxDeckMessage_t msg;
+    memset(&msg, 0, sizeof(msg));
+    msg.header.msgType = (uint8_t)VMXDECK_MSG_PAIR;
+    msg.body.pair.code = code;
+    vmxDeckCopyName(
+        msg.body.pair.name, &msg.body.pair.nameLen, pName,
+        (pName != NULL) ? nameLen : 0U
+    );
+    pProto->authState = (uint8_t)VMXDECK_AUTH_PENDING;
+    return s_sendMessage(pProto, &msg);
+}
+
+bool
+vmxDeckClientProtoSendPairRequest
+(
+    vmxDeckClientProto_t *pProto,
+    const char           *pName,
+    size_t                nameLen
+)
+{
+    if (pProto == NULL)
+    {
+        return false;
+    }
+    vmxDeckMessage_t msg;
+    memset(&msg, 0, sizeof(msg));
+    msg.header.msgType = (uint8_t)VMXDECK_MSG_PAIR_REQUEST;
+    vmxDeckCopyName(
+        msg.body.pair.name, &msg.body.pair.nameLen, pName,
+        (pName != NULL) ? nameLen : 0U
+    );
+    return s_sendMessage(pProto, &msg);
+}
+
+bool
 vmxDeckClientProtoSendPing
 (
     vmxDeckClientProto_t *pProto,
@@ -564,7 +638,45 @@ s_onDecodedFrame
 
         case VMXDECK_MSG_ACK: pProto->diag.acksOk++; break;
 
-        case VMXDECK_MSG_NACK: pProto->diag.nacks++; break;
+        case VMXDECK_MSG_NACK:
+            pProto->diag.nacks++;
+            if (msg.body.ack.status == (uint8_t)VMXDECK_STATUS_ERR_UNAUTHORIZED)
+            {
+                pProto->authState   = (uint8_t)VMXDECK_AUTH_REQUIRED;
+                pProto->bStateDirty = true;
+            }
+            break;
+
+        case VMXDECK_MSG_AUTH_RESULT:
+            if (msg.body.authResult.status == (uint8_t)VMXDECK_STATUS_OK)
+            {
+                bool bHasToken = false;
+                for (size_t i = 0U; i < VMXDECK_TOKEN_SIZE; i++)
+                {
+                    bHasToken =
+                        bHasToken || (msg.body.authResult.token[i] != 0U);
+                }
+                if (bHasToken)
+                {
+                    memcpy(
+                        pProto->issuedToken, msg.body.authResult.token,
+                        VMXDECK_TOKEN_SIZE
+                    );
+                    pProto->bTokenIssued = true;
+                }
+                pProto->authState = (uint8_t)VMXDECK_AUTH_OK;
+                if ((pProto->linkState == VMXDECK_LINK_DISCONNECTED) ||
+                    (pProto->linkState == VMXDECK_LINK_HANDSHAKING))
+                {
+                    (void)s_sendClientHello(pProto, pCtx->nowMs);
+                }
+            }
+            else
+            {
+                pProto->authState = (uint8_t)VMXDECK_AUTH_REQUIRED;
+            }
+            pProto->bStateDirty = true;
+            break;
 
         case VMXDECK_MSG_SERVER_GOODBYE:
             (void)vmxDeckClientProtoNotifyLinkDown(pProto, pCtx->nowMs);

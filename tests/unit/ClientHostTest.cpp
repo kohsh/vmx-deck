@@ -11,10 +11,14 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
+#include <vmxdeck/client_auth/HostKey.h>
+#include <vmxdeck/client_auth/PairingStore.h>
 #include <vmxdeck/client_core/client_proto.h>
 #include <vmxdeck/host_service/ClientHost.h>
+#include <vmxdeck/host_service/PairingLink.h>
 #include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/server_transport/ITransport.h>
+#include <vmxdeck/server_transport/SecureClientTransport.h>
 #include <vmxdeck/server_transport/TcpClientTransport.h>
 #include <vmxdeck/web_client/web_client.h>
 #include <vmxdeck/wire_protocol/codec.h>
@@ -57,6 +61,7 @@ using vmxdeck::host_service::WebSourceConfig;
 using vmxdeck::host_service::WebSourceState;
 using vmxdeck::mixer_host::MixerHost;
 using vmxdeck::server_transport::ITransport;
+using vmxdeck::server_transport::SecureClientTransport;
 using vmxdeck::server_transport::SerialPortInfo;
 using vmxdeck::server_transport::TcpClientTransport;
 using vmxdeck::server_transport::TransportCallbacks;
@@ -714,6 +719,171 @@ TEST(
     const auto events = host.takeEvents();
     ASSERT_FALSE(events.empty());
     EXPECT_EQ(events.back().kind, ClientHostEventKind::ClientRemoved);
+    host.stop();
+}
+
+TEST(
+    ClientHostTest,
+    NetworkClientsMustEncryptPairAndCanBeRevoked
+)
+{
+    const auto address =
+        vmxdeck::host_service::PairingLink::localNetworkAddress();
+    if (address.empty())
+    {
+        GTEST_SKIP() << "no local network address to connect from";
+    }
+    std::shared_ptr<FakeAudioDevice> pDevice;
+    ClientHostConfig                 cfg;
+    cfg.tcp      = {.bEnabled = true, .bindHost = "0.0.0.0"};
+    cfg.pPairing = std::make_shared<vmxdeck::client_auth::PairingStore>();
+    cfg.pHostKey = vmxdeck::client_auth::HostKey::fromSecret({1U, 2U, 3U});
+    ClientHost host(makeMixerHost(pDevice), cfg);
+    ASSERT_TRUE(host.start());
+    const auto port = portOf(host.snapshot().tcp.endpoint);
+
+    // From the network without encryption: dropped.
+    {
+        const auto pPlain =
+            std::make_shared<TcpClientTransport>(address, port, false, 100ms);
+        MockWireClient plain(pPlain);
+        ASSERT_TRUE(plain.start());
+        auto deadline = std::chrono::steady_clock::now() + 3s;
+        while (!pPlain->isConnected() &&
+               (std::chrono::steady_clock::now() < deadline))
+        {
+            std::this_thread::sleep_for(10ms);
+        }
+        ASSERT_TRUE(pPlain->isConnected());
+        plain.sendHello();
+        deadline = std::chrono::steady_clock::now() + 3s;
+        while (pPlain->isConnected() &&
+               (std::chrono::steady_clock::now() < deadline))
+        {
+            std::this_thread::sleep_for(10ms);
+        }
+        EXPECT_FALSE(pPlain->isConnected());
+        EXPECT_FALSE(
+            hasMsgType(plain.takeMessages(), VMXDECK_MSG_SERVER_HELLO)
+        );
+    }
+    ASSERT_TRUE(
+        waitForHost(host, [](const auto &s) { return s.clients.empty(); })
+    );
+
+    // Encrypted, pinned to the host's key: refused until paired.
+    const auto pLink = std::make_shared<SecureClientTransport>(
+        std::make_shared<TcpClientTransport>(address, port),
+        cfg.pHostKey->fingerprint()
+    );
+    MockWireClient client(pLink);
+    ASSERT_TRUE(client.start());
+    ASSERT_TRUE(
+        waitForHost(host, [](const auto &s) { return !s.clients.empty(); })
+    );
+    // Connected once the host has answered the handshake.
+    const auto linkDeadline = std::chrono::steady_clock::now() + 3s;
+    while (!pLink->isConnected() &&
+           (std::chrono::steady_clock::now() < linkDeadline))
+    {
+        std::this_thread::sleep_for(10ms);
+    }
+    ASSERT_TRUE(pLink->isConnected());
+    client.sendHello();
+    ASSERT_TRUE(client.waitUntil(
+        [](const auto &msgs) { return hasMsgType(msgs, VMXDECK_MSG_NACK); }
+    ));
+    EXPECT_FALSE(hasMsgType(client.takeMessages(), VMXDECK_MSG_SERVER_HELLO));
+
+    const auto code = cfg.pPairing->beginPairing();
+    ASSERT_TRUE(code.has_value());
+    vmxDeckMessage_t pair{};
+    pair.header.msgType = VMXDECK_MSG_PAIR;
+    pair.body.pair.code = code->code;
+    vmxDeckCopyName(pair.body.pair.name, &pair.body.pair.nameLen, "Tablet", 6U);
+    (void)client.send(pair);
+    ASSERT_TRUE(
+        client.waitUntil([](const auto &msgs)
+                         { return hasMsgType(msgs, VMXDECK_MSG_AUTH_RESULT); })
+    );
+    ASSERT_TRUE(handshake(client, *pLink));
+    ASSERT_TRUE(waitForHost(
+        host,
+        [](const auto &s)
+        {
+            return (s.clients.size() == 1U) &&
+                   (s.clients[0].pairedDeviceName == "Tablet");
+        }
+    ));
+
+    // Asking to pair lists the client; approving it here lets it in.
+    const auto pAsker = std::make_shared<SecureClientTransport>(
+        std::make_shared<TcpClientTransport>(address, port),
+        cfg.pHostKey->fingerprint()
+    );
+    MockWireClient asker(pAsker);
+    ASSERT_TRUE(asker.start());
+    const auto askDeadline = std::chrono::steady_clock::now() + 3s;
+    while (!pAsker->isConnected() &&
+           (std::chrono::steady_clock::now() < askDeadline))
+    {
+        std::this_thread::sleep_for(10ms);
+    }
+    ASSERT_TRUE(pAsker->isConnected());
+    vmxDeckMessage_t request{};
+    request.header.msgType = VMXDECK_MSG_PAIR_REQUEST;
+    vmxDeckCopyName(
+        request.body.pair.name, &request.body.pair.nameLen, "Laptop", 6U
+    );
+    (void)asker.send(request);
+    uint64_t askerId = 0U;
+    ASSERT_TRUE(waitForHost(
+        host,
+        [&askerId](const auto &s)
+        {
+            for (const auto &c : s.clients)
+            {
+                if (c.pairingRequestName == "Laptop")
+                {
+                    askerId = c.id;
+                }
+            }
+            return askerId != 0U;
+        }
+    ));
+    EXPECT_TRUE(host.approveClient(askerId));
+    ASSERT_TRUE(
+        asker.waitUntil([](const auto &msgs)
+                        { return hasMsgType(msgs, VMXDECK_MSG_AUTH_RESULT); })
+    );
+    ASSERT_TRUE(handshake(asker, *pAsker));
+    EXPECT_FALSE(host.approveClient(askerId)) << "already in";
+    asker.stop();
+    ASSERT_TRUE(
+        waitForHost(host, [](const auto &s) { return s.clients.size() == 1U; })
+    );
+
+    // From this computer: no pairing needed.
+    const auto pLocal = std::make_shared<TcpClientTransport>("127.0.0.1", port);
+    MockWireClient local(pLocal);
+    ASSERT_TRUE(local.start());
+    ASSERT_TRUE(handshake(local, *pLocal));
+
+    // Revoking the device drops its client, and only its client.
+    auto devices = cfg.pPairing->devices();
+    ASSERT_EQ(devices.size(), 2U);
+    std::erase_if(devices, [](const auto &d) { return d.name != "Tablet"; });
+    ASSERT_EQ(devices.size(), 1U);
+    EXPECT_TRUE(host.revokePairedDevice(devices[0].id));
+    ASSERT_TRUE(waitForHost(
+        host,
+        [](const auto &s)
+        {
+            return (s.clients.size() == 1U) &&
+                   s.clients[0].pairedDeviceName.empty();
+        }
+    ));
+    EXPECT_FALSE(host.revokePairedDevice(devices[0].id));
     host.stop();
 }
 

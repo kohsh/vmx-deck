@@ -4,6 +4,7 @@
 How things work across the project.
 
 - @subpage topic_architecture
+- @subpage topic_security
 - @subpage topic_development
 - @subpage topic_build_architecture
 - @subpage topic_testing_strategy
@@ -46,6 +47,8 @@ What the build produces, by C4 level. Each library's API is under the
 - @subpage target_src_mixer_host
 - @subpage target_src_mixer_mock
 - @subpage target_src_local_mixer
+- @subpage target_src_secure_channel
+- @subpage target_src_client_auth
 - @subpage target_src_host_service
 - @subpage target_src_app_core
 - @subpage target_src_web_service

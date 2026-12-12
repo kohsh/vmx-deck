@@ -26,6 +26,7 @@ public sealed partial class FlyoutWindow : Window
     private readonly VmxDeckModel _model;
     private readonly MixerPanel _panel;
     private readonly Action _openSettings;
+    private readonly Action _addDevice;
     private readonly Action _quit;
     private readonly DispatcherQueueTimer _peakTimer;
     private bool _isOpen;
@@ -34,11 +35,12 @@ public sealed partial class FlyoutWindow : Window
     private DateTime _hiddenAt = DateTime.MinValue;
 
     /// <summary>Builds the (hidden) flyout over <paramref name="model"/>.</summary>
-    public FlyoutWindow(VmxDeckModel model, Action openSettings, Action quit)
+    public FlyoutWindow(VmxDeckModel model, Action openSettings, Action addDevice, Action quit)
     {
         InitializeComponent();
         _model = model;
         _openSettings = openSettings;
+        _addDevice = addDevice;
         _quit = quit;
         _panel = new MixerPanel(model);
 
@@ -272,6 +274,19 @@ public sealed partial class FlyoutWindow : Window
         {
             var row = SourceRow(Glyph(client.Kind), ConnectionText.ClientTitle(client), ConnectionText.ClientStatus(client));
             row.Margin = new Thickness(22, 0, 0, 0);
+            if (client.AwaitsApproval)
+            {
+                // Asked to pair without a code: one click lets it in.
+                var approve = new Button { Content = "Approve", Padding = new Thickness(8, 2, 8, 2) };
+                ToolTipService.SetToolTip(approve, $"Pair {client.PairingRequestName} ({ConnectionText.Address(client)}) with this PC");
+                approve.Click += (_, _) => _model.Approve(client);
+                foreach (var cell in row.Children.Where(c => Grid.GetColumn((FrameworkElement)c) >= 2))
+                {
+                    cell.Visibility = Visibility.Collapsed;
+                }
+                Grid.SetColumn(approve, 3);
+                row.Children.Add(approve);
+            }
             Connections.Children.Add(row);
         }
         foreach (var source in new[] { _model.Tcp, _model.Web })
@@ -333,6 +348,8 @@ public sealed partial class FlyoutWindow : Window
     private static Style Style(string key) => (Style)Application.Current.Resources[key];
 
     private void OnSettingsClick(object sender, RoutedEventArgs e) => _openSettings();
+
+    private void OnAddDeviceClick(object sender, RoutedEventArgs e) => _addDevice();
 
     private void OnQuitClick(object sender, RoutedEventArgs e) => _quit();
 }

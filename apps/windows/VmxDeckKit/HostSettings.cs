@@ -41,6 +41,9 @@ public sealed record HostSettings
     /// <summary>The web mixer's port.</summary>
     public ushort WebPort { get; init; } = 8080;
 
+    /// <summary>Network clients (not this PC's own) must pair before they connect.</summary>
+    public bool RequirePairing { get; init; } = true;
+
     /// <summary>The same settings in the bridge's type.</summary>
     public Settings ToBridge() => new()
     {
@@ -53,5 +56,6 @@ public sealed record HostSettings
         WebEnabled = WebEnabled,
         WebBindHost = WebBindHost,
         WebPort = WebPort,
+        RequirePairing = RequirePairing,
     };
 }

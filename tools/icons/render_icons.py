@@ -79,7 +79,8 @@ def write_favicon() -> None:
     svg = SMALL.read_text(encoding="utf-8")
     svg = re.sub(r"<!--.*?-->", "", svg, flags=re.S)
     svg = re.sub(r">\s+<", "><", svg).strip()
-    uri = "data:image/svg+xml," + urllib.parse.quote(svg, safe=" =:/'\",.-")
+    # Inside href="...": double quotes must be escaped, or they end the attribute.
+    uri = "data:image/svg+xml," + urllib.parse.quote(svg.replace('"', "'"), safe=" =:/',.-")
     page = REPO / "src/web_client/page/index.html"
     html = page.read_text(encoding="utf-8")
     html, count = re.subn(r'<link rel="icon" href="[^"]*">', f'<link rel="icon" href="{uri}">', html)
