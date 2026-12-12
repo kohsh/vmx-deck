@@ -1,0 +1,10 @@
+# App Core
+
+**Component** (C++20, host). `AppCore`: the shared mixer, the apps' observer and the `ClientHost` behind
+one handle the native apps bind to, with no exceptions, plain values and a C
+wake callback. `vmxdeck_app_core_sdk` packages it as a dynamic library for
+the macOS app.
+
+Used by the [macOS App](../../apps/macos/README.md) and the [Windows App](../../apps/windows/README.md).
+
+API: [`vmxdeck_app_core`](https://kohsh.github.io/vmx-deck/group__vmxdeck__app__core.html).

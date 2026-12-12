@@ -3,7 +3,7 @@
 
 Runs LLVM `clang-format` according to `.clang-format` and, for `.c` / `.cpp` /
 `.mm` source files, places the opening `(` of top-level function definitions on
-its own line right below the function name (matching `docs/coding_style.md`).
+its own line right below the function name (matching `docs/topics/coding_style.md`).
 """
 
 from __future__ import annotations

@@ -1,0 +1,37 @@
+# Windows App
+
+**Container.** The VMX Deck tray app for Windows 10 2004 and later. Its icon
+opens a flyout like the Windows 11 volume flyout: the output device, its
+master volume and every app playing on it, each with volume, mute (click its
+icon) and a live level meter, then the connections and links to Settings and
+Quit. Like the macOS app, it hosts hardware decks, network clients and the
+web mixer, with the same settings.
+
+![The tray flyout](../../docs/windows_tray.png)
+
+On Windows 10 it uses acrylic or a solid background in place of Mica, and
+square corners.
+
+## Building
+
+It needs Visual Studio with the C++/CLI component and the .NET 10 SDK.
+
+```console
+cmake --preset windows-app
+cmake --build --preset windows-app --parallel     :: build\windows-app\VmxDeckMixer\
+cmake --build --preset windows-app --target run_windows_app
+ctest --preset windows-app                        :: the C# tests and the snapshot smoke tests
+```
+
+`VmxDeckMixer.exe --mock` runs it on the mock mixer, and `--snapshot <png>`
+renders the flyout to an image, which is how CI checks it and how the picture
+above is made.
+
+## Inside
+
+- `VmxDeckBridge`: a C++/CLI (`/clr:netcore`) bridge to the C++
+  [App Core](../../src/app_core/README.md) (CMake target `vmxdeck_bridge`).
+- `VmxDeckKit`: the model and settings in C#.
+- `VmxDeckMixer`: the WinUI 3 app (Windows App SDK, unpackaged and
+  self-contained).
+- `VmxDeckBridge.Tests`, `VmxDeckKit.Tests`: xUnit suites.

@@ -1,0 +1,46 @@
+# Firmware
+
+**Container.** `client.elf`, the hardware deck's firmware: FreeRTOS on the
+STM32F411CE, drawing the screen and reading the knobs, and speaking the wire
+protocol to the host over USB.
+
+![The firmware's screens](../../docs/firmware_modes.png)
+
+## Screens and Knobs
+
+K1 pushes to the next screen; K2 turns the volume and pushes to mute.
+
+| Screen | Shows |
+| :-- | :-- |
+| Mixer | Every device and app, with volume and level; K1 selects |
+| Focus | The selected device or app, large, with a level meter |
+| Faders | A bank of vertical faders |
+| Settings | Peak meter rate, volume step, backlight, resync |
+| Diagnostics | Link state, round-trip time, frame and error counts |
+
+Holding K1 puts the deck to sleep and wakes it. With no host it shows
+**Waiting for Host**.
+
+## Inside
+
+- `main.c` and `system_context.c`: the one global object tree
+  (`gVmxDeckSystem`) and start-up.
+- `tasks/`: the FreeRTOS tasks: protocol, input and display.
+- `board.h` and `boards/stm32f411ce_blackpill/`: the board package
+  (`vmxdeck::board`), the only place pins and peripherals are named.
+- Built from [Client Core](../client_core/README.md),
+  [Client Drivers](../client_drivers/README.md),
+  [Client HAL](../client_hal/README.md), [Client OS](../client_os/README.md)
+  and the [Wire Protocol](../wire_protocol/README.md).
+
+The UI renders into 320×24 strips sent to the screen by DMA.
+
+## Building and Running
+
+```console
+cmake --preset firmware-debug && cmake --build --preset firmware-debug --parallel
+```
+
+[Hardware](../../docs/topics/hardware.md) covers wiring and flashing, and
+[Emulation](../../docs/topics/emulation.md) runs it without hardware. API:
+[`vmxdeck_client_firmware`](https://kohsh.github.io/vmx-deck/group__vmxdeck__client__firmware.html).

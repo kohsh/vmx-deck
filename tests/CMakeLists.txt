@@ -83,7 +83,7 @@ add_executable(vmxdeck_unit_tests
 # ==== Include Directories =====================================================
 
 # The app libraries keep their headers private next to their sources (see
-# docs/coding_style.md, "Public vs private headers"); tests reach them through
+# docs/topics/coding_style.md, "Public vs private headers"); tests reach them through
 # these explicit paths. Order matters: both directories contain a LocalTime.h.
 if (VMXDECK_BUILD_SERVER_TEST_CLIENT)
   target_include_directories(vmxdeck_unit_tests

@@ -122,7 +122,7 @@ Every target-defining `CMakeLists.txt` uses the same labelled sections, in this 
 
 1. `# ==== Options & Cache Variables ====`
 2. `# ==== Dependencies (FetchContent / find_package) ====`
-3. `# ==== Sources ====`: named source lists, with platform-selected files appended here via `if(WIN32)` / `elseif(APPLE)` / `else()` (never `#ifdef`s in shared sources; see [Host C++ File Organization & Platform Selection](https://github.com/kohsh/vmx-deck/blob/main/docs/coding_style.md#4-host-c-file-organization--platform-selection))
+3. `# ==== Sources ====`: named source lists, with platform-selected files appended here via `if(WIN32)` / `elseif(APPLE)` / `else()` (never `#ifdef`s in shared sources; see [Host C++ File Organization & Platform Selection](coding_style.md#4-host-c-file-organization--platform-selection))
 4. `# ==== Target Definition ====`
 5. `# ==== Include Directories ====`
 6. `# ==== Link Libraries ====`
@@ -137,7 +137,7 @@ Files that choose between host and firmware backends (`src/client_hal`, `src/cli
 
 Reading strictly from **bottom (`Tier 0`) to top (`Tier 5`)**, external `FetchContent`/system dependencies feed into thin **C11 interfaces** and leaf **protocol/transport** libraries, which compose into testable **UI-free core libraries**, branch into **final host/firmware executables**, and feed directly into the three **testing & emulation offshoots** (`61` GoogleTest unit cases + `2` two-process CTests + `7`-check Renode HIL):
 
-![VMX Deck Bottom-Up Component Dependency Graph](docs/build_dependency_graph.svg)
+![VMX Deck Bottom-Up Component Dependency Graph](../build_dependency_graph.svg)
 
 *(Regenerate via `python3 tools/docs/generate_build_graph.py` — enforces orthogonal routing, semicircle line jumps, strictly 4 legend-matched link styles, and zero overlaps.)*
 
@@ -159,7 +159,7 @@ Notice four deliberate boundary separations enforced in CMake:
 
 Every CMake library separates its exported public header directory (`target_include_directories(... PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)`) from internal `.c`/`.cpp`/config headers (`PRIVATE`). Heavyweight third-party SDKs and platform headers are linked **`PRIVATE`** inside wrapper targets so they never appear on the compiler include path of downstream libraries, applications, or unit tests.
 
-Inside the C++20 host libraries the same idea goes one level further: one class per `.h`/`.cpp` pair, thin `main.cpp` files, heavy includes confined to the fewest translation units, and platform code split into CMake-selected `_windows` / `_macos` / `_linux` / `_posix` source files instead of `#ifdef`s. See [Host C++ File Organization & Platform Selection](https://github.com/kohsh/vmx-deck/blob/main/docs/coding_style.md#4-host-c-file-organization--platform-selection) in the coding style guide.
+Inside the C++20 host libraries the same idea goes one level further: one class per `.h`/`.cpp` pair, thin `main.cpp` files, heavy includes confined to the fewest translation units, and platform code split into CMake-selected `_windows` / `_macos` / `_linux` / `_posix` source files instead of `#ifdef`s. See [Host C++ File Organization & Platform Selection](coding_style.md#4-host-c-file-organization--platform-selection) in the coding style guide.
 
 @dot "Header Visibility & Third-Party Isolation Walls"
 digraph visibility_walls {

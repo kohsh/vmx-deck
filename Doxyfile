@@ -1,17 +1,23 @@
 # Doxyfile for VMX Deck
 
 PROJECT_NAME           = "VMX Deck"
-PROJECT_BRIEF          = "Cross-platform host audio-mixer serial server, protocol, and client suite"
+PROJECT_BRIEF          = "A volume mixer for your desk: desktop apps, a hardware deck and a web mixer"
 OUTPUT_DIRECTORY       = build/docs
 CREATE_SUBDIRS         = NO
 ALLOW_UNICODE_NAMES    = YES
 
 # Input sources
-# Note: build/docs/*.dox files are generated from docs/*.md so that
-# top-level architecture and strategy guides appear under Topics alongside modules.
-INPUT                  = README.md \
-                         build/docs/build_architecture.dox \
-                         build/docs/testing_strategy.dox \
+# The site's pages are Markdown: docs/index.md (the main page), the topics in
+# docs/topics/, and the README.md beside each target; docs/navigation.dox
+# arranges them. The README at the root is for GitHub only.
+INPUT                  = docs/index.md \
+                         docs/navigation.dox \
+                         docs/topics \
+                         apps/macos/README.md \
+                         apps/windows/README.md \
+                         tests/README.md \
+                         src/board_spec/README.md \
+                         src/client/README.md \
                          src/wire_protocol \
                          src/client_hal \
                          src/client_os \
@@ -21,6 +27,14 @@ INPUT                  = README.md \
                          src/server_transport \
                          src/server \
                          src/server_test_client \
+                         src/mixer_mock \
+                         src/mixer_host \
+                         src/local_mixer \
+                         src/host_service \
+                         src/app_core \
+                         src/web_service \
+                         src/web_assets \
+                         src/web_client \
                          src/client/main.c \
                          src/client/board.h \
                          src/client/system_context.h \
@@ -28,10 +42,18 @@ INPUT                  = README.md \
                          src/client/boards \
                          src/client/tasks
 FILE_PATTERNS          = *.h *.hpp *.c *.cpp *.md *.dox
+# Markdown pages are written for GitHub; the filter adapts their image paths
+# and outside links for the site (see docs/topics/documentation.md).
+FILTER_PATTERNS        = "*.md=python3 tools/docs/md_filter.py"
+# A README.md is a page of its own, not its directory's description.
+IMPLICIT_DIR_DOCS      = NO
 RECURSIVE              = YES
 EXCLUDE_PATTERNS       = */_deps/* */config/* */syscalls.c */sysmem.c
-USE_MDFILE_AS_MAINPAGE = README.md
-IMAGE_PATH             = . docs
+USE_MDFILE_AS_MAINPAGE = docs/index.md
+IMAGE_PATH             = docs
+# Renames Doxygen's "Topics" (the @defgroup index) to "API Reference", since
+# the site's own Topics are guide pages.
+LAYOUT_FILE            = docs/DoxygenLayout.xml
 STRIP_FROM_PATH        = .
 
 # Markdown & formatting

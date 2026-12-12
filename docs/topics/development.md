@@ -1,0 +1,91 @@
+# Development Workflow
+
+Everything is built with CMake presets. [`vmxdeck.py`](../../vmxdeck.py) is a
+convenience layer over them: a workbench that installs prerequisites, builds,
+runs and tests, with every action also available as a command-line recipe.
+
+## The Workbench
+
+![The vmxdeck.py workbench](../workbench_demo.gif)
+
+```console
+python3 vmxdeck.py           # the keyboard workbench
+python3 vmxdeck.py --plain   # a numbered menu instead
+```
+
+- Build actions, the docs, the emulator, the apps and the web mixer, paired
+  server and client sessions, standalone tools and the tests are in one list.
+- Items whose targets or tools aren't ready are grayed out with a
+  `[needs: ...]` badge; `Enter` on one offers to build or install it.
+- Keys: `↑`/`↓` (`k`/`j`) move, `Enter` runs, `Tab` switches between Debug
+  and Release, `b` picks presets to build, `p` opens the prerequisite
+  installer.
+
+## Prerequisites
+
+The workbench checks for these on start and installs what's missing (`p`):
+
+| Prerequisite | Needed for |
+| :-- | :-- |
+| Git, CMake 3.21 or later, a C++20 compiler | Everything (MSVC on Windows, Apple Clang from the Command Line Tools on macOS, GCC or Clang on Linux) |
+| Python 3 | `vmxdeck.py`, the integration tests and the emulator launcher |
+| Arm GNU Toolchain (`arm-none-eabi-gcc`) | The firmware. Optional: CMake fetches Arm GNU Toolchain 13.2.rel1 when it's absent |
+| Renode 1.17 or later | The emulator and the end-to-end tests |
+| OpenOCD (or `probe-rs`, `pyocd`, `dfu-util`) | Flashing a real board |
+| Swift 6 | The macOS app (macOS 26 or later; Xcode isn't needed) |
+| .NET 10 SDK and Visual Studio's C++/CLI component | The Windows app |
+| Emscripten and Node 22 or later | The web mixer's `.wasm` and its tests |
+| Doxygen and Graphviz | These docs |
+| clang-format and clang-tidy | `--run format`, `--run format-check`, `--run lint` |
+
+CMake fetches every library with `FetchContent`, using an installed copy when
+there is one: vmx, Asio, CLI11, fmt, FTXUI, Crow, GoogleTest, SDL2,
+stm32-cmake, STM32CubeF4's CMSIS and HAL, and FreeRTOS-Kernel. On Windows the
+firmware builds under the Visual Studio generator too, through a Ninja bridge.
+
+## Presets
+
+| Preset | Builds |
+| :-- | :-- |
+| `host-debug`, `host-release` | The host programs, libraries and tests |
+| `host-asan`, `host-tsan` | The same, with AddressSanitizer and UBSan, or ThreadSanitizer |
+| `firmware-debug`, `firmware-release` | `client.elf` for the STM32F411CE |
+| `web` | The web mixer's `.wasm`, and the C tests under Node (Emscripten) |
+| `macos-app` | The macOS app, through SwiftPM |
+| `windows-app` | The Windows app, through `dotnet` |
+
+```console
+cmake --preset host-debug
+cmake --build --preset host-debug --parallel
+ctest --preset host-debug
+```
+
+The same three commands work for every preset. Host builds also build and
+embed the web mixer's `.wasm` when Emscripten is installed.
+
+## Recipes
+
+Every workbench action is also a recipe; `python3 vmxdeck.py --list-recipes`
+lists them all. The most used:
+
+```console
+python3 vmxdeck.py --check                   # check prerequisites only
+python3 vmxdeck.py --build standard          # host-debug and firmware-debug
+python3 vmxdeck.py --run e2e                 # the Renode end-to-end tests
+python3 vmxdeck.py --run emu-mock            # the emulator on the mock mixer
+python3 vmxdeck.py --run flash               # flash client.elf over SWD
+python3 vmxdeck.py --run paired-tcp-mock     # server and test client over TCP
+python3 vmxdeck.py --run web-mixer           # serve the web mixer on port 8080
+python3 vmxdeck.py --run macos-app-open      # build and open the macOS app
+python3 vmxdeck.py --run windows-app-open    # build and start the Windows app
+python3 vmxdeck.py --run docs                # build these docs
+python3 vmxdeck.py --run format              # format, then --run format-check
+python3 vmxdeck.py --run lint                # clang-tidy, one process per core
+```
+
+## Before Committing
+
+[`AGENTS.md`](../../AGENTS.md) lists the local gate every change passes:
+formatting, both firmware builds, the host build and tests, the end-to-end
+tests, the docs and clang-tidy, with the sanitizer presets for threading or
+memory changes.

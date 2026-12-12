@@ -1,0 +1,45 @@
+# Documentation
+
+These docs are built with Doxygen from Markdown pages and the code's own
+comments, with every warning an error, and published to GitHub Pages by the
+`Docs` workflow on every push to `main`.
+
+```console
+python3 vmxdeck.py --run docs        # build/docs/html/index.html
+```
+
+## Where Pages Live
+
+- **Topics** are in `docs/topics/`.
+- **Targets** are the `README.md` beside each one's code (`src/<target>/`,
+  `apps/<app>/`, `tests/`), so GitHub shows them when browsing the folder.
+- [`docs/navigation.dox`](../navigation.dox) puts both in the site's
+  navigation; a new page is added there too.
+- **API reference** comes from the Doxygen comments in each library's public
+  headers, grouped with `@defgroup` per library.
+- The site's main page is [`docs/index.md`](../index.md); the
+  [README](../../README.md) is for GitHub only.
+
+Pages are plain GitHub Markdown, with links and image paths relative to the
+page, so they read the same on GitHub and on the site. A small input filter
+([`tools/docs/md_filter.py`](../../tools/docs/md_filter.py)) adapts them for
+Doxygen: it reduces image paths to file names, which Doxygen finds in
+`IMAGE_PATH` and copies into the site, and turns links to files outside the
+docs into links to GitHub. Diagrams are Mermaid, which both render.
+
+## Demo Media
+
+The README's GIFs are recorded from the real programs by the scripts in
+[`tools/media/`](../../tools/media/README.md) and tracked in
+`docs/.media-manifest.json`. The `Docs` workflow warns, without failing,
+when code they show has changed since they were recorded.
+
+```console
+python3 vmxdeck.py --run check-media                         # are the GIFs stale?
+python3 vmxdeck.py --run refresh-media                       # re-record them all
+python3 tools/media/refresh_media.py --ack <demo|workbench|emulator>   # a change they don't show
+```
+
+The app screenshots are rendered by the apps themselves: `--snapshot <png>`
+for the macOS and Windows apps, and `node tools/web/page_screenshot.mjs` for
+the web mixer.

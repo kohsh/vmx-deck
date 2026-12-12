@@ -1,0 +1,52 @@
+/**
+@page project_topics Topics
+
+How things work across the project.
+
+- @subpage md_docs_2topics_2architecture
+- @subpage md_docs_2topics_2development
+- @subpage md_docs_2topics_2build__architecture
+- @subpage md_docs_2topics_2testing__strategy
+- @subpage md_docs_2topics_2hardware
+- @subpage md_docs_2topics_2emulation
+- @subpage md_docs_2topics_2coding__style
+- @subpage md_docs_2topics_2documentation
+*/
+
+/**
+@page project_targets Targets
+
+What the build produces, by C4 level. The API of each library is under
+**API Reference**.
+
+@section targets_apps Applications (containers)
+
+- @subpage md_apps_2macos_2_r_e_a_d_m_e
+- @subpage md_apps_2windows_2_r_e_a_d_m_e
+- @subpage md_src_2web__client_2_r_e_a_d_m_e
+
+@section targets_executables Executables (containers)
+
+- @subpage md_src_2client_2_r_e_a_d_m_e
+- @subpage md_src_2server_2_r_e_a_d_m_e
+- @subpage md_src_2server__test__client_2_r_e_a_d_m_e
+- @subpage md_src_2client__front__panel__sim_2_r_e_a_d_m_e
+- @subpage md_tests_2_r_e_a_d_m_e
+
+@section targets_libraries Libraries (components)
+
+- @subpage md_src_2wire__protocol_2_r_e_a_d_m_e
+- @subpage md_src_2client__core_2_r_e_a_d_m_e
+- @subpage md_src_2client__hal_2_r_e_a_d_m_e
+- @subpage md_src_2client__os_2_r_e_a_d_m_e
+- @subpage md_src_2client__drivers_2_r_e_a_d_m_e
+- @subpage md_src_2board__spec_2_r_e_a_d_m_e
+- @subpage md_src_2server__transport_2_r_e_a_d_m_e
+- @subpage md_src_2mixer__host_2_r_e_a_d_m_e
+- @subpage md_src_2mixer__mock_2_r_e_a_d_m_e
+- @subpage md_src_2local__mixer_2_r_e_a_d_m_e
+- @subpage md_src_2host__service_2_r_e_a_d_m_e
+- @subpage md_src_2app__core_2_r_e_a_d_m_e
+- @subpage md_src_2web__service_2_r_e_a_d_m_e
+- @subpage md_src_2web__assets_2_r_e_a_d_m_e
+*/

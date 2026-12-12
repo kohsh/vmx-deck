@@ -9,10 +9,13 @@ this file to match.
 
 | Document | What it covers |
 | :-- | :-- |
-| [`README.md`](README.md) | What the project is, components, building, running, tests |
-| [`docs/coding_style.md`](docs/coding_style.md) | Formatting, naming, file section order, **host C++ file organization & platform selection** |
-| [`docs/build_architecture.md`](docs/build_architecture.md) | CMake pipeline, target inventory, header visibility walls, **CMake file layout and warning helpers** |
-| [`docs/testing_strategy.md`](docs/testing_strategy.md) | Test tiers, what each test covers, CI workflows |
+| [`README.md`](README.md) | What the project is, for users: the apps, the deck, the web mixer, the quick start |
+| [`docs/index.md`](docs/index.md) | The documentation site: **topics** in `docs/topics/`, and a `README.md` beside each target's code (apps, executables, libraries), arranged in `docs/navigation.dox` |
+| [`docs/topics/architecture.md`](docs/topics/architecture.md) | The system context and containers (C4), and which libraries each container is built from |
+| [`docs/topics/development.md`](docs/topics/development.md) | Prerequisites, presets, `vmxdeck.py` and its recipes |
+| [`docs/topics/coding_style.md`](docs/topics/coding_style.md) | Formatting, naming, file section order, **host C++ file organization & platform selection** |
+| [`docs/topics/build_architecture.md`](docs/topics/build_architecture.md) | CMake pipeline, target inventory, header visibility walls, **CMake file layout and warning helpers** |
+| [`docs/topics/testing_strategy.md`](docs/topics/testing_strategy.md) | Test tiers, what each test covers, CI workflows |
 | [`docs/future_work/`](docs/future_work/) | Plans queued for execution |
 | [`docs/agent_archive/`](docs/agent_archive/) | Plans already executed (historical only; may be stale) |
 
@@ -32,7 +35,7 @@ this file to match.
   shim used by a single app (the Windows C++/CLI bridge) lives with that app.
   CMake is still the one entry point: the `macos-app` / `windows-app` presets
   drive those toolchains and CTest runs the apps' tests.
-  See [`docs/build_architecture.md`](docs/build_architecture.md#repository-layout-src-and-apps).
+  See [`docs/topics/build_architecture.md`](docs/topics/build_architecture.md#repository-layout-src-and-apps).
 - **Public vs private headers.** Public headers live in
   `include/vmxdeck/<lib>/`; private ones sit next to their `.cpp` and are
   included with quotes.
@@ -40,7 +43,7 @@ this file to match.
 ## Host C++ File Organization
 
 The full rules are in
-[`docs/coding_style.md` section 4](docs/coding_style.md#4-host-c-file-organization--platform-selection).
+[`docs/topics/coding_style.md` section 4](docs/topics/coding_style.md#4-host-c-file-organization--platform-selection).
 In short:
 
 - One primary class per `.h` / `.cpp` pair. Don't hide non-trivial classes
@@ -57,11 +60,11 @@ In short:
 ## CMake
 
 Every target-defining `CMakeLists.txt` follows the section layout in
-[`docs/build_architecture.md`](docs/build_architecture.md#cmake-file-layout).
+[`docs/topics/build_architecture.md`](docs/topics/build_architecture.md#cmake-file-layout).
 Use the helpers in `cmake/VmxDeckWarnings.cmake` for warning flags instead of
 writing flag lists. Every warning is an error (compilers, linkers, CMake,
 clang-tidy, Doxygen, Swift, C#); fix the cause, or add a narrow, explained
-exception. See `docs/build_architecture.md` ("Warnings Are Errors").
+exception. See `docs/topics/build_architecture.md` ("Warnings Are Errors").
 
 ## Before Committing: Local Gate
 
@@ -93,8 +96,9 @@ For threading or memory-sensitive changes, also run `ctest` on the
   GitHub Actions runs (Docs, Ubuntu CI, Windows CI, macOS CI) with `gh` and
   fix any breakage.
 - Keep docs in step with code: Doxygen comments that cross-link the symbols
-  they mention, and updates to `docs/*.md` when targets, tests or behaviour
-  change. README demo GIFs are regenerated with `python3 vmxdeck.py --run
+  they mention, and updates to the topic pages (`docs/topics/`) and the
+  target's own `README.md` when targets, tests or behaviour change. A new
+  target gets a `README.md` and an entry in `docs/navigation.dox`. README demo GIFs are regenerated with `python3 vmxdeck.py --run
   refresh-media`.
 
 ## Executing a Plan

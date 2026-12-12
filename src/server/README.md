@@ -1,0 +1,38 @@
+# Server
+
+**Container and component.** `server`, the host as a command-line program:
+it holds the mixer (this computer's, or a mock) and serves hardware decks
+over serial, clients over TCP and the web mixer over a WebSocket, several at
+once, each in its own session. The desktop apps do the same with a UI; this
+is for Linux, scripting and development.
+
+## Running It
+
+```console
+./build/host-debug/src/server/server                          # find decks on USB and serve this computer's mixer
+./build/host-debug/src/server/server --list-ports             # the serial ports it sees, and how each scores
+./build/host-debug/src/server/server --serial COM5            # one port (COM* on Windows, /dev/cu.* on macOS)
+./build/host-debug/src/server/server --serial auto --tcp 9000 # decks and TCP clients together
+./build/host-debug/src/server/server --tcp 9000 --mock-mixer  # animated mock devices and apps, on any platform
+./build/host-debug/src/server/server --web                    # also serve the web mixer on port 8080
+```
+
+`-v` adds vmx's debug logs and `-q` silences diagnostics. TCP serves up to
+`--max-clients` clients (8 by default). All clients share one mixer, so a
+change made by one is seen by the others.
+
+Auto-detection serves every deck plugged in and ignores debugger UARTs, and
+decks can come and go. When the server stops, even by crashing, each deck
+returns to **Waiting for Host** at once: the server says goodbye
+(`VMXDECK_MSG_SERVER_GOODBYE`) when it can, the USB serial DTR line drops
+when the port closes (the OS does this even after a crash), and a 500 ms
+ping with an 1800 ms timeout catches anything else.
+
+## Inside
+
+`server/main.cpp` parses options and runs
+[Host Service](../host_service/README.md). This folder's library,
+`vmxdeck_server_core` (`vmxdeck::server_core`), is the session side shared
+with the apps: `vmxdeck::server::VmxBridge` adapts a vmx mixer to the
+protocol, and `vmxdeck::server::ServerSession` is one client's protocol state
+machine. API: [`vmxdeck_server`](https://kohsh.github.io/vmx-deck/group__vmxdeck__server.html).

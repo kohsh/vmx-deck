@@ -1,0 +1,41 @@
+# macOS App
+
+**Container.** The VMX Deck menu bar app for macOS 26 and later: a panel with
+the output device and every app playing on it, each with volume, mute and a
+live level meter, and the status of each connection. It is also the host for
+hardware decks, network clients and the web mixer, so `server` isn't needed
+alongside it.
+
+![The menu bar panel](../../docs/macos_menu_bar.png)
+
+## Using It
+
+To control each app's volume, allow **System Audio Recording** when macOS asks
+(System Settings → Privacy & Security → Screen & System Audio Recording);
+until then the panel shows app levels read-only and links to that setting.
+The settings window has launch at login, the serial port (auto-detect by
+default), network clients (off by default; this Mac only or the local
+network) and the web mixer (off by default; when on, it lists the addresses
+to open on a phone).
+
+## Building
+
+The Command Line Tools are enough; Xcode isn't needed.
+
+```console
+tools/macos/make_signing_cert.sh     # once: a local signing identity, so the audio permission survives rebuilds
+cmake --preset macos-app
+cmake --build --preset macos-app     # build/macos-app/VMX Deck.app
+cmake --build --preset macos-app --target run_macos_app   # build and open it
+ctest --preset macos-app             # the Swift tests
+```
+
+`VmxDeckMenuBar --snapshot <png>` renders the panel on the mock mixer, which is
+how the picture above is made.
+
+## Inside
+
+A Swift package: `VmxDeckKit` (the model and settings, tested by
+`VmxDeckKitTests`) and `VmxDeckMenuBar` (the SwiftUI app), bound to the C++
+[App Core](../../src/app_core/README.md) through Swift's C++ interop
+(`CVmxDeckAppCore`). [`tools/macos/`](../../tools/macos) builds and bundles it.
