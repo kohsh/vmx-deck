@@ -33,7 +33,7 @@ function(vmxdeck_fetch_shared_host_deps)
   FetchContent_Declare(
     vmx
     GIT_REPOSITORY https://github.com/kohsh/vmx.git
-    GIT_TAG        v0.2.0
+    GIT_TAG        v0.2.1
   )
   vmxdeck_make_third_party_available(vmx)
 endfunction()
