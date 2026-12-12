@@ -91,23 +91,31 @@ struct MixerPanel: View {
         return max(160, screen - 320)
     }
 
+    // One clickable row each, highlighted under the pointer as in the
+    // system's menu bar extras.
     private var footer: some View {
-        HStack {
+        VStack(spacing: 1) {
             Button("Settings…") {
                 // A menu bar app isn't brought forward on its own, so without
                 // this the window opens behind the frontmost app's windows.
                 NSApplication.shared.activate()
                 openSettings()
             }
+            .buttonStyle(MenuRowButtonStyle(shortcut: "⌘,"))
+            .keyboardShortcut(",", modifiers: .command)
             Button("Add Device…") {
                 NSApplication.shared.activate()
                 openWindow(id: AddDeviceWindow.id)
             }
+            .buttonStyle(MenuRowButtonStyle())
             .help("Pair a phone, tablet or computer on the network")
-            Spacer()
-            Button("Quit") { NSApplication.shared.terminate(nil) }
+            Button("Quit VMX Deck") { NSApplication.shared.terminate(nil) }
+                .buttonStyle(MenuRowButtonStyle(shortcut: "⌘Q"))
+                .keyboardShortcut("q", modifiers: .command)
         }
-        .buttonStyle(.borderless)
+        // Rows reach nearer the panel's edges, as menu highlights do.
+        .padding(.horizontal, -8)
+        .padding(.top, -4)
     }
 }
 
