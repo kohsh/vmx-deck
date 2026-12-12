@@ -9,6 +9,12 @@
 
 /* ==== System Includes ===================================================== */
 // clang-format off
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX // No min() and max() macros over std::numeric_limits.
+#endif
 #include <windows.h>
 #include <bcrypt.h>
 // clang-format on
