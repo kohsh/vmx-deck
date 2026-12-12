@@ -11,7 +11,7 @@
 # ==== Options & Cache Variables ===============================================
 
 set(VMXDECK_MACOS_SIGN_IDENTITY "" CACHE STRING
-  "Code-signing identity for VMX Deck.app (\"-\" for ad hoc); empty: \$VMXDECK_SIGN_IDENTITY, else \"VSO Local Signing\" if it exists, else ad hoc"
+  "Code-signing identity for VMX Deck.app (\"-\" for ad hoc); empty: \$VMXDECK_SIGN_IDENTITY, else \"VMX Deck Local Signing\" if it exists, else ad hoc"
 )
 
 # ==== Sources =================================================================

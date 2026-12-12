@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Creates a self-signed code-signing identity, "VSO Local Signing", in the
+# Creates a self-signed code-signing identity, "VMX Deck Local Signing", in the
 # login keychain, once. build_app.sh signs the app with it so the app keeps
 # one designated requirement across rebuilds, and macOS's System Audio
 # Recording permission (granted per signature) survives them.
 #
 # For local builds only: nothing outside this Mac trusts the certificate.
 # Remove it with Keychain Access, or:
-#   security delete-identity -c "VSO Local Signing"
+#   security delete-identity -c "VMX Deck Local Signing"
 set -euo pipefail
 
-name="VSO Local Signing"
+name="VMX Deck Local Signing"
 keychain="$HOME/Library/Keychains/login.keychain-db"
 
 if security find-certificate -c "$name" "$keychain" >/dev/null 2>&1; then

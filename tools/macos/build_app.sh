@@ -8,7 +8,7 @@
 # Usage: tools/macos/build_app.sh [--open]
 #   --open   launch the app when it is built
 #
-# Signing: $VMXDECK_SIGN_IDENTITY, else "VSO Local Signing" if it exists (see
+# Signing: $VMXDECK_SIGN_IDENTITY, else "VMX Deck Local Signing" if it exists (see
 # make_signing_cert.sh), else ad hoc.
 set -euo pipefail
 

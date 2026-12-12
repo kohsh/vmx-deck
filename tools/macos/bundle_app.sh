@@ -6,7 +6,7 @@
 # Usage: bundle_app.sh <swift bin dir> <app sdk dir> <app path> <version>
 #
 # Signs with $VMXDECK_SIGN_IDENTITY if set ("-" for ad hoc), else with
-# "VSO Local Signing" if that identity exists (see make_signing_cert.sh),
+# "VMX Deck Local Signing" if that identity exists (see make_signing_cert.sh),
 # else ad hoc.
 set -euo pipefail
 
@@ -29,8 +29,8 @@ install_name_tool -add_rpath "@executable_path/../Frameworks" "$exe"
 
 identity="${VMXDECK_SIGN_IDENTITY:-}"
 if [[ -z "$identity" ]]; then
-  if security find-certificate -c "VSO Local Signing" >/dev/null 2>&1; then
-    identity="VSO Local Signing"
+  if security find-certificate -c "VMX Deck Local Signing" >/dev/null 2>&1; then
+    identity="VMX Deck Local Signing"
   else
     identity="-"
     echo "bundle_app.sh: signing ad hoc; run tools/macos/make_signing_cert.sh so the" >&2
