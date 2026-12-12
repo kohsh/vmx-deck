@@ -3,6 +3,10 @@
 // no imports and needs no runtime; this file is all the glue there is.
 
 const decoder = new TextDecoder();
+const encoder = new TextEncoder();
+
+/** Token length in bytes (`VMXDECK_TOKEN_SIZE`). */
+export const TOKEN_SIZE = 32;
 
 /** Link states, as `vmxDeckClientLinkState_t`. */
 export const LinkState = Object.freeze({
@@ -10,6 +14,14 @@ export const LinkState = Object.freeze({
   handshaking: 1,
   syncing: 2,
   ready: 3,
+});
+
+/** Authentication states, as `vmxDeckClientAuthState_t`. */
+export const AuthState = Object.freeze({
+  none: 0,
+  pending: 1,
+  accepted: 2,
+  required: 3,
 });
 
 export class VmxDeckClient {
@@ -44,6 +56,30 @@ export class VmxDeckClient {
 
   /** The socket opened. */
   linkUp(nowMs) { this.x.vmxDeckWebClientLinkUp(this.p, nowMs >>> 0); }
+
+  /** Presents a saved token (Uint8Array of TOKEN_SIZE); the handshake
+   *  follows once the host accepts it. */
+  authenticate(token, nowMs) {
+    new Uint8Array(this.memory.buffer, this.x.vmxDeckWebClientCredentialBuffer(this.p), TOKEN_SIZE).set(token);
+    return this.x.vmxDeckWebClientAuthenticate(this.p, nowMs >>> 0) !== 0;
+  }
+
+  /** Pairs with the host's six-digit code, naming this browser `name`. */
+  pair(code, name, nowMs) {
+    const capacity = this.x.vmxDeckWebClientNameCapacity();
+    const bytes = encoder.encode(name).subarray(0, capacity);
+    new Uint8Array(this.memory.buffer, this.x.vmxDeckWebClientNameBuffer(this.p), bytes.length).set(bytes);
+    return this.x.vmxDeckWebClientPair(this.p, code >>> 0, bytes.length, nowMs >>> 0) !== 0;
+  }
+
+  /** `AuthState`. */
+  get authState() { return this.x.vmxDeckWebClientAuthState(this.p); }
+
+  /** The token a pairing just issued (a copy, to save), once; else null. */
+  takeIssuedToken() {
+    if (this.x.vmxDeckWebClientTakeIssuedToken(this.p) === 0) return null;
+    return new Uint8Array(this.memory.buffer, this.x.vmxDeckWebClientCredentialBuffer(this.p), TOKEN_SIZE).slice();
+  }
 
   /** The socket closed. */
   linkDown(nowMs) { this.x.vmxDeckWebClientLinkDown(this.p, nowMs >>> 0); }

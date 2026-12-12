@@ -22,6 +22,8 @@ public struct HostSettings: Codable, Equatable, Sendable {
     public var webBindHost = "0.0.0.0"
     /// The web mixer's port.
     public var webPort: UInt16 = 8080
+    /// Network clients (not this Mac's own) must pair before they connect.
+    public var requirePairing = true
 
     public init() {}
 
@@ -43,6 +45,7 @@ public struct HostSettings: Codable, Equatable, Sendable {
         webEnabled = try c.decodeIfPresent(Bool.self, forKey: .webEnabled) ?? webEnabled
         webBindHost = try c.decodeIfPresent(String.self, forKey: .webBindHost) ?? webBindHost
         webPort = try c.decodeIfPresent(UInt16.self, forKey: .webPort) ?? webPort
+        requirePairing = try c.decodeIfPresent(Bool.self, forKey: .requirePairing) ?? requirePairing
     }
 
     var cxx: vmxdeck.app_core.AppSettings {
@@ -56,6 +59,7 @@ public struct HostSettings: Codable, Equatable, Sendable {
         s.bWebEnabled = webEnabled
         s.webBindHost = vmxDeckString(webBindHost)
         s.webPort = webPort
+        s.bRequirePairing = requirePairing
         return s
     }
 }

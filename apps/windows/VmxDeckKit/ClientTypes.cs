@@ -35,8 +35,30 @@ public sealed record ClientInfo(
     string Endpoint,
     string DeviceDescription,
     uint Epoch,
-    string LastReason)
+    string LastReason,
+    string PairedName = "")
 {
     internal static ClientInfo From(ClientStatus c) =>
-        new(c.Id, c.Kind, c.State, c.Endpoint, c.DeviceDescription, c.Epoch, c.LastReason);
+        new(c.Id, c.Kind, c.State, c.Endpoint, c.DeviceDescription, c.Epoch, c.LastReason, c.PairedName ?? "");
+}
+
+/// <summary>A network client paired with this PC.</summary>
+/// <param name="Name">What the client called itself, e.g. "iPhone · Safari".</param>
+public sealed record PairedClient(string Id, string Name, DateTimeOffset PairedAt, DateTimeOffset LastSeen)
+{
+    internal static PairedClient From(Bridge.PairedClient c) => new(c.Id, c.Name, c.PairedAt, c.LastSeen);
+}
+
+/// <summary>A pairing code to show, with the web mixer's link and QR code.</summary>
+/// <param name="Code">Six digits.</param>
+/// <param name="Url">The web mixer's pairing link; empty while it is off.</param>
+/// <param name="QrSize">The QR code's side in modules; 0 without a link.</param>
+/// <param name="QrModules"><c>QrSize * QrSize</c> modules, row by row: true is dark.</param>
+public sealed record PairingOffer(string Code, DateTimeOffset ExpiresAt, string Url, int QrSize, IReadOnlyList<bool> QrModules)
+{
+    internal static PairingOffer From(Bridge.PairingOffer o) =>
+        new(o.Code, o.ExpiresAt, o.Url, o.QrSize, o.QrModules ?? []);
+
+    /// <summary>True if the module at <paramref name="row"/>, <paramref name="column"/> is dark.</summary>
+    public bool IsDark(int row, int column) => QrModules[row * QrSize + column];
 }

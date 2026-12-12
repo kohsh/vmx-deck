@@ -64,6 +64,25 @@ typedef enum vmxDeckClientLinkState
     VMXDECK_LINK_READY = 3U,
 } vmxDeckClientLinkState_t;
 
+/**
+ * @brief Where the client is in authenticating to a host that requires it
+ *        (network hosts; serial hosts never ask).
+ */
+typedef enum vmxDeckClientAuthState
+{
+    /** @brief Nothing sent, and the host has not asked. */
+    VMXDECK_AUTH_NONE = 0U,
+    /** @brief `VMXDECK_MSG_AUTH` or `VMXDECK_MSG_PAIR` sent; awaiting
+     *         `VMXDECK_MSG_AUTH_RESULT`. CLIENT_HELLO retries pause. */
+    VMXDECK_AUTH_PENDING = 1U,
+    /** @brief The host accepted the token or pairing code. */
+    VMXDECK_AUTH_OK = 2U,
+    /** @brief The host requires pairing: it refused the token or code, or
+     *         answered with `VMXDECK_STATUS_ERR_UNAUTHORIZED`. CLIENT_HELLO
+     *         retries pause until the next AUTH or PAIR. */
+    VMXDECK_AUTH_REQUIRED = 3U,
+} vmxDeckClientAuthState_t;
+
 /** @brief Wire frame transmit callback invoked by `vmxDeckClientProto_t`. */
 typedef bool (*vmxDeckClientTxFn_t)(
     const uint8_t *pFrame,
@@ -145,6 +164,14 @@ typedef struct vmxDeckClientProto
 
     /* Scratch TX buffer (avoids large stack frames in RTOS tasks). */
     uint8_t txFrameBuf[VMXDECK_MAX_ENCODED_FRAME_SIZE];
+
+    /** @brief `vmxDeckClientAuthState_t`; reset when the link drops. */
+    uint8_t authState;
+    /** @brief True once a pairing issued `issuedToken`, until the caller
+     *         clears it after saving the token. */
+    bool bTokenIssued;
+    /** @brief The token a successful `VMXDECK_MSG_PAIR` issued. */
+    uint8_t issuedToken[VMXDECK_TOKEN_SIZE];
 
     vmxDeckClientDiag_t diag;
     bool                bStateDirty;
@@ -235,6 +262,29 @@ bool vmxDeckClientProtoSendPeakPeriod(
 
 /** @brief Sends `VMXDECK_MSG_REQUEST_SNAPSHOT` to force a full host resync. */
 bool vmxDeckClientProtoSendSnapshotRequest(vmxDeckClientProto_t *pProto);
+
+/**
+ * @brief Presents @p pToken (`VMXDECK_TOKEN_SIZE` bytes) with
+ *        `VMXDECK_MSG_AUTH`; CLIENT_HELLO follows when the host accepts it.
+ */
+bool vmxDeckClientProtoSendAuth(
+    vmxDeckClientProto_t *pProto,
+    const uint8_t        *pToken,
+    uint32_t              nowMs
+);
+
+/**
+ * @brief Pairs with the host's @p code, naming this client @p pName
+ *        (@p nameLen bytes of UTF-8); on success the host's token lands in
+ *        `issuedToken` (`bTokenIssued`) and CLIENT_HELLO follows.
+ */
+bool vmxDeckClientProtoSendPair(
+    vmxDeckClientProto_t *pProto,
+    uint32_t              code,
+    const char           *pName,
+    size_t                nameLen,
+    uint32_t              nowMs
+);
 
 /** @brief Sends an explicit `VMXDECK_MSG_PING` stamped with @p nowMs. */
 bool vmxDeckClientProtoSendPing(vmxDeckClientProto_t *pProto, uint32_t nowMs);

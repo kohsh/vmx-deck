@@ -1,5 +1,5 @@
 // The settings window: launch at login, VMX Deck devices, network clients, the
-// web mixer.
+// web mixer, paired devices.
 
 import ServiceManagement
 import SwiftUI
@@ -52,7 +52,7 @@ struct SettingsView: View {
             } header: {
                 Text("Network Clients")
             } footer: {
-                Text("Network clients are not authenticated: allow them only on networks you trust.")
+                Text("Wire clients over TCP, such as another computer running a VMX Deck client.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 
@@ -77,11 +77,11 @@ struct SettingsView: View {
             } header: {
                 Text("Web Mixer")
             } footer: {
-                Text(
-                    "A touch mixer page for a phone or tablet on the same Wi-Fi. Anyone who can reach it can change volumes."
-                )
-                .font(.caption).foregroundStyle(.secondary)
+                Text("A touch mixer page for a phone or tablet on the same Wi-Fi.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
+
+            PairingSection()
         }
         .formStyle(.grouped)
         .frame(width: 440)

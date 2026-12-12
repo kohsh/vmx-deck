@@ -1,7 +1,7 @@
 // The web mixer page: a WebSocket to the host's /ws, the C wire client (in
 // WebAssembly) behind it, and the DOM drawn from that client's model.
 
-import { LinkState, VmxDeckClient } from "./vmxdeck-client.mjs";
+import { AuthState, LinkState, TOKEN_SIZE, VmxDeckClient } from "./vmxdeck-client.mjs";
 
 const TICK_MS = 25;
 const PEAK_PERIOD_MS = 50;
@@ -10,6 +10,13 @@ const RECONNECT_MS = [500, 1000, 2000, 4000];
 const mixerEl = document.getElementById("mixer");
 const linkEl = document.getElementById("link");
 const noticeEl = document.getElementById("notice");
+const pairEl = document.getElementById("pair");
+const pairFormEl = document.getElementById("pair-form");
+const pairCodeEl = document.getElementById("pair-code");
+const pairErrorEl = document.getElementById("pair-error");
+
+/** Where this browser keeps its token from pairing with this host. */
+const TOKEN_KEY = "vmxdeck.token";
 
 const now = () => performance.now();
 
@@ -18,6 +25,10 @@ let socket = null;
 let reconnects = 0;
 let drawnRevision = -1;
 let peakEpoch = -1;
+/** A pairing code waiting for an open socket (from the form or the link). */
+let pendingCode = null;
+/** The last request was a pairing, so a refusal means a wrong code. */
+let pairing = false;
 /** Faders being dragged: "d:<handle>" / "s:<handle>" -> true. */
 const dragging = new Set();
 /** Channel rows by key, so redraws keep the DOM (and the fader under a finger). */
@@ -38,7 +49,10 @@ function connect() {
   socket.binaryType = "arraybuffer";
   socket.onopen = () => {
     reconnects = 0;
-    client.linkUp(now());
+    const token = loadToken();
+    if (pendingCode !== null) sendPair();
+    else if (token) client.authenticate(token, now());
+    else client.linkUp(now());
     flush();
   };
   socket.onmessage = (event) => {
@@ -53,6 +67,101 @@ function connect() {
     const delay = RECONNECT_MS[Math.min(reconnects++, RECONNECT_MS.length - 1)];
     setTimeout(connect, delay);
   };
+}
+
+/* ---- Pairing ---- */
+
+function loadToken() {
+  try {
+    const text = localStorage.getItem(TOKEN_KEY);
+    if (!text) return null;
+    const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+    return bytes.length === TOKEN_SIZE ? bytes : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveToken(bytes) {
+  try {
+    if (bytes) localStorage.setItem(TOKEN_KEY, btoa(String.fromCharCode(...bytes)));
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Private browsing: pairing lasts until the page closes.
+  }
+}
+
+/** A name for this browser in the host's paired devices: "iPhone · Safari". */
+function deviceName() {
+  const ua = navigator.userAgent;
+  const device =
+    /iPhone/.test(ua) ? "iPhone" :
+    /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "iPad" :
+    /Android/.test(ua) ? "Android" :
+    /Mac OS X/.test(ua) ? "Mac" :
+    /Windows/.test(ua) ? "Windows" :
+    /CrOS/.test(ua) ? "Chromebook" :
+    /Linux/.test(ua) ? "Linux" : "Browser";
+  const browser =
+    /Edg\//.test(ua) ? "Edge" :
+    /Firefox\/|FxiOS/.test(ua) ? "Firefox" :
+    /Chrome\/|CriOS/.test(ua) ? "Chrome" :
+    /Safari\//.test(ua) ? "Safari" : "Browser";
+  return `${device} · ${browser}`;
+}
+
+function sendPair() {
+  const code = pendingCode;
+  pendingCode = null;
+  pairing = true;
+  pairErrorEl.hidden = true;
+  client.pair(code, deviceName(), now());
+  flush();
+}
+
+/** Takes a code from a pairing link (".../#pair=123456"), then hides it. */
+function takeCodeFromLink() {
+  const match = /^#pair=(\d{6})$/.exec(location.hash);
+  if (!match) return;
+  pendingCode = Number(match[1]);
+  history.replaceState(null, "", location.pathname + location.search);
+}
+
+pairFormEl.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const digits = pairCodeEl.value.replace(/\D/g, "");
+  if (digits.length !== 6) {
+    pairErrorEl.textContent = "Enter the six-digit code VMX Deck shows.";
+    pairErrorEl.hidden = false;
+    return;
+  }
+  pendingCode = Number(digits);
+  if (socket && socket.readyState === WebSocket.OPEN) sendPair();
+});
+
+/** Saves a new token, and shows or hides the pairing form. */
+function updatePairing() {
+  const issued = client.takeIssuedToken();
+  if (issued) {
+    saveToken(issued);
+    pairCodeEl.value = "";
+  }
+  const state = client.authState;
+  if (state === AuthState.accepted) pairing = false;
+  if (state === AuthState.required) {
+    if (pairing) {
+      pairErrorEl.textContent = "That code didn't work. Check it, or make a new one in VMX Deck.";
+      pairErrorEl.hidden = false;
+      pairing = false;
+    } else if (loadToken()) {
+      saveToken(null); // The host forgot this browser (or never knew it).
+    }
+  }
+  const show = state === AuthState.required && pendingCode === null;
+  if (pairEl.hidden === show) {
+    pairEl.hidden = !show;
+    if (show) pairCodeEl.focus();
+  }
 }
 
 function flush() {
@@ -147,7 +256,11 @@ function updateRow(r, key, channel, isMaster) {
 }
 
 function draw() {
-  const state = LINK_TEXT[client.linkState] ?? LINK_TEXT[LinkState.disconnected];
+  updatePairing();
+  const state =
+    client.authState === AuthState.required
+      ? ["disconnected", "Not paired"]
+      : LINK_TEXT[client.linkState] ?? LINK_TEXT[LinkState.disconnected];
   linkEl.dataset.state = state[0];
   linkEl.textContent = state[1];
 
@@ -246,6 +359,7 @@ async function main() {
     console.error(error);
     return;
   }
+  takeCodeFromLink();
   connect();
   setInterval(tick, TICK_MS);
   requestAnimationFrame(draw);

@@ -57,6 +57,21 @@ parseServerOptions
         "127.0.0.1 keeps it on this host)"
     );
 
+    cli.add_flag(
+        "--pair", opts.bPair,
+        "Show a pairing code and QR code (renewed when used or expired) "
+        "for network clients to pair with"
+    );
+    cli.add_option(
+        "--pairing-file", opts.pairingFile,
+        "Keep paired clients in this file across runs (default: in memory)"
+    );
+    bool bNoPairing = false;
+    cli.add_flag(
+        "--no-pairing", bNoPairing,
+        "Let network clients in without pairing (trusted networks only)"
+    );
+
     cli.add_option(
         "--bind", opts.bindAddr, "TCP bind address (default: 127.0.0.1)"
     );
@@ -101,6 +116,7 @@ parseServerOptions
         return {.options = std::nullopt, .exitCode = cli.exit(e, out, err)};
     }
 
+    opts.bRequirePairing = !bNoPairing;
     if (bShowVersion)
     {
         out << VMXDECK_VERSION << '\n';

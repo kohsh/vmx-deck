@@ -52,6 +52,22 @@ public sealed class VmxDeckCoreTests : IDisposable
         Assert.False(settings.WebEnabled);
         Assert.Equal("0.0.0.0", settings.WebBindHost);
         Assert.Equal((ushort)8080, settings.WebPort);
+        Assert.True(settings.RequirePairing);
+        Assert.Equal("", settings.PairingFile);
+    }
+
+    [Fact]
+    public void OffersPairingCodes()
+    {
+        Assert.True(_core.Start(Quiet()), _core.LastError);
+        var offer = Assert.IsType<PairingOffer>(_core.BeginPairing());
+        Assert.Equal(6, offer.Code.Length);
+        Assert.True(offer.ExpiresAt > DateTimeOffset.UtcNow);
+        Assert.Equal(offer.QrSize * offer.QrSize, offer.QrModules.Length);
+        _core.CancelPairing();
+        Assert.Empty(_core.GetPairedClients());
+        Assert.False(_core.RevokePairedClient("nobody"));
+        _core.Stop();
     }
 
     [Fact]

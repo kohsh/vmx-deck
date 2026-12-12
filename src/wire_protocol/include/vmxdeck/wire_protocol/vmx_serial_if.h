@@ -39,6 +39,12 @@ extern "C"
 /** @brief Maximum UTF-8 name byte length (excluding NUL). */
 #define VMXDECK_MAX_NAME_LEN ((size_t)64U)
 
+/** @brief Byte length of a paired client's access token. */
+#define VMXDECK_TOKEN_SIZE ((size_t)32U)
+
+/** @brief Decimal digits in a pairing code (`VMXDECK_MSG_PAIR`). */
+#define VMXDECK_PAIRING_CODE_DIGITS (6U)
+
 /** @brief Serialized header size in bytes. */
 #define VMXDECK_HEADER_SIZE ((size_t)6U)
 
@@ -151,6 +157,20 @@ typedef enum vmxDeckMsgType
     VMXDECK_MSG_NACK = 0x09U,
     /** @brief Server -> Client: orderly host shutdown (0-byte payload). */
     VMXDECK_MSG_SERVER_GOODBYE = 0x0AU,
+    /**
+     * @brief Client -> Host: present the access token from an earlier
+     *        pairing. Answered by `VMXDECK_MSG_AUTH_RESULT`.
+     */
+    VMXDECK_MSG_AUTH = 0x0BU,
+    /**
+     * @brief Client -> Host: pair with the code the host app shows, and
+     *        name this client. Answered by `VMXDECK_MSG_AUTH_RESULT`, with a
+     *        new token on success.
+     */
+    VMXDECK_MSG_PAIR = 0x0CU,
+    /** @brief Host -> Client: the outcome of `VMXDECK_MSG_AUTH` or
+     *         `VMXDECK_MSG_PAIR`. */
+    VMXDECK_MSG_AUTH_RESULT = 0x0DU,
 
     /* Server -> Client VMX State Notifications (0x10 - 0x2F) */
     /** @brief Audio endpoint discovered or enumerated in snapshot. */
@@ -206,6 +226,11 @@ typedef enum vmxDeckStatus
     VMXDECK_STATUS_ERR_INVALID_STATE = 6U,
     /** @brief Unsupported protocol version in packet header. */
     VMXDECK_STATUS_ERR_VERSION_MISMATCH = 7U,
+    /**
+     * @brief The host requires this client to authenticate (or pair) first,
+     *        or the token or pairing code was not accepted.
+     */
+    VMXDECK_STATUS_ERR_UNAUTHORIZED = 8U,
 } vmxDeckStatus_t;
 
 /**
@@ -335,6 +360,36 @@ typedef struct vmxDeckAck
     /** @brief Execution outcome (`vmxDeckStatus_t`). */
     uint8_t status;
 } vmxDeckAck_t;
+
+/** @brief Payload for `VMXDECK_MSG_AUTH`. */
+typedef struct vmxDeckAuth
+{
+    /** @brief The token `VMXDECK_MSG_AUTH_RESULT` gave at pairing. */
+    uint8_t token[VMXDECK_TOKEN_SIZE];
+} vmxDeckAuth_t;
+
+/** @brief Payload for `VMXDECK_MSG_PAIR`. */
+typedef struct vmxDeckPair
+{
+    /** @brief The pairing code the host app shows (0 to 999999). */
+    uint32_t code;
+    /** @brief Valid UTF-8 byte length in `vmxDeckPair_t::name`. */
+    uint8_t nameLen;
+    /** @brief NUL-terminated UTF-8 name for this client (e.g. "iPhone ·
+     *         Safari"), shown in the host's paired devices. */
+    char name[VMXDECK_MAX_NAME_LEN + 1U];
+} vmxDeckPair_t;
+
+/** @brief Payload for `VMXDECK_MSG_AUTH_RESULT`. */
+typedef struct vmxDeckAuthResult
+{
+    /** @brief `VMXDECK_STATUS_OK` or `VMXDECK_STATUS_ERR_UNAUTHORIZED`. */
+    uint8_t status;
+    /** @brief After a successful `VMXDECK_MSG_PAIR`: the new token, which
+     *         the client keeps and presents with `VMXDECK_MSG_AUTH` from then
+     *         on. Otherwise zero. */
+    uint8_t token[VMXDECK_TOKEN_SIZE];
+} vmxDeckAuthResult_t;
 
 /** @brief Payload for `VMXDECK_MSG_DEVICE_ADDED`. */
 typedef struct vmxDeckDeviceAdded
@@ -530,6 +585,9 @@ typedef struct vmxDeckMessage
         vmxDeckSnapshotBegin_t  snapshotBegin;
         vmxDeckSnapshotEnd_t    snapshotEnd;
         vmxDeckAck_t            ack;
+        vmxDeckAuth_t           auth;
+        vmxDeckPair_t           pair;
+        vmxDeckAuthResult_t     authResult;
         vmxDeckDeviceAdded_t    deviceAdded;
         vmxDeckDeviceRemoved_t  deviceRemoved;
         vmxDeckDeviceUpdated_t  deviceUpdated;

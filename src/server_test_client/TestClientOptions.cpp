@@ -106,6 +106,31 @@ parseTestClientOptions
         "--log-peaks", opts.bLogPeaks,
         "Include PEAK_BATCH frames in protocol event log"
     );
+    cli.add_option(
+           "--token", opts.token,
+           "Authenticate with this token (64 hex digits) from an earlier "
+           "--pair, for hosts that require pairing"
+    )
+        ->check(
+            CLI::Validator(
+                [](const std::string &value)
+                {
+                    return ((value.size() == 64U) &&
+                            (value.find_first_not_of(
+                                 "0123456789abcdefABCDEF"
+                             ) == std::string::npos))
+                               ? std::string()
+                               : std::string("must be 64 hex digits");
+                },
+                "HEX64"
+            )
+        );
+    cli.add_option(
+           "--pair", opts.pairCode,
+           "Pair with the host's six-digit code (shown by `server --pair` "
+           "or the app); prints the token to reuse with --token"
+    )
+        ->check(CLI::Range(int64_t{0}, int64_t{999999}));
 
     try
     {
