@@ -61,6 +61,7 @@ static void     s_usbGetDeviceUid(void *pCtx, uint32_t uidOut[3]);
 static void     s_usbResetCb(PCD_HandleTypeDef *pHpcd);
 static void     s_usbDisconnectCb(PCD_HandleTypeDef *pHpcd);
 static void     s_usbSuspendCb(PCD_HandleTypeDef *pHpcd);
+static void     s_usbResumeCb(PCD_HandleTypeDef *pHpcd);
 static void     s_usbSetupStageCb(PCD_HandleTypeDef *pHpcd);
 static void     s_usbDataInStageCb(PCD_HandleTypeDef *pHpcd, uint8_t epNum);
 static void     s_usbDataOutStageCb(PCD_HandleTypeDef *pHpcd, uint8_t epNum);
@@ -163,6 +164,20 @@ s_usbSuspendCb
         pHw->cfg.pCallbacks->onSuspend != NULL)
     {
         pHw->cfg.pCallbacks->onSuspend(pHw->cfg.pCbCtx);
+    }
+}
+
+static void
+s_usbResumeCb
+(
+    PCD_HandleTypeDef *pHpcd
+)
+{
+    stm32UsbPcd_t *pHw = (pHpcd != NULL) ? (stm32UsbPcd_t *)pHpcd->pData : NULL;
+    if (pHw != NULL && pHw->cfg.pCallbacks != NULL &&
+        pHw->cfg.pCallbacks->onResume != NULL)
+    {
+        pHw->cfg.pCallbacks->onResume(pHw->cfg.pCbCtx);
     }
 }
 
@@ -302,6 +317,9 @@ s_usbStart
         ) != HAL_OK ||
         HAL_PCD_RegisterCallback(
             &pHw->hpcd, HAL_PCD_SUSPEND_CB_ID, s_usbSuspendCb
+        ) != HAL_OK ||
+        HAL_PCD_RegisterCallback(
+            &pHw->hpcd, HAL_PCD_RESUME_CB_ID, s_usbResumeCb
         ) != HAL_OK ||
         HAL_PCD_RegisterCallback(
             &pHw->hpcd, HAL_PCD_SETUPSTAGE_CB_ID, s_usbSetupStageCb

@@ -1527,13 +1527,48 @@ TEST(
     ASSERT_TRUE(vmxDeckSerialUsbIsReady(&dev));
     (void)vmxDeckSerialUsbTakeEvents(&dev);
 
+    const uint8_t dtrOn[8] = {
+        0x21U, 0x22U, 0x01U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U,
+    };
+    vmxDeckSerialUsbOnSetupIsr(&dev, dtrOn);
+    ASSERT_TRUE(vmxDeckSerialUsbIsDtrActive(&dev));
+    (void)vmxDeckSerialUsbTakeEvents(&dev);
+
     vmxDeckSerialUsbOnSuspendIsr(&dev);
     EXPECT_FALSE(vmxDeckSerialUsbIsReady(&dev));
+    EXPECT_FALSE(vmxDeckSerialUsbIsDtrActive(&dev));
     EXPECT_EQ(
         vmxDeckSerialUsbTakeEvents(&dev) & VMXDECK_USB_EVENT_DISCONNECTED,
         VMXDECK_USB_EVENT_DISCONNECTED
     );
     EXPECT_GT(os.taskNotifies, 0);
+
+    // 5b. RESUME (the host woke; it neither reconfigures nor repeats DTR):
+    //     ready again at once, with DTR_ASSERTED so the client says hello.
+    vmxDeckSerialUsbOnResumeIsr(&dev);
+    EXPECT_TRUE(vmxDeckSerialUsbIsReady(&dev));
+    EXPECT_TRUE(vmxDeckSerialUsbIsDtrActive(&dev));
+    EXPECT_EQ(
+        vmxDeckSerialUsbTakeEvents(&dev) & VMXDECK_USB_EVENT_DTR_ASSERTED,
+        VMXDECK_USB_EVENT_DTR_ASSERTED
+    );
+    vmxDeckSerialUsbOnResumeIsr(&dev);
+    EXPECT_EQ(vmxDeckSerialUsbTakeEvents(&dev), 0U) << "resume is once";
+
+    // 5c. Suspended while idle (no port open), then the host opens the port:
+    //     a setup packet wakes it even if the resume interrupt was missed.
+    const uint8_t dtrOff[8] = {
+        0x21U, 0x22U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U,
+    };
+    vmxDeckSerialUsbOnSetupIsr(&dev, dtrOff);
+    vmxDeckSerialUsbOnSuspendIsr(&dev);
+    (void)vmxDeckSerialUsbTakeEvents(&dev);
+    vmxDeckSerialUsbOnSetupIsr(&dev, dtrOn);
+    EXPECT_TRUE(vmxDeckSerialUsbIsDtrActive(&dev));
+    EXPECT_EQ(
+        vmxDeckSerialUsbTakeEvents(&dev) & VMXDECK_USB_EVENT_DTR_ASSERTED,
+        VMXDECK_USB_EVENT_DTR_ASSERTED
+    );
 
     // 6. Reconfigure then DISCONNECT ISR -> DISCONNECTED event.
     vmxDeckSerialUsbOnSetupIsr(&dev, setCfg1);
