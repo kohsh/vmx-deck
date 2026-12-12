@@ -74,7 +74,8 @@ endif()
 #   FetchContent is (re)included with the checks off instead, which redefines
 #   its functions under that setting; our own CMake files stay strict.
 macro(vmxdeck_make_third_party_available)
-  if(COMMAND cmake_diagnostic)
+  # CMake 4.4 has cmake_diagnostic() but not the CMD_STRICT category.
+  if(COMMAND cmake_diagnostic AND CMAKE_VERSION VERSION_GREATER_EQUAL 4.5)
     cmake_diagnostic(PUSH)
     cmake_diagnostic(SET CMD_STRICT IGNORE RECURSE)
     include(FetchContent)

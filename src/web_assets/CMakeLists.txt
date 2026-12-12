@@ -92,6 +92,12 @@ add_custom_target(vmxdeck_web_assets_data
 )
 
 if (vmxdeck_web_client_inner_toolchain)
+  # CMake 4.4 renamed -Werror=dev to -Werror=author (the old name is deprecated).
+  if(CMAKE_VERSION VERSION_GREATER_EQUAL 4.4)
+    set(_vmxdeck_werror_author -Werror=author)
+  else()
+    set(_vmxdeck_werror_author -Werror=dev)
+  endif()
   include(ExternalProject)
   # Runs on every build; the inner build rebuilds only what changed.
   ExternalProject_Add(vmxdeck_web_client_inner
@@ -107,7 +113,7 @@ if (vmxdeck_web_client_inner_toolchain)
       # Nothing is installed, but naming the prefix keeps CMP0225 quiet.
       "-DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>"
       # As in the presets: CMake's own warnings are errors.
-      -Werror=dev
+      ${_vmxdeck_werror_author}
       -Werror=deprecated
     BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target vmxdeck_web_client_wasm
     BUILD_ALWAYS TRUE
