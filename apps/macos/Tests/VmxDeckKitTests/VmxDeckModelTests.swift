@@ -159,7 +159,7 @@ struct VmxDeckModelTests {
         model.apply(settings)
         #expect(await eventually { model.web.state == .listening })
         let linked = try #require(model.beginPairing())
-        #expect(linked.url.hasSuffix("/#pair=\(linked.code)"))
+        #expect(linked.url.contains("/#pair=\(linked.code)&key="))
         #expect(linked.qrSize > 20 && linked.qrModules.count == linked.qrSize * linked.qrSize)
         model.cancelPairing()
         #expect(model.pairedClients.isEmpty)

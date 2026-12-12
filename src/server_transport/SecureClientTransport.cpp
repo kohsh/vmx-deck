@@ -9,6 +9,7 @@
 #include <vmxdeck/server_transport/SecureClientTransport.h>
 
 /* ==== Application Includes ================================================ */
+#include "OrderedSender.h"
 #include "SecureLink.h"
 
 /* ==== Standard Library Includes =========================================== */
@@ -26,21 +27,26 @@ struct SecureClientTransport::Impl
     std::shared_ptr<ITransport> pInner;
     std::string                 pinned;
     TransportCallbacks          callbacks;
+    OrderedSender               out;
 
-    mutable std::recursive_mutex mutex;
-    SecureLink                   link;
-    bool                         bUp      = false; /**< Reported connected. */
-    bool                         bFailed  = false;
-    bool                         bFeeding = false;
-    std::vector<uint8_t>         backlog;
-    std::string                  fingerprint;
+    mutable std::mutex mutex; /**< Guards the members below. */
+    SecureLink         link;
+    bool               bUp     = false; /**< Reported connected. */
+    bool               bFailed = false;
+    std::string        fingerprint;
 
     Impl(
         std::shared_ptr<ITransport> inner,
         std::string                 pin
     )
-    : pInner(std::move(inner)), pinned(std::move(pin)),
-      link([this](std::span<const uint8_t> data) { return pInner->send(data); })
+    : pInner(std::move(inner)), pinned(std::move(pin)), out(pInner),
+      link(
+          [this](std::span<const uint8_t> data)
+          {
+              out.queue(data);
+              return true;
+          }
+      )
     {
         for (char &c : pinned)
         {
@@ -56,13 +62,13 @@ struct SecureClientTransport::Impl
         bool bFail = false;
         {
             const std::scoped_lock lock(mutex);
-            bUp     = false;
-            bFailed = false;
-            backlog.clear();
+            bUp = false;
             fingerprint.clear();
+            out.clear();
             bFail   = !link.startClient();
             bFailed = bFail;
         }
+        out.drain();
         if (bFail && callbacks.onDisconnected)
         {
             callbacks.onDisconnected("the random generator failed");
@@ -82,47 +88,32 @@ struct SecureClientTransport::Impl
             {
                 return;
             }
-            if (bFeeding)
+            const bool bWasUp = (link.state() == VMXDECK_SECURE_ESTABLISHED);
+            if (link.feed(data, plain) == VMXDECK_SECURE_FAILED)
             {
-                backlog.insert(backlog.end(), data.begin(), data.end());
-                return;
+                failure = "the encrypted channel failed";
             }
-            bFeeding = true;
-            std::vector<uint8_t> chunk(data.begin(), data.end());
-            while (!chunk.empty() && failure.empty())
+            else if (!bWasUp && (link.state() == VMXDECK_SECURE_ESTABLISHED))
             {
-                const bool bWasUp =
-                    (link.state() == VMXDECK_SECURE_ESTABLISHED);
-                if (link.feed(chunk, plain) == VMXDECK_SECURE_FAILED)
+                fingerprint =
+                    vmxdeck::client_auth::Hex::encode(link.hostFingerprint());
+                if (!pinned.empty() && (fingerprint != pinned))
                 {
-                    failure = "the encrypted channel failed";
+                    failure = "the host's key " + fingerprint +
+                              " is not the expected " + pinned;
                 }
-                else if (!bWasUp &&
-                         (link.state() == VMXDECK_SECURE_ESTABLISHED))
+                else
                 {
-                    fingerprint = vmxdeck::client_auth::Hex::encode(
-                        link.hostFingerprint()
-                    );
-                    if (!pinned.empty() && (fingerprint != pinned))
-                    {
-                        failure = "the host's key " + fingerprint +
-                                  " is not the expected " + pinned;
-                    }
-                    else
-                    {
-                        bUp    = true;
-                        bNowUp = true;
-                    }
+                    bUp    = true;
+                    bNowUp = true;
                 }
-                chunk = std::exchange(backlog, {});
             }
-            bFeeding = false;
             if (!failure.empty())
             {
                 bFailed = true;
                 bUp     = false;
                 plain.clear(); // Nothing from a wrong host.
-                backlog.clear();
+                out.clear();
             }
         }
         if (bNowUp && callbacks.onConnected)
@@ -231,8 +222,15 @@ SecureClientTransport::send
     std::span<const uint8_t> data
 )
 {
-    const std::scoped_lock lock(m_pImpl->mutex);
-    return m_pImpl->bUp && m_pImpl->link.seal(data);
+    {
+        const std::scoped_lock lock(m_pImpl->mutex);
+        if (!m_pImpl->bUp || !m_pImpl->link.seal(data))
+        {
+            return false;
+        }
+    }
+    m_pImpl->out.drain();
+    return true;
 }
 
 void

@@ -8,6 +8,7 @@
 #include <vmxdeck/server_transport/SecureHostTransport.h>
 
 /* ==== Application Includes ================================================ */
+#include "OrderedSender.h"
 #include "SecureLink.h"
 
 /* ==== Standard Library Includes =========================================== */
@@ -46,16 +47,13 @@ struct SecureHostTransport::Impl
     std::shared_ptr<const vmxdeck::client_auth::HostKey> pKey;
     bool                                                 bRequireSecure;
     TransportCallbacks                                   callbacks;
+    OrderedSender                                        out;
 
-    // Recursive: a synchronous transport (tests) can feed back into this
-    // one from inside its own send.
-    mutable std::recursive_mutex mutex;
-    Mode                         mode = Mode::Sniffing;
-    SecureLink                   link;
-    std::vector<uint8_t>         sniffed; /**< The client's first bytes. */
-    std::vector<uint8_t>         held; /**< Sent before the mode was known. */
-    std::vector<uint8_t>         backlog; /**< Arrived during a feed. */
-    bool                         bFeeding = false;
+    mutable std::mutex   mutex; /**< Guards the members below. */
+    Mode                 mode = Mode::Sniffing;
+    SecureLink           link;
+    std::vector<uint8_t> sniffed; /**< The client's first bytes. */
+    std::vector<uint8_t> held;    /**< Sent before the mode was known. */
 
     Impl(
         std::shared_ptr<ITransport>                          inner,
@@ -63,7 +61,13 @@ struct SecureHostTransport::Impl
         bool                                                 bRequire
     )
     : pInner(std::move(inner)), pKey(std::move(key)), bRequireSecure(bRequire),
-      link([this](std::span<const uint8_t> data) { return pInner->send(data); })
+      out(pInner), link(
+                       [this](std::span<const uint8_t> data)
+                       {
+                           out.queue(data);
+                           return true;
+                       }
+                   )
     {
     }
 
@@ -92,7 +96,7 @@ struct SecureHostTransport::Impl
                 }
                 mode = Mode::Plain;
                 plain.insert(plain.end(), sniffed.begin(), sniffed.end());
-                (void)pInner->send(held);
+                out.queue(held);
                 held.clear();
             }
             else if (sniffed.size() < VMXDECK_SECURE_MAGIC_SIZE)
@@ -143,27 +147,17 @@ struct SecureHostTransport::Impl
             {
                 return;
             }
-            if (bFeeding)
-            {
-                backlog.insert(backlog.end(), data.begin(), data.end());
-                return;
-            }
-            bFeeding = true;
-            bClose   = !process(data, plain);
-            while (!bClose && !backlog.empty())
-            {
-                const std::vector<uint8_t> more = std::exchange(backlog, {});
-                bClose                          = !process(more, plain);
-            }
-            bFeeding = false;
+            bClose = !process(data, plain);
             if (bClose)
             {
                 mode = Mode::Closed;
                 held.clear();
-                backlog.clear();
+                out.clear();
             }
         }
-        // The session hears outside the lock (it sends from its own lock).
+        // Sends and callbacks happen outside the lock: the session sends
+        // from its own lock, and a synchronous transport calls back in.
+        out.drain();
         if (!plain.empty() && callbacks.onBytesReceived)
         {
             callbacks.onBytesReceived(plain);
@@ -267,26 +261,37 @@ SecureHostTransport::send
     std::span<const uint8_t> data
 )
 {
-    const std::scoped_lock lock(m_pImpl->mutex);
-    switch (m_pImpl->mode)
+    bool bOk = false;
     {
-        case Mode::Plain: return m_pImpl->pInner->send(data);
-        case Mode::Secure:
-            if (m_pImpl->link.state() == VMXDECK_SECURE_ESTABLISHED)
-            {
-                return m_pImpl->link.seal(data);
-            }
-            [[fallthrough]];
-        case Mode::Sniffing:
-            if ((m_pImpl->held.size() + data.size()) > kMaxHeldBytes)
-            {
-                return false;
-            }
-            m_pImpl->held.insert(m_pImpl->held.end(), data.begin(), data.end());
-            return true;
-        case Mode::Closed:
-        default: return false;
+        const std::scoped_lock lock(m_pImpl->mutex);
+        switch (m_pImpl->mode)
+        {
+            case Mode::Plain:
+                m_pImpl->out.queue(data);
+                bOk = true;
+                break;
+            case Mode::Secure:
+                if (m_pImpl->link.state() == VMXDECK_SECURE_ESTABLISHED)
+                {
+                    bOk = m_pImpl->link.seal(data);
+                    break;
+                }
+                [[fallthrough]];
+            case Mode::Sniffing:
+                bOk = (m_pImpl->held.size() + data.size()) <= kMaxHeldBytes;
+                if (bOk)
+                {
+                    m_pImpl->held.insert(
+                        m_pImpl->held.end(), data.begin(), data.end()
+                    );
+                }
+                return bOk; // Nothing to send yet.
+            case Mode::Closed:
+            default: return false;
+        }
     }
+    m_pImpl->out.drain();
+    return bOk;
 }
 
 void

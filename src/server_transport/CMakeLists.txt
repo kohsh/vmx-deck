@@ -39,6 +39,8 @@ find_package(Threads REQUIRED)
 
 set(vmxdeck_server_transport_sources
   InMemoryTransport.cpp
+  OrderedSender.cpp
+  OrderedSender.h
   SecureClientTransport.cpp
   SecureHostTransport.cpp
   SecureLink.cpp
