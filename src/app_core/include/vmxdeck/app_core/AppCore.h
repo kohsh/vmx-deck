@@ -148,6 +148,13 @@ class AppCore
      */
     bool revokePairedClient(const std::string &id) noexcept;
     /**
+     * @brief Approves client @p clientId (a `ClientStatus::id`), which asked
+     *        to pair without a code: it is paired under the name it gave and
+     *        let in.
+     * @return False if there is no such client or it has not asked.
+     */
+    bool approveClient(uint64_t clientId) noexcept;
+    /**
      * @brief The host key's fingerprint (hex), which pairing links carry and
      *        network clients pin; empty before the first `start()`.
      */

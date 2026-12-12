@@ -101,6 +101,14 @@ bool vmxDeckWebClientPair(
     uint32_t            nameLen,
     uint32_t            nowMs
 );
+/**
+ * @brief Asks the host to list this client for approval, named by the name
+ *        buffer's first @p nameLen bytes (`VMXDECK_MSG_PAIR_REQUEST`). An
+ *        approval arrives like a pairing: `TakeIssuedToken()` then gives
+ *        the token.
+ */
+bool
+vmxDeckWebClientRequestPairing(vmxDeckWebClient_t *pClient, uint32_t nameLen);
 /** @brief `vmxDeckClientAuthState_t`: 0 none, 1 pending, 2 accepted,
  *         3 pairing required. */
 uint32_t vmxDeckWebClientAuthState(const vmxDeckWebClient_t *pClient);

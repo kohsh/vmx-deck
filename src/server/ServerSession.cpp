@@ -211,6 +211,8 @@ ServerSession::onTransportConnected()
         m_authFailures   = 0U;
         m_deviceId.clear();
         m_deviceName.clear();
+        m_bPairRequested = false;
+        m_requestedName.clear();
     }
     log("Transport link up (" + m_pTransport->endpointDescription() +
         (m_config.bRequireAuth ? "), awaiting AUTH or PAIR"
@@ -318,6 +320,11 @@ ServerSession::onFrameDecoded
         (msg.header.msgType == VMXDECK_MSG_PAIR))
     {
         handleAuth(msg);
+        return;
+    }
+    if (msg.header.msgType == VMXDECK_MSG_PAIR_REQUEST)
+    {
+        handlePairRequest(msg);
         return;
     }
 
@@ -644,6 +651,63 @@ ServerSession::handleAuth
 }
 
 void
+ServerSession::handlePairRequest
+(
+    const vmxDeckMessage_t &msg
+)
+{
+    const std::string name(msg.body.pair.name, msg.body.pair.nameLen);
+    if (!m_config.pPairing || isAuthorized())
+    {
+        log("RX PAIR_REQUEST \"" + name + "\" (nothing to approve)");
+        return;
+    }
+    {
+        const std::scoped_lock lock(m_stateMutex);
+        m_bPairRequested = true;
+        m_requestedName  = name;
+    }
+    log("RX PAIR_REQUEST \"" + name + "\" (" +
+        m_pTransport->endpointDescription() + "): waiting for approval");
+    reportStatus(SessionStatusKind::PairingRequested, 0U, {});
+}
+
+bool
+ServerSession::approvePairing()
+{
+    std::string name;
+    {
+        const std::scoped_lock lock(m_stateMutex);
+        if (!m_config.pPairing || !m_bPairRequested || m_bAuthenticated ||
+            m_bRejected)
+        {
+            return false;
+        }
+        name = m_requestedName;
+    }
+    const auto pairing = m_config.pPairing->approve(name);
+    if (!pairing)
+    {
+        return false;
+    }
+    {
+        const std::scoped_lock lock(m_stateMutex);
+        m_bAuthenticated = true;
+        m_bPairRequested = false;
+        m_authFailures   = 0U;
+        m_deviceId       = pairing->device.id;
+        m_deviceName     = pairing->device.name;
+    }
+    log("Approved \"" + pairing->device.name + "\" (" +
+        m_pTransport->endpointDescription() + ")");
+    vmxDeckMessage_t request{}; // unsolicited: no request to answer
+    request.header.msgType = VMXDECK_MSG_PAIR_REQUEST;
+    sendAuthResult(request, VMXDECK_STATUS_OK, pairing->token.data());
+    reportStatus(SessionStatusKind::Authenticated, 0U, {});
+    return true;
+}
+
+void
 ServerSession::sendAuthResult
 (
     const vmxDeckMessage_t &request,
@@ -804,17 +868,22 @@ ServerSession::reportStatus
         return;
     }
     ServerSessionStatus status{
-        .kind       = kind,
-        .endpoint   = m_pTransport->endpointDescription(),
-        .epoch      = epoch,
-        .reason     = reason,
-        .deviceId   = {},
-        .deviceName = {},
+        .kind          = kind,
+        .endpoint      = m_pTransport->endpointDescription(),
+        .epoch         = epoch,
+        .reason        = reason,
+        .deviceId      = {},
+        .deviceName    = {},
+        .requestedName = {},
     };
     {
         const std::scoped_lock lock(m_stateMutex);
         status.deviceId   = m_deviceId;
         status.deviceName = m_deviceName;
+        if (m_bPairRequested)
+        {
+            status.requestedName = m_requestedName;
+        }
     }
     m_config.statusCallback(status);
 }
@@ -865,6 +934,7 @@ msgTypeToString
         case VMXDECK_MSG_SERVER_GOODBYE: return "SERVER_GOODBYE";
         case VMXDECK_MSG_AUTH: return "AUTH";
         case VMXDECK_MSG_PAIR: return "PAIR";
+        case VMXDECK_MSG_PAIR_REQUEST: return "PAIR_REQUEST";
         case VMXDECK_MSG_AUTH_RESULT: return "AUTH_RESULT";
         case VMXDECK_MSG_DEVICE_ADDED: return "DEVICE_ADDED";
         case VMXDECK_MSG_DEVICE_REMOVED: return "DEVICE_REMOVED";

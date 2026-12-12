@@ -3,8 +3,10 @@
 **Container.** The VMX Deck tray app for Windows 10 2004 and later. Its icon
 opens a flyout like the Windows 11 volume flyout: the output device, its
 master volume and every app playing on it, each with volume, mute (click its
-icon) and a live level meter, then the connections and links to Settings and
-Quit. Like the macOS app, it hosts hardware decks, network clients and the
+icon) and a live level meter, then the connections and links to Settings,
+**Add Device…** (the pairing code in a window of its own) and Quit. A network
+client waiting to be approved is listed with **Approve**, which pairs it
+without a code. Like the macOS app, it hosts hardware decks, network clients and the
 web mixer, with the same settings in the same three tabs (**General**,
 **Network** and **Paired Devices**; see
 [Security](../../docs/topics/security.md)).

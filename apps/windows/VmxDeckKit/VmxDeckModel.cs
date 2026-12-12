@@ -166,6 +166,18 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
     /// <summary>Withdraws the pairing code.</summary>
     public void CancelPairing() => _core?.CancelPairing();
 
+    /// <summary>Pairs a client that asked to be approved, under the name
+    /// it gave.</summary>
+    public void Approve(ClientInfo client)
+    {
+        if (_core is null)
+        {
+            return;
+        }
+        _core.ApproveClient(client.Id);
+        RefreshCore(force: true);
+    }
+
     /// <summary>Forgets a paired client and disconnects it.</summary>
     public void Revoke(PairedClient client)
     {

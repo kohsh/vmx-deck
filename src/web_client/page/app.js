@@ -14,6 +14,7 @@ const pairEl = document.getElementById("pair");
 const pairFormEl = document.getElementById("pair-form");
 const pairCodeEl = document.getElementById("pair-code");
 const pairErrorEl = document.getElementById("pair-error");
+const pairNameEl = document.getElementById("pair-name");
 
 /** Where this browser keeps its token from pairing with this host. */
 const TOKEN_KEY = "vmxdeck.token";
@@ -33,6 +34,8 @@ let pendingCode = null;
 let linkHostKey = null;
 /** The host's key was not the pinned one: stop until a new pairing link. */
 let wrongHost = false;
+/** This connection has asked the host to list it for approval. */
+let requested = false;
 /** The last request was a pairing, so a refusal means a wrong code. */
 let pairing = false;
 /** Faders being dragged: "d:<handle>" / "s:<handle>" -> true. */
@@ -55,6 +58,7 @@ function connect() {
   socket.binaryType = "arraybuffer";
   socket.onopen = () => {
     reconnects = 0;
+    requested = false;
     const pinned = linkHostKey ?? load(HOST_KEY_KEY);
     client.startSecure(pinned ? fromHex(pinned) : null);
     const token = loadToken();
@@ -155,6 +159,8 @@ function deviceName() {
   return `${device} · ${browser}`;
 }
 
+pairNameEl.textContent = deviceName();
+
 function sendPair() {
   const code = pendingCode;
   pendingCode = null;
@@ -213,6 +219,12 @@ function updatePairing() {
     }
   }
   const show = state === AuthState.required && pendingCode === null;
+  if (show && !requested && socket && socket.readyState === WebSocket.OPEN) {
+    // Listed on the host, so someone there can approve it without a code.
+    requested = true;
+    client.requestPairing(deviceName());
+    flush();
+  }
   if (pairEl.hidden === show) {
     pairEl.hidden = !show;
     if (show) pairCodeEl.focus();

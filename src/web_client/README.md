@@ -24,7 +24,8 @@ python3 vmxdeck.py --run web-mixer                                       # build
 
 It is **off by default**. A phone or tablet must pair before it can connect:
 scan the QR code from the app's **Add Device** (or `server --pair`), or open
-the page and enter the code. The browser keeps its token, so pairing happens
+the page and enter the code. Or approve it on the host: while the page asks
+for a code it is listed in the app's panel or flyout, with **Approve**. The browser keeps its token, so pairing happens
 once per browser. Everything it sends goes through the
 [Secure Channel](../secure_channel/README.md), and the browser pins the host
 key the pairing link names: it sends nothing to a host with another key.

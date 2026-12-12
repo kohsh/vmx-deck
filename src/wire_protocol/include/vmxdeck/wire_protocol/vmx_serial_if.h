@@ -169,8 +169,16 @@ typedef enum vmxDeckMsgType
      */
     VMXDECK_MSG_PAIR = 0x0CU,
     /** @brief Host -> Client: the outcome of `VMXDECK_MSG_AUTH` or
-     *         `VMXDECK_MSG_PAIR`. */
+     *         `VMXDECK_MSG_PAIR`, or an approval of
+     *         `VMXDECK_MSG_PAIR_REQUEST` (with a new token). */
     VMXDECK_MSG_AUTH_RESULT = 0x0DU,
+    /**
+     * @brief Client -> Host: ask to pair without a code, naming this client
+     *        (the name only: `vmxDeckPair_t` with `code` unused). The host
+     *        lists it, and answers with `VMXDECK_MSG_AUTH_RESULT` (and a
+     *        token) if someone approves it there; no reply otherwise.
+     */
+    VMXDECK_MSG_PAIR_REQUEST = 0x0EU,
 
     /* Server -> Client VMX State Notifications (0x10 - 0x2F) */
     /** @brief Audio endpoint discovered or enumerated in snapshot. */
@@ -368,7 +376,8 @@ typedef struct vmxDeckAuth
     uint8_t token[VMXDECK_TOKEN_SIZE];
 } vmxDeckAuth_t;
 
-/** @brief Payload for `VMXDECK_MSG_PAIR`. */
+/** @brief Payload for `VMXDECK_MSG_PAIR` (and, name only,
+ *         `VMXDECK_MSG_PAIR_REQUEST`). */
 typedef struct vmxDeckPair
 {
     /** @brief The pairing code the host app shows (0 to 999999). */

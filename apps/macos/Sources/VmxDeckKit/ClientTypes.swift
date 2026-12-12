@@ -41,6 +41,12 @@ public struct ClientInfo: Identifiable, Equatable, Sendable {
     public var lastReason: String
     /// The paired device this client signed in as; empty if none.
     public var pairedName: String = ""
+    /// The name a network client gave when it asked to be approved without
+    /// a code; empty unless it is waiting for approval.
+    public var pairingRequestName: String = ""
+
+    /// Waiting for someone on this Mac to approve it.
+    public var awaitsApproval: Bool { !pairingRequestName.isEmpty }
 }
 
 /// A network client paired with this Mac.
@@ -110,7 +116,8 @@ extension ClientInfo {
             state: c.state == .Connected ? .connected : (c.state == .LinkUp ? .linkUp : .waitingForLink),
             endpoint: swiftString(c.endpoint),
             deviceDescription: swiftString(c.deviceDescription), epoch: c.epoch,
-            lastReason: swiftString(c.lastReason), pairedName: swiftString(c.pairedDeviceName))
+            lastReason: swiftString(c.lastReason), pairedName: swiftString(c.pairedDeviceName),
+            pairingRequestName: swiftString(c.pairingRequestName))
     }
 }
 

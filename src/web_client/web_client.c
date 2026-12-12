@@ -219,6 +219,21 @@ vmxDeckWebClientPair
     );
 }
 
+bool
+vmxDeckWebClientRequestPairing
+(
+    vmxDeckWebClient_t *pClient,
+    uint32_t            nameLen
+)
+{
+    const size_t len = (nameLen > (uint32_t)VMXDECK_MAX_NAME_LEN)
+                           ? VMXDECK_MAX_NAME_LEN
+                           : (size_t)nameLen;
+    return vmxDeckClientProtoSendPairRequest(
+        &pClient->proto, pClient->name, len
+    );
+}
+
 uint32_t
 vmxDeckWebClientAuthState
 (

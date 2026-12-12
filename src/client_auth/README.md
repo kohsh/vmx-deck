@@ -24,7 +24,8 @@ after a restart. A damaged key file is reported and never overwritten.
 `Hex` writes and reads the hex text both files use.
 
 Used by the session library in [Server](../server/README.md), which checks
-`VMXDECK_MSG_AUTH` and `VMXDECK_MSG_PAIR`, and by
+`VMXDECK_MSG_AUTH` and `VMXDECK_MSG_PAIR` (and pairs approved clients with
+`approve()`), and by
 [Host Service](../host_service/README.md) and [App Core](../app_core/README.md),
 which own the store and show codes. [Security](../../docs/topics/security.md)
 explains the whole scheme.

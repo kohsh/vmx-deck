@@ -1101,6 +1101,39 @@ TEST(
 
 TEST(
     ServerSessionTest,
+    ApprovedPairingRequestGetsATokenAndOpensTheSession
+)
+{
+    AuthFixture f;
+    EXPECT_FALSE(f.pSession->approvePairing()) << "nothing asked yet";
+
+    vmxDeckMessage_t request{};
+    request.header.msgType = VMXDECK_MSG_PAIR_REQUEST;
+    vmxDeckCopyName(
+        request.body.pair.name, &request.body.pair.nameLen, "Tablet", 6U
+    );
+    (void)f.pClient->send(request);
+    ASSERT_TRUE(f.sawStatus(SessionStatusKind::PairingRequested));
+
+    ASSERT_TRUE(f.pSession->approvePairing());
+    const auto approved = f.waitAuthResult();
+    EXPECT_EQ(approved.status, VMXDECK_STATUS_OK);
+    vmxdeck::client_auth::AccessToken token{};
+    std::ranges::copy(approved.token, token.begin());
+    const auto device = f.pStore->authenticate(token);
+    ASSERT_TRUE(device.has_value());
+    EXPECT_EQ(device->name, "Tablet");
+    EXPECT_FALSE(f.pSession->approvePairing()) << "already in";
+
+    f.pClient->sendHello();
+    EXPECT_TRUE(f.pClient->waitUntil(
+        [](const auto &msgs)
+        { return hasMsgType(msgs, VMXDECK_MSG_SNAPSHOT_END); }
+    ));
+}
+
+TEST(
+    ServerSessionTest,
     SavedTokenAuthenticates
 )
 {

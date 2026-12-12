@@ -27,8 +27,15 @@ struct ConnectionsSection: View {
                         .frame(width: 16)
                     Text(clientTitle(client)).lineLimit(1).truncationMode(.middle)
                     Spacer()
-                    StatusDot(color: clientColor(client))
-                    Text(clientState(client)).foregroundStyle(.secondary)
+                    if client.awaitsApproval {
+                        // Asked to pair without a code: one click lets it in.
+                        Button("Approve") { model.approve(client) }
+                            .controlSize(.small)
+                            .help("Pair \(client.pairingRequestName) (\(address(of: client))) with this Mac")
+                    } else {
+                        StatusDot(color: clientColor(client))
+                        Text(clientState(client)).foregroundStyle(.secondary)
+                    }
                 }
                 .font(.caption)
                 .padding(.leading, 22)
@@ -81,8 +88,13 @@ struct ConnectionsSection: View {
 
     private func clientTitle(_ client: ClientInfo) -> String {
         if !client.pairedName.isEmpty { return client.pairedName }
+        if client.awaitsApproval { return "\(client.pairingRequestName) wants to pair" }
         if !client.deviceDescription.isEmpty { return client.deviceDescription }
-        return client.endpoint
+        return address(of: client)
+    }
+
+    private func address(of client: ClientInfo) -> String {
+        client.endpoint
             .replacingOccurrences(of: "serial://", with: "")
             .replacingOccurrences(of: "tcp://", with: "")
             .replacingOccurrences(of: "ws://", with: "")

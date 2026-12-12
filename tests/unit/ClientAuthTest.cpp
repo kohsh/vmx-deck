@@ -145,6 +145,26 @@ TEST(
 
 TEST(
     ClientAuthTest,
+    ApprovePairsWithoutACode
+)
+{
+    PairingStore store;
+    int          changes = 0;
+    store.setChangeCallback([&] { ++changes; });
+
+    const auto pairing = store.approve("Laptop · Chrome");
+    ASSERT_TRUE(pairing.has_value());
+    EXPECT_EQ(pairing->device.name, "Laptop · Chrome");
+    EXPECT_FALSE(store.activeCode().has_value());
+    const auto device = store.authenticate(pairing->token);
+    ASSERT_TRUE(device.has_value());
+    EXPECT_EQ(device->id, pairing->device.id);
+    EXPECT_EQ(store.devices().size(), 1U);
+    EXPECT_GE(changes, 1);
+}
+
+TEST(
+    ClientAuthTest,
     PairIssuesTokenThatAuthenticates
 )
 {

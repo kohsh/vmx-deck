@@ -913,6 +913,14 @@ TEST(
     (void)vmxDeckClientProtoTick(&proto, 5000U);
     EXPECT_EQ(tx.sent.size(), 1U) << "no hello retries while unpaired";
 
+    // Asking for approval leaves the client waiting, code form and all.
+    tx.sent.clear();
+    ASSERT_TRUE(vmxDeckClientProtoSendPairRequest(&proto, "Deck", 4U));
+    ASSERT_EQ(tx.sent.size(), 1U);
+    EXPECT_EQ(tx.sent[0].header.msgType, VMXDECK_MSG_PAIR_REQUEST);
+    EXPECT_STREQ(tx.sent[0].body.pair.name, "Deck");
+    EXPECT_EQ(proto.authState, VMXDECK_AUTH_REQUIRED);
+
     // Pairing: PAIR goes out, then the host's token comes back.
     tx.sent.clear();
     ASSERT_TRUE(vmxDeckClientProtoSendPair(&proto, 123456U, "Deck", 4U, 5100U));

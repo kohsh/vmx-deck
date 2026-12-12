@@ -343,6 +343,12 @@ VmxDeckCore::RevokePairedClient(System::String ^id)
            m_pCore->revokePairedClient(VmxDeck::Bridge::toNative(id));
 }
 
+bool
+VmxDeckCore::ApproveClient(unsigned long long clientId)
+{
+    return (m_pCore != nullptr) && m_pCore->approveClient(clientId);
+}
+
 void
 VmxDeckCore::RaiseWake()
 {
@@ -469,6 +475,8 @@ ClientStatus ^toManaged(const vmxdeck::host_service::ClientStatus &client)
     managed->Epoch           = client.epoch;
     managed->LastReason      = VmxDeck::Bridge::toManaged(client.lastReason);
     managed->PairedName = VmxDeck::Bridge::toManaged(client.pairedDeviceName);
+    managed->PairingRequestName =
+        VmxDeck::Bridge::toManaged(client.pairingRequestName);
     managed->FramesRx        = client.stats.framesRx;
     managed->FramesTx        = client.stats.framesTx;
     managed->CommandsHandled = client.stats.commandsHandled;

@@ -433,6 +433,28 @@ vmxDeckClientProtoSendPair
 }
 
 bool
+vmxDeckClientProtoSendPairRequest
+(
+    vmxDeckClientProto_t *pProto,
+    const char           *pName,
+    size_t                nameLen
+)
+{
+    if (pProto == NULL)
+    {
+        return false;
+    }
+    vmxDeckMessage_t msg;
+    memset(&msg, 0, sizeof(msg));
+    msg.header.msgType = (uint8_t)VMXDECK_MSG_PAIR_REQUEST;
+    vmxDeckCopyName(
+        msg.body.pair.name, &msg.body.pair.nameLen, pName,
+        (pName != NULL) ? nameLen : 0U
+    );
+    return s_sendMessage(pProto, &msg);
+}
+
+bool
 vmxDeckClientProtoSendPing
 (
     vmxDeckClientProto_t *pProto,

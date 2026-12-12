@@ -17,7 +17,8 @@ Pairing is on by default. **Require pairing** in the apps' settings (or
 
 ## Pairing
 
-1. On the host, choose **Add Device** in the app's settings (or run
+1. On the host, choose **Add Device** in the menu bar panel, the tray
+   flyout or the app's settings (or run
    `server --pair`). It shows a six-digit code, valid for five minutes, and,
    while the web mixer serves, a QR code of the link
    `http://<this computer>:<port>/#pair=<code>&key=<host key fingerprint>`.
@@ -30,6 +31,20 @@ Pairing is on by default. **Require pairing** in the apps' settings (or
 4. From then on the client presents its token (`VMXDECK_MSG_AUTH`) before
    `VMXDECK_MSG_CLIENT_HELLO`. **Revoke** forgets the device and disconnects
    it.
+
+### Approving Without a Code
+
+A client that is not paired can instead ask to be approved
+(`VMXDECK_MSG_PAIR_REQUEST`, with its name); the web mixer does this whenever
+it shows its pairing prompt. The menu bar panel and the tray flyout list it as
+"*name* wants to pair", with its address, and **Approve** pairs it under that
+name: the host sends it a token (`VMXDECK_MSG_AUTH_RESULT`) and lets it in,
+as a code would. Nothing is approved without someone at the host choosing
+**Approve**, within the two minutes the client may wait. The name is the
+client's own claim, so check the address too before approving. The channel
+is still encrypted to the host's key, but a client that asked this way has
+not checked the key against a QR code, so it trusts the first host it
+reached.
 
 Until a network client authenticates, the host answers every other message
 with `VMXDECK_STATUS_ERR_UNAUTHORIZED`, and the client shows its pairing

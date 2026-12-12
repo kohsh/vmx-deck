@@ -286,6 +286,18 @@ bool vmxDeckClientProtoSendPair(
     uint32_t              nowMs
 );
 
+/**
+ * @brief Asks the host to pair without a code, naming this client @p pName
+ *        (@p nameLen bytes of UTF-8). The auth state is unchanged: if
+ *        someone approves it on the host, `VMXDECK_MSG_AUTH_RESULT` brings a
+ *        token (`bTokenIssued`) and CLIENT_HELLO follows, as after a pairing.
+ */
+bool vmxDeckClientProtoSendPairRequest(
+    vmxDeckClientProto_t *pProto,
+    const char           *pName,
+    size_t                nameLen
+);
+
 /** @brief Sends an explicit `VMXDECK_MSG_PING` stamped with @p nowMs. */
 bool vmxDeckClientProtoSendPing(vmxDeckClientProto_t *pProto, uint32_t nowMs);
 

@@ -6,6 +6,7 @@ import VmxDeckKit
 struct MixerPanel: View {
     @Environment(VmxDeckModel.self) private var model
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.openWindow) private var openWindow
     @State private var selectedDeviceId: String?
 
     private var device: MixerDevice? {
@@ -98,6 +99,11 @@ struct MixerPanel: View {
                 NSApplication.shared.activate()
                 openSettings()
             }
+            Button("Add Device…") {
+                NSApplication.shared.activate()
+                openWindow(id: AddDeviceWindow.id)
+            }
+            .help("Pair a phone, tablet or computer on the network")
             Spacer()
             Button("Quit") { NSApplication.shared.terminate(nil) }
         }

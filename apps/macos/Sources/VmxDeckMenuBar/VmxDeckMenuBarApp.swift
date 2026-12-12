@@ -38,6 +38,14 @@ struct VmxDeckMenuBarApp: App {
                 .environment(app.model)
                 .environment(app.store)
         }
+
+        // Add Device from the menu bar panel, without opening Settings.
+        Window("Add Device", id: AddDeviceWindow.id) {
+            PairingSheet()
+                .environment(app.model)
+        }
+        .windowResizability(.contentSize)
+        .defaultLaunchBehavior(.suppressed)
     }
 }
 

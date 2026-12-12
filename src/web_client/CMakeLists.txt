@@ -21,6 +21,7 @@ set(vmxdeck_web_client_exports
   vmxDeckWebClientSecureStart vmxDeckWebClientSecureState
   vmxDeckWebClientCredentialBuffer vmxDeckWebClientAuthenticate
   vmxDeckWebClientNameBuffer vmxDeckWebClientNameCapacity vmxDeckWebClientPair
+  vmxDeckWebClientRequestPairing
   vmxDeckWebClientAuthState vmxDeckWebClientTakeIssuedToken
   vmxDeckWebClientRxBuffer vmxDeckWebClientRxCapacity vmxDeckWebClientFeed vmxDeckWebClientTick
   vmxDeckWebClientTxData vmxDeckWebClientTxSize vmxDeckWebClientTxClear

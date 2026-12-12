@@ -816,6 +816,53 @@ TEST(
         }
     ));
 
+    // Asking to pair lists the client; approving it here lets it in.
+    const auto pAsker = std::make_shared<SecureClientTransport>(
+        std::make_shared<TcpClientTransport>(address, port),
+        cfg.pHostKey->fingerprint()
+    );
+    MockWireClient asker(pAsker);
+    ASSERT_TRUE(asker.start());
+    const auto askDeadline = std::chrono::steady_clock::now() + 3s;
+    while (!pAsker->isConnected() &&
+           (std::chrono::steady_clock::now() < askDeadline))
+    {
+        std::this_thread::sleep_for(10ms);
+    }
+    ASSERT_TRUE(pAsker->isConnected());
+    vmxDeckMessage_t request{};
+    request.header.msgType = VMXDECK_MSG_PAIR_REQUEST;
+    vmxDeckCopyName(
+        request.body.pair.name, &request.body.pair.nameLen, "Laptop", 6U
+    );
+    (void)asker.send(request);
+    uint64_t askerId = 0U;
+    ASSERT_TRUE(waitForHost(
+        host,
+        [&askerId](const auto &s)
+        {
+            for (const auto &c : s.clients)
+            {
+                if (c.pairingRequestName == "Laptop")
+                {
+                    askerId = c.id;
+                }
+            }
+            return askerId != 0U;
+        }
+    ));
+    EXPECT_TRUE(host.approveClient(askerId));
+    ASSERT_TRUE(
+        asker.waitUntil([](const auto &msgs)
+                        { return hasMsgType(msgs, VMXDECK_MSG_AUTH_RESULT); })
+    );
+    ASSERT_TRUE(handshake(asker, *pAsker));
+    EXPECT_FALSE(host.approveClient(askerId)) << "already in";
+    asker.stop();
+    ASSERT_TRUE(
+        waitForHost(host, [](const auto &s) { return s.clients.size() == 1U; })
+    );
+
     // From this computer: no pairing needed.
     const auto pLocal = std::make_shared<TcpClientTransport>("127.0.0.1", port);
     MockWireClient local(pLocal);
@@ -823,7 +870,9 @@ TEST(
     ASSERT_TRUE(handshake(local, *pLocal));
 
     // Revoking the device drops its client, and only its client.
-    const auto devices = cfg.pPairing->devices();
+    auto devices = cfg.pPairing->devices();
+    ASSERT_EQ(devices.size(), 2U);
+    std::erase_if(devices, [](const auto &d) { return d.name != "Tablet"; });
     ASSERT_EQ(devices.size(), 1U);
     EXPECT_TRUE(host.revokePairedDevice(devices[0].id));
     ASSERT_TRUE(waitForHost(

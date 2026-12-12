@@ -23,6 +23,7 @@ public partial class App : Application
     private TrayIcon? _tray;
     private FlyoutWindow? _flyout;
     private SettingsWindow? _settingsWindow;
+    private AddDeviceWindow? _addDeviceWindow;
 
     /// <summary>Creates the app.</summary>
     public App()
@@ -88,7 +89,7 @@ public partial class App : Application
         }
         _model.Start(_store.Settings);
 
-        _flyout = new FlyoutWindow(_model, OpenSettings, Quit);
+        _flyout = new FlyoutWindow(_model, OpenSettings, AddDevice, Quit);
         if (snapshot is not null)
         {
             await Snapshot.RenderAsync(_flyout, snapshot);
@@ -126,8 +127,21 @@ public partial class App : Application
         _settingsWindow.Activate();
     }
 
+    // Add Device from the flyout: its own small window, not Settings.
+    private void AddDevice()
+    {
+        _flyout?.HideFlyout();
+        if (_addDeviceWindow is null)
+        {
+            _addDeviceWindow = new AddDeviceWindow(_model!);
+            _addDeviceWindow.Closed += (_, _) => _addDeviceWindow = null;
+        }
+        _addDeviceWindow.Activate();
+    }
+
     private void Quit()
     {
+        _addDeviceWindow?.Close();
         _settingsWindow?.Close();
         _flyout?.CloseForGood();
         _tray?.Dispose();

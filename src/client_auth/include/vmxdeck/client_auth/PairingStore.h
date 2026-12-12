@@ -97,6 +97,14 @@ class PairingStore
     std::optional<Pairing> pair(uint32_t code, std::string_view name);
 
     /**
+     * @brief Pairs a client the user approved on this computer, without a
+     *        code, naming it @p name.
+     * @return The new device and its token; empty only if the random
+     *         generator failed.
+     */
+    std::optional<Pairing> approve(std::string_view name);
+
+    /**
      * @brief The device @p token belongs to, updating its last-seen time.
      * @return Empty for an unknown (or revoked) token.
      */

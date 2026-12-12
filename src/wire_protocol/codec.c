@@ -212,6 +212,12 @@ vmxDeckEncodePacket
                   );
             break;
 
+        case VMXDECK_MSG_PAIR_REQUEST:
+            bOk = s_writeName(
+                &writer, pMsg->body.pair.name, pMsg->body.pair.nameLen
+            );
+            break;
+
         case VMXDECK_MSG_AUTH_RESULT:
             bOk = s_writeU8(&writer, pMsg->body.authResult.status) &&
                   s_writeBytes(
@@ -392,6 +398,13 @@ vmxDeckDecodePacket
                       &reader, pOutMsg->body.pair.name,
                       &pOutMsg->body.pair.nameLen
                   );
+            break;
+
+        case VMXDECK_MSG_PAIR_REQUEST:
+            pOutMsg->body.pair.code = 0U;
+            bOk                     = s_readName(
+                &reader, pOutMsg->body.pair.name, &pOutMsg->body.pair.nameLen
+            );
             break;
 
         case VMXDECK_MSG_AUTH_RESULT:

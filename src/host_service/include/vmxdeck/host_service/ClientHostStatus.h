@@ -94,7 +94,11 @@ struct ClientStatus
      *         token). */
     std::string pairedDeviceId;
     std::string pairedDeviceName; /**< That device's name. */
-    std::string lastReason;       /**< Why the last session or link ended. */
+    /** @brief The name a network client gave when it asked to pair without
+     *         a code (`VMXDECK_MSG_PAIR_REQUEST`); non-empty while it waits
+     *         for `ClientHost::approveClient()`. */
+    std::string pairingRequestName;
+    std::string lastReason; /**< Why the last session or link ended. */
     /** @brief Frame and command counters (filled in by `snapshot()`). */
     vmxdeck::server::ServerSessionStats stats;
 };

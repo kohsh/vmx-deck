@@ -135,6 +135,14 @@ class ClientHost
      */
     bool revokePairedDevice(const std::string &deviceId);
 
+    /**
+     * @brief Approves client @p clientId, which asked to pair without a code
+     *        (`ClientStatus::pairingRequestName`): pairs it under that name
+     *        and lets it in.
+     * @return False if there is no such client or it has not asked.
+     */
+    bool approveClient(uint64_t clientId);
+
     /** @brief Current sources and clients, with live session counters. */
     [[nodiscard]] ClientHostSnapshot snapshot() const;
 

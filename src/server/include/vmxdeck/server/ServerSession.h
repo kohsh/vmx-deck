@@ -67,6 +67,11 @@ enum class SessionStatusKind : uint8_t
     /** @brief The client failed to authenticate too often, or did not in
      *         time; the host should drop the link. */
     Rejected,
+    /** @brief An unauthenticated client asked to pair without a code
+     *         (`VMXDECK_MSG_PAIR_REQUEST`), as
+     *         `ServerSessionStatus::requestedName`; `approvePairing()`
+     *         lets it in. */
+    PairingRequested,
 };
 
 /**
@@ -82,6 +87,8 @@ struct ServerSessionStatus
                                        `Rejected`). */
     std::string       deviceId;   /**< The paired device, once authenticated. */
     std::string       deviceName; /**< Its name, once authenticated. */
+    std::string       requestedName; /**< The name a client waiting for approval
+                                    gave (`PairingRequested`). */
 };
 
 /** @brief Tuning and diagnostic callback options for ServerSession. */
@@ -186,6 +193,16 @@ class ServerSession
      * counters. */
     [[nodiscard]] ServerSessionStats stats() const;
 
+    /**
+     * @brief Pairs the client that asked to (`VMXDECK_MSG_PAIR_REQUEST`)
+     *        under the name it gave, sends it a new token and lets it in,
+     *        as a code would. For the user's approval on the host.
+     *        Thread-safe.
+     * @return False if it has not asked, is already in, or there is no
+     *         pairing store.
+     */
+    bool approvePairing();
+
   private:
     void onTransportConnected();
     void onTransportDisconnected(const std::string &reason);
@@ -195,6 +212,7 @@ class ServerSession
 
     void handleClientHello(const vmxDeckMessage_t &msg);
     void handleAuth(const vmxDeckMessage_t &msg);
+    void handlePairRequest(const vmxDeckMessage_t &msg);
     void sendAuthResult(
         const vmxDeckMessage_t &request,
         vmxDeckStatus_t         status,
@@ -240,6 +258,8 @@ class ServerSession
     uint32_t                              m_authFailures   = 0U;
     std::string                           m_deviceId;
     std::string                           m_deviceName;
+    std::string                           m_requestedName;
+    bool                                  m_bPairRequested = false;
 
     mutable std::mutex    m_rxMutex;
     vmxDeckFrameDecoder_t m_decoder{};

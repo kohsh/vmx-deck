@@ -47,6 +47,11 @@ struct PairingSection: View {
     }
 }
 
+/// The Add Device window the menu bar panel opens.
+enum AddDeviceWindow {
+    static let id = "add-device"
+}
+
 /// The pairing code, its QR code, and how long it has left.
 struct PairingSheet: View {
     @Environment(VmxDeckModel.self) private var model

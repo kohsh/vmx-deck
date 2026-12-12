@@ -23,6 +23,7 @@
 #include <mutex>
 #include <sstream>
 #include <system_error>
+#include <utility>
 
 namespace vmxdeck::client_auth
 {
@@ -120,6 +121,12 @@ struct PairingStore::Impl
 
     void loadLocked();
     void saveLocked();
+    void addLocked(
+        Pairing                              &pairing,
+        std::string                           id,
+        std::string_view                      name,
+        std::chrono::system_clock::time_point now
+    );
     void notify();
 };
 
@@ -224,6 +231,38 @@ PairingStore::Impl::saveLocked()
         return;
     }
     lastError.clear();
+}
+
+/** @brief Adds @p pairing's device (dropping the least recently seen one at
+ *         the cap) and saves. Called with the mutex held. */
+void
+PairingStore::Impl::addLocked
+(
+    Pairing                              &pairing,
+    std::string                           id,
+    std::string_view                      name,
+    std::chrono::system_clock::time_point now
+)
+{
+    pairing.device.id       = std::move(id);
+    pairing.device.name     = cleanName(name);
+    pairing.device.pairedAt = now;
+    pairing.device.lastSeen = now;
+    if (devices.size() >= kMaxDevices)
+    {
+        const auto oldest = std::ranges::min_element(
+            devices, {},
+            [](const StoredDevice &stored) { return stored.device.lastSeen; }
+        );
+        devices.erase(oldest);
+    }
+    devices.push_back(
+        {
+            .device    = pairing.device,
+            .tokenHash = Sha256::digest(pairing.token),
+        }
+    );
+    saveLocked();
 }
 
 void
@@ -361,27 +400,7 @@ PairingStore::pair
         else
         {
             m_pImpl->code.reset();
-            pairing.device.id       = Hex::encode(idBytes);
-            pairing.device.name     = cleanName(name);
-            pairing.device.pairedAt = now;
-            pairing.device.lastSeen = now;
-
-            auto &devices = m_pImpl->devices;
-            if (devices.size() >= kMaxDevices)
-            {
-                const auto oldest = std::ranges::min_element(
-                    devices, {}, [](const StoredDevice &stored)
-                    { return stored.device.lastSeen; }
-                );
-                devices.erase(oldest);
-            }
-            devices.push_back(
-                {
-                    .device    = pairing.device,
-                    .tokenHash = Sha256::digest(pairing.token),
-                }
-            );
-            m_pImpl->saveLocked();
+            m_pImpl->addLocked(pairing, Hex::encode(idBytes), name, now);
             bChanged = true;
         }
     }
@@ -393,6 +412,26 @@ PairingStore::pair
     {
         return std::nullopt;
     }
+    return pairing;
+}
+
+std::optional<Pairing>
+PairingStore::approve
+(
+    std::string_view name
+)
+{
+    Pairing                             pairing;
+    std::array<uint8_t, kDeviceIdBytes> idBytes{};
+    if (!SecureRandom::fill(pairing.token) || !SecureRandom::fill(idBytes))
+    {
+        return std::nullopt;
+    }
+    {
+        const std::scoped_lock lock(m_pImpl->mutex);
+        m_pImpl->addLocked(pairing, Hex::encode(idBytes), name, m_pImpl->now());
+    }
+    m_pImpl->notify();
     return pairing;
 }
 

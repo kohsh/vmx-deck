@@ -103,6 +103,15 @@ export class VmxDeckClient {
     return this.x.vmxDeckWebClientPair(this.p, code >>> 0, bytes.length, nowMs >>> 0) !== 0;
   }
 
+  /** Asks the host to list this browser, named `name`, for approval there
+   *  (no code). An approval arrives like a pairing (`takeIssuedToken`). */
+  requestPairing(name) {
+    const capacity = this.x.vmxDeckWebClientNameCapacity();
+    const bytes = encoder.encode(name).subarray(0, capacity);
+    new Uint8Array(this.memory.buffer, this.x.vmxDeckWebClientNameBuffer(this.p), bytes.length).set(bytes);
+    return this.x.vmxDeckWebClientRequestPairing(this.p, bytes.length) !== 0;
+  }
+
   /** `AuthState`. */
   get authState() { return this.x.vmxDeckWebClientAuthState(this.p); }
 

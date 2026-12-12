@@ -4,12 +4,9 @@
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Shapes;
 using VmxDeck.Bridge;
 using VmxDeck.Kit;
 using PairedClient = VmxDeck.Kit.PairedClient;
-using PairingOffer = VmxDeck.Kit.PairingOffer;
 
 namespace VmxDeck.Mixer;
 
@@ -52,13 +49,21 @@ public sealed partial class SettingsWindow : Window
     {
         foreach (var item in Tabs.Items)
         {
-            item.IsSelected = (item.Tag as string) == tag;
+            if ((item.Tag as string) == tag)
+            {
+                Tabs.SelectedItem = item;
+            }
         }
+        ApplyTab(tag);
     }
 
     private void OnTabChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        var tag = sender.SelectedItem?.Tag as string ?? "General";
+        ApplyTab(sender.SelectedItem?.Tag as string ?? "General");
+    }
+
+    private void ApplyTab(string tag)
+    {
         GeneralPage.Visibility = tag == "General" ? Visibility.Visible : Visibility.Collapsed;
         NetworkPage.Visibility = tag == "Network" ? Visibility.Visible : Visibility.Collapsed;
         PairingPage.Visibility = tag == "Pairing" ? Visibility.Visible : Visibility.Collapsed;
@@ -200,46 +205,10 @@ public sealed partial class SettingsWindow : Window
 
     private async void OnAddDevice(object sender, RoutedEventArgs e)
     {
-        var offer = _model.BeginPairing();
-        var content = new StackPanel { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center };
-        if (offer is null)
-        {
-            content.Children.Add(new TextBlock { Text = "Could not make a pairing code." });
-        }
-        else
-        {
-            if (offer.QrSize > 0)
-            {
-                content.Children.Add(QrCode(offer, 200));
-            }
-            content.Children.Add(new TextBlock
-            {
-                Text = offer.QrSize > 0
-                    ? "Scan with the phone's camera, or open the web mixer and enter:"
-                    : "On the device, enter this code when VMX Deck asks for it:",
-                TextWrapping = TextWrapping.Wrap,
-                TextAlignment = TextAlignment.Center,
-                Opacity = 0.7,
-            });
-            content.Children.Add(new TextBlock
-            {
-                Text = $"{offer.Code[..3]} {offer.Code[3..]}",
-                FontSize = 40,
-                FontFamily = new FontFamily("Consolas"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                IsTextSelectionEnabled = true,
-            });
-            content.Children.Add(new TextBlock
-            {
-                Text = $"Expires at {offer.ExpiresAt.LocalDateTime:t}",
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Opacity = 0.7,
-            });
-        }
         _pairingDialog = new ContentDialog
         {
             Title = "Add Device",
-            Content = content,
+            Content = PairingCodeView.Build(_model.BeginPairing()),
             CloseButtonText = "Done",
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = Root.XamlRoot,
@@ -253,31 +222,6 @@ public sealed partial class SettingsWindow : Window
             _pairingDialog = null;
             _model.CancelPairing();
         }
-    }
-
-    /// <summary>A pairing offer's QR code, with its quiet zone, <paramref name="size"/> pixels square.</summary>
-    private static FrameworkElement QrCode(PairingOffer offer, double size)
-    {
-        const int quiet = 4;
-        var cell = size / (offer.QrSize + 2 * quiet);
-        var canvas = new Canvas { Width = size, Height = size, Background = new SolidColorBrush(Microsoft.UI.Colors.White) };
-        var dark = new SolidColorBrush(Microsoft.UI.Colors.Black);
-        for (var row = 0; row < offer.QrSize; row++)
-        {
-            for (var column = 0; column < offer.QrSize; column++)
-            {
-                if (!offer.IsDark(row, column))
-                {
-                    continue;
-                }
-                var module = new Rectangle { Width = cell + 0.5, Height = cell + 0.5, Fill = dark };
-                Canvas.SetLeft(module, (column + quiet) * cell);
-                Canvas.SetTop(module, (row + quiet) * cell);
-                canvas.Children.Add(module);
-            }
-        }
-        canvas.SetValue(Microsoft.UI.Xaml.Automation.AutomationProperties.NameProperty, "Pairing QR code");
-        return canvas;
     }
 
     // The web mixer's URLs (as links) while it listens, and any source error.

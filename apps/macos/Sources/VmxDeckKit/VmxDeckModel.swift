@@ -144,6 +144,13 @@ public final class VmxDeckModel {
     }
 
     /// Forgets a paired client and disconnects it.
+    /// Pairs `client`, which asked to be approved, under the name it gave.
+    public func approve(_ client: ClientInfo) {
+        guard let handle else { return }
+        _ = handle.core.approveClient(client.id)
+        refresh()
+    }
+
     public func revoke(_ client: PairedClient) {
         guard let handle else { return }
         _ = handle.core.revokePairedClient(vmxDeckString(client.id))

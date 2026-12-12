@@ -168,6 +168,10 @@ async function main() {
       "peak levels to arrive",
     );
 
+    // Asking for approval is a no-op for a loopback browser that needs none.
+    check(b.client.requestPairing("Integration test"), "requestPairing was not sent");
+    b.flush();
+
     const muted = !device.muted;
     check(a.client.setMute(true, device.handle, muted), "setMute was not sent");
     a.flush();

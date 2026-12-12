@@ -36,10 +36,15 @@ public sealed record ClientInfo(
     string DeviceDescription,
     uint Epoch,
     string LastReason,
-    string PairedName = "")
+    string PairedName = "",
+    string PairingRequestName = "")
 {
+    /// <summary>Waiting for someone on this PC to approve it.</summary>
+    public bool AwaitsApproval => PairingRequestName.Length > 0;
+
     internal static ClientInfo From(ClientStatus c) =>
-        new(c.Id, c.Kind, c.State, c.Endpoint, c.DeviceDescription, c.Epoch, c.LastReason, c.PairedName ?? "");
+        new(c.Id, c.Kind, c.State, c.Endpoint, c.DeviceDescription, c.Epoch, c.LastReason,
+            c.PairedName ?? "", c.PairingRequestName ?? "");
 }
 
 /// <summary>A network client paired with this PC.</summary>

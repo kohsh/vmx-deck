@@ -168,6 +168,10 @@ public ref class ClientStatus sealed
     property System::String ^LastReason;
     property System::String ^PairedName; /**< The paired device it signed in
                                               as; empty if none. */
+    property System::String ^PairingRequestName; /**< The name it gave when
+                                                     it asked to be approved
+                                                     without a code; empty
+                                                     unless it waits. */
     property unsigned int     FramesRx;
     property unsigned int     FramesTx;
     property unsigned int     CommandsHandled;

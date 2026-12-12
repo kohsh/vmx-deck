@@ -654,6 +654,18 @@ TEST(
     }
     {
         vmxDeckMessage_t tx{};
+        tx.header.msgType = VMXDECK_MSG_PAIR_REQUEST;
+        tx.body.pair.code = 7U; // not sent
+        vmxDeckCopyName(
+            tx.body.pair.name, &tx.body.pair.nameLen, "iPad · Safari", 14U
+        );
+        const auto rx = roundTripViaFrame(tx);
+        EXPECT_EQ(rx.header.msgType, VMXDECK_MSG_PAIR_REQUEST);
+        EXPECT_EQ(rx.body.pair.code, 0U);
+        EXPECT_STREQ(rx.body.pair.name, "iPad · Safari");
+    }
+    {
+        vmxDeckMessage_t tx{};
         tx.header.msgType           = VMXDECK_MSG_AUTH_RESULT;
         tx.body.authResult.status   = VMXDECK_STATUS_ERR_UNAUTHORIZED;
         tx.body.authResult.token[0] = 0xA5U;

@@ -332,6 +332,32 @@ ClientHost::revokePairedDevice
     return bOk;
 }
 
+bool
+ClientHost::approveClient
+(
+    uint64_t clientId
+)
+{
+    bool bOk = false;
+    m_pImpl->worker.run(
+        [this, clientId, &bOk]
+        {
+            vmxdeck::server::ServerSession *pSession = nullptr;
+            {
+                const std::scoped_lock lock(m_pImpl->clientsMutex);
+                const auto             it = m_pImpl->clients.find(clientId);
+                if (it != m_pImpl->clients.end())
+                {
+                    pSession = it->second.pSession.get();
+                }
+            }
+            // Sessions are removed only on this worker, so it stays valid.
+            bOk = (pSession != nullptr) && pSession->approvePairing();
+        }
+    );
+    return bOk;
+}
+
 ClientHostSnapshot
 ClientHost::snapshot() const
 {
@@ -759,7 +785,16 @@ ClientHost::Impl::onSessionStatus
             {
                 client.pairedDeviceId   = status.deviceId;
                 client.pairedDeviceName = status.deviceName;
+                client.pairingRequestName.clear();
             }
+        );
+        return;
+    }
+    if (status.kind == SessionStatusKind::PairingRequested)
+    {
+        (void)model.updateClient(
+            id, [&status](ClientStatus &client)
+            { client.pairingRequestName = status.requestedName; }
         );
         return;
     }
@@ -783,6 +818,7 @@ ClientHost::Impl::onSessionStatus
                     break;
                 case SessionStatusKind::LinkDown:
                 case SessionStatusKind::Authenticated:
+                case SessionStatusKind::PairingRequested:
                 case SessionStatusKind::Rejected:
                 default:
                     client.state      = ClientState::WaitingForLink;

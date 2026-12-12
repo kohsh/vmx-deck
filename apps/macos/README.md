@@ -2,7 +2,9 @@
 
 **Container.** The VMX Deck menu bar app for macOS 26 and later: a panel with
 the output device and every app playing on it, each with volume, mute and a
-live level meter, and the status of each connection. It is also the host for
+live level meter, and the status of each connection. **Add Device…** there
+shows a pairing code without opening Settings, and a network client waiting to
+be approved is listed with **Approve**, which pairs it without a code. It is also the host for
 hardware decks, network clients and the web mixer, so `server` isn't needed
 alongside it.
 

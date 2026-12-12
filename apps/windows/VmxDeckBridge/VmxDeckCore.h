@@ -124,6 +124,10 @@ public ref class VmxDeckCore sealed
      *         there is no such client. */
     bool RevokePairedClient(System::String ^id);
 
+    /** @brief Pairs client @p clientId, which asked to be approved without
+     *         a code, under the name it gave; false if it has not asked. */
+    bool ApproveClient(unsigned long long clientId);
+
   internal:
     /** @brief Raises `Wake`; called by the native wake handler. */
     void RaiseWake();

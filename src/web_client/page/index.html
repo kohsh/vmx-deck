@@ -17,8 +17,10 @@
   </header>
   <section id="pair" class="pair" hidden>
     <h2>Pair this device</h2>
-    <p>On the computer, open VMX Deck's settings and choose <b>Add Device</b>.
-      Scan its QR code with this device's camera, or enter the code it shows.</p>
+    <p>On the computer, open VMX Deck from the menu bar or tray: this device
+      is listed as <b id="pair-name">this device</b>. Choose <b>Approve</b>.</p>
+    <p>Or choose <b>Add Device</b> there, and scan its QR code with this
+      device's camera or enter the code it shows.</p>
     <form id="pair-form" autocomplete="off">
       <input id="pair-code" inputmode="numeric" autocomplete="one-time-code"
              pattern="[0-9 ]*" maxlength="7" placeholder="000000"

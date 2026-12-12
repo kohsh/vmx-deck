@@ -710,6 +710,22 @@ AppCore::revokePairedClient
     }
 }
 
+bool
+AppCore::approveClient
+(
+    uint64_t clientId
+) noexcept
+{
+    try
+    {
+        return m_pImpl && m_pImpl->clientHost.approveClient(clientId);
+    }
+    catch (...)
+    {
+        return false;
+    }
+}
+
 /* ==== Static Function Implementations ===================================== */
 
 namespace
