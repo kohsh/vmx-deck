@@ -651,20 +651,27 @@ TEST(
     ASSERT_TRUE(session.start());
     ASSERT_TRUE(client.start());
 
-    // Command before handshake -> NACK(INVALID_STATE)
+    // A heartbeat without a session -> NACK(INVALID_STATE) and a goodbye,
+    // so a client that missed losing its session says hello again.
+    const auto pingWithoutSession = [&client]
     {
         vmxDeckMessage_t ping{};
         ping.header.msgType            = VMXDECK_MSG_PING;
         ping.body.pingPong.timestampMs = 111U;
         client.send(ping);
         ASSERT_TRUE(client.waitUntil(
-            [](const auto &msgs) { return hasMsgType(msgs, VMXDECK_MSG_NACK); }
+            [](const auto &msgs)
+            { return hasMsgType(msgs, VMXDECK_MSG_SERVER_GOODBYE); }
         ));
+        const auto msgs = client.takeMessages();
+        ASSERT_GE(msgs.size(), 2U);
+        EXPECT_EQ(msgs[msgs.size() - 2U].header.msgType, VMXDECK_MSG_NACK);
         EXPECT_EQ(
-            client.takeMessages().back().body.ack.status,
+            msgs[msgs.size() - 2U].body.ack.status,
             VMXDECK_STATUS_ERR_INVALID_STATE
         );
-    }
+    };
+    pingWithoutSession();
 
     // Handshake -> epoch 1
     client.sendHello();
@@ -708,6 +715,9 @@ TEST(
     // pauses peak sampling
     ASSERT_TRUE(pMixer->waitPeakSamplingPeriod(0ms, 2000ms));
     EXPECT_FALSE(session.isSessionConnected());
+    client.takeMessages();
+    // The client wakes and pings as if nothing happened (the computer slept).
+    pingWithoutSession();
 
     // Transport disconnect & reconnect -> fresh handshake -> epoch 3
     pServerTransport->disconnect("client killed");
