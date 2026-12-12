@@ -39,6 +39,15 @@ if(VMXDECK_TARGET STREQUAL "firmware")
 
   include("${CMAKE_CURRENT_LIST_DIR}/cmake/VmxDeckFirmwareTarget.cmake")
   vmxdeck_configure_firmware_toolchain()
+
+  # On Windows hosts the Arm binutils' ar/ranlib give their temporary files
+  # names that parallel runs in one directory can share ("could not create
+  # temporary file whilst writing archive"), so archive and link steps run
+  # one at a time there. Compiles still run in parallel.
+  if(CMAKE_HOST_WIN32)
+    set_property(GLOBAL APPEND PROPERTY JOB_POOLS vmxdeck_archive=1)
+    set(CMAKE_JOB_POOL_LINK vmxdeck_archive)
+  endif()
 elseif(VMXDECK_TARGET STREQUAL "web")
   include("${CMAKE_CURRENT_LIST_DIR}/cmake/VmxDeckWebTarget.cmake")
   vmxdeck_configure_web_toolchain()
