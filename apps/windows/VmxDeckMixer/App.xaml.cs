@@ -102,7 +102,7 @@ public partial class App : Application
             return;
         }
 
-        _tray = new TrayIcon(ToggleFlyout, ShowFlyout, OpenSettings, Quit);
+        _tray = new TrayIcon(_model, ToggleFlyout, ShowFlyout, OpenSettings, Quit);
         if (!HasFlag(LaunchAtLogin.StartupArgument))
         {
             ShowFlyout();

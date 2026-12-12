@@ -27,14 +27,14 @@ The workbench checks for these on start and installs what's missing (`p`):
 
 | Prerequisite | Needed for |
 | :-- | :-- |
-| Git, CMake 3.21 or later, a C++20 compiler | Everything (MSVC on Windows, Apple Clang from the Command Line Tools on macOS, GCC or Clang on Linux) |
+| Git, CMake 3.21 or later, a C++20 compiler | Everything (MSVC and the Windows SDK on Windows, Apple Clang from the Command Line Tools on macOS, GCC or Clang on Linux) |
 | Python 3 | `vmxdeck.py`, the integration tests and the emulator launcher |
 | Arm GNU Toolchain (`arm-none-eabi-gcc`) | The firmware. Optional: CMake fetches Arm GNU Toolchain 13.2.rel1 when it's absent |
 | Renode 1.17 or later | The emulator and the end-to-end tests |
 | OpenOCD (or `probe-rs`, `pyocd`, `dfu-util`) | Flashing a real board |
 | Swift 6 | The macOS app (macOS 26 or later; Xcode isn't needed) |
-| .NET 10 SDK and Visual Studio's C++/CLI component | The Windows app |
-| Emscripten and Node 22 or later | The web mixer's `.wasm` and its tests |
+| .NET 10 SDK (or later), and Visual Studio with C++/CLI support and the .NET SDK component | The Windows app. The Visual Studio must have the MSBuild the .NET SDK asks for: Visual Studio 2026 (MSBuild 18) for .NET 10, which needs CMake 4.2 or later |
+| Emscripten and Node 22 or later | The web mixer's `.wasm` and its tests. On Windows and Linux the workbench installs emsdk 7.0.5 (the version CI uses) into `.emsdk/`, which the builds find without `EMSDK` set |
 | Doxygen and Graphviz | These docs |
 | clang-format and clang-tidy | `--run format`, `--run format-check`, `--run lint` |
 

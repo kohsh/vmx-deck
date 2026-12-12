@@ -23,7 +23,10 @@ see [Releasing](../../docs/topics/releasing.md).
 
 ## Building
 
-It needs Visual Studio with the C++/CLI component and the .NET 10 SDK.
+It needs the .NET 10 SDK and Visual Studio 2026 (MSBuild 18, which .NET 10
+asks for) with C++/CLI support and the .NET SDK component, and CMake 4.2 or
+later for that Visual Studio's generator. `python3 vmxdeck.py` checks for all
+of it and installs what's missing (Prerequisites).
 
 ```console
 cmake --preset windows-app
