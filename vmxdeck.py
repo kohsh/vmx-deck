@@ -45,6 +45,9 @@ RENODE_VERSION = "1.17.1"
 RENODE_PORTABLE_DIR = REPO_ROOT / ".renode-portable"
 OPENOCD_VERSION = "0.12.0-7"
 OPENOCD_PORTABLE_DIR = REPO_ROOT / ".openocd-portable"
+EMSDK_VERSION = "7.0.5"  # keep in step with EMSDK_VERSION in .github/workflows/
+EMSDK_PORTABLE_DIR = REPO_ROOT / ".emsdk"
+WINDOWS_SDK_WINGET_ID = "Microsoft.WindowsSDK.10.0.22621"
 
 IS_MACOS = sys.platform == "darwin"
 IS_LINUX = sys.platform.startswith("linux")
@@ -908,16 +911,84 @@ def find_cxx_compiler() -> tuple[Optional[str], str]:
 
 
 def find_emscripten(search_path: Optional[str] = None) -> Optional[str]:
-    """Locate emcc: on PATH (Homebrew, distro packages) or in an emsdk install ($EMSDK)."""
+    """Locate emcc: on PATH (Homebrew, distro packages), in an emsdk install ($EMSDK),
+    or in the repo-local emsdk that install_emsdk_portable() puts in .emsdk/."""
     emcc = shutil.which("emcc", path=search_path)
     if emcc:
         return emcc
-    emsdk = os.environ.get("EMSDK")
-    if emsdk:
-        cand = Path(emsdk) / "upstream" / "emscripten" / ("emcc.bat" if IS_WINDOWS else "emcc")
-        if cand.is_file():
-            return str(cand)
+    roots = [Path(e) for e in [os.environ.get("EMSDK")] if e] + [EMSDK_PORTABLE_DIR]
+    # Windows emsdk ships emcc.exe (Emscripten 4+) or emcc.bat (older releases).
+    names = ("emcc.exe", "emcc.bat") if IS_WINDOWS else ("emcc",)
+    for root in roots:
+        for name in names:
+            cand = root / "upstream" / "emscripten" / name
+            if cand.is_file():
+                return str(cand)
     return None
+
+
+def find_windows_sdk_lib() -> Optional[Path]:
+    """Return the Windows SDK's x64 kernel32.lib, which every MSVC link needs, or None."""
+    kits = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Windows Kits" / "10" / "Lib"
+    libs = sorted(kits.glob("*/um/x64/kernel32.lib")) if kits.is_dir() else []
+    return libs[-1] if libs else None
+
+
+# What the Windows app's C++/CLI bridge (apps/windows/VmxDeckBridge) needs from
+# Visual Studio, as `--add` ids for its installer.
+VS_BRIDGE_COMPONENTS = (
+    "Microsoft.VisualStudio.Workload.VCTools",
+    "Microsoft.VisualStudio.Component.VC.CLI.Support",
+    "Microsoft.NetCore.Component.SDK",  # brings MSBuild's .NET SDK resolver
+)
+VS_BUILDTOOLS_WINGET_ID = "Microsoft.VisualStudio.BuildTools"  # the latest Build Tools (2026: MSBuild 18)
+CMAKE_MIN_FOR_VS18 = (4, 2)  # first CMake with the "Visual Studio 18 2026" generator
+
+
+def find_vswhere() -> Optional[Path]:
+    vswhere = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
+    return vswhere if vswhere.is_file() else None
+
+
+def dotnet_min_msbuild_major(dotnet_p: str) -> int:
+    """The MSBuild major version the newest installed .NET SDK requires (its minimumMSBuildVersion file)."""
+    sdk_root = Path(dotnet_p).resolve().parent / "sdk"
+    files = sorted(sdk_root.glob("*/minimumMSBuildVersion")) if sdk_root.is_dir() else []
+    if files:
+        m = re.match(r"\s*(\d+)", files[-1].read_text(errors="replace"))
+        if m:
+            return int(m.group(1))
+    return 17
+
+
+def windows_app_toolchain_problem(dotnet_p: Optional[str]) -> str:
+    """Return why the Windows app's C++/CLI bridge cannot build here, or "" if it can.
+
+    The bridge is a .NET C++/CLI project: Visual Studio's MSBuild builds it, so
+    that MSBuild must be new enough for the .NET SDK, have its .NET SDK resolver,
+    and have C++/CLI support; and CMake must know that Visual Studio's generator.
+    """
+    if not dotnet_p:
+        return ".NET SDK not found"
+    need = dotnet_min_msbuild_major(dotnet_p)
+    vs_name = "Visual Studio 2026" if need >= 18 else f"Visual Studio (MSBuild {need})"
+    vswhere = find_vswhere()
+    if not vswhere:
+        return f"needs {vs_name} Build Tools with C++/CLI support"
+    out = cmd_version([str(vswhere), "-latest", "-products", "*", "-version", f"[{need}.0,",
+                       "-requires", "Microsoft.VisualStudio.Component.VC.CLI.Support",
+                       "-property", "installationPath"])
+    vs_path = Path(out.strip().splitlines()[0]) if out.strip() else None
+    if not vs_path or not vs_path.is_dir():
+        return f"needs {vs_name} Build Tools (MSBuild >= {need}) with C++/CLI support"
+    if not (vs_path / "MSBuild" / "Current" / "Bin" / "SdkResolvers" / "Microsoft.DotNet.MSBuildSdkResolver").is_dir():
+        return f"{vs_path.name}: MSBuild has no .NET SDK resolver (add Microsoft.NetCore.Component.SDK)"
+    if need >= 18:
+        cmake_p = shutil.which("cmake", path=build_child_env().get("PATH"))
+        m = re.search(r"(\d+)\.(\d+)", cmd_version([cmake_p, "--version"]) if cmake_p else "")
+        if not m or (int(m.group(1)), int(m.group(2))) < CMAKE_MIN_FOR_VS18:
+            return f"needs CMake >= {CMAKE_MIN_FOR_VS18[0]}.{CMAKE_MIN_FOR_VS18[1]} for the {vs_name} generator"
+    return ""
 
 
 def detect_linux_pkg_manager() -> Optional[str]:
@@ -954,9 +1025,13 @@ def check_all_prereqs() -> list[PrereqStatus]:
     ))
 
     cxx_p, cxx_ver = find_cxx_compiler()
+    cxx_note = ""
+    if cxx_p and IS_WINDOWS and not find_windows_sdk_lib():
+        # MSVC without the Windows SDK compiles but cannot link anything.
+        cxx_note = f"Windows SDK missing (no kernel32.lib); install {WINDOWS_SDK_WINGET_ID}"
     results.append(PrereqStatus(
-        "cxx", "C++20 Compiler", "core", bool(cxx_p),
-        path=cxx_p or "", version=cxx_ver,
+        "cxx", "C++20 Compiler", "core", bool(cxx_p) and not cxx_note,
+        path=cxx_p or "", version=cxx_ver, note=cxx_note,
     ))
 
     arm_gcc, arm_root = find_arm_toolchain()
@@ -1028,11 +1103,12 @@ def check_all_prereqs() -> list[PrereqStatus]:
         dotnet_p = shutil.which("dotnet", path=search_path)
         sdks = cmd_version([dotnet_p, "--list-sdks"]) if dotnet_p else ""
         has_net10 = bool(re.search(r"^1[0-9]\.", sdks, re.MULTILINE))
+        problem = windows_app_toolchain_problem(dotnet_p) if has_net10 else ""
         results.append(PrereqStatus(
-            "dotnet", ".NET 10 SDK (Windows tray app)", "optional", has_net10,
+            "dotnet", ".NET 10 SDK + VS C++/CLI (Windows tray app)", "optional", has_net10 and not problem,
             path=dotnet_p or "",
             version=cmd_version([dotnet_p, "--version"]) if dotnet_p else "",
-            note="" if has_net10 else "Optional (`--run windows-app`; the bridge also needs VS's C++/CLI component)",
+            note=problem if has_net10 else "Optional (`--run windows-app`; the bridge also needs VS's C++/CLI component)",
         ))
     return results
 
@@ -1049,7 +1125,8 @@ def print_prereq_table(statuses: list[PrereqStatus]) -> None:
         else:
             badge = c_red("[MISS]")
         detail = s.version or s.path or s.note or "not installed"
-        if s.found and s.note:
+        if s.note and detail != s.note:
+            # Something was found but is not enough (or is worth a remark): say why.
             detail = f"{detail} ({s.note})"
         print(f"  {badge}   {s.name:<40} {c_dim(detail)}")
 
@@ -1239,6 +1316,72 @@ def install_openocd_portable_windows() -> bool:
     return False
 
 
+def install_emsdk_portable() -> bool:
+    """Install Emscripten (EMSDK_VERSION) with emsdk into .emsdk/, as CI does.
+
+    CMake (cmake/VmxDeckWebTarget.cmake) and find_emscripten() both look there,
+    so no EMSDK variable or `emsdk_env` is needed afterwards.
+    """
+    git = shutil.which("git")
+    if not git:
+        print(c_red("  Emscripten: git is needed to fetch emsdk; install Git and run again."))
+        return False
+    if (EMSDK_PORTABLE_DIR / ".git").is_dir():
+        run_cmd_live([git, "pull", "--ff-only"], cwd=EMSDK_PORTABLE_DIR)
+    else:
+        if EMSDK_PORTABLE_DIR.exists():
+            shutil.rmtree(EMSDK_PORTABLE_DIR)
+        rc = run_cmd_live([git, "clone", "--depth", "1",
+                           "https://github.com/emscripten-core/emsdk.git", str(EMSDK_PORTABLE_DIR)])
+        if rc != 0:
+            print(c_red("  Emscripten: cloning emsdk failed."))
+            return False
+    if IS_WINDOWS:
+        emsdk = [os.environ.get("COMSPEC", "cmd.exe"), "/c", str(EMSDK_PORTABLE_DIR / "emsdk.bat")]
+    else:
+        emsdk = [str(EMSDK_PORTABLE_DIR / "emsdk")]
+    for step in ("install", "activate"):
+        rc = run_cmd_live([*emsdk, step, EMSDK_VERSION], cwd=EMSDK_PORTABLE_DIR)
+        if rc != 0:
+            print(c_red(f"  Emscripten: `emsdk {step} {EMSDK_VERSION}` failed (exit {rc})."))
+            return False
+    emcc = find_emscripten()
+    if emcc:
+        print(c_green(f"  Installed Emscripten {EMSDK_VERSION} to {EMSDK_PORTABLE_DIR}"))
+        return True
+    print(c_red(f"  emsdk finished, but emcc was not found under {EMSDK_PORTABLE_DIR}"))
+    return False
+
+
+def install_windows_app_toolchain(winget: str) -> None:
+    """Install what windows_app_toolchain_problem() reports missing: the .NET 10 SDK,
+    Visual Studio Build Tools with C++/CLI and the .NET SDK resolver, and a CMake
+    that knows that Visual Studio. Each step is skipped when already satisfied."""
+    wg = [winget, "install", "-e", "--accept-source-agreements", "--accept-package-agreements"]
+    env_path = build_child_env().get("PATH")
+    dotnet_p = shutil.which("dotnet", path=env_path)
+    sdks = cmd_version([dotnet_p, "--list-sdks"]) if dotnet_p else ""
+    if not re.search(r"^1[0-9]\.", sdks, re.MULTILINE):
+        run_cmd_live([*wg, "--id", "Microsoft.DotNet.SDK.10"])
+        dotnet_p = shutil.which("dotnet", path=build_child_env().get("PATH"))
+    problem = windows_app_toolchain_problem(dotnet_p)
+    if "Visual Studio" in problem or "MSBuild" in problem:
+        # One command installs Build Tools, or adds the components to an
+        # existing install of the same version.
+        adds = " ".join(f"--add {c}" for c in VS_BRIDGE_COMPONENTS)
+        print(c_yellow("  Installing Visual Studio Build Tools for the C++/CLI bridge (several GB; approve the prompt)..."))
+        run_cmd_live([*wg, "--id", VS_BUILDTOOLS_WINGET_ID,
+                      "--override", f"--wait --passive --norestart --includeRecommended {adds}"])
+        problem = windows_app_toolchain_problem(dotnet_p)
+    if "CMake" in problem:
+        run_cmd_live([*wg, "--id", "Kitware.CMake"])
+        problem = windows_app_toolchain_problem(dotnet_p)
+    if problem:
+        print(c_red(f"  Windows app toolchain still incomplete: {problem}"))
+    else:
+        print(c_green("  Windows app toolchain ready (.NET SDK, Visual Studio C++/CLI, CMake)."))
+
+
 def install_prereq_keys(keys: set[str]) -> None:
     if not keys:
         return
@@ -1311,8 +1454,8 @@ def install_prereq_keys(keys: set[str]) -> None:
         else:
             print(c_yellow("  Unrecognized Linux package manager; install system packages manually."))
         if "web" in keys:
-            print(c_yellow("  Emscripten: install emsdk (https://emscripten.org/docs/getting_started/downloads.html),"))
-            print(c_yellow("  then `./emsdk install 7.0.5 && ./emsdk activate 7.0.5` and export EMSDK (CI uses 7.0.5)."))
+            if not find_emscripten():
+                install_emsdk_portable()
         if "renode" in keys:
             install_renode_portable()
 
@@ -1326,12 +1469,19 @@ def install_prereq_keys(keys: set[str]) -> None:
                 "arm_gcc": "Arm.GnuArmEmbeddedToolchain",
                 "cxx": "Microsoft.VisualStudio.2022.BuildTools",
                 "llvm": "LLVM.LLVM",
-                "dotnet": "Microsoft.DotNet.SDK.10",
                 "web": "OpenJS.NodeJS.LTS",
             }
             for k, pkg_id in wg_map.items():
+                if k == "cxx" and find_cxx_compiler()[0]:
+                    continue  # MSVC is there and only the SDK is missing: don't upgrade Build Tools
                 if k in keys:
                     run_cmd_live([winget, "install", "--id", pkg_id, "-e", "--accept-source-agreements", "--accept-package-agreements"])
+            if "dotnet" in keys:
+                install_windows_app_toolchain(winget)
+            # Build Tools may already be installed without the Windows SDK
+            # (winget then skips it), so install the SDK on its own.
+            if "cxx" in keys and not find_windows_sdk_lib():
+                run_cmd_live([winget, "install", "--id", WINDOWS_SDK_WINGET_ID, "-e", "--accept-source-agreements", "--accept-package-agreements"])
             if "docs" in keys:
                 if not find_doxygen():
                     run_cmd_live([winget, "install", "--id", "DimitriVanHeesch.Doxygen", "-e", "--accept-source-agreements", "--accept-package-agreements"])
@@ -1357,8 +1507,8 @@ def install_prereq_keys(keys: set[str]) -> None:
             if "flash" in keys:
                 install_openocd_portable_windows()
         if "web" in keys:
-            print(c_yellow("  Emscripten: install emsdk (https://emscripten.org/docs/getting_started/downloads.html),"))
-            print(c_yellow("  then `emsdk install 7.0.5`, `emsdk activate 7.0.5` and set EMSDK (CI uses 7.0.5)."))
+            if not find_emscripten():
+                install_emsdk_portable()
         if "renode" in keys:
             install_renode_portable()
 
@@ -1375,6 +1525,8 @@ def interactive_prereq_manager(statuses: list[PrereqStatus], auto_yes: bool = Fa
     for s in statuses:
         badge = "[OK]" if s.found else ("[OPT]" if s.category == "optional" else "[MISS]")
         det = s.version or s.path or s.note or "not installed"
+        if s.note and det != s.note:
+            det = f"{det} ({s.note})"
         items.append(CheckItem(
             key=s.key,
             label=s.name,
@@ -1482,6 +1634,18 @@ def configure_and_build_preset(preset: str) -> bool:
         prefix = find_brew_prefix()
         if prefix:
             cfg_cmd.append(f"-DCMAKE_PREFIX_PATH={prefix}")
+
+    if preset == "web" and IS_WINDOWS:
+        # CMake defaults to Visual Studio on Windows, which ignores the
+        # Emscripten toolchain and compiles with cl; Emscripten needs Ninja.
+        ninja = shutil.which("ninja", path=env.get("PATH"))
+        if not ninja:
+            print(c_red("  The web preset needs Ninja on Windows (winget install Ninja-build.Ninja)."))
+            return False
+        cache = REPO_ROOT / "build" / "web" / "CMakeCache.txt"
+        if cache.is_file() and "CMAKE_GENERATOR:INTERNAL=Ninja\n" not in cache.read_text(errors="replace"):
+            shutil.rmtree(cache.parent)  # configured earlier with another generator
+        cfg_cmd += ["-G", "Ninja", f"-DCMAKE_MAKE_PROGRAM={ninja}"]
 
     if run_cmd_live(cfg_cmd, env=env) != 0:
         print(c_red(f"  Configure failed for {preset}"))
@@ -1855,8 +2019,16 @@ def windows_app_check() -> bool:
     if not IS_WINDOWS:
         print(c_red("  The Windows app builds only on Windows (CI builds it: ci-windows-app.yml)."))
         return False
-    if not shutil.which("dotnet"):
+    # Search the PATH the build gets (with the registry's current PATH added),
+    # as the Prerequisites check does: a terminal opened before the .NET SDK
+    # was installed does not have it on its own PATH.
+    dotnet_p = shutil.which("dotnet", path=build_child_env().get("PATH"))
+    if not dotnet_p:
         print(c_red("  `dotnet` not found: install the .NET 10 SDK (Prerequisites [p])."))
+        return False
+    problem = windows_app_toolchain_problem(dotnet_p)
+    if problem:
+        print(c_red(f"  The Windows app cannot build here: {problem} (Prerequisites [p] installs it)."))
         return False
     return True
 

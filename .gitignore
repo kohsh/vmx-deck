@@ -4,6 +4,7 @@ build/
 # Local portable tools pulled by vmxdeck.py / CI
 .renode-portable/
 .openocd-portable/
+.emsdk/
 
 # Python bytecode caches (the tools also avoid writing them)
 __pycache__/
