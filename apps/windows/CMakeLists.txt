@@ -44,7 +44,8 @@ if (NOT VMXDECK_DOTNET_EXECUTABLE)
   return()
 endif()
 
-set(vmxdeck_windows_msbuild_args -c $<CONFIG> "-p:VmxDeckBridgeDir=${vmxdeck_windows_bridge_dir}")
+set(vmxdeck_windows_msbuild_args -c $<CONFIG> "-p:VmxDeckBridgeDir=${vmxdeck_windows_bridge_dir}"
+  "-p:Version=${PROJECT_VERSION}")
 
 # ==== Target Definition =======================================================
 

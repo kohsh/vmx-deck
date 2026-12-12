@@ -201,3 +201,16 @@ TEST(
     EXPECT_NE(outcome.out.find("--mock-mixer"), std::string::npos);
     EXPECT_NE(outcome.out.find("--list-ports"), std::string::npos);
 }
+
+TEST(
+    ServerOptionsTest,
+    VersionPrintsTheVersionAndExitsSuccessfully
+)
+{
+    const auto outcome = parse({"--version"});
+    EXPECT_FALSE(outcome.result.options.has_value());
+    EXPECT_EQ(outcome.result.exitCode, 0);
+    ASSERT_FALSE(outcome.out.empty());
+    EXPECT_NE(outcome.out.find('.'), std::string::npos);
+    EXPECT_EQ(outcome.out.back(), '\n');
+}

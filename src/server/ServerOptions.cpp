@@ -27,7 +27,7 @@ parseServerOptions
 )
 {
     ServerOptions opts;
-    CLI::App      cli{"VMX Deck host v1.0"};
+    CLI::App      cli{"VMX Deck host " VMXDECK_VERSION};
 
     const auto *pTcpOpt = cli.add_option(
         "--tcp", opts.tcpPort,
@@ -85,6 +85,8 @@ parseServerOptions
         "List detected serial/USB-C ports and VMX Deck auto-detect scores, "
         "then exit"
     );
+    bool bShowVersion = false;
+    cli.add_flag("--version", bShowVersion, "Print the version, then exit");
     cli.add_flag("-v,--verbose", opts.bVerbose, "Include vmx DEBUG logs");
     cli.add_flag(
         "-q,--quiet", opts.bQuiet, "Suppress live server & vmx diagnostic logs"
@@ -97,6 +99,12 @@ parseServerOptions
     catch (const CLI::ParseError &e)
     {
         return {.options = std::nullopt, .exitCode = cli.exit(e, out, err)};
+    }
+
+    if (bShowVersion)
+    {
+        out << VMXDECK_VERSION << '\n';
+        return {.options = std::nullopt, .exitCode = 0};
     }
 
     opts.bServeTcp    = pTcpOpt->count() > 0U;

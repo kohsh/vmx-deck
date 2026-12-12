@@ -111,6 +111,8 @@ vmxdeck_enable_strict_cxx_warnings(vmxdeck_server_core)
 
 target_compile_features(vmxdeck_server_app PUBLIC cxx_std_20)
 vmxdeck_enable_strict_cxx_warnings(vmxdeck_server_app)
+# The release version, from project() (--version).
+target_compile_definitions(vmxdeck_server_app PRIVATE VMXDECK_VERSION="${PROJECT_VERSION}")
 
 target_compile_features(server PRIVATE cxx_std_20)
 vmxdeck_enable_strict_cxx_warnings(server)

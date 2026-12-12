@@ -66,3 +66,10 @@ vmxdeck_enable_fatal_link_warnings(client)
 if(COMMAND stm32_print_size_of_target)
   stm32_print_size_of_target(client)
 endif()
+
+# client.bin and client.hex beside client.elf, for flashing without a debugger
+# (dfu-util, STM32CubeProgrammer) and for releases.
+if(COMMAND stm32_generate_binary_file)
+  stm32_generate_binary_file(client)
+  stm32_generate_hex_file(client)
+endif()
