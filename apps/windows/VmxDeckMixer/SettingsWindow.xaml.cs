@@ -23,6 +23,7 @@ public sealed partial class SettingsWindow : Window
     public SettingsWindow(VmxDeckModel model, SettingsStore store, LaunchAtLogin launch)
     {
         InitializeComponent();
+        AppWindow.SetIcon(System.IO.Path.Combine(System.AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         _model = model;
         _store = store;
         _launch = launch;

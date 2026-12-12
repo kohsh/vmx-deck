@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- VMX Deck app icon: three faders on a dark plate. Source for every
+       rendered size (tools/icons/render_icons.sh). The plate follows the
+       macOS icon grid: 824 px, 100 px margin. -->
+  <defs>
+    <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b3a67"/>
+      <stop offset="1" stop-color="#0d1326"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.10"/>
+    </linearGradient>
+    <linearGradient id="level" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#22c55e"/>
+      <stop offset="0.65" stop-color="#84cc16"/>
+      <stop offset="1" stop-color="#facc15"/>
+    </linearGradient>
+    <linearGradient id="knob" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#d7deea"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+    <filter id="plateShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+    <clipPath id="t1"><rect x="324" y="250" width="56" height="524" rx="28"/></clipPath>
+    <clipPath id="t2"><rect x="484" y="250" width="56" height="524" rx="28"/></clipPath>
+    <clipPath id="t3"><rect x="644" y="250" width="56" height="524" rx="28"/></clipPath>
+  </defs>
+
+  <!-- Plate -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#plate)" filter="url(#plateShadow)"/>
+  <rect x="102" y="102" width="820" height="820" rx="183" fill="none" stroke="url(#rim)" stroke-width="4"/>
+
+  <!-- Fader tracks, each with its level filled from the bottom -->
+  <g fill="#060a16">
+    <rect x="324" y="250" width="56" height="524" rx="28"/>
+    <rect x="484" y="250" width="56" height="524" rx="28"/>
+    <rect x="644" y="250" width="56" height="524" rx="28"/>
+  </g>
+  <rect x="324" y="462" width="56" height="312" fill="url(#level)" clip-path="url(#t1)"/>
+  <rect x="484" y="332" width="56" height="442" fill="url(#level)" clip-path="url(#t2)"/>
+  <rect x="644" y="552" width="56" height="222" fill="url(#level)" clip-path="url(#t3)"/>
+
+  <!-- Knobs -->
+  <g filter="url(#shadow)" fill="url(#knob)">
+    <rect x="282" y="430" width="140" height="64" rx="22"/>
+    <rect x="442" y="300" width="140" height="64" rx="22"/>
+    <rect x="602" y="520" width="140" height="64" rx="22"/>
+  </g>
+  <g stroke="#94a3b8" stroke-width="6" stroke-linecap="round">
+    <line x1="312" y1="462" x2="392" y2="462"/>
+    <line x1="472" y1="332" x2="552" y2="332"/>
+    <line x1="632" y1="552" x2="712" y2="552"/>
+  </g>
+</svg>

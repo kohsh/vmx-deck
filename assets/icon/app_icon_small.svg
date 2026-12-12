@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- VMX Deck app icon, simplified for 16 to 32 px: the plate fills the
+       square and the faders are thicker, so they stay sharp. -->
+  <defs>
+    <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b3a67"/>
+      <stop offset="1" stop-color="#0d1326"/>
+    </linearGradient>
+    <linearGradient id="level" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#22c55e"/>
+      <stop offset="1" stop-color="#a3e635"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="30" height="30" rx="7" fill="url(#plate)"/>
+  <g fill="#060a16">
+    <rect x="7" y="6" width="4" height="20" rx="2"/>
+    <rect x="14" y="6" width="4" height="20" rx="2"/>
+    <rect x="21" y="6" width="4" height="20" rx="2"/>
+  </g>
+  <rect x="7" y="15" width="4" height="11" rx="2" fill="url(#level)"/>
+  <rect x="14" y="10" width="4" height="16" rx="2" fill="url(#level)"/>
+  <rect x="21" y="18" width="4" height="8" rx="2" fill="url(#level)"/>
+  <g fill="#ffffff">
+    <rect x="5" y="13" width="8" height="4" rx="1.5"/>
+    <rect x="12" y="8" width="8" height="4" rx="1.5"/>
+    <rect x="19" y="16" width="8" height="4" rx="1.5"/>
+  </g>
+</svg>
