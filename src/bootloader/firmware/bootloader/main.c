@@ -17,6 +17,7 @@
 
 /* ==== Library Includes ==================================================== */
 #include <vmxdeck/bl_platform/bl_chip.h>
+#include <vmxdeck/bl_platform/bl_display.h>
 #include <vmxdeck/bl_platform/bl_flash.h>
 #include <vmxdeck/bl_platform/bl_usb.h>
 #include <vmxdeck/boot_contract/info_block.h>
@@ -220,6 +221,128 @@ halOptionBytes
     return vmxDeckBlChipOptionBytes();
 }
 
+/* ==== Screen ============================================================== */
+
+/** @brief Why the bootloader is in update mode, by #vmxDeckBlEntryReason_t. */
+static const char *const kReasonText[] = {
+    NULL,
+    "UPDATE REQUESTED",
+    "KNOB HELD AT START",
+    "NO APP INSTALLED",
+    "LAST UPDATE UNFINISHED",
+    "APP IS DAMAGED",
+    "NEW APP DID NOT START",
+    "APP KEEPS CRASHING",
+};
+
+/** @brief What it is doing, by #vmxDeckBlState_t. */
+static const char *const kStateText[] = {
+    "WAITING FOR COMPUTER", "UNKNOWN SIGNER",         "ERASING",
+    "INSTALLING",           "INSTALLED - RESTARTING",
+};
+
+/** @brief Why the last upload stopped, by #vmxDeckBlStatus_t. */
+static const char *const kErrorText[] = {
+    NULL,
+    NULL,
+    "ERROR: UNSUPPORTED",
+    "ERROR: BAD DATA",
+    "ERROR: OUT OF ORDER",
+    "ERROR: BAD IMAGE",
+    "ERROR: WRONG BOARD",
+    "ERROR: IMAGE TOO LARGE",
+    "ERROR: BOOTLOADER TOO OLD",
+    "ERROR: OUT OF RANGE",
+    "ERROR: NOT ERASED",
+    "ERROR: FLASH FAILED",
+    "ERROR: IMAGE CORRUPTED",
+    "ERROR: BAD SIGNATURE",
+    "REFUSED: NOT ACCEPTED",
+    "ERROR: POWER UNSAFE",
+};
+
+/** @brief "BOOTLOADER <major>.<minor>.<patch>". */
+static char s_footer[32];
+
+#define BL_ARRAY_LEN(a) (sizeof(a) / sizeof((a)[0]))
+
+static const char *
+blTextAt
+(
+    const char *const *ppTable,
+    size_t             count,
+    uint8_t            index
+)
+{
+    return (index < count) ? ppTable[index] : NULL;
+}
+
+static char *
+blAppendNumber
+(
+    char    *pOut,
+    uint32_t value
+)
+{
+    char   digits[10];
+    size_t n = 0U;
+    do
+    {
+        digits[n++]  = (char)('0' + (value % 10U));
+        value       /= 10U;
+    } while (value != 0U);
+    while (n > 0U)
+    {
+        *pOut++ = digits[--n];
+    }
+    return pOut;
+}
+
+static void
+blFormatFooter
+(
+    void
+)
+{
+    static const char kPrefix[] = "BOOTLOADER ";
+    char             *p         = s_footer;
+    memcpy(p, kPrefix, sizeof kPrefix - 1U);
+    p = blAppendNumber(
+        p + sizeof kPrefix - 1U, (VMXDECK_BL_VERSION >> 24U) & 0xFFU
+    );
+    *p++ = '.';
+    p    = blAppendNumber(p, (VMXDECK_BL_VERSION >> 16U) & 0xFFU);
+    *p++ = '.';
+    p    = blAppendNumber(p, VMXDECK_BL_VERSION & 0xFFFFU);
+    *p   = '\0';
+}
+
+static void
+halDisplay
+(
+    void                  *pCtx,
+    const vmxDeckBlView_t *pView
+)
+{
+    (void)pCtx;
+    const bool  bBusy = (pView->state == (uint8_t)VMXDECK_BL_STATE_ERASING) ||
+                        (pView->state == (uint8_t)VMXDECK_BL_STATE_RECEIVING);
+    const bool  bAsk  = pView->state == (uint8_t)VMXDECK_BL_STATE_CONSENT;
+    const char *pError =
+        blTextAt(kErrorText, BL_ARRAY_LEN(kErrorText), pView->lastError);
+    vmxDeckBlScreen_t screen = {
+        .pTitle = "VMX DECK UPDATE",
+        .pLine1 =
+            blTextAt(kReasonText, BL_ARRAY_LEN(kReasonText), pView->reason),
+        .pLine2  = blTextAt(kStateText, BL_ARRAY_LEN(kStateText), pView->state),
+        .pNotice = bAsk ? "PRESS KNOB TO ACCEPT" : pError,
+        .bAlert  = !bAsk && (pError != NULL),
+        .percent = bBusy ? (int8_t)pView->percent : (int8_t)-1,
+        .pFooter = s_footer,
+    };
+    vmxDeckBlDisplayDraw(&screen);
+}
+
 static const vmxDeckBlHal_t kHal = {
     .pCtx             = NULL,
     .flashRead        = halFlashRead,
@@ -231,7 +354,7 @@ static const vmxDeckBlHal_t kHal = {
     .watchdogKick     = halWatchdogKick,
     .buttonDown       = halButtonDown,
     .transportWrite   = halTransportWrite,
-    .display          = NULL,
+    .display          = halDisplay,
     .optionBytes      = halOptionBytes,
 };
 
@@ -304,6 +427,18 @@ blUpdateMode
     };
     SysTick->CTRL    = 0U;
     s_bClocksRunning = vmxDeckBlClockInit();
+    /* The screen before USB: the panel's start-up (about 0.4 s) blocks, and a
+     * computer must not find the port before it is served. The bootloader
+     * works without a screen. */
+    blFormatFooter();
+    if (s_bClocksRunning && vmxDeckBlDisplayInit())
+    {
+        const vmxDeckBlView_t first = {
+            .state  = (uint8_t)VMXDECK_BL_STATE_IDLE,
+            .reason = (uint8_t)s_boot.reason,
+        };
+        halDisplay(NULL, &first);
+    }
     if (!s_bClocksRunning || !vmxDeckBlUsbStart(&kIdentity))
     {
         /* Without clocks or USB there is nothing to serve: let the watchdog
@@ -330,6 +465,7 @@ blUpdateMode
             while ((uint32_t)(vmxDeckBlNowMs() - start) < 20U)
             {
             }
+            vmxDeckBlDisplayStop();
             vmxDeckBlUsbStop();
             vmxDeckBlChipReset();
         }

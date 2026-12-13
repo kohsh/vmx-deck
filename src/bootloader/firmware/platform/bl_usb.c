@@ -3,13 +3,13 @@
  * @ingroup vmxdeck_bl_platform
  * @brief Bare-metal clocks, tick and USB CDC on the deck's HAL and USB stack.
  *
- * The CDC driver (client_drivers/serial_usb) waits on semaphores through an
- * OS interface. Without an RTOS those become flags set from the USB interrupt
- * and polled against the tick, which is what this file supplies.
+ * The CDC driver (client_drivers/serial_usb) runs on the bare-metal OS
+ * interface of bl_os.c.
  */
 
 /* ==== Application Includes ================================================ */
 #include <vmxdeck/bl_platform/bl_chip.h>
+#include <vmxdeck/bl_platform/bl_os.h>
 #include <vmxdeck/bl_platform/bl_usb.h>
 
 /* ==== Library Includes ==================================================== */
@@ -27,33 +27,16 @@
 
 /* ==== Private Macros ====================================================== */
 
-/** @brief Semaphores and mutexes the CDC driver may ask for. */
-#define USB_SYNC_POOL 4U
 /** @brief bcdDevice offset in the device descriptor. */
 #define USB_DESC_BCD_DEVICE 12U
 
 /* ==== Private Types ======================================================= */
-
-/** @brief A binary semaphore (or an uncontended mutex): a flag. */
-struct vmxDeckOsSem
-{
-    volatile bool bGiven;
-};
-
-struct vmxDeckOsMutex
-{
-    volatile bool bLocked;
-};
 
 /* ==== Private Variables =================================================== */
 
 static vmxDeckHalTimebaseObj_t s_timebase;
 static vmxDeckSerialUsbDev_t   s_serial;
 static bool                    s_bUsbStarted = false;
-static struct vmxDeckOsSem     s_sems[USB_SYNC_POOL];
-static struct vmxDeckOsMutex   s_mutexes[USB_SYNC_POOL];
-static uint32_t                s_semCount   = 0U;
-static uint32_t                s_mutexCount = 0U;
 
 /* ==== Interrupt Handlers ================================================== */
 
@@ -80,151 +63,6 @@ OTG_FS_IRQHandler
         vmxDeckSerialUsbIrqHandler(&s_serial);
     }
 }
-
-/* ==== Bare-Metal OS Interface ============================================= */
-
-static bool
-osSchedulerRunning
-(
-    void *pCtx
-)
-{
-    (void)pCtx;
-    return true;
-}
-
-static uint32_t
-osNowMs
-(
-    void *pCtx
-)
-{
-    (void)pCtx;
-    return vmxDeckHalSystemGetTickMs();
-}
-
-static void
-osEnterCritical
-(
-    void *pCtx
-)
-{
-    (void)pCtx;
-    __disable_irq();
-}
-
-static void
-osExitCritical
-(
-    void *pCtx
-)
-{
-    (void)pCtx;
-    __enable_irq();
-}
-
-static vmxDeckOsSem_t *
-osSemCreate
-(
-    void *pCtx
-)
-{
-    (void)pCtx;
-    if (s_semCount >= USB_SYNC_POOL)
-    {
-        return NULL;
-    }
-    s_sems[s_semCount].bGiven = false;
-    return &s_sems[s_semCount++];
-}
-
-static bool
-osSemTake
-(
-    void           *pCtx,
-    vmxDeckOsSem_t *pSem,
-    uint32_t        timeoutMs
-)
-{
-    (void)pCtx;
-    const uint32_t start = vmxDeckHalSystemGetTickMs();
-    while (!pSem->bGiven)
-    {
-        if ((uint32_t)(vmxDeckHalSystemGetTickMs() - start) >= timeoutMs)
-        {
-            return false;
-        }
-        vmxDeckBlChipWatchdogKick();
-    }
-    pSem->bGiven = false;
-    return true;
-}
-
-static void
-osSemGive
-(
-    void           *pCtx,
-    vmxDeckOsSem_t *pSem
-)
-{
-    (void)pCtx;
-    pSem->bGiven = true;
-}
-
-static vmxDeckOsMutex_t *
-osMutexCreate
-(
-    void *pCtx
-)
-{
-    (void)pCtx;
-    if (s_mutexCount >= USB_SYNC_POOL)
-    {
-        return NULL;
-    }
-    s_mutexes[s_mutexCount].bLocked = false;
-    return &s_mutexes[s_mutexCount++];
-}
-
-static bool
-osMutexLock
-(
-    void             *pCtx,
-    vmxDeckOsMutex_t *pMutex,
-    uint32_t          timeoutMs
-)
-{
-    (void)pCtx;
-    (void)timeoutMs;
-    /* One thread of execution: never contended. */
-    pMutex->bLocked = true;
-    return true;
-}
-
-static void
-osMutexUnlock
-(
-    void             *pCtx,
-    vmxDeckOsMutex_t *pMutex
-)
-{
-    (void)pCtx;
-    pMutex->bLocked = false;
-}
-
-static const vmxDeckOsOps_t kBareMetalOs = {
-    .isSchedulerRunning = osSchedulerRunning,
-    .nowMs              = osNowMs,
-    .enterCritical      = osEnterCritical,
-    .exitCritical       = osExitCritical,
-    .semCreateBinary    = osSemCreate,
-    .semTake            = osSemTake,
-    .semGive            = osSemGive,
-    .semGiveFromIsr     = osSemGive,
-    .mutexCreate        = osMutexCreate,
-    .mutexLock          = osMutexLock,
-    .mutexUnlock        = osMutexUnlock,
-};
 
 /* ==== Public Function Implementations ===================================== */
 
@@ -293,7 +131,7 @@ vmxDeckBlUsbStart
     };
     const vmxDeckSerialUsbConfig_t config = {
         .pPcdCfg       = &kPcd,
-        .os            = {.pOps = &kBareMetalOs, .pCtx = NULL},
+        .os            = vmxDeckBlOs(),
         .vid           = pIdentity->vid,
         .pid           = pIdentity->pid,
         .pManufacturer = pIdentity->pManufacturer,

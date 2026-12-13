@@ -62,6 +62,8 @@ endfunction()
 _vmxdeck_bl_size_copy(vmxdeck_client_hal vmxdeck_bl_client_hal)
 _vmxdeck_bl_size_copy(vmxdeck_driver_serial_usb vmxdeck_bl_serial_usb
   vmxdeck::client_hal vmxdeck_bl_client_hal)
+_vmxdeck_bl_size_copy(vmxdeck_driver_st7789 vmxdeck_bl_st7789
+  vmxdeck::client_hal vmxdeck_bl_client_hal)
 
 add_subdirectory(platform)
 add_subdirectory(bootloader)

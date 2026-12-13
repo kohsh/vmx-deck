@@ -6,10 +6,14 @@
 
 set(vmxdeck_bl_platform_sources
   bl_chip.c
+  bl_display.c
   bl_flash.c
+  bl_os.c
   bl_usb.c
   include/vmxdeck/bl_platform/bl_chip.h
+  include/vmxdeck/bl_platform/bl_display.h
   include/vmxdeck/bl_platform/bl_flash.h
+  include/vmxdeck/bl_platform/bl_os.h
   include/vmxdeck/bl_platform/bl_usb.h
 )
 
@@ -40,6 +44,7 @@ target_link_libraries(vmxdeck_bl_platform
     vmxdeck_bl_client_hal
     vmxdeck::client_os_if
     vmxdeck_bl_serial_usb
+    vmxdeck_bl_st7789
 )
 
 # ==== Compile Features & Options ==============================================
