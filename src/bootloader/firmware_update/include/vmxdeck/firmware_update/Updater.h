@@ -123,6 +123,15 @@ class Updater
     /** @brief A short name for a device status. */
     static const char *statusName(vmxDeckBlStatus_t status);
 
+    /** @brief A short name for a session state (#vmxDeckBlState_t). */
+    static const char *stateName(uint8_t state);
+
+    /** @brief A short name for why the device is in update mode (#vmxDeckBlEntryReason_t). */
+    static const char *reasonName(uint8_t reason);
+
+    /** @brief A short name for the installed app's status (#vmxDeckBlAppStatus_t). */
+    static const char *appStatusName(uint8_t status);
+
   private:
     BootloaderClient &m_client;
     UpdaterOptions    m_options;

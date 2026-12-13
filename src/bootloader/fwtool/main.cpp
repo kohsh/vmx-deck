@@ -89,31 +89,6 @@ writeFile
 }
 
 const char *
-stateName
-(
-    uint8_t state
-)
-{
-    static const char *const kNames[] = {
-        "idle", "consent", "erasing", "receiving", "finished",
-    };
-    return state < std::size(kNames) ? kNames[state] : "?";
-}
-
-const char *
-reasonName
-(
-    uint8_t reason
-)
-{
-    static const char *const kNames[] = {
-        "none",       "requested", "button",        "no-app",
-        "unfinished", "corrupt",   "failed-trials", "crash-loop",
-    };
-    return reason < std::size(kNames) ? kNames[reason] : "?";
-}
-
-const char *
 stageName
 (
     fu::UpdateStage stage
@@ -289,8 +264,8 @@ cmdInfo
               << fu::Package::formatVersion(p.bootloaderVersion) << std::hex
               << " board_id=0x" << p.boardId << " slot=0x" << p.slotAddress
               << std::dec << " slot_size=" << p.slotSize
-              << " state=" << stateName(p.state)
-              << " reason=" << reasonName(p.entryReason)
+              << " state=" << fu::Updater::stateName(p.state)
+              << " reason=" << fu::Updater::reasonName(p.entryReason)
               << " app_status=" << (p.appStatus & 0x0FU)
               << " trials_used=" << (p.appStatus >> 4U)
               << " upload_status=" << static_cast<unsigned>(p.uploadStatus)

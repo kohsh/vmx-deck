@@ -10,6 +10,7 @@
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <optional>
 
 namespace vmxdeck::firmware_update
@@ -391,6 +392,44 @@ Updater::statusName
         case VMXDECK_BL_ERR_HASH_MISMATCH: return "HASH_MISMATCH";
         default: return "UNKNOWN";
     }
+}
+
+const char *
+Updater::stateName
+(
+    uint8_t state
+)
+{
+    static const char *const kNames[] = {
+        "idle", "consent", "erasing", "receiving", "finished",
+    };
+    return state < std::size(kNames) ? kNames[state] : "?";
+}
+
+const char *
+Updater::reasonName
+(
+    uint8_t reason
+)
+{
+    static const char *const kNames[] = {
+        "none",       "requested", "button",        "no-app",
+        "unfinished", "corrupt",   "failed-trials", "crash-loop",
+    };
+    return reason < std::size(kNames) ? kNames[reason] : "?";
+}
+
+const char *
+Updater::appStatusName
+(
+    uint8_t status
+)
+{
+    static const char *const kNames[] = {
+        "none",       "confirmed", "unconfirmed", "failed-trials",
+        "crash-loop", "corrupt",   "unfinished",
+    };
+    return status < std::size(kNames) ? kNames[status] : "?";
 }
 
 } // namespace vmxdeck::firmware_update
