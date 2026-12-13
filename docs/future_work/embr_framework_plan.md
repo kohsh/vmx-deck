@@ -74,7 +74,7 @@ separate plan: [Bootloader Adoption](bootloader_adoption_plan.md).
 
 | Today | Embr module | Generic? | Notes |
 | :-- | :-- | :-- | :-- |
-| COBS and CRC-16 in `wire_protocol` | `embr::codec` | yes | Only the framing; the deck's messages stay in `wire_protocol`, which then depends on `embr::codec` |
+| COBS, CRC-16 and the frame layer (`frame.c`) in `wire_protocol` | `embr::codec` | yes | Byte stuffing, checksums and frames (type, length, payload, CRC); the deck's messages (`codec.c`, `vmx_serial_if.h`) stay in `wire_protocol`, which then depends on `embr::codec` |
 | `client_os` (`os.h`, 25 calls; FreeRTOS backend) | `embr::os`, `embr::os_freertos` | yes | The interface and each backend are separate modules with separate versions |
 | `client_hal` interfaces (gpio, pwm, quad_timer, spi, system, timebase, uart, usb_pcd) | `embr::hal` | yes | The regular HAL: ops tables, for apps under an RTOS |
 | `client_hal/stm32f4` (on ST's HAL) and `client_hal/host` | `embr::hal_stm32f4`, `embr::hal_host` | yes | Backends of `embr::hal` |
@@ -183,7 +183,7 @@ embr/
 │       └── embr_paths.resc.in    Where a consumer's Renode scripts find Embr's models
 │
 ├── src/                        Every module: firmware, shared and host
-│   ├── codec/                    embr::codec          COBS framing, CRC-16           <embr/codec/cobs.h>, crc16.h
+│   ├── codec/                    embr::codec          COBS, CRC-16, frames           <embr/codec/cobs.h>, crc16.h, frame.h
 │   ├── os/                       embr::os             The OS interface (25 calls)    <embr/os/os.h>
 │   │   ├── freertos/             embr::os_freertos    FreeRTOS backend; FreeRTOS fetched only when selected
 │   │   └── host/                 embr::os_host        pthread backend for host tests (new; today's tests stub the OS)
@@ -423,15 +423,28 @@ milestone is one branch with the full gate green, then a commit.
    updates from the host apps, signing, and the flashing and packaging
    recipes.
 
-## Open decisions
+## Decisions
 
-To ask one at a time as each milestone reaches them:
+1. **Licence:** MIT, as `vmx-deck`. Fetched code keeps its own licence
+   (FreeRTOS MIT, Monocypher BSD-2 or CC0, ST's BSD-3 or Apache-2.0).
+2. **Python:** run from the fetched source only; no pip package. One tag pins
+   the C code and the tools. A package can come later if a consumer needs the
+   Python without CMake.
+3. **Protocol:** `embr::codec` takes COBS, CRC-16 and the frame layer; the
+   deck keeps its message set.
+4. **Reference board:** its BSP lives in Embr under `reference/`, used by
+   Embr's CI and as the example to copy when porting a board; products never
+   link it.
 
-1. The licence for the Embr repository (the deck's is MIT; FreeRTOS,
-   Monocypher and ST's code keep their own).
-2. Whether Embr also ships a pip package (only if another consumer needs the
-   Python without CMake).
-3. Whether `wire_protocol`'s message set ever becomes generic (an
-   `embr::rpc`), or stays the deck's.
-4. Where the reference board's BSP lives: in Embr (fine, it holds no
-   product values), or in a separate board repository.
+## Ideas to explore
+
+- **`embr::rpc`.** What the deck uses today is a stream: a data pipe whose
+  shape is negotiated once at the handshake, then carries messages for as
+  long as the link is up. An RPC layer is a different thing: calls with a
+  short life, synchronous or asynchronous, each ending in a completion
+  receipt (a result, an error, or a time-out). Worth designing on top of
+  `embr::codec`'s frames when a use for it appears, for example a device's
+  settings and diagnostics, or a second product's commands. To settle first:
+  call IDs and how many calls may be in flight, cancellation, time-outs and
+  retries, whether calls and a stream share one link, and how a call's
+  schema is versioned under the module rules above.
