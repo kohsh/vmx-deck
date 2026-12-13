@@ -1,7 +1,7 @@
 # Embr Framework Plan
 
 **Status:** in progress. Embr Boot is done inside this repository
-(`src/embr/boot/`). Everything else below is proposed and waits for a
+(`src/embr/boot/`) and merged to `main`, ready to move with the split. Everything else below is proposed and waits for a
 go-ahead, one milestone at a time.
 
 ## Goal
@@ -435,6 +435,3 @@ To ask one at a time as each milestone reaches them:
    `embr::rpc`), or stays the deck's.
 4. Where the reference board's BSP lives: in Embr (fine, it holds no
    product values), or in a separate board repository.
-5. Whether the bootloader-dev branch merges to `main` before phase 1, with
-   the deck's bootloader built only when asked (`EMBR_WITH_BOOT`), or waits
-   on the branch until phase 2.
