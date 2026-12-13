@@ -25,9 +25,6 @@ namespace
 {
 namespace sock = bridge_socket;
 
-constexpr int kRequestNone    = 0;
-constexpr int kRequestSuspend = 1;
-constexpr int kRequestResume  = 2;
 constexpr int kPollMs         = 250;  ///< Gap between state polls.
 constexpr int kReplyTimeoutMs = 6000; ///< The host answers within 5 s.
 
@@ -98,6 +95,25 @@ UsbHostLink::~UsbHostLink()
     }
 }
 
+std::string_view
+usbHostCommandText
+(
+    UsbHostCommand command
+)
+{
+    switch (command)
+    {
+        case UsbHostCommand::Suspend: return "suspend";
+        case UsbHostCommand::Resume: return "resume";
+        case UsbHostCommand::OpenPort: return "open";
+        case UsbHostCommand::ClosePort: return "close";
+        case UsbHostCommand::Touch: return "touch";
+        case UsbHostCommand::Reset: return "reset";
+        case UsbHostCommand::PowerCycle: return "powercycle";
+    }
+    return "state";
+}
+
 void
 UsbHostLink::start()
 {
@@ -124,7 +140,18 @@ UsbHostLink::requestSleep
     bool bAsleep
 )
 {
-    m_request.store(bAsleep ? kRequestSuspend : kRequestResume);
+    request(bAsleep ? UsbHostCommand::Suspend : UsbHostCommand::Resume);
+}
+
+void
+UsbHostLink::request
+(
+    UsbHostCommand command
+)
+{
+    const std::scoped_lock lock(m_requestMutex);
+    m_requests.push_back(command);
+    m_bRequestPending.store(true);
 }
 
 UsbHostState
@@ -145,7 +172,7 @@ UsbHostLink::sleepInterruptibleMs
     constexpr int kStepMs = 20;
     for (int slept = 0; slept < totalMs && m_bRunning.load(); slept += kStepMs)
     {
-        if (m_request.load() != kRequestNone)
+        if (m_bRequestPending.load())
         {
             return; // Send a request without waiting for the next poll.
         }
@@ -231,15 +258,15 @@ UsbHostLink::workerLoop()
 
         while (m_bRunning.load())
         {
-            const int        request = m_request.exchange(kRequestNone);
-            std::string_view cmd     = "state";
-            if (request == kRequestSuspend)
+            std::string_view cmd = "state";
             {
-                cmd = "suspend";
-            }
-            else if (request == kRequestResume)
-            {
-                cmd = "resume";
+                const std::scoped_lock lock(m_requestMutex);
+                if (!m_requests.empty())
+                {
+                    cmd = usbHostCommandText(m_requests.front());
+                    m_requests.pop_front();
+                }
+                m_bRequestPending.store(!m_requests.empty());
             }
             if (!exchange(conn, cmd))
             {

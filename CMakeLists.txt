@@ -27,6 +27,10 @@ else()
   option(VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM "Build SDL2 virtual front-panel GUI for Renode emulation" ON)
   option(VMXDECK_BUILD_TESTS       "Build host unit and integration tests" ON)
   option(VMXDECK_BUILD_APP_SDK     "Build the app SDK the native apps link: libvmxdeck_app_core and its headers (macOS), VmxDeckBridge.dll (Windows)" OFF)
+  # The front panel's host controls update firmware through firmware_update.
+  if(VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM AND NOT VMXDECK_BUILD_BOOTLOADER)
+    message(FATAL_ERROR "VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM needs VMXDECK_BUILD_BOOTLOADER (its firmware updates use firmware_update)")
+  endif()
 endif()
 
 # ==== Toolchain (must precede project()) ======================================

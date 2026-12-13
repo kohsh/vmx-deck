@@ -126,6 +126,15 @@ if (VMXDECK_BUILD_SERVER_TEST_CLIENT)
     vmxdeck::server_test_client
   )
 endif()
+# The panel brings the bootloader's update library, which needs the wire
+# protocol: it goes before it.
+if (VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM)
+  list(APPEND vmxdeck_unit_test_libraries
+    vmxdeck::client_front_panel_sim
+    vmxdeck::firmware_update
+    vmxdeck::bootloader_protocol
+  )
+endif()
 list(APPEND vmxdeck_unit_test_libraries
   vmxdeck::server_transport
   vmxdeck::client_auth
@@ -133,9 +142,6 @@ list(APPEND vmxdeck_unit_test_libraries
   vmxdeck::wire_protocol
   asio_standalone
 )
-if (VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM)
-  list(APPEND vmxdeck_unit_test_libraries vmxdeck::client_front_panel_sim)
-endif()
 
 target_link_libraries(vmxdeck_unit_tests
   PRIVATE ${vmxdeck_unit_test_libraries}

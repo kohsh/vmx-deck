@@ -1,0 +1,350 @@
+/**
+ * @file FirmwareBench.cpp
+ * @brief Firmware update jobs for the front panel, on a worker thread.
+ * @ingroup vmxdeck_client_front_panel_sim
+ */
+
+/* ==== Library Includes ==================================================== */
+#include <vmxdeck/client_front_panel_sim/FaultyTransport.h>
+#include <vmxdeck/client_front_panel_sim/FirmwareBench.h>
+#include <vmxdeck/firmware_update/BootloaderClient.h>
+#include <vmxdeck/firmware_update/Package.h>
+#include <vmxdeck/firmware_update/StreamTransport.h>
+#include <vmxdeck/firmware_update/Updater.h>
+
+/* ==== Standard Library Includes =========================================== */
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <exception>
+#include <utility>
+
+namespace vmxdeck::client_front_panel_sim
+{
+
+namespace fu = vmxdeck::firmware_update;
+
+/* ==== Internal Types ====================================================== */
+
+namespace
+{
+
+/// Time for the USB host to open the port before a job talks.
+constexpr std::chrono::milliseconds kPortOpenWait{500};
+
+const char *
+stageLabel
+(
+    fu::UpdateStage stage
+)
+{
+    switch (stage)
+    {
+        case fu::UpdateStage::Checking: return "CHECKING";
+        case fu::UpdateStage::WaitingForConsent:
+            return "PRESS THE VOL KNOB TO ACCEPT";
+        case fu::UpdateStage::Erasing: return "ERASING";
+        case fu::UpdateStage::Writing: return "WRITING";
+        case fu::UpdateStage::Verifying: return "VERIFYING";
+        case fu::UpdateStage::Rebooting: return "RESTARTING";
+        case fu::UpdateStage::Done: return "DONE";
+    }
+    return "";
+}
+
+std::string
+hex
+(
+    uint32_t value
+)
+{
+    char buf[16];
+    (void)std::snprintf(buf, sizeof buf, "0x%X", static_cast<unsigned>(value));
+    return buf;
+}
+
+std::vector<std::string>
+infoLines
+(
+    const fu::BootloaderInfo &info
+)
+{
+    const auto &p = info.prefix;
+    return {
+        "BOOTLOADER " + fu::Package::formatVersion(p.bootloaderVersion) +
+            "  PROTOCOL " + std::to_string(p.protocolMajor) + "." +
+            std::to_string(p.protocolMinor),
+        std::string("REASON ") + fu::Updater::reasonName(p.entryReason) +
+            "  STATE " + fu::Updater::stateName(p.state),
+        "APP " + fu::Package::formatVersion(p.appVersion) + "  " +
+            fu::Updater::appStatusName(p.appStatus & 0x0FU) + "  TRIALS " +
+            std::to_string(p.appStatus >> 4U),
+        "CRASHES " + std::to_string(info.crashCount) + "  LAST FAULT " +
+            hex(info.lastFault),
+        "OPTION BYTES " + hex(p.optionBytes) + "  UPLOAD " +
+            std::to_string(p.uploadStatus),
+    };
+}
+
+} // namespace
+
+/* ==== Public Function Implementations ===================================== */
+
+const char *
+updateFaultLabel
+(
+    UpdateFault fault
+)
+{
+    switch (fault)
+    {
+        case UpdateFault::None: return "NONE";
+        case UpdateFault::ResetDevice: return "RESET";
+        case UpdateFault::PowerCut: return "POWER CUT";
+        case UpdateFault::DropLink: return "DROP LINK";
+        case UpdateFault::HostSleep: return "HOST SLEEPS";
+        case UpdateFault::CorruptFrame: return "CORRUPT FRAME";
+    }
+    return "";
+}
+
+FirmwareBench::FirmwareBench
+(
+    std::string transportSpec,
+    HostAction  hostAction
+)
+: m_spec(std::move(transportSpec)), m_hostAction(std::move(hostAction))
+{
+}
+
+FirmwareBench::~FirmwareBench()
+{
+    if (m_worker.joinable())
+    {
+        m_worker.join();
+    }
+}
+
+bool
+FirmwareBench::readInfo()
+{
+    return start("INFO", [this] { runInfo(); });
+}
+
+bool
+FirmwareBench::update
+(
+    const std::filesystem::path &path,
+    FaultPlan                    plan
+)
+{
+    // NOLINTNEXTLINE(bugprone-exception-escape): start()'s worker catches
+    return start("UPDATE", [this, path, plan] { runUpdate(path, plan); });
+}
+
+bool
+FirmwareBench::reboot
+(
+    bool bStay
+)
+{
+    return start("REBOOT", [this, bStay] { runReboot(bStay); });
+}
+
+BenchState
+FirmwareBench::state() const
+{
+    const std::scoped_lock lock(m_mutex);
+    return m_state;
+}
+
+std::vector<std::filesystem::path>
+FirmwareBench::listPackages
+(
+    const std::filesystem::path &dir
+)
+{
+    std::vector<std::filesystem::path> out;
+    std::error_code                    ec;
+    for (const auto &entry : std::filesystem::directory_iterator(dir, ec))
+    {
+        if (entry.is_regular_file() && entry.path().extension() == ".vxfw")
+        {
+            out.push_back(entry.path());
+        }
+    }
+    std::ranges::sort(out);
+    return out;
+}
+
+/* ==== Private Function Implementations ==================================== */
+
+bool
+FirmwareBench::start
+(
+    const char           *pJob,
+    std::function<void()> work
+)
+{
+    {
+        const std::scoped_lock lock(m_mutex);
+        if (m_state.bBusy)
+        {
+            return false;
+        }
+        m_state.bBusy   = true;
+        m_state.job     = pJob;
+        m_state.stage   = "";
+        m_state.percent = -1;
+        m_state.result  = "";
+    }
+    if (m_worker.joinable())
+    {
+        m_worker.join(); // the last job has finished
+    }
+    m_worker = std::thread(
+        // NOLINTNEXTLINE(bugprone-exception-escape): the job catches; only reporting can throw
+        [this, work = std::move(work)]
+        {
+            try
+            {
+                // An updater opens the serial port before it talks (DTR on);
+                // the device may have re-enumerated since anyone last did.
+                m_hostAction(UsbHostCommand::OpenPort);
+                std::this_thread::sleep_for(kPortOpenWait);
+                work();
+            }
+            catch (const std::exception &ex)
+            {
+                finish(false, ex.what());
+            }
+        }
+    );
+    return true;
+}
+
+void
+FirmwareBench::finish
+(
+    bool        bOk,
+    std::string result
+)
+{
+    const std::scoped_lock lock(m_mutex);
+    m_state.bBusy     = false;
+    m_state.bResultOk = bOk;
+    m_state.result    = std::move(result);
+}
+
+void
+FirmwareBench::runInfo()
+{
+    const auto           transport = fu::StreamTransport::open(m_spec);
+    fu::BootloaderClient client(*transport);
+    const auto           reply = client.getInfo();
+    if (!reply.ok())
+    {
+        finish(
+            false, std::string("INFO: ") + fu::Updater::statusName(reply.status)
+        );
+        return;
+    }
+    {
+        const std::scoped_lock lock(m_mutex);
+        m_state.info = infoLines(reply.value);
+    }
+    finish(true, "BOOTLOADER ANSWERED");
+}
+
+void
+FirmwareBench::runUpdate
+(
+    const std::filesystem::path &path,
+    FaultPlan                    plan
+)
+{
+    const fu::Package    package   = fu::Package::load(path);
+    const auto           transport = fu::StreamTransport::open(m_spec);
+    FaultyTransport      faulty(*transport);
+    fu::BootloaderClient client(faulty);
+    fu::Updater          updater(client);
+
+    bool       bFired     = plan.fault == UpdateFault::None;
+    const auto onProgress = [&](const fu::UpdateProgress &progress)
+    {
+        const int percent =
+            (progress.total > 0U)
+                ? static_cast<int>(
+                      (uint64_t{progress.done} * 100U) / progress.total
+                  )
+                : -1;
+        {
+            const std::scoped_lock lock(m_mutex);
+            m_state.stage   = stageLabel(progress.stage);
+            m_state.percent = percent;
+        }
+        if (bFired || progress.stage != fu::UpdateStage::Writing ||
+            percent < plan.atPercent)
+        {
+            return;
+        }
+        bFired = true;
+        switch (plan.fault)
+        {
+            case UpdateFault::ResetDevice:
+                m_hostAction(UsbHostCommand::Reset);
+                break;
+            case UpdateFault::PowerCut:
+                m_hostAction(UsbHostCommand::PowerCycle);
+                break;
+            case UpdateFault::HostSleep:
+                m_hostAction(UsbHostCommand::Suspend);
+                break;
+            case UpdateFault::DropLink: faulty.dropLink(); break;
+            case UpdateFault::CorruptFrame: faulty.corruptNextWrite(); break;
+            case UpdateFault::None: break;
+        }
+    };
+
+    const fu::UpdateResult result = updater.run(package, onProgress);
+    std::string            text   = result.message;
+    if (!result.ok() && result.deviceStatus != 0U)
+    {
+        text += std::string(" (") +
+                fu::Updater::statusName(result.deviceStatus) + ")";
+    }
+    if (plan.fault != UpdateFault::None)
+    {
+        text = std::string(bFired ? "AFTER " : "WITHOUT ") +
+               updateFaultLabel(plan.fault) + ": " + text;
+    }
+    if (result.bResumed)
+    {
+        text += " (RESUMED)";
+    }
+    if (faulty.corruptedWrites() > 0)
+    {
+        text += " (A FRAME WAS DAMAGED)";
+    }
+    finish(result.ok(), text);
+}
+
+void
+FirmwareBench::runReboot
+(
+    bool bStay
+)
+{
+    const auto              transport = fu::StreamTransport::open(m_spec);
+    fu::BootloaderClient    client(*transport);
+    const vmxDeckBlStatus_t status =
+        client.reboot(bStay ? VMXDECK_BL_REBOOT_STAY : VMXDECK_BL_REBOOT_APP);
+    finish(
+        status == VMXDECK_BL_OK, std::string(
+                                     bStay ? "RESTARTING INTO THE BOOTLOADER: "
+                                           : "RESTARTING INTO THE APP: "
+                                 ) + fu::Updater::statusName(status)
+    );
+}
+
+} // namespace vmxdeck::client_front_panel_sim
