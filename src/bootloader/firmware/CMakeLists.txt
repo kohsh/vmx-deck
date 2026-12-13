@@ -8,6 +8,9 @@ set(VMXDECK_BL_VERSION_MAJOR 0)
 set(VMXDECK_BL_VERSION_MINOR 1)
 set(VMXDECK_BL_VERSION_PATCH 0)
 
+option(VMXDECK_BL_DISPLAY
+  "The bootloader shows its status on the deck's LCD (embr::boot_port_stm32f4_display)" ON)
+
 option(VMXDECK_BL_REQUIRE_BOR
   "The bootloader refuses writes unless BOR is at level 3 (plan D11)" ON)
 

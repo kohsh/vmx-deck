@@ -15,6 +15,11 @@ module its part.
 | `usb_cdc.h` | a CDC-ACM serial port on OTG_FS, served from its interrupt, with the 1200-baud touch | D-/D+ pins, priority |
 | `display.h` | the status screen, drawn in 16-row bands with a 5x7 font; ST7789 over SPI, pixels by DMA, completion polled | the panel's SPI, DMA stream, pins and size |
 
+The display is its own target, `embr::boot_port_stm32f4_display`: a product
+opts in by linking it, and one that doesn't links no display code and keeps
+the 10 KB band buffer out of RAM (`pLcd` in its BSP can be NULL). For the
+VMX Deck it costs about 3 KB of flash.
+
 Interrupt handlers are defined by name (`OTG_FS_IRQHandler`,
 `SysTick_Handler`), replacing the startup file's weak ones; the display
 needs none, so a board can wire any SPI and DMA stream.

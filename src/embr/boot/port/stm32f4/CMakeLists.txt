@@ -4,6 +4,9 @@
 #   stack): chip, flash, clocks, the update button, a USB CDC port and the
 #   status screen. Every pin, clock and peripheral comes from the board's
 #   embrBootBsp_t, which the product links in.
+# - embr_boot_port_stm32f4_display (`embr::boot_port_stm32f4_display`): the
+#   status screen on an ST7789, for boards with one: a product opts in by
+#   linking it, and pays nothing for it otherwise.
 
 # ==== Sources =================================================================
 
@@ -11,10 +14,7 @@ set(embr_boot_port_stm32f4_sources
   button.c
   chip.c
   clock.c
-  display.c
   flash.c
-  lcd.c
-  lcd.h
   pin.c
   pin.h
   usb_cdc.c
@@ -22,7 +22,6 @@ set(embr_boot_port_stm32f4_sources
   include/embr/boot/port/stm32f4/button.h
   include/embr/boot/port/stm32f4/chip.h
   include/embr/boot/port/stm32f4/clock.h
-  include/embr/boot/port/stm32f4/display.h
   include/embr/boot/port/stm32f4/flash.h
   include/embr/boot/port/stm32f4/usb_cdc.h
 )
@@ -59,3 +58,18 @@ target_link_libraries(embr_boot_port_stm32f4
 target_compile_features(embr_boot_port_stm32f4 PUBLIC c_std_11)
 target_compile_options(embr_boot_port_stm32f4 PRIVATE -Os)
 vmxdeck_enable_strict_c_warnings(embr_boot_port_stm32f4)
+
+# ==== Display (opt-in) ========================================================
+
+add_library(embr_boot_port_stm32f4_display STATIC
+  display.c
+  lcd.c
+  lcd.h
+  include/embr/boot/port/stm32f4/display.h
+)
+add_library(embr::boot_port_stm32f4_display ALIAS embr_boot_port_stm32f4_display)
+target_link_libraries(embr_boot_port_stm32f4_display
+  PUBLIC embr::boot_port_stm32f4
+)
+target_compile_options(embr_boot_port_stm32f4_display PRIVATE -Os)
+vmxdeck_enable_strict_c_warnings(embr_boot_port_stm32f4_display)

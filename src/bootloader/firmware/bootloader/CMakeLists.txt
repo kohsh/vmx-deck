@@ -1,7 +1,8 @@
 # Targets:
 # - vmxdeck_bootloader: the bootloader image for flash sectors 0-2, with
 #   vmxdeck_bootloader.bin and .hex beside the ELF. Everything but the reset
-#   handler runs from RAM (bootloader.ld).
+#   handler runs from RAM (bootloader.ld). VMXDECK_BL_DISPLAY (ON for the
+#   Black Pill) chooses whether it drives the deck's LCD.
 
 # ==== Info Block CRC ==========================================================
 
@@ -33,7 +34,17 @@ _vmxdeck_crc32_mpeg2_words(_vmxdeck_bl_info_crc
 
 # ==== Target Definition =======================================================
 
-add_executable(vmxdeck_bootloader main.c)
+add_executable(vmxdeck_bootloader main.c bl_screen.h)
+
+# The screen, if this build has one (VMXDECK_BL_DISPLAY): the display port
+# and its text, or the same calls doing nothing, with no display code linked.
+if(VMXDECK_BL_DISPLAY)
+  target_sources(vmxdeck_bootloader PRIVATE bl_screen.c)
+  target_link_libraries(vmxdeck_bootloader
+    PRIVATE embr::boot_port_stm32f4_display)
+else()
+  target_sources(vmxdeck_bootloader PRIVATE bl_screen_none.c)
+endif()
 
 # ==== Link Libraries ==========================================================
 

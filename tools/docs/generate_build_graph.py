@@ -645,7 +645,8 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     bl_contract = add(Box("bl_contract", col_b, 1086, 270, 84, "embr::boot_contract", "slot words · mailbox · info block", "STATIC (C11)", "shared"))
     bl_core = add(Box("bl_core", col_b, 854, 270, 84, "embr::boot_core", "boot decision · update session", "STATIC (C11)", "shared"))
     bl_board = add(Box("bl_board", col_b, 622, 270, 84, "vmxdeck::bootloader_board", "F411 flash map · slot · mailbox", "STATIC (C11)", "shared"))
-    bl_port = add(Box("bl_port", col_a, 854, 270, 84, "embr::boot_port_stm32f4", "lite HAL · flash · USB CDC · LCD", "STATIC (FW)", "firmware"))
+    bl_port = add(Box("bl_port", col_a, 854, 270, 84, "embr::boot_port_stm32f4", "lite HAL · flash · clocks · USB CDC", "STATIC (FW)", "firmware"))
+    bl_disp = add(Box("bl_disp", col_a - 300, 622, 280, 84, "embr::boot_port_stm32f4_display", "status screen · ST7789 · DMA", "STATIC (FW)", "firmware"))
     bl_bsp = add(Box("bl_bsp", col_a, 622, 270, 84, "vmxdeck::bootloader_bsp", "Black Pill pins · clocks · LCD", "STATIC (FW)", "firmware"))
     fw_update = add(Box("fw_update", col_c, 622, 290, 84, "embr::boot_update", "Package · BootloaderClient · Updater", "STATIC (C++20)", "host"))
     bl_elf = add(Box("bl_elf", col_a, 392, 270, 84, "vmxdeck_bootloader", "sectors 0-2 · runs from RAM", "EXECUTABLE (FW)", "firmware"))
@@ -723,6 +724,18 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_board_bsp = new_net("bootloader_board_to_bsp", "public")
     n_board_bsp.add_seg(bl_board.left, 664, bl_bsp.right, 664)
     n_board_bsp.left_arrows.append((bl_bsp.right, 664))
+
+    # the port -> the display (PUBLIC); the display -> the bootloader
+    # (PRIVATE: VMXDECK_BL_DISPLAY opts in)
+    n_port_disp = new_net("port_to_display", "public")
+    n_port_disp.add_seg(bl_port.left, 910, 3820, 910)
+    n_port_disp.add_seg(3820, 910, 3820, bl_disp.bottom)
+    n_port_disp.up_arrows.append((3820, bl_disp.bottom))
+    n_disp = new_net("display_priv", "private")
+    n_disp.add_seg(3820, bl_disp.top, 3820, 520)
+    n_disp.add_seg(3820, 520, 4030, 520)
+    n_disp.add_seg(4030, 520, 4030, bl_elf.bottom)
+    n_disp.up_arrows.append((4030, bl_elf.bottom))
 
     # the BSP -> the bootloader and the test apps (PRIVATE)
     n_plat = new_net("bootloader_bsp_priv", "private")

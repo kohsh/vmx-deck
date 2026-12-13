@@ -23,13 +23,15 @@
 #include <embr/boot/port/stm32f4/button.h>
 #include <embr/boot/port/stm32f4/chip.h>
 #include <embr/boot/port/stm32f4/clock.h>
-#include <embr/boot/port/stm32f4/display.h>
 #include <embr/boot/port/stm32f4/flash.h>
 #include <embr/boot/port/stm32f4/usb_cdc.h>
 #include <embr/boot/protocol/bl_protocol.h>
 #include <vmxdeck/bootloader_board/bl_board.h>
 #include <vmxdeck/bootloader_board/bl_bsp.h>
 #include <vmxdeck/bootloader_board/bl_usb_identity.h>
+
+/* ==== Application Includes ================================================ */
+#include "bl_screen.h"
 
 /* ==== Standard Library Includes =========================================== */
 #include <string.h>
@@ -201,129 +203,6 @@ halOptionBytes
     return embrBootPortChipOptionBytes();
 }
 
-/* ==== Screen ============================================================== */
-
-/** @brief Why the bootloader is in update mode, by #embrBootEntryReason_t. */
-static const char *const kReasonText[] = {
-    NULL,
-    "UPDATE REQUESTED",
-    "KNOB HELD AT START",
-    "NO APP INSTALLED",
-    "LAST UPDATE UNFINISHED",
-    "APP IS DAMAGED",
-    "NEW APP DID NOT START",
-    "APP KEEPS CRASHING",
-};
-
-/** @brief What it is doing, by #embrBootState_t. */
-static const char *const kStateText[] = {
-    "WAITING FOR COMPUTER", "UNKNOWN SIGNER",         "ERASING",
-    "INSTALLING",           "INSTALLED - RESTARTING",
-};
-
-/** @brief Why the last upload stopped, by #embrBootStatus_t. */
-static const char *const kErrorText[] = {
-    NULL,
-    NULL,
-    "ERROR: UNSUPPORTED",
-    "ERROR: BAD DATA",
-    "ERROR: OUT OF ORDER",
-    "ERROR: BAD IMAGE",
-    "ERROR: WRONG BOARD",
-    "ERROR: IMAGE TOO LARGE",
-    "ERROR: BOOTLOADER TOO OLD",
-    "ERROR: OUT OF RANGE",
-    "ERROR: NOT ERASED",
-    "ERROR: FLASH FAILED",
-    "ERROR: IMAGE CORRUPTED",
-    "ERROR: BAD SIGNATURE",
-    "REFUSED: NOT ACCEPTED",
-    "ERROR: POWER UNSAFE",
-};
-
-/** @brief "BOOTLOADER <major>.<minor>.<patch>". */
-static char s_footer[32];
-
-#define BL_ARRAY_LEN(a) (sizeof(a) / sizeof((a)[0]))
-
-static const char *
-blTextAt
-(
-    const char *const *ppTable,
-    size_t             count,
-    uint8_t            index
-)
-{
-    return (index < count) ? ppTable[index] : NULL;
-}
-
-static char *
-blAppendNumber
-(
-    char    *pOut,
-    uint32_t value
-)
-{
-    char   digits[10];
-    size_t n = 0U;
-    do
-    {
-        digits[n++]  = (char)('0' + (value % 10U));
-        value       /= 10U;
-    } while (value != 0U);
-    while (n > 0U)
-    {
-        *pOut++ = digits[--n];
-    }
-    return pOut;
-}
-
-static void
-blFormatFooter
-(
-    void
-)
-{
-    static const char kPrefix[] = "BOOTLOADER ";
-    char             *p         = s_footer;
-    memcpy(p, kPrefix, sizeof kPrefix - 1U);
-    p = blAppendNumber(
-        p + sizeof kPrefix - 1U, (VMXDECK_BL_VERSION >> 24U) & 0xFFU
-    );
-    *p++ = '.';
-    p    = blAppendNumber(p, (VMXDECK_BL_VERSION >> 16U) & 0xFFU);
-    *p++ = '.';
-    p    = blAppendNumber(p, VMXDECK_BL_VERSION & 0xFFFFU);
-    *p   = '\0';
-}
-
-static void
-halDisplay
-(
-    void                 *pCtx,
-    const embrBootView_t *pView
-)
-{
-    (void)pCtx;
-    const bool  bBusy = (pView->state == (uint8_t)EMBR_BOOT_STATE_ERASING) ||
-                        (pView->state == (uint8_t)EMBR_BOOT_STATE_RECEIVING);
-    const bool  bAsk  = pView->state == (uint8_t)EMBR_BOOT_STATE_CONSENT;
-    const char *pError =
-        blTextAt(kErrorText, BL_ARRAY_LEN(kErrorText), pView->lastError);
-    embrBootScreen_t screen = {
-        .pTitle = "VMX DECK UPDATE",
-        .pLine1 =
-            blTextAt(kReasonText, BL_ARRAY_LEN(kReasonText), pView->reason),
-        .pLine2  = blTextAt(kStateText, BL_ARRAY_LEN(kStateText), pView->state),
-        .pNotice = bAsk ? "PRESS KNOB TO ACCEPT" : pError,
-        .bAlert  = !bAsk && (pError != NULL),
-        .percent =
-            (bBusy && (pError == NULL)) ? (int8_t)pView->percent : (int8_t)-1,
-        .pFooter = s_footer,
-    };
-    embrBootPortDisplayDraw(&screen);
-}
-
 static const embrBootHal_t kHal = {
     .pCtx             = NULL,
     .flashRead        = halFlashRead,
@@ -335,7 +214,7 @@ static const embrBootHal_t kHal = {
     .watchdogKick     = halWatchdogKick,
     .buttonDown       = halButtonDown,
     .transportWrite   = halTransportWrite,
-    .display          = halDisplay,
+    .display          = vmxDeckBlScreenShow,
     .optionBytes      = halOptionBytes,
 };
 
@@ -391,14 +270,9 @@ blUpdateMode
     /* The screen before USB: the panel's start-up (about 0.4 s) blocks, and a
      * computer must not find the port before it is served. The bootloader
      * works without a screen. */
-    blFormatFooter();
-    if (bClocks && embrBootPortDisplayInit(s_pBsp->pLcd))
+    if (bClocks)
     {
-        const embrBootView_t first = {
-            .state  = (uint8_t)EMBR_BOOT_STATE_IDLE,
-            .reason = (uint8_t)s_boot.reason,
-        };
-        halDisplay(NULL, &first);
+        vmxDeckBlScreenStart(s_pBsp, (uint8_t)s_boot.reason);
     }
     if (!bClocks || !embrBootPortUsbStart(&s_pBsp->usb, &kIdentity))
     {
@@ -423,7 +297,7 @@ blUpdateMode
         {
             /* Let the last reply leave before the bus goes away. */
             embrBootPortClockDelayMs(20U);
-            embrBootPortDisplayStop();
+            vmxDeckBlScreenStop();
             embrBootPortUsbStop();
             embrBootPortChipReset();
         }
