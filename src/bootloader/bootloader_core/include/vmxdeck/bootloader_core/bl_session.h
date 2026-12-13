@@ -104,7 +104,11 @@ typedef struct vmxDeckBlSession
 
 /**
  * @brief Starts update mode after the boot decision @p pBoot.
+ * @param pSession The session to start.
+ * @param pHal     The platform; must outlive the session.
+ * @param pConfig  The configuration; must outlive the session.
  * @param pMailbox The mailbox, kept up to date and sealed.
+ * @param pBoot    The boot decision that led here.
  */
 void vmxDeckBlSessionInit(
     vmxDeckBlSession_t          *pSession,

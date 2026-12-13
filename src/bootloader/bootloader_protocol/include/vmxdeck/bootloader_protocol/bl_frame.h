@@ -26,7 +26,7 @@ extern "C"
 
 /* ==== Types =============================================================== */
 
-/** @brief A decoded frame; @ref pPayload points into the decoder's buffer. */
+/** @brief A decoded frame; its `pPayload` points into the decoder's buffer. */
 typedef struct vmxDeckBlFrame
 {
     /** @brief Type (a command, with #VMXDECK_BL_RESPONSE_BIT for responses). */

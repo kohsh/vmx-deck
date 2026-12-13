@@ -8,6 +8,9 @@
  * functions on registers, and the host simulator on a strict fake flash. The
  * core never resets the chip or jumps either; it returns what to do and the
  * platform does it.
+ *
+ * @defgroup vmxdeck_bootloader_core Bootloader Core (C11)
+ * @brief The platform-free bootloader: the boot decision and the update-mode session, over a HAL that the firmware or the host simulator supplies.
  */
 #pragma once
 

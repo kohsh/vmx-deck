@@ -5,6 +5,9 @@
  *        sectors, the app slot, RAM bounds and the mailbox address.
  *
  * Pure data, so the host simulator models exactly the map the firmware uses.
+ *
+ * @defgroup vmxdeck_bootloader_board Bootloader Board (C11)
+ * @brief The board's flash map, app slot and RAM bounds for the bootloader, shared by the firmware and the host simulator.
  */
 #pragma once
 

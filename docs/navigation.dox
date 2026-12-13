@@ -34,6 +34,11 @@ What the build produces, by C4 level. Each library's API is under the
 - @subpage target_src_server_test_client
 - @subpage target_src_client_front_panel_sim
 - @subpage target_tests
+- @subpage target_src_bootloader
+- @subpage target_src_bootloader_fwtool
+- @subpage target_src_bootloader_firmware_bootloader
+- @subpage target_src_bootloader_firmware_test_app
+- @subpage target_tests_bootloader
 
 @section targets_libraries Libraries (components)
 
@@ -54,4 +59,11 @@ What the build produces, by C4 level. Each library's API is under the
 - @subpage target_src_app_core
 - @subpage target_src_web_service
 - @subpage target_src_web_assets
+- @subpage target_src_bootloader_firmware_image
+- @subpage target_src_bootloader_bootloader_protocol
+- @subpage target_src_bootloader_boot_contract
+- @subpage target_src_bootloader_bootloader_core
+- @subpage target_src_bootloader_boards_stm32f411ce_blackpill
+- @subpage target_src_bootloader_firmware_update
+- @subpage target_src_bootloader_firmware_platform
 */
