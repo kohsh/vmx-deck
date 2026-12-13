@@ -13,7 +13,8 @@
 //
 // Command socket (`commandPort`), one line each, answered with the state line
 // "configured=<0|1> dtr=<0|1> suspended=<0|1>":
-//   state | open | close | suspend | resume
+//   state | open | close | touch | suspend | resume
+// (touch: the 1200-baud touch - open at 1200 baud, then drop DTR)
 //
 using System;
 using System.Collections.Generic;
@@ -403,6 +404,17 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 null, () => dtr = false);
         }
 
+        private void TouchPort()
+        {
+            // The 1200-baud touch: open at 1200 baud, then close (DTR drops
+            // while the line coding is 1200).
+            Enqueue("SET_LINE_CODING(1200)", new byte[] { 0x21, 0x20, 0, 0, 0, 0, 0x07, 0 },
+                new byte[] { 0xB0, 0x04, 0x00, 0x00, 0x00, 0x00, 0x08 });
+            Enqueue("SET_CONTROL_LINE_STATE(DTR)", new byte[] { 0x21, 0x22, 0x03, 0, 0, 0, 0, 0 },
+                null, () => dtr = true);
+            ClosePort();
+        }
+
         private void RunControl()
         {
             if (current == null)
@@ -540,6 +552,10 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                             break;
                         case "close":
                             ClosePort();
+                            break;
+                        case "touch":
+                            Resume();
+                            TouchPort();
                             break;
                     }
                     UpdateIrq();

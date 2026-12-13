@@ -34,7 +34,6 @@ target_include_directories(vmxdeck_bl_platform
 target_link_libraries(vmxdeck_bl_platform
   PUBLIC
     vmxdeck::bootloader_board
-    vmxdeck::boot_contract
     CMSIS::STM32::F4
     STM32::F411xE
   PRIVATE

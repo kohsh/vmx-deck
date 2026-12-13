@@ -1,0 +1,91 @@
+#
+# vmxdeck_bootloader_usb.resc - Boot the USB bootloader in Renode, on USB-C.
+#
+# The board of vmxdeck_client_usb.resc with vmxdeck_bootloader.elf in flash
+# sectors 0-2 and, optionally, a raw app slot image (header + body, as
+# programmed by an update) at 0x08010000.
+#
+# Variables (set before `include`):
+#   $bootloader  - Path to vmxdeck_bootloader.elf
+#   $usbDataPort - TCP port carrying the CDC serial bytes (default: 19011)
+#   $usbCmdPort  - TCP port taking open/close/touch/suspend/resume (default: 19012)
+#
+
+$bootloader?=@build/firmware-release/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf
+$usbDataPort?=19011
+$usbCmdPort?=19012
+
+mach create "vmxdeck_bootloader"
+
+include @sim/renode/VmxDeckFrontPanel.cs
+include @sim/renode/VmxDeckUsbOtgFs.cs
+include @sim/renode/VmxDeckFlashController.cs
+
+machine LoadPlatformDescription @sim/renode/stm32f411ce_vmxdeck.repl
+machine LoadPlatformDescriptionFromString "usb: Miscellaneous.VmxDeckUsbOtgFs @ sysbus <0x50000000, +0x40000> { -> nvic@67 }"
+sysbus.usb StartSockets $usbDataPort $usbCmdPort
+
+# The stricter flash interface (VmxDeckFlashController.cs) in place of the
+# stock one, whose sector map isn't the F411's.
+sysbus Unregister sysbus.flash_controller
+machine LoadPlatformDescriptionFromString "flash_ctl: MTD.VmxDeckFlashController @ sysbus 0x40023C00 { flash: flash }"
+
+logLevel 3 sysbus.dma2
+logLevel 3 sysbus.rcc
+logLevel 3 sysbus.timer2
+logLevel 3 sysbus.flash_ctl
+
+sysbus LoadELF $bootloader
+
+# Resets (SYSRESETREQ, the watchdog) restart from the vector table in flash,
+# as BOOT0 = 0 maps it; flash and RAM keep their contents (the mailbox).
+sysbus.cpu VectorTableOffset 0x08000000
+
+# Reset causes. Renode's RCC_CSR always reads POR | PIN | BOR and ignores
+# RMVF, which would make every reset look like a power cycle. These hooks
+# keep the flags in scratch memory the firmware never touches (0x60000000,
+# the FMC region, unused on the F411:
+# CSR flags, +4: the cause of the next reset, +8: a reset happened):
+# SYSRESETREQ marks a software reset, the test may mark a pin reset
+# (write 0x04000000 to +4 first), and anything else is the watchdog.
+sysbus WriteDoubleWord 0x60000000 0x0E000000
+sysbus SetHookAfterPeripheralRead sysbus.rcc """
+if offset == 0x74:
+    bus = self.GetMachine().SystemBus
+    flags = bus.ReadDoubleWord(0x60000000)
+    if bus.ReadDoubleWord(0x60000008) != 0:
+        cause = bus.ReadDoubleWord(0x60000004)
+        flags = flags | 0x04000000 | (cause if cause != 0 else 0x20000000)
+        bus.WriteDoubleWord(0x60000000, flags)
+        bus.WriteDoubleWord(0x60000004, 0)
+        bus.WriteDoubleWord(0x60000008, 0)
+    value = (value & 0x00FFFFFF) | flags
+"""
+sysbus SetHookBeforePeripheralWrite sysbus.rcc """
+if offset == 0x74 and (value & 0x01000000) != 0:
+    self.GetMachine().SystemBus.WriteDoubleWord(0x60000000, 0)
+"""
+sysbus SetHookBeforePeripheralWrite sysbus.nvic """
+if offset == 0xD0C and (value >> 16) == 0x05FA and (value & 4) != 0:
+    self.GetMachine().SystemBus.WriteDoubleWord(0x60000004, 0x10000000)
+"""
+macro reset
+"""
+    sysbus.cpu VectorTableOffset 0x08000000
+    sysbus WriteDoubleWord 0x60000008 1
+"""
+
+# The one-time install's option bytes (plan D11), set as install_bootloader.py
+# would: WRP on sectors 0-2, BOR level 3 (BOR_LEV 0b00), RDP level 0,
+# software watchdog.
+sysbus WriteDoubleWord 0x40023C08 0x08192A3B
+sysbus WriteDoubleWord 0x40023C08 0x4C5D6E7F
+sysbus WriteDoubleWord 0x40023C14 0x0FF8AAE2
+sysbus WriteDoubleWord 0x40023C14 0x0FF8AAE1
+
+# A unique device ID (Renode's system memory there reads as zeros).
+sysbus WriteDoubleWord 0x1FFF7A10 0x00360031
+sysbus WriteDoubleWord 0x1FFF7A14 0x34385105
+sysbus WriteDoubleWord 0x1FFF7A18 0x33373037
+
+start

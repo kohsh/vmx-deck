@@ -111,10 +111,13 @@ vmxDeckBlFlashEraseStart
     }
     flashWaitIdle();
     flashUnlock();
-    FLASH->SR  = FLASH_ERRORS;
-    FLASH->CR  = FLASH_CR_PSIZE_1 | FLASH_CR_SER |
-                 ((uint32_t)sectorIndex << FLASH_CR_SNB_Pos);
-    FLASH->CR |= FLASH_CR_STRT;
+    FLASH->SR = FLASH_ERRORS;
+    /* Whole-register writes, STRT again with SER and SNB: some models (and
+     * Renode) only see the sector fields in the same write as STRT. */
+    const uint32_t cr = FLASH_CR_PSIZE_1 | FLASH_CR_SER |
+                        ((uint32_t)sectorIndex << FLASH_CR_SNB_Pos);
+    FLASH->CR         = cr;
+    FLASH->CR         = cr | FLASH_CR_STRT;
     return true;
 }
 

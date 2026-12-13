@@ -107,8 +107,8 @@ reasonName
 )
 {
     static const char *const kNames[] = {
-        "none",   "no-app",     "corrupt",       "requested",
-        "button", "unfinished", "failed-trials", "crash-loop",
+        "none",       "requested", "button",        "no-app",
+        "unfinished", "corrupt",   "failed-trials", "crash-loop",
     };
     return reason < std::size(kNames) ? kNames[reason] : "?";
 }

@@ -14,8 +14,6 @@ foreach(kind IN LISTS _vmxdeck_test_app_kinds)
   target_link_libraries(${target}
     PRIVATE
       vmxdeck::bl_platform
-      vmxdeck::boot_contract
-      vmxdeck::firmware_image
       CMSIS::STM32::F411xE
       STM32::NoSys
   )
