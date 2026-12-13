@@ -141,8 +141,10 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             rowEnd = LcdHeight - 1;
             curX = 0;
             curY = 0;
-            Connections[OutEnc1Sw].Set(true);
-            Connections[OutEnc2Sw].Set(true);
+            // A knob held down stays down through a reset (the bootloader
+            // reads the VOL knob as it starts).
+            Connections[OutEnc1Sw].Set(!button1Down);
+            Connections[OutEnc2Sw].Set(!button2Down);
         }
 
         public void OnGPIO(int number, bool value)
@@ -291,9 +293,12 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             InjectEncoderDetents(2, detents);
         }
 
+        private volatile bool button1Down, button2Down;
+
         public void SetButton1(bool pressed)
         {
             // Active-low pushbutton on PB8 (synchronized with emulation thread)
+            button1Down = pressed;
             machine.LocalTimeSource.ExecuteInNearestSyncedState(_ =>
             {
                 Connections[OutEnc1Sw].Set(!pressed);
@@ -303,6 +308,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         public void SetButton2(bool pressed)
         {
             // Active-low pushbutton on PB3 (synchronized with emulation thread)
+            button2Down = pressed;
             machine.LocalTimeSource.ExecuteInNearestSyncedState(_ =>
             {
                 Connections[OutEnc2Sw].Set(!pressed);

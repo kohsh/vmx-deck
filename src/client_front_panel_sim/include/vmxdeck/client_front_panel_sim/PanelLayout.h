@@ -35,30 +35,38 @@ struct PanelRect
  */
 struct PanelLayout
 {
-    int       scale   = 1;     ///< Integer LCD upscaling factor (1 or 2).
-    int       windowW = 0;     ///< Window width.
-    int       windowH = 0;     ///< Window height.
-    PanelRect lcd;             ///< Scaled LCD viewport.
-    int       knobY  = 0;      ///< Centre Y of both knobs.
-    int       knob1X = 0;      ///< Centre X of K1 (NAV).
-    int       knob2X = 0;      ///< Centre X of K2 (VOL).
-    PanelRect hostSleepButton; ///< Host sleep/wake toggle, between the knobs.
+    int       scale   = 1; ///< Integer LCD upscaling factor (1 or 2).
+    int       windowW = 0; ///< Window width.
+    int       windowH = 0; ///< Window height.
+    PanelRect lcd;         ///< Scaled LCD viewport.
+    int       knobY  = 0;  ///< Centre Y of both knobs.
+    int       knob1X = 0;  ///< Centre X of K1 (NAV).
+    int       knob2X = 0;  ///< Centre X of K2 (VOL).
+    /** @brief The host controls (HostSidebar), right of the deck; empty
+     *         without them. */
+    PanelRect hostSidebar;
 };
 
 /**
  * @brief Compute the enclosure layout for an LCD of @p lcdWidth x
  *        @p lcdHeight pixels.
  *
- * Panels up to 400x300 are shown at 2x, larger ones at 1x. The window is at
+ * Panels up to 400x300 are shown at 2x, larger ones at 1x. The deck is at
  * least 700 px wide with a 30 px margin either side of the LCD; the knob row
- * sits 70 px below it and the window ends 176 px below it.
+ * sits 70 px below it and the window ends 176 px below it. With
+ * @p bHostSidebar the window is 320 px wider, the host controls in that
+ * strip; the deck keeps its place.
  *
- * @param lcdWidth  Panel width in pixels.
- * @param lcdHeight Panel height in pixels.
- * @return Window, LCD and knob geometry.
+ * @param lcdWidth     Panel width in pixels.
+ * @param lcdHeight    Panel height in pixels.
+ * @param bHostSidebar Make room for the host controls.
+ * @return Window, LCD, knob and sidebar geometry.
  */
-[[nodiscard]] PanelLayout
-computePanelLayout(uint16_t lcdWidth, uint16_t lcdHeight);
+[[nodiscard]] PanelLayout computePanelLayout(
+    uint16_t lcdWidth,
+    uint16_t lcdHeight,
+    bool     bHostSidebar = false
+);
 
 /** @} */
 

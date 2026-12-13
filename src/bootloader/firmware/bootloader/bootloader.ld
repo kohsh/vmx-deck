@@ -1,0 +1,133 @@
+/*
+ * bootloader.ld: the VMX Deck bootloader on the STM32F411CE.
+ *
+ * - Flash sectors 0-2 (48 KB) at 0x08000000: the vector table, the info
+ *   block at 0x08000200, and the few routines that run before the copy
+ *   (Reset_Handler, SystemInit, Default_Handler).
+ * - Everything else (code, read-only data, data) is copied to RAM by the
+ *   startup's .data loop and runs there, so a sector erase (which stalls
+ *   reads from flash) never stalls the bootloader or its USB interrupt.
+ * - The top 64 bytes of RAM are the mailbox (0x2001FFC0), never touched by
+ *   the startup; the stack ends just below it.
+ */
+ENTRY(Reset_Handler)
+
+MEMORY
+{
+    FLASH (rx)  : ORIGIN = 0x08000000, LENGTH = 48K
+    RAM (xrw)   : ORIGIN = 0x20000000, LENGTH = 128K - 64
+    MAILBOX (rw): ORIGIN = 0x2001FFC0, LENGTH = 64
+}
+
+_estack = ORIGIN(RAM) + LENGTH(RAM);
+_Min_Heap_Size = 0;
+_Min_Stack_Size = 0x1800;
+
+SECTIONS
+{
+  .isr_vector :
+  {
+    . = ALIGN(4);
+    KEEP(*(.isr_vector))
+  } >FLASH
+
+  .info_block 0x08000200 :
+  {
+    KEEP(*(.vmxdeck_info_block))
+  } >FLASH
+
+  /* Runs from flash, before the copy. */
+  .boot_text :
+  {
+    . = ALIGN(4);
+    *(.text.Reset_Handler)
+    *(.text.SystemInit)
+    *(.text.Default_Handler)
+    . = ALIGN(4);
+  } >FLASH
+
+  .ARM.extab : { *(.ARM.extab* .gnu.linkonce.armextab.*) } >FLASH
+  .ARM :
+  {
+    __exidx_start = .;
+    *(.ARM.exidx*)
+    __exidx_end = .;
+  } >FLASH
+
+  .preinit_array (READONLY) :
+  {
+    PROVIDE_HIDDEN (__preinit_array_start = .);
+    KEEP (*(.preinit_array*))
+    PROVIDE_HIDDEN (__preinit_array_end = .);
+  } >FLASH
+  .init_array (READONLY) :
+  {
+    PROVIDE_HIDDEN (__init_array_start = .);
+    KEEP (*(SORT(.init_array.*)))
+    KEEP (*(.init_array*))
+    PROVIDE_HIDDEN (__init_array_end = .);
+  } >FLASH
+  .fini_array (READONLY) :
+  {
+    PROVIDE_HIDDEN (__fini_array_start = .);
+    KEEP (*(SORT(.fini_array.*)))
+    KEEP (*(.fini_array*))
+    PROVIDE_HIDDEN (__fini_array_end = .);
+  } >FLASH
+
+  _sidata = LOADADDR(.data);
+
+  /* Code, constants and data: all copied to RAM at reset. */
+  .data :
+  {
+    . = ALIGN(4);
+    _sdata = .;
+    *(.text)
+    *(.text*)
+    *(.glue_7)
+    *(.glue_7t)
+    KEEP (*(.init))
+    KEEP (*(.fini))
+    *(.rodata)
+    *(.rodata*)
+    *(.data)
+    *(.data*)
+    . = ALIGN(4);
+    _edata = .;
+  } >RAM AT> FLASH
+
+  _flash_used = LOADADDR(.data) + SIZEOF(.data) - ORIGIN(FLASH);
+
+  . = ALIGN(4);
+  .bss (NOLOAD) :
+  {
+    _sbss = .;
+    __bss_start__ = _sbss;
+    *(.bss)
+    *(.bss*)
+    *(COMMON)
+    . = ALIGN(4);
+    _ebss = .;
+    __bss_end__ = _ebss;
+  } >RAM
+
+  ._user_heap_stack (NOLOAD) :
+  {
+    . = ALIGN(8);
+    PROVIDE ( end = . );
+    PROVIDE ( _end = . );
+    . = . + _Min_Heap_Size;
+    . = . + _Min_Stack_Size;
+    . = ALIGN(8);
+  } >RAM
+
+  .mailbox (NOLOAD) :
+  {
+    KEEP(*(.vmxdeck_mailbox))
+  } >MAILBOX
+
+  .ARM.attributes 0 : { *(.ARM.attributes) }
+}
+
+/* The plan's size gate: 44 KB of the 48. */
+ASSERT(_flash_used <= 44K, "the bootloader is over its 44 KB size gate")

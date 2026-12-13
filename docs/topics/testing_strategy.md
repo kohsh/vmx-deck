@@ -326,6 +326,15 @@ The tray app's C# layers have xUnit suites, run on Windows only (they load the C
 | **VmxDeckModelTests** ([`apps/windows/VmxDeckKit.Tests/VmxDeckModelTests.cs`](https://github.com/kohsh/vmx-deck/blob/main/apps/windows/VmxDeckKit.Tests/VmxDeckModelTests.cs)) | `VmxDeckKit` | `VmxDeckModel` on the mock mixer: devices and sessions sorted, commands coming back through the wake, peaks only while active, network clients and their source, the web mixer, a bad bind, wakes coalesced into one hop to the UI thread, and change notifications only for real changes. |
 | **SettingsTests** ([`apps/windows/VmxDeckKit.Tests/SettingsTests.cs`](https://github.com/kohsh/vmx-deck/blob/main/apps/windows/VmxDeckKit.Tests/SettingsTests.cs)) | `VmxDeckKit` | `HostSettings` defaults matching the core's; `SettingsStore` saving and reloading, and keeping the defaults for older or broken files; `LaunchAtLogin` writing the Run key (under a scratch registry key); the web mixer URLs; and the connection status wording. |
 | **MixerPanelTests** ([`apps/windows/VmxDeckKit.Tests/MixerPanelTests.cs`](https://github.com/kohsh/vmx-deck/blob/main/apps/windows/VmxDeckKit.Tests/MixerPanelTests.cs)) | `VmxDeckKit` | The flyout's view model: the default device and its apps, picking another device, a slider moving the mixer, model changes updating rows without echoing commands back, and meters following peaks and going quiet when muted. |
+### USB Bootloader (separate until accepted)
+
+The USB bootloader ([plan](https://github.com/kohsh/vmx-deck/blob/main/docs/future_work/usb_bootloader_plan.md), [`src/bootloader/`](https://github.com/kohsh/vmx-deck/blob/main/src/bootloader/README.md)) has its own two tiers, kept apart from the deck's suites until its results are accepted:
+
+| Suite | Target | What it covers |
+| :--- | :--- | :--- |
+| **vmxdeck_bootloader_tests** ([`tests/bootloader/`](https://github.com/kohsh/vmx-deck/blob/main/tests/bootloader/README.md)) | `bootloader_core`, `firmware_update` | The image format and wire protocol; the boot decision (B01-B12) and whole updates through the real `Updater` (H01-H15) on a simulated device whose flash only clears bits, erases asynchronously and counts any attempt to set a bit; a power cut at every flash operation of an update, then recovery (X01-X04: the device stays safe, converges, and never violates the flash rules); updates over TCP (H16-H17). |
+| **Renode bootloader e2e** ([`sim/renode/run_bootloader_e2e.py`](https://github.com/kohsh/vmx-deck/blob/main/sim/renode/run_bootloader_e2e.py)) | `vmxdeck_bootloader`, `vmxdeck_test_app_*`, `embr_boot_tool` | The real bootloader and test apps on the emulated STM32F411, updated by `embr_boot_tool` over the emulated USB cable (E1-E9): a fresh board, first install, the 1200-baud touch, an upgrade, a forged signature refused, a reset mid-upload then resumed without erasing, a hanging app ending in failed trials, a crashing app ending in a crash loop, and recovery. `VmxDeckFlashController.cs` replaces Renode's flash interface with the F411's real sector map, asynchronous erases and real option bytes (WRP, BOR). |
+
 ---
 
 ## Continuous Integration & Sanitizers

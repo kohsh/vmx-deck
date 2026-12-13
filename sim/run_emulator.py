@@ -3,15 +3,23 @@
 One-command launcher for full-ELF STM32F411CE emulation in Renode:
   server (real OS audio or --mock-mixer) <-> USB CDC TCP bridge <-> Renode (client.elf) <-> client_front_panel_sim (SDL2)
 
+Any ELF built for the board runs (--elf): the deck's client.elf by default, or the
+USB bootloader (build/firmware-*/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf).
+
 The deck runs on USB-C, as on the bench: an emulated computer (VmxDeckUsbOtgFs.cs)
-enumerates it and opens its serial port, and the panel's HOST toggle (or H) puts
-that computer to sleep and wakes it. --uart runs the deck on USART1 instead.
+enumerates it and opens its serial port. The panel's host sidebar is that computer:
+it sleeps and wakes (or H), opens and closes the port, sends the 1200-baud touch,
+resets or power-cycles the board, and updates firmware with faults on the way,
+from the packages sim/bootloader_packages.py builds (when the bootloader's test
+apps and embr_boot_tool are built). --uart runs the deck on USART1 instead.
 
 Examples:
   python3 sim/run_emulator.py --mock-mixer
   python3 sim/run_emulator.py                     # live macOS CoreAudio / Windows WASAPI mixer
   python3 sim/run_emulator.py --no-server         # attach to an already-running server on 127.0.0.1:9000
   python3 sim/run_emulator.py --mock-mixer --uart  # deck on USART1 (no USB controller)
+  python3 sim/run_emulator.py --mock-mixer \
+      --elf build/firmware-release/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf
 """
 
 import argparse
@@ -24,6 +32,9 @@ import sys
 import threading
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bootloader_packages  # noqa: E402
 
 
 def find_renode() -> str:
@@ -141,6 +152,12 @@ def main() -> int:
     parser.add_argument("--uart", action="store_true", help="Run the deck on USART1 instead of USB-C")
     parser.add_argument("--usb-data-port", type=int, default=9011)
     parser.add_argument("--usb-cmd-port", type=int, default=9012)
+    parser.add_argument("--fwtool", default=str(repo_root / "build/host-debug/src/embr/boot/tool/embr_boot_tool"),
+                        help="packs the sidebar's firmware packages")
+    parser.add_argument("--panel-arg", action="append", default=[], metavar="ARG",
+                        help="Pass ARG on to the panel (repeat), e.g. --panel-arg=--press --panel-arg=touch@5000")
+    parser.add_argument("--packages", default=str(repo_root / "build/bootloader-packages"),
+                        help="where the sidebar's firmware packages go")
     args = parser.parse_args()
 
     renode_bin = find_renode()
@@ -203,13 +220,21 @@ def main() -> int:
         bridge.start()
         panel_cmd = [args.panel, "--host", "127.0.0.1", "--port", str(args.panel_port)]
         if not args.uart:
-            panel_cmd += ["--usb-port", str(args.usb_cmd_port)]
+            panel_cmd += ["--usb-port", str(args.usb_cmd_port), "--usb-data-port", str(args.usb_data_port)]
+            try:
+                bootloader_packages.build(
+                    Path(args.fwtool), bootloader_packages.default_firmware(), Path(args.packages)
+                )
+                panel_cmd += ["--packages", args.packages]
+            except (OSError, RuntimeError) as ex:
+                print(f"[emu] No firmware packages for the sidebar ({ex})", file=sys.stderr)
             threading.Thread(
                 target=lambda: open_usb_port(args.usb_cmd_port) or print(
                     "[emu] WARNING: the emulated computer did not enumerate the deck", file=sys.stderr
                 ),
                 daemon=True,
             ).start()
+        panel_cmd += args.panel_arg
         print(f"[emu] Launching SDL2 Virtual Front Panel (127.0.0.1:{args.panel_port})")
         panel_proc = subprocess.Popen(panel_cmd, cwd=repo_root)
         procs.append(panel_proc)

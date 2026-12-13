@@ -12,13 +12,19 @@
  * backlight dimming and PC13 LED state, and injects interactive rotary encoder
  * detents and pushbutton press/release events back into the emulated STM32.
  *
- * When the emulator runs the deck on USB-C (`--usb-port`), a toggle between
- * the knobs puts the emulated computer to sleep (USB suspend) and wakes it
- * (resume), through @ref vmxdeck::client_front_panel_sim::UsbHostLink.
+ * When the emulator runs the deck on USB-C (`--usb-port`), a sidebar beside
+ * the deck holds the computer's controls (@ref
+ * vmxdeck::client_front_panel_sim::HostSidebar): sleep and wake, the serial
+ * port, the 1200-baud touch, the board's reset and power (through @ref
+ * vmxdeck::client_front_panel_sim::UsbHostLink), and the bootloader's info and
+ * firmware updates with faults injected on the way (through @ref
+ * vmxdeck::client_front_panel_sim::FirmwareBench, on the data port).
  */
 
 /* ==== Library Includes ==================================================== */
 #include <SDL.h>
+#include <vmxdeck/client_front_panel_sim/FirmwareBench.h>
+#include <vmxdeck/client_front_panel_sim/HostSidebar.h>
 #include <vmxdeck/client_front_panel_sim/KnobController.h>
 #include <vmxdeck/client_front_panel_sim/PanelProtocol.h>
 #include <vmxdeck/client_front_panel_sim/RenodeBridgeClient.h>
@@ -31,6 +37,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <exception>
+#include <filesystem>
 #include <memory>
 #include <numbers>
 #include <string>
@@ -42,8 +49,11 @@ namespace
 {
 
 using vmxdeck::client_front_panel_sim::backlightOverlayAlpha;
+using vmxdeck::client_front_panel_sim::BenchState;
 using vmxdeck::client_front_panel_sim::computePanelLayout;
+using vmxdeck::client_front_panel_sim::FirmwareBench;
 using vmxdeck::client_front_panel_sim::FrontPanelInputController;
+using vmxdeck::client_front_panel_sim::HostSidebar;
 using vmxdeck::client_front_panel_sim::kLcdHeight;
 using vmxdeck::client_front_panel_sim::kLcdWidth;
 using vmxdeck::client_front_panel_sim::KnobWidget;
@@ -51,11 +61,61 @@ using vmxdeck::client_front_panel_sim::PanelCommand;
 using vmxdeck::client_front_panel_sim::PanelLayout;
 using vmxdeck::client_front_panel_sim::PanelSnapshot;
 using vmxdeck::client_front_panel_sim::RenodeBridgeClient;
+using vmxdeck::client_front_panel_sim::SidebarAction;
+using vmxdeck::client_front_panel_sim::SidebarTone;
+using vmxdeck::client_front_panel_sim::SidebarWidget;
+using vmxdeck::client_front_panel_sim::SidebarWidgetKind;
+using vmxdeck::client_front_panel_sim::UsbHostCommand;
 using vmxdeck::client_front_panel_sim::UsbHostLink;
 using vmxdeck::client_front_panel_sim::UsbHostState;
 
 constexpr int kLcdW = static_cast<int>(kLcdWidth);
 constexpr int kLcdH = static_cast<int>(kLcdHeight);
+
+/// The VOL knob's button, which the bootloader reads at reset (PB3).
+constexpr uint8_t kVolButton = 2U;
+
+/// How long RESET+VOL holds the knob: the bootloader wants 1 s of it, in
+/// emulated time, which runs slower than real time.
+constexpr uint32_t kVolPressMs = 300U; ///< A scripted press of the VOL knob.
+constexpr uint32_t kHoldKnobMs = 8000U;
+
+/// The computer's side: present when the deck is on USB-C.
+struct Host
+{
+    UsbHostLink                       *pUsb     = nullptr;
+    FirmwareBench                     *pBench   = nullptr;
+    HostSidebar                       *pSidebar = nullptr;
+    std::vector<std::filesystem::path> packages;
+    uint32_t                           releaseKnobAtMs = 0U; ///< 0: not held.
+    std::string                        caption; ///< A scripted run's narration.
+};
+
+/// Set before the first layout(): the window has room for the sidebar.
+bool bHostSidebarOn = false;
+
+/// Something to do at a time after start (`--press`, `--snapshot`, `--quit-after`).
+struct TimedStep
+{
+    uint32_t      atMs   = 0U;
+    SidebarAction action = SidebarAction::None; ///< A button to press.
+    std::string   path;              ///< Or a window snapshot to save.
+    bool          bQuit     = false; ///< Or time to quit.
+    bool          bVolPress = false; ///< Or a press of the VOL knob.
+    std::string   caption;           ///< Or narration to show.
+    bool          bCaption = false;  ///< (The caption may be empty: clear.)
+};
+
+/// The command line.
+struct Options
+{
+    std::string            host        = "127.0.0.1";
+    uint16_t               port        = 9100U;
+    uint16_t               usbPort     = 0U; ///< USB host commands; 0: no USB.
+    uint16_t               usbDataPort = 0U; ///< Its data; 0: usbPort - 1.
+    std::filesystem::path  packageDir;
+    std::vector<TimedStep> steps;
+};
 
 } // namespace
 
@@ -65,6 +125,7 @@ namespace
 {
 
 const PanelLayout &layout();
+int                deckRight();
 uint16_t           parsePortArg(const char *pArg, uint16_t fallback);
 void               dispatchCommands(
     RenodeBridgeClient              &client,
@@ -93,8 +154,33 @@ void
 drawKnob(SDL_Renderer *pRenderer, const KnobWidget &knob, SDL_Color accent);
 void saveScreenshotBmp(const std::vector<uint16_t> &fb, const char *pPath);
 void toggleHostSleep(UsbHostLink *pUsbHost);
-bool isInHostSleepButton(int x, int y);
-void drawHostSleepButton(SDL_Renderer *pRenderer, const UsbHostState &usb);
+bool parseTimedArg(const char *pArg, std::string &what, uint32_t &atMs);
+bool parseTimedStep(const char *pFlag, const char *pArg, TimedStep &step);
+bool parseOptions(int argc, const char *const *ppArgv, Options &opts);
+void setUpHostSide(
+    const Options                  &opts,
+    Host                           &hostSide,
+    std::unique_ptr<UsbHostLink>   &pUsbHost,
+    std::unique_ptr<FirmwareBench> &pBench,
+    std::unique_ptr<HostSidebar>   &pSidebar
+);
+bool runDueSteps(
+    std::vector<TimedStep>    &steps,
+    uint32_t                   elapsedMs,
+    Host                      &hostSide,
+    RenodeBridgeClient        &client,
+    FrontPanelInputController &controls,
+    std::vector<std::string>  &snapshotsDue
+);
+void saveWindowBmp(SDL_Renderer *pRenderer, const std::string &path);
+void drawSidebar(SDL_Renderer *pRenderer, const Host &host);
+void drawCaption(SDL_Renderer *pRenderer, const std::string &caption);
+void runSidebarAction(
+    SidebarAction              action,
+    Host                      &host,
+    RenodeBridgeClient        &client,
+    FrontPanelInputController &controls
+);
 void handleKeyDown(
     const SDL_KeyboardEvent   &keyEv,
     RenodeBridgeClient        &client,
@@ -111,7 +197,7 @@ void handleSdlEvent(
     const SDL_Event           &ev,
     RenodeBridgeClient        &client,
     FrontPanelInputController &controls,
-    UsbHostLink               *pUsbHost,
+    Host                      &host,
     bool                      &bQuit
 );
 void renderFrame(
@@ -119,7 +205,7 @@ void renderFrame(
     SDL_Texture                     *pLcdTex,
     const PanelSnapshot             &snap,
     const FrontPanelInputController &controls,
-    const UsbHostLink               *pUsbHost
+    const Host                      &host
 );
 int runApp(int argc, const char *const *ppArgv);
 
@@ -160,8 +246,16 @@ const PanelLayout &
 layout()
 {
     static const PanelLayout kLayout =
-        computePanelLayout(kLcdWidth, kLcdHeight);
+        computePanelLayout(kLcdWidth, kLcdHeight, bHostSidebarOn);
     return kLayout;
+}
+
+/// The right edge of the deck (the window's, without the sidebar).
+int
+deckRight()
+{
+    const PanelLayout &lay = layout();
+    return (lay.hostSidebar.w > 0) ? lay.hostSidebar.x - 10 : lay.windowW;
 }
 
 uint16_t
@@ -464,6 +558,68 @@ saveScreenshotBmp
     }
 }
 
+/// Splits `WHAT@MS`; false if it isn't one.
+bool
+parseTimedArg
+(
+    const char  *pArg,
+    std::string &what,
+    uint32_t    &atMs
+)
+{
+    const std::string arg = pArg;
+    const size_t      at  = arg.rfind('@');
+    if (at == std::string::npos || at == 0U || at + 1U >= arg.size())
+    {
+        return false;
+    }
+    char               *pEnd = nullptr;
+    const unsigned long ms   = std::strtoul(arg.c_str() + at + 1U, &pEnd, 10);
+    if (pEnd == nullptr || *pEnd != '\0')
+    {
+        return false;
+    }
+    what = arg.substr(0U, at);
+    atMs = static_cast<uint32_t>(ms);
+    return true;
+}
+
+/// Saves what the window shows (before it is presented) as a BMP.
+void
+saveWindowBmp
+(
+    SDL_Renderer      *pRenderer,
+    const std::string &path
+)
+{
+    int w = 0;
+    int h = 0;
+    if (SDL_GetRendererOutputSize(pRenderer, &w, &h) != 0)
+    {
+        std::fprintf(stderr, "Window snapshot failed: %s\n", SDL_GetError());
+        return;
+    }
+    SDL_Surface *pSurface =
+        SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
+    if (pSurface == nullptr)
+    {
+        return;
+    }
+    if (SDL_RenderReadPixels(
+            pRenderer, nullptr, SDL_PIXELFORMAT_ARGB8888, pSurface->pixels,
+            pSurface->pitch
+        ) == 0 &&
+        SDL_SaveBMP(pSurface, path.c_str()) == 0)
+    {
+        std::printf("Saved %dx%d window snapshot to %s\n", w, h, path.c_str());
+    }
+    else
+    {
+        std::fprintf(stderr, "Window snapshot failed: %s\n", SDL_GetError());
+    }
+    SDL_FreeSurface(pSurface);
+}
+
 /// Puts the emulated computer to sleep, or wakes it (no-op without USB).
 void
 toggleHostSleep
@@ -482,57 +638,274 @@ toggleHostSleep
     }
 }
 
-bool
-isInHostSleepButton
+SDL_Color
+toneColor
 (
-    int x,
-    int y
+    SidebarTone tone,
+    bool        bEnabled
 )
 {
-    const auto &btn = layout().hostSleepButton;
-    return x >= btn.x && x < btn.x + btn.w && y >= btn.y && y < btn.y + btn.h;
+    if (!bEnabled)
+    {
+        return SDL_Color{.r = 71, .g = 85, .b = 105, .a = 255};
+    }
+    switch (tone)
+    {
+        case SidebarTone::Heading:
+            return SDL_Color{.r = 56, .g = 189, .b = 248, .a = 255};
+        case SidebarTone::Dim:
+            return SDL_Color{.r = 139, .g = 148, .b = 158, .a = 255};
+        case SidebarTone::Good:
+            return SDL_Color{.r = 52, .g = 211, .b = 153, .a = 255};
+        case SidebarTone::Bad:
+            return SDL_Color{.r = 239, .g = 68, .b = 68, .a = 255};
+        case SidebarTone::Warn:
+            return SDL_Color{.r = 245, .g = 158, .b = 11, .a = 255};
+        case SidebarTone::Plain: break;
+    }
+    return SDL_Color{.r = 240, .g = 246, .b = 252, .a = 255};
 }
 
-/// The host sleep toggle: shows whether the computer is awake or asleep.
 void
-drawHostSleepButton
+fillRect
 (
-    SDL_Renderer       *pRenderer,
-    const UsbHostState &usb
+    SDL_Renderer   *pRenderer,
+    const SDL_Rect &rect,
+    SDL_Color       col
 )
 {
-    const auto     &btn = layout().hostSleepButton;
-    const SDL_Rect  rect{.x = btn.x, .y = btn.y, .w = btn.w, .h = btn.h};
-    const SDL_Color fill = usb.bSuspended
-                               ? SDL_Color{.r = 69, .g = 26, .b = 3, .a = 255}
-                               : SDL_Color{.r = 22, .g = 27, .b = 34, .a = 255};
-    SDL_Color       edge = {.r = 56, .g = 189, .b = 248, .a = 255};
-    const char     *pTitle = "HOST: AWAKE";
-    if (!usb.bConnected)
-    {
-        edge   = SDL_Color{.r = 71, .g = 85, .b = 105, .a = 255};
-        pTitle = "HOST: ---";
-    }
-    else if (usb.bSuspended)
-    {
-        edge   = SDL_Color{.r = 245, .g = 158, .b = 11, .a = 255};
-        pTitle = "HOST: ASLEEP";
-    }
-    SDL_SetRenderDrawColor(pRenderer, fill.r, fill.g, fill.b, fill.a);
+    SDL_SetRenderDrawColor(pRenderer, col.r, col.g, col.b, col.a);
     SDL_RenderFillRect(pRenderer, &rect);
-    SDL_SetRenderDrawColor(pRenderer, edge.r, edge.g, edge.b, edge.a);
-    SDL_RenderDrawRect(pRenderer, &rect);
+}
 
-    const char *pHint = usb.bSuspended ? "CLICK / H: WAKE" : "CLICK / H: SLEEP";
-    const int   titleW = static_cast<int>(std::strlen(pTitle)) * 12;
-    const int   hintW  = static_cast<int>(std::strlen(pHint)) * 6;
+void
+outlineRect
+(
+    SDL_Renderer   *pRenderer,
+    const SDL_Rect &rect,
+    SDL_Color       col
+)
+{
+    SDL_SetRenderDrawColor(pRenderer, col.r, col.g, col.b, col.a);
+    SDL_RenderDrawRect(pRenderer, &rect);
+}
+
+/// One sidebar widget: text, a button or a progress bar.
+void
+drawSidebarWidget
+(
+    SDL_Renderer        *pRenderer,
+    const SidebarWidget &w
+)
+{
+    const SDL_Rect rect{
+        .x = w.rect.x,
+        .y = w.rect.y,
+        .w = w.rect.w,
+        .h = w.rect.h,
+    };
+    const int       textW  = static_cast<int>(w.text.size()) * 6;
+    const int       textY  = w.rect.y + ((w.rect.h - 7) / 2);
+    const SDL_Color border = {.r = 48, .g = 54, .b = 61, .a = 255};
+    switch (w.kind)
+    {
+        case SidebarWidgetKind::Text:
+            drawTextSdl(
+                pRenderer, w.rect.x, textY, w.text.c_str(), 1,
+                toneColor(w.tone, true)
+            );
+            break;
+        case SidebarWidgetKind::Button:
+        {
+            fillRect(
+                pRenderer, rect,
+                w.bLatched ? SDL_Color{.r = 69, .g = 26, .b = 3, .a = 255}
+                           : SDL_Color{.r = 22, .g = 27, .b = 34, .a = 255}
+            );
+            SDL_Color outline = border;
+            if (w.bEnabled)
+            {
+                outline = toneColor(
+                    w.bLatched ? SidebarTone::Warn : SidebarTone::Heading, true
+                );
+            }
+            outlineRect(pRenderer, rect, outline);
+            drawTextSdl(
+                pRenderer, w.rect.x + ((w.rect.w - textW) / 2), textY,
+                w.text.c_str(), 1, toneColor(SidebarTone::Plain, w.bEnabled)
+            );
+            break;
+        }
+        case SidebarWidgetKind::ProgressBar:
+        {
+            outlineRect(pRenderer, rect, border);
+            if (w.percent >= 0)
+            {
+                const SDL_Rect fill{
+                    .x = rect.x + 2,
+                    .y = rect.y + 2,
+                    .w = ((rect.w - 4) * std::min(w.percent, 100)) / 100,
+                    .h = rect.h - 4,
+                };
+                fillRect(
+                    pRenderer, fill,
+                    SDL_Color{.r = 22, .g = 101, .b = 52, .a = 255}
+                );
+            }
+            std::string label = w.text;
+            if (w.percent >= 0)
+            {
+                label += "  " + std::to_string(w.percent) + "%";
+            }
+            const int labelW = static_cast<int>(label.size()) * 6;
+            drawTextSdl(
+                pRenderer, w.rect.x + ((w.rect.w - labelW) / 2), textY,
+                label.c_str(), 1, toneColor(SidebarTone::Plain, true)
+            );
+            break;
+        }
+    }
+}
+
+/// The host controls beside the deck.
+void
+drawSidebar
+(
+    SDL_Renderer *pRenderer,
+    const Host   &host
+)
+{
+    const auto    &area = layout().hostSidebar;
+    const SDL_Rect panel{
+        .x = area.x - 10,
+        .y = 0,
+        .w = area.w + 20,
+        .h = layout().windowH,
+    };
+    fillRect(pRenderer, panel, SDL_Color{.r = 17, .g = 22, .b = 29, .a = 255});
+    SDL_SetRenderDrawColor(pRenderer, 48, 54, 61, 255);
+    SDL_RenderDrawLine(pRenderer, panel.x, 0, panel.x, panel.h);
     drawTextSdl(
-        pRenderer, btn.x + ((btn.w - titleW) / 2), btn.y + 8, pTitle, 2, edge
-    );
-    drawTextSdl(
-        pRenderer, btn.x + ((btn.w - hintW) / 2), btn.y + 29, pHint, 1,
+        pRenderer, area.x, 12, "HOST CONTROLS", 1,
         SDL_Color{.r = 139, .g = 148, .b = 158, .a = 255}
     );
+    const BenchState bench = host.pBench->state();
+    for (const SidebarWidget &w :
+         host.pSidebar->widgets(host.pUsb->state(), bench))
+    {
+        drawSidebarWidget(pRenderer, w);
+    }
+    drawCaption(pRenderer, host.caption);
+}
+
+/// A scripted run's narration, word-wrapped at the foot of the sidebar.
+void
+drawCaption
+(
+    SDL_Renderer      *pRenderer,
+    const std::string &caption
+)
+{
+    if (caption.empty())
+    {
+        return;
+    }
+    constexpr size_t         kCharsPerLine = 48U;
+    constexpr int            kLineH        = 12;
+    constexpr int            kMaxLines     = 4;
+    std::vector<std::string> lines;
+    std::string              line;
+    size_t                   pos = 0U;
+    while (pos < caption.size())
+    {
+        size_t end = caption.find(' ', pos);
+        if (end == std::string::npos)
+        {
+            end = caption.size();
+        }
+        const std::string word = caption.substr(pos, end - pos);
+        if (!line.empty() && line.size() + 1U + word.size() > kCharsPerLine)
+        {
+            lines.push_back(line);
+            line.clear();
+        }
+        line += (line.empty() ? "" : " ") + word;
+        pos   = end + 1U;
+    }
+    lines.push_back(line);
+    if (lines.size() > static_cast<size_t>(kMaxLines))
+    {
+        lines.resize(static_cast<size_t>(kMaxLines));
+    }
+    const auto &area = layout().hostSidebar;
+    const int   top  = layout().windowH - 24 - (kLineH * kMaxLines);
+    drawTextSdl(
+        pRenderer, area.x, top, "TOUR", 1,
+        SDL_Color{.r = 250, .g = 204, .b = 21, .a = 255}
+    );
+    int y = top + 16;
+    for (const std::string &l : lines)
+    {
+        drawTextSdl(
+            pRenderer, area.x, y, l.c_str(), 1,
+            SDL_Color{.r = 255, .g = 255, .b = 255, .a = 255}
+        );
+        y += kLineH;
+    }
+}
+
+/// Carries out a sidebar button.
+void
+runSidebarAction
+(
+    SidebarAction              action,
+    Host                      &host,
+    RenodeBridgeClient        &client,
+    FrontPanelInputController &controls
+)
+{
+    if (host.pSidebar->choose(action))
+    {
+        return;
+    }
+    UsbHostLink   &usb   = *host.pUsb;
+    FirmwareBench &bench = *host.pBench;
+    switch (action)
+    {
+        case SidebarAction::ToggleSleep: toggleHostSleep(&usb); break;
+        case SidebarAction::OpenPort:
+            usb.request(UsbHostCommand::OpenPort);
+            break;
+        case SidebarAction::ClosePort:
+            usb.request(UsbHostCommand::ClosePort);
+            break;
+        case SidebarAction::Touch: usb.request(UsbHostCommand::Touch); break;
+        case SidebarAction::Reset: usb.request(UsbHostCommand::Reset); break;
+        case SidebarAction::PowerCycle:
+            usb.request(UsbHostCommand::PowerCycle);
+            break;
+        case SidebarAction::ResetHoldingKnob:
+            dispatchCommands(client, controls.setButton(kVolButton, true));
+            usb.request(UsbHostCommand::Reset);
+            host.releaseKnobAtMs = SDL_GetTicks() + kHoldKnobMs;
+            break;
+        case SidebarAction::ReadInfo: (void)bench.readInfo(); break;
+        case SidebarAction::RebootToApp: (void)bench.reboot(false); break;
+        case SidebarAction::StayInBootloader: (void)bench.reboot(true); break;
+        case SidebarAction::StartUpdate:
+        {
+            const int index = host.pSidebar->packageIndex();
+            if (index >= 0)
+            {
+                (void)bench.update(
+                    host.packages[static_cast<size_t>(index)],
+                    host.pSidebar->faultPlan()
+                );
+            }
+            break;
+        }
+        default: break;
+    }
 }
 
 void
@@ -622,7 +995,7 @@ handleSdlEvent
     const SDL_Event           &ev,
     RenodeBridgeClient        &client,
     FrontPanelInputController &controls,
-    UsbHostLink               *pUsbHost,
+    Host                      &host,
     bool                      &bQuit
 )
 {
@@ -631,7 +1004,7 @@ handleSdlEvent
         case SDL_QUIT: bQuit = true; break;
 
         case SDL_KEYDOWN:
-            handleKeyDown(ev.key, client, controls, pUsbHost, bQuit);
+            handleKeyDown(ev.key, client, controls, host.pUsb, bQuit);
             break;
 
         case SDL_KEYUP: handleKeyUp(ev.key, client, controls); break;
@@ -646,10 +1019,17 @@ handleSdlEvent
         }
 
         case SDL_MOUSEBUTTONDOWN:
-            if (pUsbHost != nullptr && ev.button.button == SDL_BUTTON_LEFT &&
-                isInHostSleepButton(ev.button.x, ev.button.y))
+            if (host.pSidebar != nullptr &&
+                ev.button.button == SDL_BUTTON_LEFT &&
+                ev.button.x >= layout().hostSidebar.x - 10)
             {
-                toggleHostSleep(pUsbHost);
+                const SidebarAction action = HostSidebar::actionAt(
+                    host.pSidebar->widgets(
+                        host.pUsb->state(), host.pBench->state()
+                    ),
+                    ev.button.x, ev.button.y
+                );
+                runSidebarAction(action, host, client, controls);
                 break;
             }
             dispatchCommands(
@@ -682,7 +1062,7 @@ renderFrame
     SDL_Texture                     *pLcdTex,
     const PanelSnapshot             &snap,
     const FrontPanelInputController &controls,
-    const UsbHostLink               *pUsbHost
+    const Host                      &host
 )
 {
     /* Render enclosure background. */
@@ -697,12 +1077,12 @@ renderFrame
 
     /* PC13 LED indicator. */
     drawFilledCircle(
-        pRenderer, layout().windowW - 245, 16, 5,
+        pRenderer, deckRight() - 245, 16, 5,
         snap.bLedOn ? SDL_Color{.r = 56, .g = 189, .b = 248, .a = 255}
                     : SDL_Color{.r = 30, .g = 41, .b = 59, .a = 255}
     );
     drawTextSdl(
-        pRenderer, layout().windowW - 234, 12, "PC13", 1,
+        pRenderer, deckRight() - 234, 12, "PC13", 1,
         SDL_Color{.r = 139, .g = 148, .b = 158, .a = 255}
     );
 
@@ -712,12 +1092,12 @@ renderFrame
         static_cast<unsigned>(snap.backlightPct)
     );
     drawTextSdl(
-        pRenderer, layout().windowW - 188, 12, blBuf, 1,
+        pRenderer, deckRight() - 188, 12, blBuf, 1,
         SDL_Color{.r = 245, .g = 158, .b = 11, .a = 255}
     );
 
     drawTextSdl(
-        pRenderer, layout().windowW - 116, 12,
+        pRenderer, deckRight() - 116, 12,
         snap.bConnected ? "EMU:LIVE" : "EMU:WAIT", 1,
         snap.bConnected ? SDL_Color{.r = 52, .g = 211, .b = 153, .a = 255}
                         : SDL_Color{.r = 239, .g = 68, .b = 68, .a = 255}
@@ -760,18 +1140,204 @@ renderFrame
         SDL_Color{.r = 167, .g = 139, .b = 250, .a = 255}
     );
 
-    if (pUsbHost != nullptr)
+    if (host.pSidebar != nullptr)
     {
-        drawHostSleepButton(pRenderer, pUsbHost->state());
+        drawSidebar(pRenderer, host);
     }
-    /* Bottom hint bar. */
+    /* Bottom hint bar, under the deck. */
+    const int deckW =
+        (host.pSidebar != nullptr) ? lay.hostSidebar.x - 10 : lay.windowW;
     drawTextSdl(
-        pRenderer, (lay.windowW / 2) - 175, lay.windowH - 18,
+        pRenderer, (deckW / 2) - 175, lay.windowH - 18,
         "WHEEL/DRAG: ROTATE   CLICK: PUSH   F12: SCREENSHOT", 1,
         SDL_Color{.r = 100, .g = 116, .b = 139, .a = 255}
     );
+}
 
-    SDL_RenderPresent(pRenderer);
+/// Splits a `--press`/`--snapshot` argument into a step; false if bad.
+bool
+parseTimedStep
+(
+    const char *pFlag,
+    const char *pArg,
+    TimedStep  &step
+)
+{
+    std::string what;
+    if (!parseTimedArg(pArg, what, step.atMs))
+    {
+        std::fprintf(stderr, "Expected WHAT@MS, got %s\n", pArg);
+        return false;
+    }
+    if (std::strcmp(pFlag, "--snapshot") == 0)
+    {
+        step.path = what;
+        return true;
+    }
+    if (std::strcmp(pFlag, "--caption") == 0)
+    {
+        step.caption  = what;
+        step.bCaption = true;
+        return true;
+    }
+    if (what == "vol-knob")
+    {
+        step.bVolPress = true;
+        return true;
+    }
+    step.action = vmxdeck::client_front_panel_sim::sidebarActionFromName(what);
+    if (step.action == SidebarAction::None)
+    {
+        std::fprintf(stderr, "No sidebar action %s\n", what.c_str());
+        return false;
+    }
+    return true;
+}
+
+/// Reads the command line; false (and a message) if it is bad.
+bool
+parseOptions
+(
+    int                argc,
+    const char *const *ppArgv,
+    Options           &opts
+)
+{
+    for (int i = 1; i + 1 < argc; ++i)
+    {
+        const char *pFlag = ppArgv[i];
+        const char *pArg  = ppArgv[i + 1];
+        if (std::strcmp(pFlag, "--host") == 0)
+        {
+            opts.host = pArg;
+        }
+        else if (std::strcmp(pFlag, "--port") == 0)
+        {
+            opts.port = parsePortArg(pArg, opts.port);
+        }
+        else if (std::strcmp(pFlag, "--usb-port") == 0)
+        {
+            opts.usbPort = parsePortArg(pArg, opts.usbPort);
+        }
+        else if (std::strcmp(pFlag, "--usb-data-port") == 0)
+        {
+            opts.usbDataPort = parsePortArg(pArg, opts.usbDataPort);
+        }
+        else if (std::strcmp(pFlag, "--packages") == 0)
+        {
+            opts.packageDir = pArg;
+        }
+        else if (std::strcmp(pFlag, "--press") == 0 ||
+                 std::strcmp(pFlag, "--snapshot") == 0 ||
+                 std::strcmp(pFlag, "--caption") == 0)
+        {
+            TimedStep step;
+            if (!parseTimedStep(pFlag, pArg, step))
+            {
+                return false;
+            }
+            opts.steps.push_back(step);
+        }
+        else if (std::strcmp(pFlag, "--quit-after") == 0)
+        {
+            TimedStep quit;
+            quit.atMs  = static_cast<uint32_t>(std::strtoul(pArg, nullptr, 10));
+            quit.bQuit = true;
+            opts.steps.push_back(quit);
+        }
+        else
+        {
+            continue; // not a flag with a value: look at the next argument
+        }
+        ++i; // the value
+    }
+    if (opts.usbDataPort == 0U && opts.usbPort > 0U)
+    {
+        opts.usbDataPort = static_cast<uint16_t>(opts.usbPort - 1U);
+    }
+    return true;
+}
+
+/// With a USB host: its link, the firmware bench and the sidebar.
+void
+setUpHostSide
+(
+    const Options                  &opts,
+    Host                           &hostSide,
+    std::unique_ptr<UsbHostLink>   &pUsbHost,
+    std::unique_ptr<FirmwareBench> &pBench,
+    std::unique_ptr<HostSidebar>   &pSidebar
+)
+{
+    if (opts.usbPort == 0U)
+    {
+        return;
+    }
+    pUsbHost = std::make_unique<UsbHostLink>(opts.host, opts.usbPort);
+    pUsbHost->start();
+    UsbHostLink *pLink = pUsbHost.get();
+    pBench             = std::make_unique<FirmwareBench>(
+        "tcp:" + opts.host + ":" + std::to_string(opts.usbDataPort),
+        [pLink](UsbHostCommand command) { pLink->request(command); }
+    );
+    hostSide.packages = FirmwareBench::listPackages(opts.packageDir);
+    std::vector<std::string> names;
+    names.reserve(hostSide.packages.size());
+    for (const auto &path : hostSide.packages)
+    {
+        names.push_back(path.stem().string());
+    }
+    pSidebar =
+        std::make_unique<HostSidebar>(layout().hostSidebar, std::move(names));
+    hostSide.pUsb     = pUsbHost.get();
+    hostSide.pBench   = pBench.get();
+    hostSide.pSidebar = pSidebar.get();
+}
+
+/// Carries out the scripted steps that are due; true when it is time to quit.
+bool
+runDueSteps
+(
+    std::vector<TimedStep>    &steps,
+    uint32_t                   elapsedMs,
+    Host                      &hostSide,
+    RenodeBridgeClient        &client,
+    FrontPanelInputController &controls,
+    std::vector<std::string>  &snapshotsDue
+)
+{
+    bool bQuit = false;
+    for (auto it = steps.begin(); it != steps.end();)
+    {
+        if (elapsedMs < it->atMs)
+        {
+            ++it;
+            continue;
+        }
+        if (it->bQuit)
+        {
+            bQuit = true;
+        }
+        else if (!it->path.empty())
+        {
+            snapshotsDue.push_back(it->path);
+        }
+        else if (it->bCaption)
+        {
+            hostSide.caption = it->caption;
+        }
+        else if (it->bVolPress)
+        {
+            dispatchCommands(client, controls.setButton(kVolButton, true));
+            hostSide.releaseKnobAtMs = SDL_GetTicks() + kVolPressMs;
+        }
+        else if (hostSide.pSidebar != nullptr)
+        {
+            runSidebarAction(it->action, hostSide, client, controls);
+        }
+        it = steps.erase(it);
+    }
+    return bQuit;
 }
 
 int
@@ -781,25 +1347,12 @@ runApp
     const char *const *ppArgv
 )
 {
-    std::string host    = "127.0.0.1";
-    uint16_t    port    = 9100U;
-    uint16_t    usbPort = 0U; // The USB host's command port; 0: no USB.
-
-    for (int i = 1; i < argc; ++i)
+    Options opts;
+    if (!parseOptions(argc, ppArgv, opts))
     {
-        if (std::strcmp(ppArgv[i], "--host") == 0 && i + 1 < argc)
-        {
-            host = ppArgv[++i];
-        }
-        else if (std::strcmp(ppArgv[i], "--port") == 0 && i + 1 < argc)
-        {
-            port = parsePortArg(ppArgv[++i], port);
-        }
-        else if (std::strcmp(ppArgv[i], "--usb-port") == 0 && i + 1 < argc)
-        {
-            usbPort = parsePortArg(ppArgv[++i], usbPort);
-        }
+        return 1;
     }
+    bHostSidebarOn = opts.usbPort != 0U;
 
     if (SDL_Init(SDL_INIT_VIDEO) != 0)
     {
@@ -844,28 +1397,41 @@ runApp
         kLcdH
     );
 
-    RenodeBridgeClient        client(host, port);
+    RenodeBridgeClient        client(opts.host, opts.port);
     FrontPanelInputController controls(layout());
     PanelSnapshot             snap;
 
     client.start();
-    std::unique_ptr<UsbHostLink> pUsbHost;
-    if (usbPort != 0U)
-    {
-        pUsbHost = std::make_unique<UsbHostLink>(host, usbPort);
-        pUsbHost->start();
-    }
+    std::unique_ptr<UsbHostLink>   pUsbHost;
+    std::unique_ptr<FirmwareBench> pBench;
+    std::unique_ptr<HostSidebar>   pSidebar;
+    Host                           hostSide;
+    setUpHostSide(opts, hostSide, pUsbHost, pBench, pSidebar);
 
-    bool bQuit = false;
+    bool           bQuit   = false;
+    const uint32_t startMs = SDL_GetTicks();
     while (!bQuit)
     {
-        const uint32_t nowMs = SDL_GetTicks();
+        const uint32_t           nowMs = SDL_GetTicks();
+        std::vector<std::string> snapshotsDue;
+        if (runDueSteps(
+                opts.steps, nowMs - startMs, hostSide, client, controls,
+                snapshotsDue
+            ))
+        {
+            bQuit = true;
+        }
         dispatchCommands(client, controls.tick(nowMs));
+        if (hostSide.releaseKnobAtMs != 0U && nowMs >= hostSide.releaseKnobAtMs)
+        {
+            hostSide.releaseKnobAtMs = 0U;
+            dispatchCommands(client, controls.setButton(kVolButton, false));
+        }
 
         SDL_Event ev;
         while (SDL_PollEvent(&ev) != 0)
         {
-            handleSdlEvent(ev, client, controls, pUsbHost.get(), bQuit);
+            handleSdlEvent(ev, client, controls, hostSide, bQuit);
         }
 
         if (client.consumeFrame(snap))
@@ -875,13 +1441,20 @@ runApp
             );
         }
 
-        renderFrame(pRenderer, pLcdTex, snap, controls, pUsbHost.get());
+        renderFrame(pRenderer, pLcdTex, snap, controls, hostSide);
+        for (const std::string &path : snapshotsDue)
+        {
+            saveWindowBmp(pRenderer, path);
+        }
+        SDL_RenderPresent(pRenderer);
         if (!bVsync)
         {
             SDL_Delay(16);
         }
     }
 
+    pSidebar.reset();
+    pBench.reset(); // waits for a running job
     if (pUsbHost != nullptr)
     {
         pUsbHost->stop();

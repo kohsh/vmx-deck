@@ -13,6 +13,10 @@ endif()
 # toolchain-agnostic display spec (`vmxdeck::board_spec`).
 set(VMXDECK_BOARD "stm32f411ce_blackpill" CACHE STRING "Board package (src/client/boards/<VMXDECK_BOARD>)")
 
+# The USB bootloader set (src/bootloader/): its libraries, firmware, test apps,
+# host updater and their tests. Not linked by the deck's firmware or apps.
+option(VMXDECK_BUILD_BOOTLOADER "Build the USB bootloader, its test apps and its host updater" ON)
+
 if(VMXDECK_TARGET STREQUAL "firmware")
   set(VMXDECK_HAL_BACKEND "stm32f4"               CACHE STRING "Firmware HAL backend implementation (stm32f4)")
   set(VMXDECK_OS_BACKEND  "freertos"              CACHE STRING "Firmware OS backend implementation (freertos)")
@@ -23,6 +27,10 @@ else()
   option(VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM "Build SDL2 virtual front-panel GUI for Renode emulation" ON)
   option(VMXDECK_BUILD_TESTS       "Build host unit and integration tests" ON)
   option(VMXDECK_BUILD_APP_SDK     "Build the app SDK the native apps link: libvmxdeck_app_core and its headers (macOS), VmxDeckBridge.dll (Windows)" OFF)
+  # The front panel's host controls update firmware through firmware_update.
+  if(VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM AND NOT VMXDECK_BUILD_BOOTLOADER)
+    message(FATAL_ERROR "VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM needs VMXDECK_BUILD_BOOTLOADER (its firmware updates use firmware_update)")
+  endif()
 endif()
 
 # ==== Toolchain (must precede project()) ======================================

@@ -95,6 +95,12 @@ set(vmxdeck_client_front_panel_sim_core_sources
   KnobController.cpp
   RenodeBridgeClient.cpp
   UsbHostLink.cpp
+  FaultyTransport.cpp
+  FirmwareBench.cpp
+  HostSidebar.cpp
+  include/vmxdeck/client_front_panel_sim/FaultyTransport.h
+  include/vmxdeck/client_front_panel_sim/FirmwareBench.h
+  include/vmxdeck/client_front_panel_sim/HostSidebar.h
   include/vmxdeck/client_front_panel_sim/PanelProtocol.h
   include/vmxdeck/client_front_panel_sim/KnobController.h
   include/vmxdeck/client_front_panel_sim/PanelLayout.h
@@ -133,6 +139,7 @@ target_include_directories(vmxdeck_client_front_panel_sim_core
 target_link_libraries(vmxdeck_client_front_panel_sim_core
   PUBLIC
     vmxdeck::board_spec
+    embr::boot_update
   PRIVATE
     Threads::Threads
 )

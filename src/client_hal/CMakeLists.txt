@@ -27,6 +27,12 @@ if(VMXDECK_TARGET STREQUAL "firmware")
 
   find_package(CMSIS COMPONENTS STM32F411CE REQUIRED)
   find_package(HAL COMPONENTS STM32F4 REQUIRED)
+  # Visible to src/bootloader/firmware too, which links its own startup and
+  # builds its own size-optimised copy of this HAL (imported targets are
+  # otherwise scoped to this directory).
+  get_directory_property(_vmxdeck_hal_imported IMPORTED_TARGETS)
+  set_target_properties(${_vmxdeck_hal_imported}
+    PROPERTIES IMPORTED_GLOBAL TRUE)
 endif()
 
 # ==== Sources =================================================================

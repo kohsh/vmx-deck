@@ -24,7 +24,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUT_SVG = REPO_ROOT / "docs/build_dependency_graph.svg"
 
-CANVAS_W = 3960
+CANVAS_W = 5040
 CANVAS_H = 1710
 SIDEBAR_W = 164
 # Section 8 of build_diagram() opens a strip and a row (see there).
@@ -220,7 +220,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     # ---- Tier 3: BSP, Drivers & Headless Sim Core (y = 622, h = 84) ---------
     board = add(Box("board", 482, 622, 248, 84, "vmxdeck::board (BSP OBJECT)", "stm32f411ce_blackpill (IRQs via hook)", "OBJECT (FW)", "firmware"))
     drivers = add(Box("drivers", 756, 622, 272, 84, "vmxdeck::client_drivers (6)", "led · backlight · enc · st7789 · uart · usb", "INTERFACE (C11)", "shared"))
-    fp_core = add(Box("fp_core", 1168, 622, 280, 84, "vmxdeck::client_front_panel_sim", "_core: PanelProtocol · KnobCtrl · Bridge", "STATIC (C++20)", "host"))
+    fp_core = add(Box("fp_core", 1168, 622, 280, 84, "vmxdeck::client_front_panel_sim", "_core: Bridge · Knobs · Host controls", "STATIC (C++20)", "host"))
     host_service = add(Box("host_service", 1572, 622, 196, 84, "vmxdeck::host_service", "ClientHost · status", "STATIC (C++20)", "host"))
     app_core = add(Box("app_core", 2820, 622, 300, 84, "vmxdeck::app_core", "AppCore · AppSettings (+ _sdk dylib on macOS)", "STATIC (C++20)", "host"))
 
@@ -633,6 +633,145 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_ut.dots.append((2090, 546))
     n_ut.add_seg(2270, web_client.top, 2270, 546)
     n_ut.dots.append((2270, 546))
+
+    # =========================================================================
+    # 9. The USB bootloader (Embr Boot in src/embr/, the deck's in src/bootloader/)
+    # =========================================================================
+    # Three columns right of the desktop apps: firmware (A), the shared C
+    # libraries (B) and the host side (C), with gutters between them.
+    col_a, col_b, col_c = 3980, 4330, 4680
+    bl_image = add(Box("bl_image", col_b, 1316, 270, 84, "embr::boot_image", "header · CRC-32 · hash · Ed25519", "STATIC (C11)", "shared"))
+    bl_proto = add(Box("bl_proto", col_c, 1316, 290, 84, "embr::boot_protocol", "COBS frames · commands · INFO", "STATIC (C11)", "shared"))
+    bl_contract = add(Box("bl_contract", col_b, 1086, 270, 84, "embr::boot_contract", "slot words · mailbox · info block", "STATIC (C11)", "shared"))
+    bl_core = add(Box("bl_core", col_b, 854, 270, 84, "embr::boot_core", "boot decision · update session", "STATIC (C11)", "shared"))
+    bl_board = add(Box("bl_board", col_b, 622, 270, 84, "vmxdeck::bootloader_board", "F411 flash map · slot · mailbox", "STATIC (C11)", "shared"))
+    bl_port = add(Box("bl_port", col_a, 854, 270, 84, "embr::boot_port_stm32f4", "lite HAL · flash · clocks · USB CDC", "STATIC (FW)", "firmware"))
+    bl_disp = add(Box("bl_disp", col_a - 300, 622, 280, 84, "embr::boot_port_stm32f4_display", "status screen · ST7789 · DMA", "STATIC (FW)", "firmware"))
+    bl_bsp = add(Box("bl_bsp", col_a, 622, 270, 84, "vmxdeck::bootloader_bsp", "Black Pill pins · clocks · LCD", "STATIC (FW)", "firmware"))
+    fw_update = add(Box("fw_update", col_c, 622, 290, 84, "embr::boot_update", "Package · BootloaderClient · Updater", "STATIC (C++20)", "host"))
+    bl_elf = add(Box("bl_elf", col_a, 392, 270, 84, "vmxdeck_bootloader", "sectors 0-2 · runs from RAM", "EXECUTABLE (FW)", "firmware"))
+    bl_apps = add(Box("bl_apps", col_b, 392, 270, 84, "vmxdeck_test_app_*", "good · nusb · hang · crsh · late", "EXECUTABLE (FW)", "firmware"))
+    fwtool = add(Box("fwtool", col_c, 392, 290, 84, "embr_boot_tool", "pack · info · update · 1200 touch", "EXECUTABLE", "host_exe"))
+    bl_tests = add(Box("bl_tests", col_a, 130, 590, 86, "vmxdeck_bootloader_tests", "sim device · strict flash · every power cut · TCP", "UNIT SUITE", "test"))
+    bl_e2e = add(Box("bl_e2e", col_c, 130, 320, 86, "Renode bootloader e2e", "run_bootloader_e2e.py (E1-E9)", "END-TO-END", "test"))
+
+    # External and shared inputs, along tracks under Tier 1
+    n_wp_bp = new_net("wire_protocol_to_bootloader_protocol", "private")
+    n_wp_bp.add_seg(1250, wp.bottom, 1250, 1440)
+    n_wp_bp.add_seg(1250, 1440, 4930, 1440)
+    n_wp_bp.add_seg(4930, 1440, 4930, bl_proto.bottom)
+    n_wp_bp.up_arrows.append((4930, bl_proto.bottom))
+    n_mono_img = new_net("monocypher_to_firmware_image", "private")
+    n_mono_img.add_seg(960, ext_mono.top, 960, 1456)
+    n_mono_img.add_seg(960, 1456, 4440, 1456)
+    n_mono_img.add_seg(4440, 1456, 4440, bl_image.bottom)
+    n_mono_img.up_arrows.append((4440, bl_image.bottom))
+    n_mono_fu = new_net("monocypher_to_firmware_update", "public")
+    n_mono_fu.add_seg(940, ext_mono.top, 940, 1510)
+    n_mono_fu.add_seg(940, 1510, 5000, 1510)
+    n_mono_fu.add_seg(5000, 1510, 5000, 740)
+    n_mono_fu.add_seg(5000, 740, 4950, 740)
+    n_mono_fu.add_seg(4950, 740, 4950, fw_update.bottom)
+    n_mono_fu.up_arrows.append((4950, fw_update.bottom))
+
+    # firmware_update -> client_front_panel_sim core (PUBLIC: its host
+    # controls run updates), back along a track above Tier 2
+    n_fu_fp = new_net("firmware_update_to_fp_core", "public")
+    n_fu_fp.add_seg(fw_update.left, 690, 4660, 690)
+    n_fu_fp.add_seg(4660, 690, 4660, 828)
+    n_fu_fp.add_seg(4660, 828, 1420, 828)
+    n_fu_fp.add_seg(1420, 828, 1420, fp_core.bottom)
+    n_fu_fp.up_arrows.append((1420, fp_core.bottom))
+
+    # firmware_image -> bootloader_core & firmware_update (PUBLIC)
+    n_img_pub = new_net("firmware_image_pub", "public")
+    n_img_pub.add_seg(4500, bl_image.top, 4500, 1250)
+    n_img_pub.add_seg(4500, 1250, 4620, 1250)
+    n_img_pub.add_seg(4620, 1250, 4620, 730)
+    n_img_pub.add_seg(4620, 960, 4560, 960)
+    n_img_pub.add_seg(4560, 960, 4560, bl_core.bottom)
+    n_img_pub.up_arrows.append((4560, bl_core.bottom))
+    n_img_pub.dots.append((4620, 960))
+    n_img_pub.add_seg(4620, 730, 4700, 730)
+    n_img_pub.add_seg(4700, 730, 4700, fw_update.bottom)
+    n_img_pub.up_arrows.append((4700, fw_update.bottom))
+    # firmware_image -> boot_contract (PRIVATE)
+    n_img_priv = new_net("firmware_image_to_boot_contract", "private")
+    n_img_priv.connect_up((4380, bl_image.top), (4380, bl_contract.bottom))
+
+    # bootloader_protocol -> firmware_update & bootloader_core (PUBLIC)
+    n_bp_pub = new_net("bootloader_protocol_pub", "public")
+    n_bp_pub.add_seg(4900, bl_proto.top, 4900, fw_update.bottom)
+    n_bp_pub.up_arrows.append((4900, fw_update.bottom))
+    n_bp_pub.add_seg(4900, 1230, 4640, 1230)
+    n_bp_pub.dots.append((4900, 1230))
+    n_bp_pub.add_seg(4640, 1230, 4640, 980)
+    n_bp_pub.add_seg(4640, 980, 4540, 980)
+    n_bp_pub.add_seg(4540, 980, 4540, bl_core.bottom)
+    n_bp_pub.up_arrows.append((4540, bl_core.bottom))
+
+    # boot_contract -> bootloader_core -> bootloader_board & the port;
+    # the board and the port -> the BSP (PUBLIC)
+    n_bc_core = new_net("boot_contract_to_bootloader_core", "public")
+    n_bc_core.connect_up((4420, bl_contract.top), (4420, bl_core.bottom))
+    n_core_board = new_net("bootloader_core_to_board", "public")
+    n_core_board.connect_up((4465, bl_core.top), (4465, bl_board.bottom))
+    n_core_port = new_net("bootloader_core_to_port", "public")
+    n_core_port.add_seg(bl_core.left, 896, bl_port.right, 896)
+    n_core_port.left_arrows.append((bl_port.right, 896))
+    n_port_bsp = new_net("port_to_bootloader_bsp", "public")
+    n_port_bsp.connect_up((4115, bl_port.top), (4115, bl_bsp.bottom))
+    n_board_bsp = new_net("bootloader_board_to_bsp", "public")
+    n_board_bsp.add_seg(bl_board.left, 664, bl_bsp.right, 664)
+    n_board_bsp.left_arrows.append((bl_bsp.right, 664))
+
+    # the port -> the display (PUBLIC); the display -> the bootloader
+    # (PRIVATE: VMXDECK_BL_DISPLAY opts in)
+    n_port_disp = new_net("port_to_display", "public")
+    n_port_disp.add_seg(bl_port.left, 910, 3820, 910)
+    n_port_disp.add_seg(3820, 910, 3820, bl_disp.bottom)
+    n_port_disp.up_arrows.append((3820, bl_disp.bottom))
+    n_disp = new_net("display_priv", "private")
+    n_disp.add_seg(3820, bl_disp.top, 3820, 520)
+    n_disp.add_seg(3820, 520, 4030, 520)
+    n_disp.add_seg(4030, 520, 4030, bl_elf.bottom)
+    n_disp.up_arrows.append((4030, bl_elf.bottom))
+
+    # the BSP -> the bootloader and the test apps (PRIVATE)
+    n_plat = new_net("bootloader_bsp_priv", "private")
+    n_plat.connect_up((4100, bl_bsp.top), (4100, bl_elf.bottom))
+    n_plat.add_seg(4200, bl_bsp.top, 4200, 550)
+    n_plat.add_seg(4200, 550, 4400, 550)
+    n_plat.add_seg(4400, 550, 4400, bl_apps.bottom)
+    n_plat.up_arrows.append((4400, bl_apps.bottom))
+
+    # bootloader_board -> the bootloader tests (PRIVATE)
+    n_board_priv = new_net("bootloader_board_priv", "private")
+    n_board_priv.add_seg(4560, bl_board.top, 4560, 560)
+    n_board_priv.add_seg(4560, 560, 4640, 560)
+    n_board_priv.add_seg(4640, 560, 4640, 300)
+    n_board_priv.add_seg(4640, 300, 4520, 300)
+    n_board_priv.add_seg(4520, 300, 4520, bl_tests.bottom)
+    n_board_priv.up_arrows.append((4520, bl_tests.bottom))
+
+    # firmware_update -> fwtool & the bootloader tests (PRIVATE)
+    n_fu_priv = new_net("firmware_update_priv", "private")
+    n_fu_priv.connect_up((4800, fw_update.top), (4800, fwtool.bottom))
+    n_fu_priv.add_seg(4950, fw_update.top, 4950, 600)
+    n_fu_priv.add_seg(4950, 600, 4995, 600)
+    n_fu_priv.add_seg(4995, 600, 4995, 280)
+    n_fu_priv.add_seg(4995, 280, 4545, 280)
+    n_fu_priv.add_seg(4545, 280, 4545, bl_tests.bottom)
+    n_fu_priv.up_arrows.append((4545, bl_tests.bottom))
+
+    # The e2e runs fwtool against the bootloader and test apps (INTERFACE)
+    n_e2e = new_net("bootloader_e2e_if", "interface")
+    n_e2e.connect_up((4900, fwtool.top), (4900, bl_e2e.bottom))
+    n_e2e.add_seg(4100, bl_elf.top, 4100, 340)
+    n_e2e.add_seg(4100, 340, 4900, 340)
+    n_e2e.add_seg(4450, bl_apps.top, 4450, 340)
+    n_e2e.dots.append((4450, 340))
+    n_e2e.dots.append((4900, 340))
 
     return boxes, nets, tier_bands
 

@@ -125,7 +125,7 @@ scripts, with both stacks ending below it. It survives a system reset
 | 12 | 4 | `load_address` | `0x08010200` |
 | 16 | 4 | `body_size` | 1 … 458,240, a multiple of 4 (the packager pads with `0xFF`) |
 | 20 | 4 | `body_crc` | The F4 CRC unit's CRC-32 over the body as 32-bit words (§4.11) |
-| 24 | 32 | `body_sha256` | SHA-256 of the body |
+| 24 | 32 | `body_sha256` | SHA-256 of the body (as implemented: the first 32 bytes of SHA-512, see below) |
 | 56 | 4 | `version` | major u8, minor u8, patch u16 |
 | 60 | 4 | `security_counter` | Reserved for anti-rollback; 0 in v1 |
 | 64 | 2 | `min_protocol_minor` | The oldest bootloader protocol 1.x this image needs |
@@ -138,6 +138,12 @@ scripts, with both stacks ending below it. It survives a system reset
 | 132 | 64 | `signature` | Ed25519 over bytes 4–127; zero when unsigned |
 | 196 | 56 | `reserved_c` | `0xFF` |
 | 252 | 4 | `header_crc` | CRC (same algorithm) over bytes 4–251 |
+
+**Implementation note:** the body hash is the first 32 bytes of the body's
+SHA-512, not SHA-256. Ed25519 already needs SHA-512 (Monocypher's), so the
+bootloader carries one hash function instead of two, about 2 KB less; a
+truncated SHA-512 is as strong as SHA-256 for this use. The field keeps its
+name and size.
 
 The signature covers `body_sha256`, so it binds the whole body, and it can be
 checked from the header alone, before anything is erased. New fields go

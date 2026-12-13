@@ -1,14 +1,18 @@
 /**
  * @file ClientFrontPanelSimTest.cpp
  * @brief Unit tests for `vmxdeck::client_front_panel_sim` protocol, knob input,
- *        and Renode bridge client.
+ *        Renode bridge client, and host controls (sidebar, USB host, faults).
  */
 
 /* ==== Application Includes ================================================ */
 #include "TestSocket.h"
 
 /* ==== Library Includes ==================================================== */
+#include <embr/boot/protocol/bl_frame.h>
+#include <embr/boot/protocol/bl_protocol.h>
 #include <gtest/gtest.h>
+#include <vmxdeck/client_front_panel_sim/FaultyTransport.h>
+#include <vmxdeck/client_front_panel_sim/HostSidebar.h>
 #include <vmxdeck/client_front_panel_sim/KnobController.h>
 #include <vmxdeck/client_front_panel_sim/PanelLayout.h>
 #include <vmxdeck/client_front_panel_sim/PanelProtocol.h>
@@ -329,11 +333,18 @@ TEST(
     EXPECT_EQ(ref.knobY, 586);
     EXPECT_EQ(ref.knob1X, 185);
     EXPECT_EQ(ref.knob2X, 515);
-    // The host sleep toggle sits centred between the knobs, clear of both.
-    EXPECT_EQ(ref.hostSleepButton.x + (ref.hostSleepButton.w / 2), 350);
-    EXPECT_EQ(ref.hostSleepButton.y + (ref.hostSleepButton.h / 2), ref.knobY);
-    EXPECT_LT(ref.knob1X + 42, ref.hostSleepButton.x);
-    EXPECT_GT(ref.knob2X - 42, ref.hostSleepButton.x + ref.hostSleepButton.w);
+    EXPECT_EQ(ref.hostSidebar.w, 0); // no host controls asked for
+
+    // The host controls add a strip on the right; the deck stays put.
+    const PanelLayout side = computePanelLayout(320U, 240U, true);
+    EXPECT_EQ(side.windowW, 1020);
+    EXPECT_EQ(side.windowH, ref.windowH);
+    EXPECT_EQ(side.lcd.x, ref.lcd.x);
+    EXPECT_EQ(side.knob1X, ref.knob1X);
+    EXPECT_EQ(side.knob2X, ref.knob2X);
+    EXPECT_GE(side.hostSidebar.x, ref.windowW);
+    EXPECT_LE(side.hostSidebar.x + side.hostSidebar.w, side.windowW);
+    EXPECT_LE(side.hostSidebar.y + side.hostSidebar.h, side.windowH);
 
     // The default controller places its knobs for the board's panel.
     const PanelLayout board = computePanelLayout(kLcdWidth, kLcdHeight);
@@ -634,4 +645,419 @@ TEST(
 
     mockHost.join();
     link.stop();
+}
+
+/* ==== Host Controls ======================================================= */
+
+namespace
+{
+
+/** A transport that records writes and answers reads from a script. */
+class RecordingTransport : public embr::boot::ByteTransport
+{
+  public:
+    void write(
+        std::span<const uint8_t> data
+    ) override
+    {
+        writes.emplace_back(data.begin(), data.end());
+    }
+
+    size_t read(
+        std::span<uint8_t> buffer,
+        std::chrono::milliseconds /*timeout*/
+    ) override
+    {
+        const size_t n = std::min(buffer.size(), toRead.size());
+        std::copy_n(toRead.begin(), n, buffer.begin());
+        toRead.erase(
+            toRead.begin(), toRead.begin() + static_cast<std::ptrdiff_t>(n)
+        );
+        return n;
+    }
+
+    void sleep(
+        std::chrono::milliseconds /*duration*/
+    ) override
+    {
+    }
+
+    std::vector<std::vector<uint8_t>> writes;
+    std::vector<uint8_t>              toRead;
+};
+
+} // namespace
+
+TEST(
+    ClientFrontPanelSimTest,
+    FaultyTransportCorruptsOneWriteThenDropsTheLink
+)
+{
+    RecordingTransport           inner;
+    FaultyTransport              faulty(inner);
+    const std::array<uint8_t, 4> frame{1U, 2U, 3U, 4U};
+
+    faulty.write(frame);
+    faulty.corruptNextWrite();
+    faulty.write(frame);
+    faulty.write(frame);
+    ASSERT_EQ(inner.writes.size(), 3U);
+    EXPECT_EQ(
+        inner.writes[0], std::vector<uint8_t>(frame.begin(), frame.end())
+    );
+    EXPECT_NE(inner.writes[1], inner.writes[0]); // one bit flipped
+    EXPECT_EQ(inner.writes[1][2], frame[2] ^ 0x10U);
+    EXPECT_EQ(inner.writes[2], inner.writes[0]); // only the one
+    EXPECT_EQ(faulty.corruptedWrites(), 1);
+
+    inner.toRead = {9U};
+    std::array<uint8_t, 4> buf{};
+    EXPECT_EQ(faulty.read(buf, std::chrono::milliseconds(1)), 1U);
+
+    faulty.dropLink();
+    EXPECT_THROW(faulty.write(frame), embr::boot::TransportClosed);
+    EXPECT_THROW(
+        (void)faulty.read(buf, std::chrono::milliseconds(1)),
+        embr::boot::TransportClosed
+    );
+    EXPECT_EQ(inner.writes.size(), 3U);
+}
+
+TEST(
+    ClientFrontPanelSimTest,
+    FaultyTransportChangesOneWriteDataByteInAWellFormedFrame
+)
+{
+    RecordingTransport inner;
+    FaultyTransport    faulty(inner);
+    const auto         frame = [](uint8_t type, std::vector<uint8_t> payload)
+    {
+        std::vector<uint8_t> out(EMBR_BOOT_MAX_ENCODED_FRAME);
+        size_t               len = 0;
+        EXPECT_TRUE(embrBootFrameEncode(
+            type, 7, payload.data(), static_cast<uint16_t>(payload.size()),
+            out.data(), out.size(), &len
+        ));
+        out.resize(len);
+        return out;
+    };
+    const std::vector<uint8_t> status = frame(EMBR_BOOT_CMD_STATUS, {});
+    const std::vector<uint8_t> write =
+        frame(EMBR_BOOT_CMD_WRITE, {0, 0, 0, 0, 1, 2, 3, 4});
+
+    faulty.corruptNextWriteData();
+    faulty.write(status); // not a WRITE: left alone, still armed
+    faulty.write(write);
+    faulty.write(write); // only the one
+    ASSERT_EQ(inner.writes.size(), 3U);
+    EXPECT_EQ(inner.writes[0], status);
+    EXPECT_EQ(inner.writes[2], write);
+    EXPECT_EQ(faulty.corruptedWrites(), 1);
+
+    // The changed frame still decodes: one data byte differs.
+    struct Seen
+    {
+        int                  frames = 0;
+        std::vector<uint8_t> payload;
+    } seen;
+    embrBootDecoder_t decoder;
+    embrBootDecoderInit(&decoder);
+    embrBootDecoderFeed(
+        &decoder, inner.writes[1].data(), inner.writes[1].size(),
+        [](const embrBootFrame_t *pFrame, void *pUser)
+        {
+            auto &s = *static_cast<Seen *>(pUser);
+            ++s.frames;
+            EXPECT_EQ(pFrame->type, EMBR_BOOT_CMD_WRITE);
+            EXPECT_EQ(pFrame->seq, 7);
+            s.payload.assign(
+                pFrame->pPayload, pFrame->pPayload + pFrame->payloadLen
+            );
+        },
+        &seen
+    );
+    EXPECT_EQ(seen.frames, 1);
+    EXPECT_EQ(seen.payload, (std::vector<uint8_t>{0, 0, 0, 0, 1, 2, 2, 4}));
+}
+
+TEST(
+    ClientFrontPanelSimTest,
+    HostSidebarLaysOutItsWidgetsInsideItsArea
+)
+{
+    const PanelLayout lay = computePanelLayout(320U, 240U, true);
+    const HostSidebar sidebar(
+        lay.hostSidebar, {"01-good-1.0.0", "02-good-1.1.0"}
+    );
+    UsbHostState usb;
+    usb.bConnected  = true;
+    usb.bConfigured = true;
+    BenchState bench;
+    bench.info = {"BOOTLOADER 0.1.0  PROTOCOL 1.0"};
+    bench.job  = "UPDATE";
+    bench.result =
+        "a result long enough to wrap onto a second line of the sidebar's text";
+
+    const auto  widgets = sidebar.widgets(usb, bench);
+    const auto &area    = lay.hostSidebar;
+    for (const SidebarWidget &w : widgets)
+    {
+        SCOPED_TRACE(w.text);
+        EXPECT_GE(w.rect.x, area.x);
+        EXPECT_GE(w.rect.y, area.y);
+        EXPECT_LE(w.rect.x + w.rect.w, area.x + area.w);
+        EXPECT_LE(w.rect.y + w.rect.h, area.y + area.h);
+        if (w.kind != SidebarWidgetKind::ProgressBar)
+        {
+            // Labels fit their widget.
+            EXPECT_LE(
+                static_cast<int>(w.text.size()) * kSidebarCharW, w.rect.w
+            );
+        }
+    }
+    // Buttons don't overlap.
+    for (size_t i = 0; i < widgets.size(); ++i)
+    {
+        for (size_t j = i + 1; j < widgets.size(); ++j)
+        {
+            const auto &a = widgets[i].rect;
+            const auto &b = widgets[j].rect;
+            if (widgets[i].kind != SidebarWidgetKind::Button ||
+                widgets[j].kind != SidebarWidgetKind::Button)
+            {
+                continue;
+            }
+            EXPECT_TRUE(
+                a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y ||
+                b.y + b.h <= a.y
+            ) << widgets[i].text
+              << " / " << widgets[j].text;
+        }
+    }
+    // Every action has its button.
+    for (const SidebarAction action : {
+             SidebarAction::ToggleSleep,
+             SidebarAction::OpenPort,
+             SidebarAction::ClosePort,
+             SidebarAction::Touch,
+             SidebarAction::Reset,
+             SidebarAction::ResetHoldingKnob,
+             SidebarAction::PowerCycle,
+             SidebarAction::ReadInfo,
+             SidebarAction::RebootToApp,
+             SidebarAction::StayInBootloader,
+             SidebarAction::PreviousPackage,
+             SidebarAction::NextPackage,
+             SidebarAction::PreviousFault,
+             SidebarAction::NextFault,
+             SidebarAction::EarlierFault,
+             SidebarAction::LaterFault,
+             SidebarAction::ToggleHostChecks,
+             SidebarAction::StartUpdate,
+         })
+    {
+        EXPECT_TRUE(
+            std::ranges::any_of(
+                widgets,
+                [action](const SidebarWidget &w) { return w.action == action; }
+            )
+        ) << static_cast<int>(action);
+    }
+}
+
+TEST(
+    ClientFrontPanelSimTest,
+    HostSidebarEnablesWhatTheStateAllowsAndClicksHitButtons
+)
+{
+    const PanelLayout lay = computePanelLayout(320U, 240U, true);
+    const HostSidebar sidebar(lay.hostSidebar, {"01-good-1.0.0"});
+    const auto        find = [](const std::vector<SidebarWidget> &widgets,
+                                SidebarAction action) -> const SidebarWidget &
+    {
+        return *std::ranges::find_if(
+            widgets,
+            [action](const SidebarWidget &w) { return w.action == action; }
+        );
+    };
+
+    // No USB host: nothing to press.
+    auto widgets = sidebar.widgets(UsbHostState{}, BenchState{});
+    EXPECT_FALSE(find(widgets, SidebarAction::Reset).bEnabled);
+    EXPECT_FALSE(find(widgets, SidebarAction::StartUpdate).bEnabled);
+    const auto &reset = find(widgets, SidebarAction::Reset);
+    EXPECT_EQ(
+        HostSidebar::actionAt(widgets, reset.rect.x + 1, reset.rect.y + 1),
+        SidebarAction::None
+    );
+
+    // Connected and idle: all of it.
+    UsbHostState usb;
+    usb.bConnected    = true;
+    widgets           = sidebar.widgets(usb, BenchState{});
+    const auto &start = find(widgets, SidebarAction::StartUpdate);
+    EXPECT_TRUE(start.bEnabled);
+    EXPECT_EQ(
+        HostSidebar::actionAt(widgets, start.rect.x + 2, start.rect.y + 2),
+        SidebarAction::StartUpdate
+    );
+    EXPECT_EQ(HostSidebar::actionAt(widgets, 0, 0), SidebarAction::None);
+    // One package: no choosing; no fault: no timing.
+    EXPECT_FALSE(find(widgets, SidebarAction::NextPackage).bEnabled);
+    EXPECT_FALSE(find(widgets, SidebarAction::LaterFault).bEnabled);
+
+    // A job running: no second job, but the board's buttons still work
+    // (faults by hand).
+    BenchState busy;
+    busy.bBusy   = true;
+    busy.job     = "UPDATE";
+    busy.percent = 40;
+    widgets      = sidebar.widgets(usb, busy);
+    EXPECT_FALSE(find(widgets, SidebarAction::StartUpdate).bEnabled);
+    EXPECT_FALSE(find(widgets, SidebarAction::ReadInfo).bEnabled);
+    EXPECT_TRUE(find(widgets, SidebarAction::PowerCycle).bEnabled);
+    const auto bar = std::ranges::find_if(
+        widgets, [](const SidebarWidget &w)
+        { return w.kind == SidebarWidgetKind::ProgressBar; }
+    );
+    ASSERT_NE(bar, widgets.end());
+    EXPECT_EQ(bar->percent, 40);
+
+    // Asleep: the toggle says WAKE and shows it is latched.
+    usb.bSuspended = true;
+    widgets        = sidebar.widgets(usb, BenchState{});
+    EXPECT_EQ(find(widgets, SidebarAction::ToggleSleep).text, "WAKE");
+    EXPECT_TRUE(find(widgets, SidebarAction::ToggleSleep).bLatched);
+}
+
+TEST(
+    ClientFrontPanelSimTest,
+    HostSidebarChoosesThePackageTheFaultAndItsTiming
+)
+{
+    HostSidebar sidebar(
+        PanelRect{.x = 0, .y = 0, .w = 300, .h = 600}, {"a", "b", "c"}
+    );
+    EXPECT_EQ(sidebar.packageIndex(), 0);
+    EXPECT_TRUE(sidebar.choose(SidebarAction::PreviousPackage));
+    EXPECT_EQ(sidebar.packageIndex(), 2); // wraps
+    EXPECT_TRUE(sidebar.choose(SidebarAction::NextPackage));
+    EXPECT_EQ(sidebar.packageIndex(), 0);
+
+    EXPECT_EQ(sidebar.faultPlan().fault, UpdateFault::None);
+    EXPECT_TRUE(sidebar.choose(SidebarAction::NextFault));
+    EXPECT_EQ(sidebar.faultPlan().fault, UpdateFault::ResetDevice);
+    EXPECT_TRUE(sidebar.choose(SidebarAction::PreviousFault));
+    EXPECT_TRUE(sidebar.choose(SidebarAction::PreviousFault));
+    EXPECT_EQ(sidebar.faultPlan().fault, UpdateFault::CorruptData); // wraps
+
+    EXPECT_FALSE(sidebar.faultPlan().bSkipHostChecks);
+    EXPECT_TRUE(sidebar.choose(SidebarAction::ToggleHostChecks));
+    EXPECT_TRUE(sidebar.faultPlan().bSkipHostChecks);
+
+    EXPECT_EQ(sidebar.faultPlan().atPercent, 50);
+    for (int i = 0; i < 8; ++i)
+    {
+        EXPECT_TRUE(sidebar.choose(SidebarAction::LaterFault));
+    }
+    EXPECT_EQ(sidebar.faultPlan().atPercent, 100); // capped
+    for (int i = 0; i < 12; ++i)
+    {
+        EXPECT_TRUE(sidebar.choose(SidebarAction::EarlierFault));
+    }
+    EXPECT_EQ(sidebar.faultPlan().atPercent, 0);
+
+    // Not a choice: the caller carries it out.
+    EXPECT_FALSE(sidebar.choose(SidebarAction::Reset));
+    EXPECT_FALSE(sidebar.choose(SidebarAction::StartUpdate));
+
+    HostSidebar none(PanelRect{.x = 0, .y = 0, .w = 300, .h = 600}, {});
+    EXPECT_EQ(none.packageIndex(), -1);
+    EXPECT_TRUE(none.choose(SidebarAction::NextPackage));
+    EXPECT_EQ(none.packageIndex(), -1);
+}
+
+TEST(
+    ClientFrontPanelSimTest,
+    SidebarActionNamesAndUsbHostCommandsRoundTrip
+)
+{
+    EXPECT_EQ(sidebarActionFromName("touch"), SidebarAction::Touch);
+    EXPECT_EQ(
+        sidebarActionFromName("reset-vol"), SidebarAction::ResetHoldingKnob
+    );
+    EXPECT_EQ(sidebarActionFromName("update"), SidebarAction::StartUpdate);
+    EXPECT_EQ(
+        sidebarActionFromName("host-checks"), SidebarAction::ToggleHostChecks
+    );
+    EXPECT_EQ(sidebarActionFromName("nonsense"), SidebarAction::None);
+
+    EXPECT_EQ(usbHostCommandText(UsbHostCommand::Touch), "touch");
+    EXPECT_EQ(usbHostCommandText(UsbHostCommand::Reset), "reset");
+    EXPECT_EQ(usbHostCommandText(UsbHostCommand::PowerCycle), "powercycle");
+    EXPECT_EQ(usbHostCommandText(UsbHostCommand::OpenPort), "open");
+    EXPECT_EQ(usbHostCommandText(UsbHostCommand::ClosePort), "close");
+
+    EXPECT_STREQ(updateFaultLabel(UpdateFault::PowerCut), "POWER CUT");
+}
+
+TEST(
+    ClientFrontPanelSimTest,
+    UsbHostLinkSendsQueuedCommandsInOrder
+)
+{
+    uint16_t         port     = 0U;
+    const TestSocket listener = TestSocket::listenLoopback(port);
+    ASSERT_TRUE(listener.isValid());
+
+    std::vector<std::string> seen;
+    std::atomic<bool>        bDone{false};
+    std::thread              mockHost(
+        [&listener, &seen, &bDone]
+        {
+            const TestSocket       peer = listener.accept();
+            std::string            line;
+            std::array<uint8_t, 1> ch{};
+            while (!bDone.load() && peer.recvExact(ch))
+            {
+                if (ch[0] != '\n')
+                {
+                    line.push_back(static_cast<char>(ch[0]));
+                    continue;
+                }
+                if (line != "state")
+                {
+                    seen.push_back(line);
+                    if (line == "powercycle")
+                    {
+                        bDone.store(true);
+                    }
+                }
+                line.clear();
+                const std::string reply = "configured=1 dtr=0 suspended=0\n";
+                if (!peer.sendAll(
+                        std::span<const uint8_t>(
+                            reinterpret_cast<const uint8_t *>(reply.data()),
+                            reply.size()
+                        )
+                    ))
+                {
+                    return;
+                }
+            }
+        }
+    );
+
+    UsbHostLink link("127.0.0.1", port);
+    link.request(UsbHostCommand::OpenPort);
+    link.request(UsbHostCommand::Touch);
+    link.request(UsbHostCommand::Reset);
+    link.request(UsbHostCommand::PowerCycle);
+    link.start();
+    ASSERT_TRUE(waitUntil([&bDone] { return bDone.load(); }));
+    mockHost.join();
+    link.stop();
+    EXPECT_EQ(
+        seen, (std::vector<std::string>{"open", "touch", "reset", "powercycle"})
+    );
 }
