@@ -32,8 +32,12 @@ namespace
 /// Time for the USB host to open the port before a job talks.
 constexpr std::chrono::milliseconds kPortOpenWait{500};
 
-/// Time for an app to restart into the bootloader after the touch.
+/// Time for an app to restart into the bootloader after the touch, before
+/// the first look: the emulator runs slower than real time.
 constexpr std::chrono::milliseconds kRestartWait{4000};
+
+/// Further looks for the bootloader, each after kRestartWait / 2.
+constexpr int kRestartRetries = 6;
 
 const char *
 stageLabel
@@ -288,8 +292,25 @@ FirmwareBench::enterBootloader
     }
     m_hostAction(UsbHostCommand::Touch);
     std::this_thread::sleep_for(kRestartWait);
-    m_hostAction(UsbHostCommand::OpenPort);
-    std::this_thread::sleep_for(kPortOpenWait);
+    // The restart takes as long as the emulator does: open the port and ask
+    // until the bootloader answers, or let the update fail on its own.
+    for (int attempt = 0; attempt <= kRestartRetries; ++attempt)
+    {
+        m_hostAction(UsbHostCommand::OpenPort);
+        std::this_thread::sleep_for(kPortOpenWait);
+        try
+        {
+            if (client.getInfo().ok())
+            {
+                return;
+            }
+        }
+        catch (const fu::ResponseTimeout &)
+        {
+            bBootloader = false; // not up yet
+        }
+        std::this_thread::sleep_for(kRestartWait / 2);
+    }
 }
 
 void
