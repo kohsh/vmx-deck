@@ -2,7 +2,7 @@
 """
 Bootloader end-to-end test in Renode (docs/future_work/usb_bootloader_plan.md).
 
-Boots vmxdeck_bootloader.elf on the emulated STM32F411 (vmxdeck_bootloader_usb.resc,
+Boots vmxdeck_bootloader.elf on the emulated STM32F411 (vmxdeck_client_usb.resc,
 with the stricter VmxDeckFlashController and the USB OTG_FS model) and drives it
 with the test host, vmxdeck_fwtool, over the emulated USB cable. The test apps
 (vmxdeck_test_app_<kind>.bin) are packed and signed with the test key first.
@@ -62,7 +62,7 @@ class Renode:
 
     def __init__(self, repo: Path, renode: str, elf: Path) -> None:
         self.log: list[str] = []
-        script = f"$bootloader=@{elf}; include @sim/renode/vmxdeck_bootloader_usb.resc"
+        script = f"$elf=@{elf}; include @sim/renode/vmxdeck_client_usb.resc"
         self.proc = subprocess.Popen(
             [renode, "--disable-xwt", "--console", "-e", script],
             cwd=repo, stdin=subprocess.PIPE, stdout=subprocess.PIPE,

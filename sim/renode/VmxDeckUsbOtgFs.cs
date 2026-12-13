@@ -10,11 +10,16 @@
 // suspends and resumes the bus (as when the computer sleeps, or leaves an
 // idle device suspended). The CDC data endpoints are bridged to a data
 // socket, so `server` can talk to the deck through it like a serial port.
+// The newest connection to the data socket owns the port, as an app that
+// opens a serial port takes it over (the updater, while `server` holds it);
+// when it closes, the port goes back to the connection before it.
 //
 // Command socket (`commandPort`), one line each, answered with the state line
 // "configured=<0|1> dtr=<0|1> suspended=<0|1>":
-//   state | open | close | touch | suspend | resume
-// (touch: the 1200-baud touch - open at 1200 baud, then drop DTR)
+//   state | open | close | touch | suspend | resume | reset | powercycle
+// (touch: the 1200-baud touch - open at 1200 baud, then drop DTR;
+//  reset: the reset button (NRST); powercycle: power off and on - RAM is
+//  lost. Both need vmxdeck_board.resc's reset-cause hooks.)
 //
 using System;
 using System.Collections.Generic;
@@ -98,6 +103,13 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         private TcpListener dataListener, commandListener;
         private NetworkStream dataStream;
+        private readonly List<NetworkStream> dataOwners = new List<NetworkStream>();
+        private bool powerCyclePending;
+
+        // vmxdeck_board.resc's reset-cause cells: the cause of the next reset.
+        private const ulong NextResetCause = 0x60000004;
+        private const uint ResetCausePin = 0x04000000;
+        private const uint ResetCausePower = 0x0A000000; // POR | BOR (+ PIN)
         private volatile bool running;
 
         public VmxDeckUsbOtgFs(IMachine machine)
@@ -132,6 +144,12 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 attached = suspended = configured = dtr = false;
                 attachCountdown = -1;
                 UpdateIrq();
+            }
+            if (powerCyclePending)
+            {
+                // The machine is stopped here: power loss takes SRAM with it.
+                powerCyclePending = false;
+                machine.SystemBus.WriteBytes(new byte[0x20000], 0x20000000);
             }
         }
 
@@ -530,6 +548,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private string RunCommand(string cmd)
         {
             var doneEv = new ManualResetEventSlim(false);
+            uint resetCause = 0;
             machine.LocalTimeSource.ExecuteInNearestSyncedState(_ =>
             {
                 lock (sync)
@@ -557,12 +576,24 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                             Resume();
                             TouchPort();
                             break;
+                        case "reset":
+                            resetCause = ResetCausePin;
+                            break;
+                        case "powercycle":
+                            resetCause = ResetCausePower;
+                            powerCyclePending = true;
+                            break;
                     }
                     UpdateIrq();
                 }
                 doneEv.Set();
             });
             doneEv.Wait(TimeSpan.FromSeconds(5));
+            if (resetCause != 0)
+            {
+                machine.SystemBus.WriteDoubleWord(NextResetCause, resetCause);
+                machine.RequestReset();
+            }
             lock (sync)
             {
                 return $"configured={(configured ? 1 : 0)} dtr={(dtr ? 1 : 0)} suspended={(suspended ? 1 : 0)}";
@@ -616,7 +647,12 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private void DataLoop(TcpClient c)
         {
             NetworkStream s = c.GetStream();
-            lock (sync) { dataStream = s; }
+            lock (sync)
+            {
+                dataOwners.Add(s);
+                dataStream = s;
+                toDevice.Clear();
+            }
             var buf = new byte[1024];
             try
             {
@@ -625,19 +661,28 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 {
                     lock (sync)
                     {
+                        if (dataStream != s) continue; // another app has the port
                         for (int i = 0; i < n; i++) toDevice.Enqueue(buf[i]);
                     }
                 }
             }
             catch (Exception) { }
-            lock (sync) { if (dataStream == s) dataStream = null; }
+            lock (sync)
+            {
+                dataOwners.Remove(s);
+                if (dataStream == s)
+                {
+                    dataStream = dataOwners.Count > 0 ? dataOwners[dataOwners.Count - 1] : null;
+                    toDevice.Clear();
+                }
+            }
             c.Close();
         }
 
         private void SendToSocket(byte[] data)
         {
             if (data.Length == 0 || dataStream == null) return;
-            try { dataStream.Write(data, 0, data.Length); } catch (Exception) { dataStream = null; }
+            try { dataStream.Write(data, 0, data.Length); } catch (Exception) { } // DataLoop sees the close
         }
 
         private void CommandLoop(TcpClient c)
