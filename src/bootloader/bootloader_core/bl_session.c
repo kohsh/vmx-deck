@@ -119,6 +119,23 @@ sessionFail
     sessionShow(pSession);
 }
 
+/**
+ * Refuses an image (at BEGIN or FINISH) without leaving the state it is in:
+ * the reason becomes the last error, which the screen shows.
+ */
+static void
+sessionRefuse
+(
+    vmxDeckBlSession_t     *pSession,
+    const vmxDeckBlFrame_t *pFrame,
+    vmxDeckBlStatus_t       status
+)
+{
+    pSession->lastError = (uint8_t)status;
+    sessionReply(pSession, pFrame, status, NULL, 0U);
+    sessionShow(pSession);
+}
+
 static bool
 sessionPowerSafe
 (
@@ -485,7 +502,6 @@ sessionHandleBegin
     const vmxDeckFwLimits_t limits  = vmxDeckBlLimits(pConfig);
     const vmxDeckBlStatus_t verdict =
         sessionVerdictStatus(vmxDeckFwHeaderCheck(pHeader, &limits, true));
-    /* A refused image is the last error too, so the screen can say why. */
     vmxDeckBlStatus_t refusal = verdict;
     const int         policy  = (refusal == VMXDECK_BL_OK)
                                     ? vmxDeckBlSignaturePolicy(pConfig, pHeader)
@@ -500,9 +516,7 @@ sessionHandleBegin
     }
     if (refusal != VMXDECK_BL_OK)
     {
-        pSession->lastError = (uint8_t)refusal;
-        sessionReply(pSession, pFrame, refusal, NULL, 0U);
-        sessionShow(pSession);
+        sessionRefuse(pSession, pFrame, refusal);
         return;
     }
 
@@ -700,7 +714,7 @@ sessionHandleFinish
     }
     if (!sessionPowerSafe(pSession))
     {
-        sessionReply(pSession, pFrame, VMXDECK_BL_ERR_UNSAFE_POWER, NULL, 0U);
+        sessionRefuse(pSession, pFrame, VMXDECK_BL_ERR_UNSAFE_POWER);
         return;
     }
 
@@ -713,30 +727,30 @@ sessionHandleFinish
             VMXDECK_FW_HEADER_SIZE - VMXDECK_FW_CRC_BEGIN
         ) != 0)
     {
-        sessionReply(pSession, pFrame, VMXDECK_BL_ERR_FLASH, NULL, 0U);
+        sessionRefuse(pSession, pFrame, VMXDECK_BL_ERR_FLASH);
         return;
     }
     const vmxDeckBlStatus_t verdict = sessionVerdictStatus(slot.verdict);
     if (verdict != VMXDECK_BL_OK)
     {
-        sessionReply(pSession, pFrame, verdict, NULL, 0U);
+        sessionRefuse(pSession, pFrame, verdict);
         return;
     }
     const int policy = vmxDeckBlSignaturePolicy(pConfig, slot.header);
     if (policy < 0)
     {
-        sessionReply(pSession, pFrame, VMXDECK_BL_ERR_BAD_SIGNATURE, NULL, 0U);
+        sessionRefuse(pSession, pFrame, VMXDECK_BL_ERR_BAD_SIGNATURE);
         return;
     }
     if ((policy > 0) && (slot.consented != VMXDECK_SLOT_WORD_SET))
     {
-        sessionReply(pSession, pFrame, VMXDECK_BL_ERR_CONSENT_DENIED, NULL, 0U);
+        sessionRefuse(pSession, pFrame, VMXDECK_BL_ERR_CONSENT_DENIED);
         return;
     }
     const vmxDeckBlStatus_t body = sessionVerifyBody(pSession, slot.header);
     if (body != VMXDECK_BL_OK)
     {
-        sessionReply(pSession, pFrame, body, NULL, 0U);
+        sessionRefuse(pSession, pFrame, body);
         return;
     }
     /* The magic goes last, and is programmed again if a cut left it weak. */
@@ -744,7 +758,7 @@ sessionHandleFinish
             pHal, pConfig, VMXDECK_FW_OFF_MAGIC, VMXDECK_FW_MAGIC
         ))
     {
-        sessionReply(pSession, pFrame, VMXDECK_BL_ERR_FLASH, NULL, 0U);
+        sessionRefuse(pSession, pFrame, VMXDECK_BL_ERR_FLASH);
         return;
     }
 
@@ -796,6 +810,11 @@ sessionHandleAbort
     if (pSession->state == VMXDECK_BL_STATE_ERASING)
     {
         pSession->bAbortPending = true;
+    }
+    else if (pSession->state == VMXDECK_BL_STATE_CONSENT)
+    {
+        /* The computer stopped waiting for the knob: not accepted. */
+        sessionFail(pSession, VMXDECK_BL_ERR_CONSENT_DENIED);
     }
     else
     {

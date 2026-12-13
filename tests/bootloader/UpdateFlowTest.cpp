@@ -121,6 +121,29 @@ TEST(
 
 TEST(
     UpdateFlow,
+    H04b_AComputerThatStopsWaitingForConsentLeavesItRefused
+)
+{
+    SimDevice device(deviceOptions());
+    startWithV1(device);
+    fu::UpdaterOptions impatient;
+    impatient.consentTimeout = std::chrono::milliseconds(1000);
+    const auto result        = runUpdate(
+        device, makePackage(AppKind::Good, kV2, std::nullopt), impatient
+    );
+    EXPECT_EQ(result.error, fu::UpdateError::ConsentDenied);
+
+    SimTransport         transport(device);
+    fu::BootloaderClient client(transport);
+    const auto           status = client.status();
+    ASSERT_TRUE(status.ok());
+    EXPECT_EQ(status.value.state, VMXDECK_BL_STATE_IDLE);
+    EXPECT_EQ(status.value.lastError, VMXDECK_BL_ERR_CONSENT_DENIED)
+        << "the screen says it was not accepted";
+}
+
+TEST(
+    UpdateFlow,
     H05_UnknownKeyNeedsConsent
 )
 {
@@ -177,6 +200,64 @@ TEST(
     const auto tooLarge =
         makePackage(AppKind::Good, kV2, testKey(), VMXDECK_BL_SLOT_SIZE);
     EXPECT_EQ(runUpdate(device, tooLarge).error, fu::UpdateError::TooLarge);
+    EXPECT_EQ(device.flash().violations(), 0);
+}
+
+TEST(
+    UpdateFlow,
+    H07b_WithoutTheHostsChecksTheDeviceRefusesAndSaysWhy
+)
+{
+    SimDevice device(deviceOptions());
+    startWithV1(device);
+    fu::UpdaterOptions deckOnly;
+    deckOnly.bSkipHostChecks = true;
+    const auto lastError     = [&device]
+    {
+        SimTransport         transport(device);
+        fu::BootloaderClient client(transport);
+        return client.status().value.lastError;
+    };
+
+    fu::PackageInfo info;
+    info.boardId      = 0x12345678;
+    info.loadAddress  = VMXDECK_BL_APP_LOAD_ADDRESS;
+    const auto result = runUpdate(
+        device,
+        fu::PackageBuilder::build(
+            makeAppBody(1024, AppKind::Good), info, testKey()
+        ),
+        deckOnly
+    );
+    EXPECT_EQ(result.error, fu::UpdateError::WrongBoard);
+    EXPECT_EQ(result.deviceStatus, VMXDECK_BL_ERR_WRONG_BOARD);
+    EXPECT_EQ(lastError(), VMXDECK_BL_ERR_WRONG_BOARD);
+
+    EXPECT_EQ(
+        runUpdate(
+            device,
+            makePackage(AppKind::Good, kV2, testKey(), VMXDECK_BL_SLOT_SIZE),
+            deckOnly
+        )
+            .deviceStatus,
+        VMXDECK_BL_ERR_TOO_LARGE
+    );
+    EXPECT_EQ(lastError(), VMXDECK_BL_ERR_TOO_LARGE);
+
+    info.boardId          = VMXDECK_BL_BOARD_ID;
+    info.minProtocolMinor = 99;
+    EXPECT_EQ(
+        runUpdate(
+            device,
+            fu::PackageBuilder::build(
+                makeAppBody(1024, AppKind::Good), info, testKey()
+            ),
+            deckOnly
+        )
+            .deviceStatus,
+        VMXDECK_BL_ERR_NEEDS_NEWER_BOOTLOADER
+    );
+    EXPECT_EQ(lastError(), VMXDECK_BL_ERR_NEEDS_NEWER_BOOTLOADER);
     EXPECT_EQ(device.flash().violations(), 0);
 }
 
@@ -353,6 +434,8 @@ TEST(
     EXPECT_EQ(client.write(2, data).status, VMXDECK_BL_ERR_OUT_OF_RANGE);
     EXPECT_EQ(client.finish().status, VMXDECK_BL_ERR_HASH_MISMATCH)
         << "nothing written yet";
+    EXPECT_EQ(client.status().value.lastError, VMXDECK_BL_ERR_HASH_MISMATCH)
+        << "the screen says why";
 
     for (uint32_t offset  = 0; offset < package.header().bodySize;
          offset          += 1024)

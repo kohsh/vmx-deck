@@ -95,6 +95,11 @@ struct UpdaterOptions
 {
     /** @brief Erase even if the upload could resume. */
     bool bForceErase = false;
+    /**
+     * @brief Skip the computer's own checks (board, address, size, protocol)
+     *        and let the device refuse: for testing the device's checks.
+     */
+    bool bSkipHostChecks = false;
     /** @brief Send `REBOOT` at the end (tests may want to stay). */
     bool bReboot = true;
     /** @brief How long to wait for the consent press. */

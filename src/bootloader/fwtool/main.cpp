@@ -182,9 +182,10 @@ struct PackArgs
     std::string output;
     std::string version = "0.0.1";
     std::string keyPath;
-    unsigned    keyId       = 0;
-    uint32_t    boardId     = VMXDECK_BL_BOARD_ID;
-    uint32_t    loadAddress = VMXDECK_BL_APP_LOAD_ADDRESS;
+    unsigned    keyId            = 0;
+    uint32_t    boardId          = VMXDECK_BL_BOARD_ID;
+    uint32_t    loadAddress      = VMXDECK_BL_APP_LOAD_ADDRESS;
+    unsigned    minProtocolMinor = 0;
     std::string gitSha;
 };
 
@@ -195,9 +196,10 @@ cmdPack
 )
 {
     fu::PackageInfo info;
-    info.boardId     = args.boardId;
-    info.loadAddress = args.loadAddress;
-    info.version     = fu::PackageBuilder::parseVersion(args.version);
+    info.boardId          = args.boardId;
+    info.loadAddress      = args.loadAddress;
+    info.minProtocolMinor = static_cast<uint16_t>(args.minProtocolMinor);
+    info.version          = fu::PackageBuilder::parseVersion(args.version);
     for (size_t i = 0; i + 1 < args.gitSha.size() && i / 2 < info.gitSha.size();
          i += 2)
     {
@@ -366,6 +368,10 @@ run
         "--load-address", pack.loadAddress, "Where the body runs"
     );
     pPack->add_option(
+        "--min-protocol-minor", pack.minProtocolMinor,
+        "The oldest bootloader protocol minor it needs"
+    );
+    pPack->add_option(
         "--git-sha", pack.gitSha, "Commit (hex), recorded in the header"
     );
 
@@ -408,6 +414,10 @@ run
     );
     pUpdate->add_flag(
         "--no-reboot", bNoReboot, "Stay in the bootloader afterwards"
+    );
+    pUpdate->add_flag(
+        "--no-host-checks", updateOptions.bSkipHostChecks,
+        "Send even what this computer would refuse, to test the deck's checks"
     );
     pUpdate->add_option(
         "--consent-seconds", consentSeconds,

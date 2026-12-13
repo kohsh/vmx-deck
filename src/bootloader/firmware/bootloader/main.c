@@ -337,7 +337,8 @@ halDisplay
         .pLine2  = blTextAt(kStateText, BL_ARRAY_LEN(kStateText), pView->state),
         .pNotice = bAsk ? "PRESS KNOB TO ACCEPT" : pError,
         .bAlert  = !bAsk && (pError != NULL),
-        .percent = bBusy ? (int8_t)pView->percent : (int8_t)-1,
+        .percent =
+            (bBusy && (pError == NULL)) ? (int8_t)pView->percent : (int8_t)-1,
         .pFooter = s_footer,
     };
     vmxDeckBlDisplayDraw(&screen);

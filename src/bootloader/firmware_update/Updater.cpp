@@ -237,7 +237,9 @@ runOnce
             "not a protocol 1 bootloader"
         );
     }
-    if (auto refused = checkCompatible(info.value, package))
+    if (auto refused = options.bSkipHostChecks
+                           ? std::nullopt
+                           : checkCompatible(info.value, package))
     {
         return *refused;
     }
