@@ -220,7 +220,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     # ---- Tier 3: BSP, Drivers & Headless Sim Core (y = 622, h = 84) ---------
     board = add(Box("board", 482, 622, 248, 84, "vmxdeck::board (BSP OBJECT)", "stm32f411ce_blackpill (IRQs via hook)", "OBJECT (FW)", "firmware"))
     drivers = add(Box("drivers", 756, 622, 272, 84, "vmxdeck::client_drivers (6)", "led · backlight · enc · st7789 · uart · usb", "INTERFACE (C11)", "shared"))
-    fp_core = add(Box("fp_core", 1168, 622, 280, 84, "vmxdeck::client_front_panel_sim", "_core: PanelProtocol · KnobCtrl · Bridge", "STATIC (C++20)", "host"))
+    fp_core = add(Box("fp_core", 1168, 622, 280, 84, "vmxdeck::client_front_panel_sim", "_core: Bridge · Knobs · Host controls", "STATIC (C++20)", "host"))
     host_service = add(Box("host_service", 1572, 622, 196, 84, "vmxdeck::host_service", "ClientHost · status", "STATIC (C++20)", "host"))
     app_core = add(Box("app_core", 2820, 622, 300, 84, "vmxdeck::app_core", "AppCore · AppSettings (+ _sdk dylib on macOS)", "STATIC (C++20)", "host"))
 
@@ -671,6 +671,15 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_mono_fu.add_seg(5000, 740, 4950, 740)
     n_mono_fu.add_seg(4950, 740, 4950, fw_update.bottom)
     n_mono_fu.up_arrows.append((4950, fw_update.bottom))
+
+    # firmware_update -> client_front_panel_sim core (PUBLIC: its host
+    # controls run updates), back along a track above Tier 2
+    n_fu_fp = new_net("firmware_update_to_fp_core", "public")
+    n_fu_fp.add_seg(fw_update.left, 690, 4660, 690)
+    n_fu_fp.add_seg(4660, 690, 4660, 828)
+    n_fu_fp.add_seg(4660, 828, 1420, 828)
+    n_fu_fp.add_seg(1420, 828, 1420, fp_core.bottom)
+    n_fu_fp.up_arrows.append((1420, fp_core.bottom))
 
     # firmware_image -> bootloader_core & firmware_update (PUBLIC)
     n_img_pub = new_net("firmware_image_pub", "public")

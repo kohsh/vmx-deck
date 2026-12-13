@@ -2,7 +2,9 @@
 
 Rather than a separate simulator build, the deck's exact firmware,
 `build/firmware-debug/src/client/client.elf`, runs in [Renode](https://renode.io/),
-an emulator of the STM32 chip, with no simulator-only code in it.
+an emulator of the STM32 chip, with no simulator-only code in it. Any other
+ELF built for the board runs the same way (`--elf`), the
+[bootloader](../../src/bootloader/README.md) and its test apps included.
 
 ![The firmware running in Renode](../emulator_demo.gif)
 
@@ -13,6 +15,9 @@ python3 sim/run_emulator.py --mock-mixer   # server on the mock mixer, Renode, a
 python3 sim/run_emulator.py                # the same on this computer's real mixer
 python3 sim/run_emulator.py --no-server    # attach to a server already on 127.0.0.1:9000
 python3 sim/run_emulator.py --uart         # the deck on USART1 instead of USB-C
+python3 sim/run_emulator.py --mock-mixer \
+    --elf build/firmware-release/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf
+                                           # the bootloader, to update and break by hand
 python3 sim/renode/run_e2e.py              # the 10 headless end-to-end checks
 python3 sim/renode/run_e2e.py --usb-only   # only the USB-C checks (8-10)
 ```
@@ -20,8 +25,9 @@ python3 sim/renode/run_e2e.py --usb-only   # only the USB-C checks (8-10)
 The deck runs on USB-C, as on the bench: an emulated computer enumerates it,
 opens its serial port and relays the bytes to a real `server`, so the
 emulated deck controls the mock mixer or the computer's own audio. The
-panel's **HOST** toggle puts that computer to sleep (USB suspend) and wakes
-it, to try what the deck does when a laptop lid closes and opens.
+panel's **Host Controls** sidebar (below) puts that computer to sleep (USB
+suspend) and wakes it, to try what the deck does when a laptop lid closes
+and opens, and drives firmware updates.
 
 ## What Is Emulated
 
@@ -42,9 +48,19 @@ it, to try what the deck does when a laptop lid closes and opens.
   the CDC bulk endpoints, and the reset, enumeration, suspend and wakeup
   interrupts. The computer on the other end of the cable resets the bus and
   enumerates the deck when the firmware connects. On its command port
-  (`state`, `open`, `close`, `suspend`, `resume`, one per line) it opens and
-  closes the serial port (`SET_LINE_CODING`, then DTR, as macOS does) and
-  suspends and resumes the bus; its data port carries the CDC bytes. Its
+  (`state`, `open`, `close`, `suspend`, `resume`, `touch`, `reset`,
+  `powercycle`, one per line) it opens and closes the serial port
+  (`SET_LINE_CODING`, then DTR, as macOS does), suspends and resumes the
+  bus, sends the 1200-baud touch, and resets the board (`reset`, as the
+  reset pin does) or cuts its power (`powercycle`, which also clears SRAM);
+  its data port carries the CDC bytes. The newest connection to the data
+  port owns it, as an updater takes a serial port over from the app that
+  had it, and the one before gets it back when it closes.
+- **The rest of the board** ([`vmxdeck_board.resc`](../../sim/renode/vmxdeck_board.resc)):
+  the flash controller (sector erase, programming and option bytes), the
+  reset causes in `RCC_CSR` (software, watchdog, pin and power-on, which
+  Renode doesn't keep) and the vector table at `0x08000000`, so a
+  bootloader starts first and jumps to its app. Its
   `CID` reads as a real core's, so the firmware picks USB, as on the board;
   without it (`vmxdeck_client.resc`) the firmware falls back to `USART1`.
 
@@ -57,7 +73,34 @@ it, to try what the deck does when a laptop lid closes and opens.
 | K1 long press (sleep, wake) | Hold K1 700 ms, or right-click | `L` | `PB8` held 700 ms or more |
 | K2 turn (volume, adjust) | Wheel over K2, or drag | `A`/`D`, `←`/`→` | Quadrature on `TIM3` (`PB4`/`PB5`) |
 | K2 press (mute, apply) | Click K2 | `M`, `Space` | `PB3` low, 20 ms debounce |
-| Computer sleep, wake | Click **HOST** (between the knobs) | `H` | USB suspend; resume (wakeup interrupt) |
+| Computer sleep, wake | **SLEEP** in the sidebar | `H` | USB suspend; resume (wakeup interrupt) |
 | Screenshot | — | `F12` | Saves `vmxdeck_lcd_capture.bmp` |
+
+## Host Controls
+
+With the deck on USB-C, a sidebar beside the deck stands in for the
+computer and the bench, and shows what the bootloader reports:
+
+| Section | Buttons | What they do |
+| :-- | :-- | :-- |
+| COMPUTER | SLEEP (WAKE), OPEN PORT, CLOSE PORT | Suspend and resume the bus; open and close the serial port |
+| BOARD | RESET, RESET+VOL, POWER CYCLE | Press the reset pin, alone or with the VOL knob held (the bootloader's update button); cut the power |
+| BOOTLOADER | 1200 TOUCH, READ INFO, START APP, STAY IN BOOTLOADER | Ask the app to restart into the bootloader; read the bootloader's `INFO` and `STATUS`; restart it into the app, or into itself |
+| UPDATE | IMAGE, FAULT, AT, START UPDATE | Send a package, with a fault part way through |
+
+The faults are what goes wrong on a bench: **RESET** and **POWER CYCLE**
+of the board, the computer's **DROP LINK** (the updater's connection
+closes) and **HOST SLEEP**, and **CORRUPT FRAME** (one bit of one frame
+flipped on the way). **AT** sets how much of the image is written when it
+strikes. A second START UPDATE with no fault resumes an interrupted one.
+Unsigned images ask for the knob on the deck's screen.
+
+`run_emulator.py` builds the packages to pick from
+(`sim/bootloader_packages.py`, into `build/bootloader-packages`): good
+images of three versions; apps that drop USB, hang, crash, or crash later;
+and images that are unsigned, signed by an unknown key, for another board,
+for another address, or too large. The panel can also be scripted:
+`--press ACTION@MS` (`touch`, `reset`, `update`, ...), `--snapshot FILE@MS`
+(a BMP of the window) and `--quit-after MS`.
 
 The end-to-end tests are Tier 5 of the [Testing Strategy](testing_strategy.md).
