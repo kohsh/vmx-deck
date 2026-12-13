@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2780 1480" width="2780" height="1480" role="img" aria-label="VMX Deck Bottom-Up Component Dependency Graph">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3440 1480" width="3440" height="1480" role="img" aria-label="VMX Deck Bottom-Up Component Dependency Graph">
   <defs>
     <style>
       .bg { fill: #0d1117; }
@@ -18,38 +18,38 @@
       <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#161b22" stroke-width="1"/>
     </pattern>
   </defs>
-  <rect width="2780" height="1480" class="bg" rx="12"/>
-  <rect width="2780" height="1480" fill="url(#smallGrid)" rx="12"/>
+  <rect width="3440" height="1480" class="bg" rx="12"/>
+  <rect width="3440" height="1480" fill="url(#smallGrid)" rx="12"/>
   <text x="36" y="42" class="title">VMX Deck — Bottom-Up Component &amp; Test Dependency Graph</text>
   <text x="36" y="66" class="subtitle">Strict bottom-up dependency flow with explicit CMake links, dimmed unit-test offshoots, and minimal crossings</text>
-  <line x1="36" y1="84" x2="2744" y2="84" stroke="#30363d" stroke-width="1.2"/>
+  <line x1="36" y1="84" x2="3404" y2="84" stroke="#30363d" stroke-width="1.2"/>
   <!-- ======================== TIER BANDS & SIDEBAR ======================== -->
-  <rect x="28" y="114" width="2724" height="118" rx="8" fill="#a855f7" fill-opacity="0.04" stroke="#a855f7" stroke-opacity="0.28" stroke-width="1.4" stroke-dasharray="6 4"/>
+  <rect x="28" y="114" width="3384" height="118" rx="8" fill="#a855f7" fill-opacity="0.04" stroke="#a855f7" stroke-opacity="0.28" stroke-width="1.4" stroke-dasharray="6 4"/>
   <rect x="28" y="114" width="146" height="118" rx="8" fill="#a855f7" fill-opacity="0.11" stroke="#a855f7" stroke-opacity="0.4" stroke-width="1.2"/>
   <text x="101" y="148" text-anchor="middle" class="tier-num" fill="#a855f7">TIER 5</text>
   <text x="101" y="170" text-anchor="middle" class="tier-sub">Testing &amp; HIL</text>
   <text x="101" y="186" text-anchor="middle" class="tier-sub">Offshoots</text>
-  <rect x="28" y="378" width="2724" height="112" rx="8" fill="#38bdf8" fill-opacity="0.04" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="1.4"/>
+  <rect x="28" y="378" width="3384" height="112" rx="8" fill="#38bdf8" fill-opacity="0.04" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="1.4"/>
   <rect x="28" y="378" width="146" height="112" rx="8" fill="#38bdf8" fill-opacity="0.11" stroke="#38bdf8" stroke-opacity="0.4" stroke-width="1.2"/>
   <text x="101" y="412" text-anchor="middle" class="tier-num" fill="#38bdf8">TIER 4</text>
   <text x="101" y="434" text-anchor="middle" class="tier-sub">Executables &amp;</text>
   <text x="101" y="450" text-anchor="middle" class="tier-sub">Firmware ELF</text>
-  <rect x="28" y="608" width="2724" height="112" rx="8" fill="#ea580c" fill-opacity="0.04" stroke="#ea580c" stroke-opacity="0.28" stroke-width="1.4"/>
+  <rect x="28" y="608" width="3384" height="112" rx="8" fill="#ea580c" fill-opacity="0.04" stroke="#ea580c" stroke-opacity="0.28" stroke-width="1.4"/>
   <rect x="28" y="608" width="146" height="112" rx="8" fill="#ea580c" fill-opacity="0.11" stroke="#ea580c" stroke-opacity="0.4" stroke-width="1.2"/>
   <text x="101" y="642" text-anchor="middle" class="tier-num" fill="#ea580c">TIER 3</text>
   <text x="101" y="664" text-anchor="middle" class="tier-sub">BSP, Drivers &amp;</text>
   <text x="101" y="680" text-anchor="middle" class="tier-sub">Sim Core</text>
-  <rect x="28" y="840" width="2724" height="112" rx="8" fill="#d97706" fill-opacity="0.04" stroke="#d97706" stroke-opacity="0.28" stroke-width="1.4"/>
+  <rect x="28" y="840" width="3384" height="112" rx="8" fill="#d97706" fill-opacity="0.04" stroke="#d97706" stroke-opacity="0.28" stroke-width="1.4"/>
   <rect x="28" y="840" width="146" height="112" rx="8" fill="#d97706" fill-opacity="0.11" stroke="#d97706" stroke-opacity="0.4" stroke-width="1.2"/>
   <text x="101" y="874" text-anchor="middle" class="tier-num" fill="#d97706">TIER 2</text>
   <text x="101" y="896" text-anchor="middle" class="tier-sub">HAL / OS Impl &amp;</text>
   <text x="101" y="912" text-anchor="middle" class="tier-sub">Core Libraries</text>
-  <rect x="28" y="1072" width="2724" height="112" rx="8" fill="#ca8a04" fill-opacity="0.04" stroke="#ca8a04" stroke-opacity="0.28" stroke-width="1.4"/>
+  <rect x="28" y="1072" width="3384" height="112" rx="8" fill="#ca8a04" fill-opacity="0.04" stroke="#ca8a04" stroke-opacity="0.28" stroke-width="1.4"/>
   <rect x="28" y="1072" width="146" height="112" rx="8" fill="#ca8a04" fill-opacity="0.11" stroke="#ca8a04" stroke-opacity="0.4" stroke-width="1.2"/>
   <text x="101" y="1106" text-anchor="middle" class="tier-num" fill="#ca8a04">TIER 1</text>
   <text x="101" y="1128" text-anchor="middle" class="tier-sub">Interfaces, Proto &amp;</text>
   <text x="101" y="1144" text-anchor="middle" class="tier-sub">Transport</text>
-  <rect x="28" y="1290" width="2724" height="112" rx="8" fill="#64748b" fill-opacity="0.04" stroke="#64748b" stroke-opacity="0.28" stroke-width="1.4" stroke-dasharray="6 4"/>
+  <rect x="28" y="1290" width="3384" height="112" rx="8" fill="#64748b" fill-opacity="0.04" stroke="#64748b" stroke-opacity="0.28" stroke-width="1.4" stroke-dasharray="6 4"/>
   <rect x="28" y="1290" width="146" height="112" rx="8" fill="#64748b" fill-opacity="0.11" stroke="#64748b" stroke-opacity="0.4" stroke-width="1.2"/>
   <text x="101" y="1324" text-anchor="middle" class="tier-num" fill="#64748b">TIER 0</text>
   <text x="101" y="1346" text-anchor="middle" class="tier-sub">External Libs &amp;</text>
@@ -72,6 +72,7 @@
   <path d="M 2560 1086 L 2560 546" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
   <path d="M 2182 546 L 2182 256" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
   <path d="M 1940 256 L 1940 216" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
+  <path d="M 2790 880 L 2790 546" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
   <path d="M 218 1304 L 218 938" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 568 1304 L 568 1170" class="wire" stroke="#f59e0b" stroke-width="2.4" stroke-dasharray="3 5"/>
   <path d="M 648 1304 L 648 1244" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
@@ -132,6 +133,19 @@
   <path d="M 1600 392 L 1600 216" class="wire" stroke="#f59e0b" stroke-width="2.4" stroke-dasharray="3 5"/>
   <path d="M 1892 392 L 1892 340" class="wire" stroke="#f59e0b" stroke-width="2.4" stroke-dasharray="3 5"/>
   <path d="M 1648 340 L 1648 216" class="wire" stroke="#f59e0b" stroke-width="2.4" stroke-dasharray="3 5"/>
+  <path d="M 2400 1086 L 2400 1034" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 2860 1034 L 2860 938" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 2360 854 L 2360 790" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 2860 790 L 2860 706" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 2980 854 L 2980 706" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
+  <path d="M 3040 854 L 3040 820" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 3150 820 L 3150 532" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 1700 532 L 1700 476" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 2900 622 L 2900 476" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
+  <path d="M 3060 622 L 3060 560" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
+  <path d="M 3200 560 L 3200 476" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
+  <path d="M 2945 392 L 2945 216" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
+  <path d="M 3250 392 L 3250 216" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <!-- ======================== WIRE ROUTING (HORIZONTAL + LINE JUMPS) ======================== -->
   <path d="M 2028 173 L 2048 173" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
   <path d="M 1038 1044 L 1076 1044" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
@@ -147,6 +161,10 @@
   <path d="M 2136 546 A 6 6 0 0 1 2148 546" class="halo" stroke-width="5.5"/>
   <path d="M 995 546 L 1114 546 A 6 6 0 0 1 1126 546 L 1296 546 A 6 6 0 0 1 1308 546 L 1442 546 A 6 6 0 0 1 1454 546 L 1509 546 A 6 6 0 0 1 1521 546 L 1644 546 A 6 6 0 0 1 1656 546 L 1790 546 A 6 6 0 0 1 1802 546 L 1959 546 A 6 6 0 0 1 1971 546 L 2136 546 A 6 6 0 0 1 2148 546 L 2560 546" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
   <path d="M 1940 256 L 2182 256" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
+  <path d="M 2790 880 L 2820 880" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
+  <path d="M 2790 690 L 2820 690" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
+  <path d="M 2694 546 A 6 6 0 0 1 2706 546" class="halo" stroke-width="5.5"/>
+  <path d="M 2560 546 L 2694 546 A 6 6 0 0 1 2706 546 L 2790 546" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
   <path d="M 648 1244 L 758 1244" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 1714 1262 A 6 6 0 0 1 1726 1262" class="halo" stroke-width="6.199999999999999"/>
   <path d="M 1930 1262 A 6 6 0 0 1 1942 1262" class="halo" stroke-width="6.199999999999999"/>
@@ -198,6 +216,40 @@
   <path d="M 1648 340 L 1892 340" class="wire" stroke="#f59e0b" stroke-width="2.4" stroke-dasharray="3 5"/>
   <path d="M 420 173 L 446 173" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 1292 173 L 1316 173" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
+  <path d="M 2484 920 A 6 6 0 0 1 2496 920" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2554 920 A 6 6 0 0 1 2566 920" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2694 920 A 6 6 0 0 1 2706 920" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2470 920 L 2484 920 A 6 6 0 0 1 2496 920 L 2554 920 A 6 6 0 0 1 2566 920 L 2694 920 A 6 6 0 0 1 2706 920 L 2820 920" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 2484 1034 A 6 6 0 0 1 2496 1034" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2554 1034 A 6 6 0 0 1 2566 1034" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2694 1034 A 6 6 0 0 1 2706 1034" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2400 1034 L 2484 1034 A 6 6 0 0 1 2496 1034 L 2554 1034 A 6 6 0 0 1 2566 1034 L 2694 1034 A 6 6 0 0 1 2706 1034 L 2860 1034" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 2434 790 A 6 6 0 0 1 2446 790" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2484 790 A 6 6 0 0 1 2496 790" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2554 790 A 6 6 0 0 1 2566 790" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2694 790 A 6 6 0 0 1 2706 790" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2784 790 A 6 6 0 0 1 2796 790" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2360 790 L 2434 790 A 6 6 0 0 1 2446 790 L 2484 790 A 6 6 0 0 1 2496 790 L 2554 790 A 6 6 0 0 1 2566 790 L 2694 790 A 6 6 0 0 1 2706 790 L 2784 790 A 6 6 0 0 1 2796 790 L 2860 790" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 1790 650 A 6 6 0 0 1 1802 650" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 1959 650 A 6 6 0 0 1 1971 650" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2050 650 A 6 6 0 0 1 2062 650" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2136 650 A 6 6 0 0 1 2148 650" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2434 650 A 6 6 0 0 1 2446 650" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2484 650 A 6 6 0 0 1 2496 650" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2554 650 A 6 6 0 0 1 2566 650" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2694 650 A 6 6 0 0 1 2706 650" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2784 650 A 6 6 0 0 1 2796 650" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 1768 650 L 1790 650 A 6 6 0 0 1 1802 650 L 1959 650 A 6 6 0 0 1 1971 650 L 2050 650 A 6 6 0 0 1 2062 650 L 2136 650 A 6 6 0 0 1 2148 650 L 2434 650 A 6 6 0 0 1 2446 650 L 2484 650 A 6 6 0 0 1 2496 650 L 2554 650 A 6 6 0 0 1 2566 650 L 2694 650 A 6 6 0 0 1 2706 650 L 2784 650 A 6 6 0 0 1 2796 650 L 2820 650" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 3040 820 L 3150 820" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 1790 532 A 6 6 0 0 1 1802 532" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 1959 532 A 6 6 0 0 1 1971 532" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2136 532 A 6 6 0 0 1 2148 532" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2176 532 A 6 6 0 0 1 2188 532" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2694 532 A 6 6 0 0 1 2706 532" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 2894 532 A 6 6 0 0 1 2906 532" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 1700 532 L 1790 532 A 6 6 0 0 1 1802 532 L 1959 532 A 6 6 0 0 1 1971 532 L 2136 532 A 6 6 0 0 1 2148 532 L 2176 532 A 6 6 0 0 1 2188 532 L 2694 532 A 6 6 0 0 1 2706 532 L 2894 532 A 6 6 0 0 1 2906 532 L 3150 532" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 3144 560 A 6 6 0 0 1 3156 560" class="halo" stroke-width="6.0"/>
+  <path d="M 3060 560 L 3144 560 A 6 6 0 0 1 3156 560 L 3200 560" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <!-- ======================== JUNCTIONS & ARROWHEADS ======================== -->
   <polygon points="2028,173 2037,168 2037,178" fill="#a78bfa" fill-opacity="0.68"/>
   <circle cx="1038" cy="546" r="4.0" fill="#a78bfa" fill-opacity="0.68" stroke="#0d1117" stroke-opacity="0.68" stroke-width="1.4"/>
@@ -210,6 +262,8 @@
   <circle cx="2440" cy="546" r="4.0" fill="#a78bfa" fill-opacity="0.68" stroke="#0d1117" stroke-opacity="0.68" stroke-width="1.4"/>
   <circle cx="2490" cy="546" r="4.0" fill="#a78bfa" fill-opacity="0.68" stroke="#0d1117" stroke-opacity="0.68" stroke-width="1.4"/>
   <circle cx="2182" cy="546" r="4.0" fill="#a78bfa" fill-opacity="0.68" stroke="#0d1117" stroke-opacity="0.68" stroke-width="1.4"/>
+  <circle cx="2790" cy="690" r="4.0" fill="#a78bfa" fill-opacity="0.68" stroke="#0d1117" stroke-opacity="0.68" stroke-width="1.4"/>
+  <circle cx="2560" cy="546" r="4.0" fill="#a78bfa" fill-opacity="0.68" stroke="#0d1117" stroke-opacity="0.68" stroke-width="1.4"/>
   <polygon points="1940,216 1935,225 1945,225" fill="#a78bfa" fill-opacity="0.68"/>
   <polygon points="218,938 213,947 223,947" fill="#f472b6"/>
   <polygon points="568,1170 563,1179 573,1179" fill="#f59e0b"/>
@@ -264,6 +318,16 @@
   <polygon points="1648,216 1643,225 1653,225" fill="#f59e0b"/>
   <polygon points="446,173 437,168 437,178" fill="#f472b6"/>
   <polygon points="1316,173 1307,168 1307,178" fill="#f472b6"/>
+  <polygon points="2860,938 2855,947 2865,947" fill="#38bdf8"/>
+  <polygon points="2820,920 2811,915 2811,925" fill="#38bdf8"/>
+  <polygon points="2860,706 2855,715 2865,715" fill="#38bdf8"/>
+  <polygon points="2820,650 2811,645 2811,655" fill="#38bdf8"/>
+  <polygon points="2980,706 2975,715 2985,715" fill="#f472b6"/>
+  <polygon points="1700,476 1695,485 1705,485" fill="#38bdf8"/>
+  <polygon points="2900,476 2895,485 2905,485" fill="#f472b6"/>
+  <polygon points="3200,476 3195,485 3205,485" fill="#f472b6"/>
+  <polygon points="2945,216 2940,225 2950,225" fill="#f472b6"/>
+  <polygon points="3250,216 3245,225 3255,225" fill="#f472b6"/>
   <!-- ======================== COMPONENT BOXES ======================== -->
   <rect x="196" y="1304" width="210" height="84" rx="8" fill="#161b22" stroke="#6e7681" stroke-width="2" stroke-dasharray="5 4"/>
   <rect x="333" y="1311" width="65" height="17" rx="4" fill="#334155" fill-opacity="0.9"/>
@@ -365,6 +429,11 @@
   <text x="2410" y="873" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
   <text x="2375" y="898" text-anchor="middle" class="box-title" fill="#bfdbfe">vmxdeck::local_mixer</text>
   <text x="2375" y="920" text-anchor="middle" class="box-sub">LocalMixerObserver (apps)</text>
+  <rect x="2820" y="854" width="250" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
+  <rect x="2959" y="861" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
+  <text x="3010" y="873" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
+  <text x="2945" y="898" text-anchor="middle" class="box-title" fill="#bfdbfe">vmxdeck::volume_memory</text>
+  <text x="2945" y="920" text-anchor="middle" class="box-sub">AppVolumeMemory · AppVolumeStore</text>
   <rect x="482" y="622" width="248" height="84" rx="8" fill="#1f1221" stroke="#db2777" stroke-width="2"/>
   <rect x="638" y="629" width="84" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
   <text x="680" y="641" text-anchor="middle" class="box-meta">OBJECT (FW)</text>
@@ -385,6 +454,11 @@
   <text x="1708" y="641" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
   <text x="1670" y="666" text-anchor="middle" class="box-title" fill="#bfdbfe">vmxdeck::host_service</text>
   <text x="1670" y="688" text-anchor="middle" class="box-sub">ClientHost · status</text>
+  <rect x="2820" y="622" width="300" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
+  <rect x="3009" y="629" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
+  <text x="3060" y="641" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
+  <text x="2970" y="666" text-anchor="middle" class="box-title" fill="#bfdbfe">vmxdeck::app_core</text>
+  <text x="2970" y="688" text-anchor="middle" class="box-sub">AppCore · AppSettings (+ _sdk dylib on macOS)</text>
   <rect x="196" y="392" width="650" height="84" rx="8" fill="#1f1221" stroke="#db2777" stroke-width="2"/>
   <rect x="728" y="399" width="110" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
   <text x="783" y="411" text-anchor="middle" class="box-meta">EXECUTABLE (FW)</text>
@@ -405,6 +479,16 @@
   <text x="2082" y="411" text-anchor="middle" class="box-meta">EXECUTABLE</text>
   <text x="1976" y="436" text-anchor="middle" class="box-title" fill="#e0f2fe">server_test_client</text>
   <text x="1976" y="458" text-anchor="middle" class="box-sub">main · HeadlessRunner · InteractiveRunner</text>
+  <rect x="2820" y="392" width="250" height="84" rx="8" fill="#132238" stroke="#38bdf8" stroke-width="2"/>
+  <rect x="2972" y="399" width="90" height="17" rx="4" fill="#0369a1" fill-opacity="0.9"/>
+  <text x="3017" y="411" text-anchor="middle" class="box-meta">MENU BAR APP</text>
+  <text x="2945" y="436" text-anchor="middle" class="box-title" fill="#e0f2fe">VMX Deck.app (macOS)</text>
+  <text x="2945" y="458" text-anchor="middle" class="box-sub">VmxDeckMenuBar · VmxDeckKit (SwiftUI)</text>
+  <rect x="3100" y="392" width="300" height="84" rx="8" fill="#132238" stroke="#38bdf8" stroke-width="2"/>
+  <rect x="3327" y="399" width="65" height="17" rx="4" fill="#0369a1" fill-opacity="0.9"/>
+  <text x="3359" y="411" text-anchor="middle" class="box-meta">TRAY APP</text>
+  <text x="3250" y="436" text-anchor="middle" class="box-title" fill="#e0f2fe">VMX Deck (Windows)</text>
+  <text x="3250" y="458" text-anchor="middle" class="box-sub">VmxDeckMixer (WinUI 3) · VmxDeckBridge (C++/CLI)</text>
   <rect x="196" y="130" width="224" height="86" rx="8" fill="#161b22" stroke="#6e7681" stroke-width="2" stroke-dasharray="5 4"/>
   <rect x="354" y="137" width="58" height="17" rx="4" fill="#334155" fill-opacity="0.9"/>
   <text x="383" y="149" text-anchor="middle" class="box-meta">EXT HIL</text>
@@ -435,7 +519,12 @@
   <text x="2203" y="149" text-anchor="middle" class="box-meta">EXT TEST</text>
   <text x="2146" y="174" text-anchor="middle" class="box-title" fill="#cbd5e1">GoogleTest v1.17.0</text>
   <text x="2146" y="196" text-anchor="middle" class="box-sub">GTest::gtest_main · gmock</text>
-  <rect x="28" y="1412" width="2724" height="56" rx="8" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+  <rect x="2820" y="130" width="580" height="86" rx="8" fill="#181326" stroke="#9333ea" stroke-width="2"/>
+  <rect x="3314" y="137" width="78" height="17" rx="4" fill="#581c87" fill-opacity="0.9"/>
+  <text x="3353" y="149" text-anchor="middle" class="box-meta">APP SUITES</text>
+  <text x="3110" y="174" text-anchor="middle" class="box-title" fill="#e9d5ff">Desktop app tests</text>
+  <text x="3110" y="196" text-anchor="middle" class="box-sub">VmxDeckKitTests (swift test) · VmxDeckKit.Tests &amp; VmxDeckBridge.Tests (xUnit) · snapshots</text>
+  <rect x="28" y="1412" width="3384" height="56" rx="8" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
   <text x="52" y="1436" class="band-lbl" fill="#94a3b8">LEGEND</text>
   <line x1="130" y1="1431" x2="166" y2="1431" stroke="#38bdf8" stroke-width="2.4"/>
   <text x="174" y="1435" class="legend-txt">PUBLIC — headers &amp; link interface propagate upstream</text>
