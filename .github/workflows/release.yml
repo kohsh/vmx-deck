@@ -8,7 +8,8 @@ name: Release
 #   gh workflow run release.yml -f mode=draft     # ...and a draft release to review
 #   gh workflow run release.yml -f mode=publish   # ...and a published release
 #
-# The version is project()'s in CMakeLists.txt; bump it there first. Signing
+# The version is project()'s in CMakeLists.txt; bump it there first, with its
+# CHANGELOG.md section (tools/release/changelog.py add <version>). Signing
 # steps run only when their secrets are set (docs/topics/releasing.md).
 
 on:
@@ -53,6 +54,19 @@ jobs:
             [[ "$GITHUB_REF_NAME" == main ]] || { echo "::error::releases come from main"; exit 1; }
             if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" >/dev/null 2>&1; then
               echo "::error::tag v$version exists: bump VERSION in CMakeLists.txt"; exit 1
+            fi
+          fi
+
+      # The release notes start with this version's CHANGELOG.md section.
+      - name: Check CHANGELOG.md has this version
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          if ! python3 -B tools/release/changelog.py extract "$version" > /dev/null; then
+            if [[ "${{ inputs.mode }}" == dry-run ]]; then
+              echo "::warning::CHANGELOG.md has no $version section; a draft or publish run would stop here"
+            else
+              echo "::error::CHANGELOG.md has no $version section: python3 tools/release/changelog.py add $version"
+              exit 1
             fi
           fi
 
@@ -341,10 +355,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sed "s/@VERSION@/$VERSION/g" tools/release/release_notes.md > "$RUNNER_TEMP/notes.md"
+          python3 -B tools/release/changelog.py extract "$VERSION" > "$RUNNER_TEMP/notes.md"
+          echo >> "$RUNNER_TEMP/notes.md"
+          sed "s/@VERSION@/$VERSION/g" tools/release/release_notes.md >> "$RUNNER_TEMP/notes.md"
           gh release create "v$VERSION" dist/* \
             --target "$GITHUB_SHA" \
             --title "VMX Deck $VERSION" \
             --notes-file "$RUNNER_TEMP/notes.md" \
-            --generate-notes \
             ${{ inputs.mode == 'draft' && '--draft' || '' }}

@@ -6,11 +6,22 @@ started by hand. Nothing is released on a push.
 
 ## Making a Release
 
-1. Set the version in `project()` in [`CMakeLists.txt`](../../CMakeLists.txt)
-   and merge it to `main`. Everything takes its version from there: the macOS
-   bundle, the Windows app and installer, `server --version` and the asset
-   names.
-2. Run the workflow on `main`, from Actions > Release > Run workflow, or:
+1. Set the version in `project()` in [`CMakeLists.txt`](../../CMakeLists.txt).
+   Everything takes its version from there: the macOS bundle, the Windows app
+   and installer, `server --version` and the asset names.
+2. Add the version's section to [`CHANGELOG.md`](../../CHANGELOG.md):
+
+   ```sh
+   python3 tools/release/changelog.py add 0.5.0
+   ```
+
+   It drafts the section from the commit subjects since the last tag: `feat`
+   under Added, `fix` under Fixed, `perf` under Changed, and any commit marked
+   `!` under Breaking. Other types (`docs`, `ci`, `test`, `build`, `chore`,
+   `refactor`) are left out. Edit the draft so a user can follow it, then
+   merge it to `main` with the version bump. The Release workflow refuses a
+   draft or publish run whose version has no section.
+3. Run the workflow on `main`, from Actions > Release > Run workflow, or:
 
    ```sh
    gh workflow run release.yml -f mode=dry-run   # build and package only
@@ -43,9 +54,10 @@ with Emscripten and hands to the others; packaging refuses a host build
 without it, since its web mixer would only say how to add it.
 Every package carries [`LICENSE`](../../LICENSE),
 [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) and the license
-text of each library it links. The release notes start from
-[`tools/release/release_notes.md`](../../tools/release/release_notes.md),
-followed by GitHub's list of merged pull requests.
+text of each library it links. The release notes are the version's
+[`CHANGELOG.md`](../../CHANGELOG.md) section, followed by
+[`tools/release/release_notes.md`](../../tools/release/release_notes.md)
+(downloads and first-launch steps).
 
 Anyone can check a file came from this workflow:
 

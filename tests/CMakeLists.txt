@@ -193,6 +193,16 @@ if (VMXDECK_BUILD_SERVER_TEST_CLIENT)
   endif()
 endif()
 
+# The release tooling's own tests (CHANGELOG.md upkeep).
+find_package(Python3 COMPONENTS Interpreter)
+if (Python3_FOUND)
+  add_test(
+    NAME Tools.Changelog
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/test_changelog.py
+  )
+  set_tests_properties(Tools.Changelog PROPERTIES LABELS "unit" TIMEOUT 30)
+endif()
+
 # The web mixer page against a real `server --web` (Node 22+ plays the
 # browsers). Skipped (77) when the server was built without the web
 # client's .wasm, i.e. the `web` preset was not built first.
