@@ -4,4 +4,4 @@ Plans that haven't been executed yet, ready to hand off to an agent. Once a plan
 
 | Plan | Status | Scope |
 | :-- | :-- | :-- |
-| [`usb_bootloader_plan.md`](usb_bootloader_plan.md) | Proposed | A bootloader for firmware updates over the deck's USB-C cable: flash layout, image format, a stable bootloader protocol, emulation with power-cut injection, and every test case. Phase 4's optional device view and authentication for network clients are recorded in [`../agent_archive/host_tray_app_plan.md`](../agent_archive/host_tray_app_plan.md) |
+| [`usb_bootloader_plan.md`](usb_bootloader_plan.md) | Proposed | A bootloader for firmware updates over the deck's USB-C cable (revision 2): a staging slot with a resumable on-chip install, write-once state flags, Ed25519 signing, a separate USB identity, a corner-case catalogue, prior art (MCUboot and others), and layered validation with an exhaustive power-cut simulator before any hardware. Phase 4's optional device view and authentication for network clients are recorded in [`../agent_archive/host_tray_app_plan.md`](../agent_archive/host_tray_app_plan.md) |
