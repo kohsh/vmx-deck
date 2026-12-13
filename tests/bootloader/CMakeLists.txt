@@ -12,6 +12,7 @@ set(vmxdeck_bootloader_test_sources
   BootloaderProtocolTest.cpp
   FirmwareImageTest.cpp
   PowerCutTest.cpp
+  StreamTransportTest.cpp
   TestKeys.h
   UpdateFlowTest.cpp
   sim/FakeFlash.cpp
@@ -19,6 +20,8 @@ set(vmxdeck_bootloader_test_sources
   sim/SimDevice.cpp
   sim/SimDevice.h
   sim/SimHelpers.h
+  sim/TcpSimServer.cpp
+  sim/TcpSimServer.h
 )
 
 # ==== Target Definition =======================================================
@@ -33,6 +36,7 @@ add_executable(vmxdeck_bootloader_tests ${vmxdeck_bootloader_test_sources})
 target_link_libraries(vmxdeck_bootloader_tests
   PRIVATE vmxdeck::bootloader_board
   PRIVATE vmxdeck::firmware_update
+  PRIVATE asio_standalone
   PRIVATE GTest::gtest_main
 )
 

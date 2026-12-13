@@ -9,6 +9,7 @@
 # - bootloader_core (C11): the platform-free boot decision and upload logic
 # - boards/<board> (C11): the board's flash map for the bootloader
 # - firmware_update (C++20, host): packages, the protocol client and the updater
+# - fwtool (host): the test host CLI over those
 
 # ==== Dependencies (FetchContent / find_package) ==============================
 
@@ -24,4 +25,5 @@ add_subdirectory(bootloader_core)
 add_subdirectory(boards/${VMXDECK_BOARD})
 if(VMXDECK_TARGET STREQUAL "host")
   add_subdirectory(firmware_update)
+  add_subdirectory(fwtool)
 endif()
