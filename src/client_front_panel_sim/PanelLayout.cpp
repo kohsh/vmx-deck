@@ -26,6 +26,8 @@ constexpr int kWindowBelow = 176; ///< LCD bottom to window bottom.
 constexpr int kKnobSpread  = 165; ///< Knob centre offset from window middle.
 constexpr int kMax2xWidth  = 400; ///< Widest panel still shown at 2x.
 constexpr int kMax2xHeight = 300; ///< Tallest panel still shown at 2x.
+constexpr int kButtonW     = 150; ///< Host sleep toggle width.
+constexpr int kButtonH     = 44;  ///< Host sleep toggle height.
 
 } // namespace
 
@@ -49,11 +51,17 @@ computePanelLayout
     layout.lcd.x   = (layout.windowW - layout.lcd.w) / 2;
     layout.lcd.y   = kLcdTop;
 
-    const int lcdBottom = layout.lcd.y + layout.lcd.h;
-    layout.windowH      = lcdBottom + kWindowBelow;
-    layout.knobY        = lcdBottom + kKnobBelow;
-    layout.knob1X       = (layout.windowW / 2) - kKnobSpread;
-    layout.knob2X       = (layout.windowW / 2) + kKnobSpread;
+    const int lcdBottom    = layout.lcd.y + layout.lcd.h;
+    layout.windowH         = lcdBottom + kWindowBelow;
+    layout.knobY           = lcdBottom + kKnobBelow;
+    layout.knob1X          = (layout.windowW / 2) - kKnobSpread;
+    layout.knob2X          = (layout.windowW / 2) + kKnobSpread;
+    layout.hostSleepButton = PanelRect{
+        .x = (layout.windowW - kButtonW) / 2,
+        .y = layout.knobY - (kButtonH / 2),
+        .w = kButtonW,
+        .h = kButtonH,
+    };
     return layout;
 }
 

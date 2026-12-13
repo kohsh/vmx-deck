@@ -223,7 +223,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
 
     # ---- Tier 5: Testing & Verification Offshoots (y = 130, h = 86) ---------
     ext_renode = add(Box("ext_renode", 196, 130, 224, 86, "Renode v1.17.1", "STM32F411CE + VmxDeckFrontPanel.cs", "EXT HIL", "external", True))
-    renode_hil = add(Box("renode_hil", 446, 130, 320, 86, "Tier 5: Renode Full-ELF HIL", "sim/renode/run_e2e.py (7 checks) · run_emulator.py", "END-TO-END", "test"))
+    renode_hil = add(Box("renode_hil", 446, 130, 320, 86, "Tier 5: Renode Full-ELF HIL", "sim/renode/run_e2e.py (10 checks) · run_emulator.py", "END-TO-END", "test"))
     ext_py = add(Box("ext_py", 1072, 130, 220, 86, "Python 3 & CTest", "OS subprocess + POSIX PTY", "EXT TEST", "external", True))
     int_tests = add(Box("int_tests", 1316, 130, 344, 86, "Tier 4: Two-Process Integration", "test_tcp_lifecycle.py · test_serial_pty.py", "INTEGRATION", "test"))
     unit_tests = add(Box("unit_tests", 1712, 130, 316, 86, "vmxdeck_unit_tests (Tiers 1–3)", "GoogleTest / GMock across all core libs", "UNIT SUITE", "test"))
