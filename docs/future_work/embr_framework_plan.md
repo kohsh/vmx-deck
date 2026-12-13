@@ -1,44 +1,55 @@
 # Embr Framework Plan
 
-**Status:** in progress. Embr Boot is done (`src/embr/boot/`); every other
-part below is proposed and waits for a go-ahead.
+**Status:** in progress. Embr Boot is done inside this repository
+(`src/embr/boot/`). Everything else below is proposed and waits for a
+go-ahead, one milestone at a time.
 
 ## Goal
 
-Embr is a reusable embedded framework whose namespace is shared by every
-layer a firmware product needs: OS interface, HAL interface, drivers, the
-bootloader, and the flashing tools. A product (the VMX Deck today) picks its
-board and identity and builds on Embr; nothing in `src/embr/` names a
-product or a board.
+**Embr** (embedded reuse) becomes its own repository, `kohsh/embr`: every
+reusable piece of embedded development infrastructure, under one namespace
+and with strict per-module versions. That covers the OS interface, the HAL
+interfaces (lite and regular), the drivers, the bootloader, and the host-side
+tooling that builds, emulates and tests firmware (CMake recipes, Renode
+models, Python scripts).
+
+`vmx-deck` then holds only what is the VMX Deck's: its firmware app, its
+protocol and mixer, its host apps, its board's wiring, and its own tests.
+It pulls Embr in with CMake's `FetchContent`, pinned to a release tag.
+
+Nothing in Embr names a product. Board wiring lives with the product (as
+the Black Pill's BSP does today), or, for common boards, in Embr's board
+packages with no product values in them.
 
 ## Naming
 
 | Kind | Rule | Example |
 | :-- | :-- | :-- |
-| Folder | `src/embr/<part>/<lib>` | `src/embr/boot/core` |
+| Folder | `<part>/<lib>` in the Embr repository (`src/embr/<part>/<lib>` until the split) | `boot/core` |
 | CMake target | `embr_<part>_<lib>`, alias `embr::<part>_<lib>` | `embr_boot_core`, `embr::boot_core` |
 | Include | `<embr/<part>/<lib>/<file>.h>` | `<embr/boot/core/bl_session.h>` |
 | C symbol | `embr<Part><Name>` / `EMBR_<PART>_<NAME>` | `embrBootSessionFeed`, `EMBR_BOOT_CMD_BEGIN` |
 | C++ namespace | `embr::<part>` | `embr::boot::Updater` |
 | Doxygen group | `embr_<part>_<lib>` | `embr_boot_core` |
+| Module version macro | `EMBR_<MODULE>_VERSION_{MAJOR,MINOR,PATCH}` | `EMBR_OS_VERSION_MINOR` |
 
 On-the-wire values carry no product either: `"EMFW"` images, `"EMBL"` info
 block, `"EMMB"` mailbox, `EB` frame sync, `.embr` packages.
 
 ## Done
 
-1. **Embr Boot** (from `src/bootloader/`): image, protocol, contract, core,
-   update (host) and tool (host) moved and renamed, magic values and the
-   package extension changed.
-2. **Product split**: the VMX Deck's identity (screen text, USB strings and
-   IDs, board ID, keys, policies) lives in `src/bootloader/`, and the tool
-   takes no defaults from the deck's board.
+1. **Embr Boot moved in** (from `src/bootloader/`): image, protocol,
+   contract, core, update (host) and tool (host), with new magic values and
+   package extension.
+2. **The product is split out**: the VMX Deck's identity (screen text, USB
+   strings and IDs, board ID, keys, policies) lives in `src/bootloader/`; the
+   tool takes no defaults from the deck's board.
 3. **A lite HAL**, `embr::boot_port_stm32f4`: register-level chip services,
    flash, clocks, the update button and a fixed USB CDC device, with no ST
    HAL, no USB stack and no registered callbacks. Every pin, clock and
    peripheral comes from the board's `embrBootBsp_t`; the Black Pill's is
-   `vmxdeck::bootloader_bsp`. Another STM32F4 board is a new BSP.
-4. **The display as an opt-in**: `embr::boot_port_stm32f4_display` is linked
+   `vmxdeck::bootloader_bsp`.
+4. **The display is an opt-in**: `embr::boot_port_stm32f4_display`, linked
    only by a product that wants a screen; the deck opts in with
    `VMXDECK_BL_DISPLAY` (ON).
 
@@ -46,7 +57,7 @@ Flash used by the bootloader (release build):
 
 | Build | Flash |
 | :-- | :-- |
-| Before (platform layer on `client_hal`, `serial_usb`, ST HAL) | about 45 KB |
+| Before (platform layer on `client_hal`, `serial_usb`, ST HAL) | about 42 KB |
 | Lite HAL with the screen (the deck) | 26.1 KB |
 | Lite HAL, no screen | 22.9 KB |
 
@@ -54,16 +65,180 @@ Of the 26.1 KB, Monocypher's Ed25519 and SHA-512 take about 10.5 KB, the
 core about 4.1 KB, the whole port (chip, flash, clocks, button and USB)
 about 3.9 KB, and the display about 2.2 KB plus the deck's screen text.
 
-## Later (renames not yet started)
+Moving the deck's own firmware and host apps onto the bootloader is a
+separate plan: [Bootloader Adoption](bootloader_adoption_plan.md).
 
-| Today | Embr | Notes |
-| :-- | :-- | :-- |
-| COBS and CRC-16 in `wire_protocol` | `embr::codec` | Embr Boot's protocol uses the deck's `vmxdeck::wire_protocol` for these until then; afterwards `wire_protocol` uses `embr::codec`, so the deck depends on Embr and never the reverse |
-| `client_os` (`vmxDeckOs*`) | `embr::os` | The OS interface and its FreeRTOS and host backends |
-| `client_hal` (`vmxDeckHal*`) | `embr::hal` | The HAL interface and its STM32F4 and host backends; decide whether `embr::boot_port_stm32f4`'s register code (pins, flash, clocks) also backs it |
-| `client_drivers` (`vmxDeck<Driver>*`) | `embr::drv` | ST7789, rotary encoder, serial USB, LED, and the rest |
-| `board_spec` and `src/client/boards` | `embr::board` | The board description shared by apps and bootloaders |
-| Flashing scripts and the updater apps' firmware row | `embr::flash` | Host-side flashing beyond Embr Boot's tool |
+## What moves to Embr
 
-Each row is one milestone: move, rename by the table above, keep every
-test (host, both Renode suites) passing, then commit.
+### Firmware libraries
+
+| Today | Embr module | Generic? | Notes |
+| :-- | :-- | :-- | :-- |
+| COBS and CRC-16 in `wire_protocol` | `embr::codec` | yes | Only the framing; the deck's messages stay in `wire_protocol`, which then depends on `embr::codec` |
+| `client_os` (`os.h`, 25 calls; FreeRTOS backend) | `embr::os`, `embr::os_freertos` | yes | The interface and each backend are separate modules with separate versions |
+| `client_hal` interfaces (gpio, pwm, quad_timer, spi, system, timebase, uart, usb_pcd) | `embr::hal` | yes | The regular HAL: ops tables, for apps under an RTOS |
+| `client_hal/stm32f4` (on ST's HAL) and `client_hal/host` | `embr::hal_stm32f4`, `embr::hal_host` | yes | Backends of `embr::hal` |
+| `embr::boot_port_stm32f4` (pin, clock, flash, chip, usb_cdc) | `embr::lite_stm32f4` | yes | The lite HAL, no longer bootloader-only: any small image can use it; Embr Boot's port becomes a thin adapter over it, plus its display |
+| `client_drivers` (backlight, encoder, led, serial_uart, serial_usb, st7789) | `embr::drv_<name>`, one module each | yes | One module per driver, so each declares exactly the OS and HAL versions it needs |
+| `board_spec` and `src/client/boards/stm32f411ce_blackpill` | `embr::board_<name>` for the bare board; the deck keeps its wiring | split | The Black Pill's clocks, pins and memory map are generic; which pin drives the deck's LCD is the deck's |
+| Embr Boot (`src/embr/boot/*`) | `embr::boot_*` | yes | Already done; moves as is |
+| `client_core`, `client_auth`, `secure_channel`, mixer, server, apps | stay | no | The VMX Deck itself |
+
+### Lite and regular HAL together
+
+The two HALs serve different images and stay separate interfaces:
+
+- **`embr::hal`** (regular): runtime-configured objects behind ops tables,
+  ISRs forwarded through registered callbacks, built on the vendor HAL.
+  For apps with an RTOS, many peripherals and room to spare.
+- **`embr::lite_<chip>`** (lite): register-level, configured by a const BSP
+  struct, handlers defined by name, no vendor HAL. For bootloaders, test
+  apps and small images.
+
+Where both need the same register code (pin set-up, flash programming,
+clock start-up), the regular backend may call the lite module, never the
+reverse. That shares the risky code without making the lite HAL heavier.
+
+### Host-side infrastructure
+
+What's in this repository today, and how much of each is generic:
+
+| Today | Lines | Verdict | Embr home |
+| :-- | --: | :-- | :-- |
+| `cmake/VmxDeckArmToolchain.cmake` | 174 | generic: finds or fetches the Arm toolchain | `cmake/EmbrArmToolchain.cmake` |
+| `cmake/VmxDeckFirmwareTarget.cmake` | 45 | generic: stm32-cmake and CPU flags by HAL backend | `cmake/EmbrFirmwareTarget.cmake` |
+| `cmake/VmxDeckWarnings.cmake` | 149 | generic: the strict warning sets and fatal link warnings | `cmake/EmbrWarnings.cmake` |
+| `cmake/VmxDeckFirmwareVsBridge.cmake` | 162 | generic: Windows firmware builds through Ninja | `cmake/EmbrFirmwareVsBridge.cmake` |
+| `cmake/VmxDeckMonocypher.cmake` | 28 | generic (Embr Boot needs it) | `cmake/EmbrMonocypher.cmake` |
+| `cmake/VmxDeckHostDeps.cmake` | 39 | split: CLI11 and fmt are generic; `vmx` is the deck's | CLI11 and fmt only |
+| `cmake/VmxDeckWebTarget.cmake` | 58 | the deck's (the web mixer's Emscripten build) | stays |
+| `tools/cmake/embed_files.cmake`, `copy_headers.cmake` | | generic | `cmake/` |
+| `_vmxdeck_bl_size_copy` and the info-block CRC (bootloader CMake) | | generic | Embr Boot's CMake helpers: `embr_boot_add_image()`, `embr_boot_pack()` |
+| `sim/renode/VmxDeckUsbOtgFs.cs` | 720 | generic: the DWC2 device controller and the computer on the far side of the cable (enumeration, CDC, the touch, sleep and wake) | `renode/EmbrUsbOtgFs.cs` |
+| `sim/renode/VmxDeckFlashController.cs` | 227 | generic: the F411's sector map, slow erases, strict programming | `renode/EmbrStm32F4Flash.cs` |
+| `sim/renode/VmxDeckFrontPanel.cs` | 635 | split: an ST7789 panel, quadrature encoders, a PWM and LED readout, and the TCP frame bridge, wired the deck's way | Generic `EmbrSt7789.cs`, `EmbrQuadEncoder.cs` and `EmbrPanelBridge.cs`; the deck's platform file composes them |
+| `sim/renode/stm32f411ce_vmxdeck.repl` | | split: the Black Pill (memories, timer clocks, the DMA request) is generic; the panel on SPI1 is the deck's | `renode/boards/stm32f411ce_blackpill.repl`; the deck's `.repl` adds its panel |
+| `sim/run_emulator.py` | 250 | mostly generic: launch Renode, wait for ports, open the USB port, bridge sockets | `python/embr/emulator.py`; the deck adds its server |
+| `sim/renode/run_e2e.py` | 643 | split: the harness (Renode control, waits, frame capture, PPM snapshots, the USB command port) is generic; the ten checks are the deck's | `python/embr/e2e.py`; the checks stay |
+| `sim/renode/run_bootloader_e2e.py` | 346 | generic once the board's test apps and BSP are parameters | Embr Boot's own e2e suite, run in Embr's CI on its reference board |
+| `sim/bootloader_packages.py`, `sim/bootloader_tour.py` | 312 | packages: generic; the tour: the deck's (its captions and panel) | packages to Embr Boot; the tour engine (`say`, `press`, `snap`) to `python/embr/tour.py` |
+| `client_front_panel_sim` (SDL2 app) | | split: the Renode bridge client, frame parser, USB host link, firmware bench and fault injection are generic; the layout, knobs and sidebar are the deck's | `embr::sim_panel` (C++ library); the deck keeps its window |
+| `tests/support` (pseudo terminal, test sockets) | | generic | `embr::test_support` |
+| `vmxdeck.py` | 3,462 | split: about half is generic (prerequisite checks and installers for the Arm toolchain, Renode, LLVM, Doxygen, OpenOCD and Emscripten; the TUI; running presets, ctest, format, lint and docs) | `python/embr/workbench/`, with recipes as plug-ins; `vmxdeck.py` keeps the deck's recipes (paired TCP, web mixer, desktop apps, flashing the deck) |
+| `tools/format/format_code.py`, `tools/docs/md_filter.py` | | generic | `python/embr/` |
+| `tools/docs/generate_build_graph.py` | | split: the drawing and checking engine is generic; the layout of boxes is per repository | engine to Embr; each repository keeps its layout file |
+| `tools/board/board_spec.py`, `tools/release/*`, `tools/media/*`, `tools/macos/*` | | board spec reader generic; the rest the deck's | `python/embr/board_spec.py` |
+| `.github/workflows/_reusable-{host,firmware,renode}.yml` | | mostly generic | Reusable workflows in Embr, called as `kohsh/embr/.github/workflows/firmware.yml@v1` |
+
+In short, Embr can take nearly all of the CMake, two of the three Renode
+models whole and the third once split, the e2e harness, the emulator
+launcher, the panel simulator's engine, and about half of the workbench.
+The deck keeps its scenarios, its window, its captions and its own recipes.
+
+### How the deck consumes the host side
+
+- **CMake:** `FetchContent_Declare(embr GIT_REPOSITORY https://github.com/kohsh/embr GIT_TAG v1.2.0)`,
+  then `FetchContent_MakeAvailable(embr)`. Embr appends its `cmake/` folder to
+  `CMAKE_MODULE_PATH`, so the deck's `include(EmbrWarnings)` and similar just
+  work.
+- **Renode models:** the deck's `.resc` files include models from
+  `${embr_SOURCE_DIR}/renode/`; CMake writes that path into a generated
+  `embr_paths.resc`.
+- **Python:** scripts run from the fetched source (`${embr_SOURCE_DIR}/python`
+  on `PYTHONPATH`, written by CMake into the build tree), so the Python tools
+  are pinned by the same tag as the C code. There is no second version source,
+  such as a pip package, to keep in step.
+- **Working on both at once:** `-DFETCHCONTENT_SOURCE_DIR_EMBR=../embr` points
+  the deck at a local Embr checkout, with no commits needed in between.
+
+## Versioning
+
+Embr is one repository but many modules, and each module is versioned on its
+own, because a driver depends on the exact OS interface calls it uses, not
+on "Embr".
+
+### Module versions
+
+- Every module has a semantic version in a manifest beside its sources,
+  `module.cmake`. For example (the version history is made up):
+
+  ```cmake
+  embr_module(drv_serial_usb
+    VERSION 1.1.0
+    REQUIRES
+      os  1.3   # needs embrOsTaskNotifyGiveFromIsr, added in os 1.3
+      hal 2.0   # needs usb_pcd's callback table as of hal 2.0
+  )
+  ```
+
+- **Major:** a removed or changed call, a changed struct layout, or a changed
+  meaning. **Minor:** something added. **Patch:** a fix only.
+- The version also goes into a generated header
+  (`EMBR_DRV_SERIAL_USB_VERSION_*`), so code can check at compile time.
+- Ops tables and config structs that cross module lines start with a
+  `uint16_t size` (or a version) field, so adding a member at the end is a
+  minor change that older code still handles.
+
+### Repository releases
+
+- A repository tag (`v1.4.0`) is a set of module versions known to work
+  together. Its release notes list every module's version and what changed.
+- The repository's own version takes the biggest bump of any module in it:
+  a major change to any module makes a major release.
+- Consumers pin the repository tag. They may also state minimums for the
+  modules they use (`embr_require(drv_st7789 1.2)`), and the configure step
+  fails if the pinned tag is older.
+
+### Enforcement
+
+Rules nobody checks get broken, so CI checks each one:
+
+1. **Configure-time:** `embr_module()` checks every `REQUIRES` against the
+   versions in the tree, and fails with the module, the requirement and what
+   was found.
+2. **Since-tags:** every public call carries `@since <module> <version>` in its
+   Doxygen comment. A script finds each module's uses of other modules' calls
+   and fails if a call's `@since` is newer than the module's declared
+   minimum. That catches a driver that started using `os 1.4` while still
+   claiming it needs only `os 1.3`.
+3. **API diff:** on each pull request a script compares the public headers with
+   the last release and fails if the change needs a bigger bump than the
+   manifest declares (a removed function with a minor bump, say).
+4. **Minimum builds:** Embr's CI builds each module against its oldest
+   supported dependency versions, taken from the previous release tags, so a
+   declared minimum is proven, not assumed.
+
+## Milestones
+
+Each is one branch with the full gate green in both repositories, then a commit.
+
+1. **Rename in place** (still in `vmx-deck`): codec, OS, HAL (both kinds),
+   drivers and the generic board move under `src/embr/`, each with its
+   `module.cmake`, starting at 1.0.0. The renames are mechanical and follow
+   the naming table.
+2. **Host infrastructure in place:** CMake recipes to `src/embr/cmake/`, Renode
+   models (split as above) to `src/embr/renode/`, Python to `src/embr/python/`,
+   the panel engine to `embr::sim_panel`. `vmxdeck.py` becomes the deck's
+   recipes on the Embr workbench.
+3. **Self-contained tree:** `src/embr/` builds and tests on its own with its
+   own top-level `CMakeLists.txt`, presets and reference board (the Black Pill
+   with the test apps and a panel-less BSP), with no path into the rest of
+   `vmx-deck`.
+4. **Versioning checks:** manifests, generated version headers, `@since` tags
+   on every public call, the four CI checks.
+5. **The split:** `git subtree split` to `kohsh/embr` with history, Embr's own
+   CI (host, firmware, Renode, docs), tag `v1.0.0`; `vmx-deck` switches to
+   `FetchContent` at that tag and deletes `src/embr/`.
+
+## Open decisions
+
+To ask one at a time as each milestone reaches them:
+
+1. The licence for the Embr repository (the deck's is MIT; FreeRTOS,
+   Monocypher and ST's code keep their own).
+2. Whether Embr also ships a pip package (only if another consumer needs the
+   Python without CMake).
+3. Whether `wire_protocol`'s message set ever becomes generic (an
+   `embr::rpc`), or stays the deck's.
+4. Where the reference board's BSP lives: in Embr (fine, it holds no
+   product values), or in a separate board repository.
