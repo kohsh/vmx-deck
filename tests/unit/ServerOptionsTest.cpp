@@ -240,3 +240,21 @@ TEST(
         EXPECT_FALSE(outcome.result.options->bRequirePairing);
     }
 }
+
+TEST(
+    ServerOptionsTest,
+    RemembersAppVolumesOnlyWithAFile
+)
+{
+    {
+        const auto outcome = parse({"--tcp", "0"});
+        ASSERT_TRUE(outcome.result.options.has_value()) << outcome.err;
+        EXPECT_TRUE(outcome.result.options->appVolumesFile.empty());
+    }
+    {
+        const auto outcome =
+            parse({"--tcp", "0", "--app-volumes-file", "volumes.txt"});
+        ASSERT_TRUE(outcome.result.options.has_value()) << outcome.err;
+        EXPECT_EQ(outcome.result.options->appVolumesFile, "volumes.txt");
+    }
+}

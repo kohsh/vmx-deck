@@ -81,6 +81,20 @@ class FakeAudioSession final : public vmx::AudioSession
         updateName(std::move(name));
     }
 
+    void emitIconPath(
+        std::string iconPath
+    )
+    {
+        updateIconPath(std::move(iconPath));
+    }
+
+    void emitSystemSounds(
+        bool bSystemSounds
+    )
+    {
+        updateSystemSounds(bSystemSounds);
+    }
+
     void emitState(
         State state
     )

@@ -24,6 +24,7 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
     private readonly VmxDeckCore? _core;
     private readonly Action<Action> _post;
     private readonly string _pairingFile;
+    private readonly string _appVolumesFile;
     private int _wakePending;
     private bool _peaksActive;
 
@@ -41,11 +42,16 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
 
     /// <summary>A model on the system mixer, or the synthetic mock mixer for
     /// demos, screenshots and tests. Paired clients are kept in
-    /// <paramref name="pairingFile"/>; without one they last until the app quits.</summary>
+    /// <paramref name="pairingFile"/>, and each app's volume in
+    /// <c>app-volumes.txt</c> beside it; without one they last until the app
+    /// quits, and app volumes aren't remembered.</summary>
     public VmxDeckModel(bool mockMixer, Action<Action> post, string? pairingFile = null)
     {
         _post = post;
         _pairingFile = pairingFile ?? "";
+        _appVolumesFile = string.IsNullOrEmpty(pairingFile)
+            ? ""
+            : Path.Combine(Path.GetDirectoryName(pairingFile) ?? "", "app-volumes.txt");
         _core = VmxDeckCore.Create(mockMixer);
         if (_core is null)
         {
@@ -150,6 +156,7 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
     {
         var bridge = settings.ToBridge();
         bridge.PairingFile = _pairingFile;
+        bridge.AppVolumesFile = _appVolumesFile;
         return bridge;
     }
 

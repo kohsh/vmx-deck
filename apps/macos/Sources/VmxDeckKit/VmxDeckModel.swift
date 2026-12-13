@@ -70,13 +70,19 @@ public final class VmxDeckModel {
 
     @ObservationIgnored private let handle: CoreHandle?
     @ObservationIgnored private let pairingFile: String
+    /// Each app's remembered volume, beside `pairingFile`; empty (not
+    /// remembered) without one.
+    @ObservationIgnored private let appVolumesFile: String
     @ObservationIgnored private var peakTimer: Timer?
 
     /// A model on the system mixer, or the synthetic mock mixer for
-    /// previews, demos and tests. Paired clients are kept in `pairingFile`;
-    /// without one they last until the app quits.
+    /// previews, demos and tests. Paired clients are kept in `pairingFile`,
+    /// and each app's volume in `app-volumes.txt` beside it; without one they
+    /// last until the app quits, and app volumes aren't remembered.
     public init(mockMixer: Bool = false, pairingFile: URL? = nil) {
         self.pairingFile = pairingFile?.path ?? ""
+        self.appVolumesFile =
+            pairingFile?.deletingLastPathComponent().appendingPathComponent("app-volumes.txt").path ?? ""
         let core = vmxdeck.app_core.AppCore.create(mockMixer)
         if core.isValid() {
             handle = CoreHandle(core)
@@ -125,6 +131,7 @@ public final class VmxDeckModel {
     private func coreSettings(_ settings: HostSettings) -> vmxdeck.app_core.AppSettings {
         var s = settings.cxx
         s.pairingFile = vmxDeckString(pairingFile)
+        s.appVolumesFile = vmxDeckString(appVolumesFile)
         return s
     }
 

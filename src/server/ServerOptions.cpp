@@ -71,6 +71,11 @@ parseServerOptions
         "Keep the host's encryption key in this file, so paired clients "
         "recognise it across runs (default: a new key every run)"
     );
+    cli.add_option(
+        "--app-volumes-file", opts.appVolumesFile,
+        "Remember each app's volume in this file and restore it when the "
+        "app plays again (default: off)"
+    );
     bool bNoPairing = false;
     cli.add_flag(
         "--no-pairing", bNoPairing,

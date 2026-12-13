@@ -86,6 +86,7 @@ target_link_libraries(vmxdeck_server_app
   PUBLIC vmxdeck::host_service
   PUBLIC vmxdeck::web_assets
   PUBLIC vmxdeck::mixer_mock
+  PUBLIC vmxdeck::volume_memory
   PRIVATE CLI11::CLI11
   PRIVATE fmt::fmt
 )

@@ -37,6 +37,8 @@ set(vmxdeck_unit_test_sources
   unit/VmxBridgeSharingTest.cpp
   unit/ServerOptionsTest.cpp
   unit/AppCoreTest.cpp
+  unit/AppVolumeMemoryTest.cpp
+  unit/AppVolumeStoreTest.cpp
   unit/ClientCoreTest.cpp
   unit/ClientUiGoldenTest.cpp
   unit/ClientUiTest.cpp
@@ -105,8 +107,9 @@ target_include_directories(vmxdeck_unit_tests
 # once (Apple's linker warns about repeats).
 set(vmxdeck_unit_test_libraries
   vmxdeck::app_core
-  vmxdeck::local_mixer
   vmxdeck_server_app
+  vmxdeck::volume_memory
+  vmxdeck::local_mixer
   vmxdeck::host_service
   vmxdeck::server_core
   vmxdeck::mixer_host
