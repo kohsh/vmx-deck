@@ -18,3 +18,7 @@
 #define VMXDECK_BL_USB_SERIAL_PREFIX_STR "VXB-"
 /** @brief `bcdDevice`: `0xB1` (protocol 1) and the minor version. */
 #define VMXDECK_BL_USB_BCD_DEVICE 0xB100U
+/** @brief USB vendor ID: the same as the app's (plan D6). */
+#define VMXDECK_BL_USB_VID 0x0483U
+/** @brief USB product ID: the same as the app's (plan D6). */
+#define VMXDECK_BL_USB_PID 0x5740U

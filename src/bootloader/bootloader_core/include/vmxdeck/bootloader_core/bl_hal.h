@@ -33,10 +33,20 @@ extern "C"
 /** @brief The most public keys a bootloader holds. */
 #define VMXDECK_BL_MAX_KEYS 2U
 
-/** @brief Option-byte report: BOR level field (3 = off). */
+/*
+ * The option-byte report (`INFO` offset 60, vmxDeckBlHal_t::optionBytes):
+ * bits 0-7 one per write-protected sector, bits 8-9 the raw BOR_LEV field
+ * (0b00 = level 3, about 2.7 V; 0b11 = off), bits 16-23 the RDP byte
+ * (0xAA = level 0).
+ */
+/** @brief Option-byte report: write-protected sectors field. */
+#define VMXDECK_BL_OPT_WRP_MASK 0xFFUL
+/** @brief Option-byte report: raw BOR_LEV field position. */
 #define VMXDECK_BL_OPT_BOR_SHIFT 8U
-/** @brief Option-byte report: BOR level mask. */
+/** @brief Option-byte report: raw BOR_LEV field mask. */
 #define VMXDECK_BL_OPT_BOR_MASK 0x3UL
+/** @brief Option-byte report: RDP byte position. */
+#define VMXDECK_BL_OPT_RDP_SHIFT 16U
 
 /* ==== Types =============================================================== */
 
@@ -116,7 +126,7 @@ typedef struct vmxDeckBlConfig
     uint8_t keyIds[VMXDECK_BL_MAX_KEYS];
     /** @brief Ed25519 public keys. */
     uint8_t publicKeys[VMXDECK_BL_MAX_KEYS][VMXDECK_FW_PUBLIC_KEY_SIZE];
-    /** @brief Refuse uploads unless BOR is at least level 1 (D11). */
+    /** @brief Refuse writes unless BOR is at level 3 (raw BOR_LEV 0b00, D11). */
     bool bRequireBor;
     /** @brief How long the button must be held at reset. */
     uint32_t buttonHoldMs;
