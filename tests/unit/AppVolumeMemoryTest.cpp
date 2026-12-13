@@ -113,8 +113,9 @@ struct Fixture
 
 /* ==== Forward Declarations ================================================ */
 
-bool waitFor(const std::function<bool()> &condition);
-bool near(float a, float b);
+bool        waitFor(const std::function<bool()> &condition);
+bool        near(float a, float b);
+std::string musicLine(int units);
 
 /* ==== Static Function Implementations ===================================== */
 
@@ -135,6 +136,20 @@ waitFor
         std::this_thread::sleep_for(2ms);
     }
     return condition();
+}
+
+/**
+ * @brief A volume file remembering Music at @p units ten-thousandths. Tests
+ *        wait for that restore to know the memory has seen the session.
+ */
+std::string
+musicLine
+(
+    int units
+)
+{
+    return "vmxdeck-app-volumes 1\n" + std::to_string(units) +
+           "\ticon:" + kMusicPath + "\n";
 }
 
 /** @brief True if two volumes are the same to the file's precision. */
@@ -199,17 +214,16 @@ TEST(
     RemembersChangesAndWritesThemSoonAfter
 )
 {
-    const TempFile  file;
+    const TempFile file;
+    file.write(musicLine(9000));
     const Fixture   fx;
     const auto      pMusic = fx.addMusic("s1", 1.0F);
     AppVolumeMemory memory(fx.pHost);
     memory.start(file.path, 20ms);
-    std::this_thread::sleep_for(50ms); // Let it see the session first.
+    ASSERT_TRUE(waitFor([&] { return near(pMusic->getVolume(), 0.9F); }));
 
     pMusic->emitVolume(0.6F); // A change from anywhere: deck, web, OS.
-    const std::string expected =
-        std::string("vmxdeck-app-volumes 1\n6000\ticon:") + kMusicPath + "\n";
-    EXPECT_TRUE(waitFor([&] { return file.read() == expected; }));
+    EXPECT_TRUE(waitFor([&] { return file.read() == musicLine(6000); }));
     EXPECT_EQ(memory.lastError(), "");
 }
 
@@ -218,23 +232,33 @@ TEST(
     StoppingWritesChangesNotYetSaved
 )
 {
-    const TempFile file;
-    const Fixture  fx;
-    const auto     pMusic = fx.addMusic("s1", 1.0F);
+    const std::string kSounds = "8000\tsystem-sounds\n";
+    const TempFile    file;
+    file.write(musicLine(9000) + kSounds);
+    const Fixture fx;
+    const auto    pMusic = fx.addMusic("s1", 1.0F);
     {
         AppVolumeMemory memory(fx.pHost);
         memory.start(file.path, 1h);
-        std::this_thread::sleep_for(50ms);
+        ASSERT_TRUE(waitFor([&] { return near(pMusic->getVolume(), 0.9F); }));
         pMusic->emitVolume(0.4F);
-        std::this_thread::sleep_for(50ms);
-        EXPECT_FALSE(std::filesystem::exists(file.path));
-        memory.stop();
+
+        // vmx delivers changes in order on its own thread: once System
+        // Sounds is restored, the memory has seen Music's change too.
+        const auto pSounds = std::make_shared<FakeAudioSession>(
+            "System Sounds", 99U, 1.0F, false, Capability::Full
+        );
+        pSounds->emitSystemSounds(true);
+        fx.pSpeakers->addFakeSession("s2", pSounds);
+        ASSERT_TRUE(waitFor([&] { return near(pSounds->getVolume(), 0.8F); }));
+
+        memory.stop(); // Writes the change not yet saved.
         EXPECT_FALSE(memory.isRunning());
         memory.stop(); // Idempotent.
     }
     EXPECT_EQ(
-        file.read(),
-        std::string("vmxdeck-app-volumes 1\n4000\ticon:") + kMusicPath + "\n"
+        file.read(), "vmxdeck-app-volumes 1\n" + kSounds +
+                         "4000\ticon:" + std::string(kMusicPath) + "\n"
     );
 }
 
@@ -243,14 +267,16 @@ TEST(
     AnAppThatPlaysAgainGetsItsLastVolume
 )
 {
+    const TempFile file;
+    file.write(musicLine(9000));
     const Fixture   fx;
     AppVolumeMemory memory(fx.pHost);
-    memory.start({}); // Kept in memory for this run only.
+    memory.start(file.path, 1ms);
 
     const auto pFirst = fx.addMusic("s1", 1.0F);
-    std::this_thread::sleep_for(50ms);
+    ASSERT_TRUE(waitFor([&] { return near(pFirst->getVolume(), 0.9F); }));
     pFirst->emitVolume(0.35F);
-    std::this_thread::sleep_for(50ms);
+    ASSERT_TRUE(waitFor([&] { return file.read() == musicLine(3500); }));
     fx.pSpeakers->removeFakeSession("s1");
 
     const auto pSecond = fx.addMusic("s2", 1.0F); // The app relaunched.

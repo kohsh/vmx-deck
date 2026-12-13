@@ -91,18 +91,25 @@ struct AppVolumeMemory::Impl
 
     ~Impl()
     {
+        try
         {
-            const std::scoped_lock lock(mutex);
-            bStopping = true;
+            {
+                const std::scoped_lock lock(mutex);
+                bStopping = true;
+            }
+            cv.notify_all();
+            if (worker.joinable())
+            {
+                worker.join();
+            }
+            drain(); // Changes already delivered.
+            observer.setWakeCallback(nullptr);
+            observer.stop();
+            save();
         }
-        cv.notify_all();
-        if (worker.joinable())
+        catch (...) // NOLINT(bugprone-empty-catch): nothing to report to.
         {
-            worker.join();
         }
-        observer.setWakeCallback(nullptr);
-        observer.stop();
-        save();
     }
 
     Impl(const Impl &)            = delete;
