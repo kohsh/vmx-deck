@@ -1,15 +1,24 @@
 # Tests of the USB bootloader set (src/bootloader/), in their own executable
 # so they stay apart from the deck's unit tests: the image format and
-# protocol (U-*, P-*) and, as they land, the core on a strict flash
-# simulator, the host updater and power-cut scenarios. Test IDs follow
+# protocol (U-*, P-*), the boot decision (B-*) and the host updater (H-*)
+# on a simulated device running the real core over a strict flash model
+# (sim/), and power cuts at every flash operation (X-*). Test IDs follow
 # docs/future_work/usb_bootloader_plan.md §7.
 
 # ==== Sources =================================================================
 
 set(vmxdeck_bootloader_test_sources
+  BootDecisionTest.cpp
   BootloaderProtocolTest.cpp
   FirmwareImageTest.cpp
+  PowerCutTest.cpp
   TestKeys.h
+  UpdateFlowTest.cpp
+  sim/FakeFlash.cpp
+  sim/FakeFlash.h
+  sim/SimDevice.cpp
+  sim/SimDevice.h
+  sim/SimHelpers.h
 )
 
 # ==== Target Definition =======================================================
@@ -18,11 +27,12 @@ add_executable(vmxdeck_bootloader_tests ${vmxdeck_bootloader_test_sources})
 
 # ==== Link Libraries ==========================================================
 
-# Monocypher's Ed25519 signs test images (the libraries only check them).
+# Monocypher's Ed25519 (signing test images) comes through
+# firmware_update, which signs packages; linking it here again would list the
+# archive twice.
 target_link_libraries(vmxdeck_bootloader_tests
-  PRIVATE vmxdeck::bootloader_protocol
-  PRIVATE vmxdeck::firmware_image
-  PRIVATE monocypher_ed25519
+  PRIVATE vmxdeck::bootloader_board
+  PRIVATE vmxdeck::firmware_update
   PRIVATE GTest::gtest_main
 )
 
@@ -36,5 +46,5 @@ vmxdeck_enable_strict_cxx_warnings(vmxdeck_bootloader_tests BASIC)
 gtest_discover_tests(vmxdeck_bootloader_tests
   PROPERTIES
     LABELS "bootloader"
-    TIMEOUT 120
+    TIMEOUT 600
 )

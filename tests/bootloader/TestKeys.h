@@ -62,7 +62,7 @@ makeBody(
     std::vector<uint8_t> body(size);
     for (size_t i = 0; i < size; ++i)
     {
-        body[i] = static_cast<uint8_t>((i * 31U + salt) ^ (i >> 8U));
+        body[i] = static_cast<uint8_t>(((i * 31U) + salt) ^ (i >> 8U));
     }
     return body;
 }

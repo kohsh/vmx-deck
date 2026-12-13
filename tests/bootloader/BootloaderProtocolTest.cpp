@@ -32,7 +32,7 @@ class Collector
   public:
     Collector()
     {
-        vmxDeckBlDecoderInit(&decoder_);
+        vmxDeckBlDecoderInit(&decoder);
     }
 
     void feed(
@@ -40,12 +40,12 @@ class Collector
     )
     {
         vmxDeckBlDecoderFeed(
-            &decoder_, bytes.data(), bytes.size(), &Collector::onFrame, this
+            &decoder, bytes.data(), bytes.size(), &Collector::onFrame, this
         );
     }
 
     std::vector<Received> frames;
-    vmxDeckBlDecoder_t    decoder_{};
+    vmxDeckBlDecoder_t    decoder{};
 
   private:
     static void onFrame(
@@ -55,10 +55,13 @@ class Collector
     {
         auto *self = static_cast<Collector *>(pUser);
         self->frames.push_back(
-            {pFrame->type, pFrame->seq,
-             std::vector<uint8_t>(
-                 pFrame->pPayload, pFrame->pPayload + pFrame->payloadLen
-             )}
+            {
+                .type    = pFrame->type,
+                .seq     = pFrame->seq,
+                .payload = std::vector<uint8_t>(
+                    pFrame->pPayload, pFrame->pPayload + pFrame->payloadLen
+                ),
+            }
         );
     }
 };
@@ -89,13 +92,21 @@ TEST(
     RoundTripEveryCommandAndSize
 )
 {
+    // Fixed seed: a failure reproduces.
+    // NOLINTNEXTLINE(bugprone-random-generator-seed)
     std::mt19937 rng(5);
-    for (uint8_t type :
+    for (uint8_t const type :
          {0x01, 0x02, 0x03, 0x04, 0x06, 0x07, 0x08, 0x81, 0x83, 0x86})
     {
-        for (size_t size :
-             {size_t{0}, size_t{1}, size_t{253}, size_t{254}, size_t{255},
-              size_t{1028}, size_t{VMXDECK_BL_MAX_PAYLOAD}})
+        for (size_t const size : {
+                 size_t{0},
+                 size_t{1},
+                 size_t{253},
+                 size_t{254},
+                 size_t{255},
+                 size_t{1028},
+                 size_t{VMXDECK_BL_MAX_PAYLOAD},
+             })
         {
             std::vector<uint8_t> payload(size);
             for (auto &b : payload)
@@ -152,16 +163,15 @@ TEST(
 {
     const auto good = encode(VMXDECK_BL_CMD_STATUS, 9, {1, 2, 3});
     std::vector<std::vector<uint8_t>> bad;
-    auto                              flipped  = good;
-    flipped[3]                                ^= 0x01;
-    bad.push_back(flipped); // bad CRC
-    bad.push_back(
-        std::vector<uint8_t>(good.begin() + 2, good.end())
-    );                                 // truncated
-    bad.push_back({0x00});             // empty frame
-    bad.push_back({0x05, 0x01, 0x00}); // COBS error
+    auto                              flipped = good;
+    flipped[3] =
+        static_cast<uint8_t>(static_cast<uint32_t>(flipped[3]) ^ 0x01U);
+    bad.push_back(flipped);                         // bad CRC
+    bad.emplace_back(good.begin() + 2, good.end()); // truncated
+    bad.push_back({0x00});                          // empty frame
+    bad.push_back({0x05, 0x01, 0x00});              // COBS error
     const std::string at = "AT+CGMI\r\n";
-    bad.push_back(std::vector<uint8_t>(at.begin(), at.end()));
+    bad.emplace_back(at.begin(), at.end());
     bad.back().push_back(0);
 
     Collector c;
@@ -180,6 +190,8 @@ TEST(
     RandomBytesNeverDeliverAndResync
 )
 {
+    // Fixed seed: a failure reproduces.
+    // NOLINTNEXTLINE(bugprone-random-generator-seed)
     std::mt19937 rng(17);
     Collector    c;
     for (int i = 0; i < 200; ++i)
@@ -202,8 +214,8 @@ TEST(
     OversizeFrameSkippedToNextDelimiter
 )
 {
-    Collector            c;
-    std::vector<uint8_t> big(VMXDECK_BL_MAX_ENCODED_FRAME + 100U, 0x11);
+    Collector                  c;
+    std::vector<uint8_t> const big(VMXDECK_BL_MAX_ENCODED_FRAME + 100U, 0x11);
     c.feed(big);
     c.feed({0});
     c.feed(encode(VMXDECK_BL_CMD_ABORT, 3, {}));
@@ -217,28 +229,28 @@ TEST(
     WrongSyncOrMajorIgnored
 )
 {
-    auto make = [](uint8_t s0, uint8_t major)
+    auto const make = [](uint8_t s0, uint8_t major)
     {
         std::vector<uint8_t> raw = {s0, VMXDECK_BL_SYNC1, major, 1, 0, 0, 0, 0};
-        uint16_t             crc = 0xFFFF;
-        for (uint8_t byte : raw)
+        uint32_t             crc = 0xFFFF;
+        for (uint8_t const byte : raw)
         {
-            crc ^= static_cast<uint16_t>(byte << 8U);
+            crc ^= static_cast<uint32_t>(byte) << 8U;
             for (int i = 0; i < 8; ++i)
             {
-                crc = (crc & 0x8000U)
-                          ? static_cast<uint16_t>((crc << 1U) ^ 0x1021U)
-                          : static_cast<uint16_t>(crc << 1U);
+                crc = ((crc & 0x8000U) != 0U)
+                          ? (((crc << 1U) ^ 0x1021U) & 0xFFFFU)
+                          : ((crc << 1U) & 0xFFFFU);
             }
         }
-        raw.push_back(static_cast<uint8_t>(crc & 0xFF));
-        raw.push_back(static_cast<uint8_t>(crc >> 8));
+        raw.push_back(static_cast<uint8_t>(crc & 0xFFU));
+        raw.push_back(static_cast<uint8_t>(crc >> 8U));
         // COBS by hand: no zero bytes except the header's zeros, so encode simply.
-        std::vector<uint8_t> out(raw.size() + 4);
-        std::vector<uint8_t> enc;
-        size_t               code = 0;
+        std::vector<uint8_t> const out(raw.size() + 4);
+        std::vector<uint8_t>       enc;
+        size_t                     code = 0;
         enc.push_back(1);
-        for (uint8_t b : raw)
+        for (uint8_t const b : raw)
         {
             if (b == 0)
             {
@@ -270,7 +282,7 @@ TEST(
     const auto bytes =
         encode(VMXDECK_BL_CMD_WRITE, 200, std::vector<uint8_t>(600, 0));
     Collector c;
-    for (uint8_t b : bytes)
+    for (uint8_t const b : bytes)
     {
         c.feed({b});
     }
@@ -329,7 +341,7 @@ TEST(
         [](uint8_t type, const uint8_t *, uint8_t l, void *u)
         {
             static_cast<std::vector<std::pair<uint8_t, size_t>> *>(u)
-                ->push_back({type, l});
+                ->emplace_back(type, l);
         },
         &tlvs
     ));
@@ -368,8 +380,8 @@ TEST(
     TruncatedRejected
 )
 {
-    std::vector<uint8_t> body(VMXDECK_BL_INFO_PREFIX_SIZE);
-    vmxDeckBlInfo_t      in{};
+    std::vector<uint8_t>  body(VMXDECK_BL_INFO_PREFIX_SIZE);
+    vmxDeckBlInfo_t const in{};
     vmxDeckBlInfoEncodePrefix(&in, body.data());
     vmxDeckBlInfo_t out{};
     EXPECT_FALSE(vmxDeckBlInfoDecode(body.data(), body.size() - 1U, &out));
@@ -384,8 +396,8 @@ TEST(
     TlvPastTheEndStopsWithoutOverread
 )
 {
-    std::vector<uint8_t> body(VMXDECK_BL_INFO_PREFIX_SIZE);
-    vmxDeckBlInfo_t      in{};
+    std::vector<uint8_t>  body(VMXDECK_BL_INFO_PREFIX_SIZE);
+    vmxDeckBlInfo_t const in{};
     vmxDeckBlInfoEncodePrefix(&in, body.data());
     const uint8_t good[] = {9, 1, 0xAA};
     body.insert(body.end(), std::begin(good), std::end(good));

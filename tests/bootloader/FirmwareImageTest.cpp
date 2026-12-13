@@ -12,6 +12,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <random>
@@ -27,7 +28,12 @@ constexpr uint32_t kBoard   = 0x00F411B1U;
 constexpr uint32_t kLoad    = 0x08010200U;
 constexpr uint32_t kMaxBody = 458240U;
 
-const vmxDeckFwLimits_t kLimits = {kBoard, kLoad, kMaxBody, 0};
+const vmxDeckFwLimits_t kLimits = {
+    .boardId       = kBoard,
+    .loadAddress   = kLoad,
+    .maxBodySize   = kMaxBody,
+    .protocolMinor = 0,
+};
 
 /** @brief Reference byte-wise CRC-32/MPEG-2. */
 uint32_t
@@ -94,10 +100,12 @@ TEST(
     WordwiseEqualsBytewiseOverBigEndianWords
 )
 {
+    // Fixed seed: a failure reproduces.
+    // NOLINTNEXTLINE(bugprone-random-generator-seed)
     std::mt19937 rng(7);
     for (int trial = 0; trial < 50; ++trial)
     {
-        std::vector<uint8_t> words(4U * (1U + rng() % 64U));
+        std::vector<uint8_t> words(size_t{4} * (1U + (rng() % 64U)));
         for (auto &b : words)
         {
             b = static_cast<uint8_t>(rng());
@@ -196,12 +204,15 @@ TEST(
     std::array<uint8_t, 32> expected{};
     vmxDeckFwHashFinal(&whole, expected.data());
 
+    // Fixed seed: a failure reproduces.
+    // NOLINTNEXTLINE(bugprone-random-generator-seed)
     std::mt19937    rng(11);
     vmxDeckFwHash_t chunked;
     vmxDeckFwHashInit(&chunked);
     for (size_t pos = 0; pos < body.size();)
     {
-        const size_t n = std::min<size_t>(1 + rng() % 4096, body.size() - pos);
+        const size_t n =
+            std::min<size_t>(1 + (rng() % 4096), body.size() - pos);
         vmxDeckFwHashUpdate(&chunked, &body[pos], n);
         pos += n;
     }
@@ -227,7 +238,11 @@ TEST(
     vmxDeckFwHeaderEncode(&in, raw.data());
     vmxDeckFwHeader_t out{};
     vmxDeckFwHeaderDecode(raw.data(), &out);
-    EXPECT_EQ(0, std::memcmp(&in, &out, sizeof in));
+    std::array<uint8_t, VMXDECK_FW_HEADER_SIZE> again{};
+    vmxDeckFwHeaderEncode(&out, again.data());
+    EXPECT_EQ(again, raw) << "decode then encode gives the same bytes";
+    EXPECT_EQ(out.headerCrc, in.headerCrc);
+    EXPECT_EQ(out.signature[63], in.signature[63]);
     EXPECT_EQ(vmxDeckFwReadU32(raw.data()), VMXDECK_FW_MAGIC);
     EXPECT_EQ(raw[0], 'V');
     EXPECT_EQ(raw[3], 'W');
@@ -258,26 +273,46 @@ TEST(
         vmxDeckFwHeaderVerdict_t verdict;
     };
     const Case cases[] = {
-        {[](vmxDeckFwHeader_t &h) { h.headerVersion = 0; },
-         VMXDECK_FW_HEADER_BAD_VERSION},
-        {[](vmxDeckFwHeader_t &h) { h.headerVersion = 2; },
-         VMXDECK_FW_HEADER_BAD_VERSION},
-        {[](vmxDeckFwHeader_t &h) { h.headerSize = 255; },
-         VMXDECK_FW_HEADER_BAD_SIZE},
-        {[](vmxDeckFwHeader_t &h) { h.boardId ^= 1U; },
-         VMXDECK_FW_HEADER_WRONG_BOARD},
-        {[](vmxDeckFwHeader_t &h) { h.loadAddress += 4U; },
-         VMXDECK_FW_HEADER_BAD_LOAD_ADDRESS},
-        {[](vmxDeckFwHeader_t &h) { h.bodySize = 0; },
-         VMXDECK_FW_HEADER_BODY_EMPTY},
-        {[](vmxDeckFwHeader_t &h) { h.bodySize = kMaxBody + 4U; },
-         VMXDECK_FW_HEADER_BODY_TOO_LARGE},
-        {[](vmxDeckFwHeader_t &h) { h.bodySize = 1001; },
-         VMXDECK_FW_HEADER_BODY_UNALIGNED},
-        {[](vmxDeckFwHeader_t &h) { h.minProtocolMinor = 1; },
-         VMXDECK_FW_HEADER_NEEDS_NEWER_BOOTLOADER},
-        {[](vmxDeckFwHeader_t &h) { h.signatureScheme = 7; },
-         VMXDECK_FW_HEADER_UNKNOWN_SIGNATURE_SCHEME},
+        {
+            .mutate  = [](vmxDeckFwHeader_t &h) { h.headerVersion = 0; },
+            .verdict = VMXDECK_FW_HEADER_BAD_VERSION,
+        },
+        {
+            .mutate  = [](vmxDeckFwHeader_t &h) { h.headerVersion = 2; },
+            .verdict = VMXDECK_FW_HEADER_BAD_VERSION,
+        },
+        {
+            .mutate  = [](vmxDeckFwHeader_t &h) { h.headerSize = 255; },
+            .verdict = VMXDECK_FW_HEADER_BAD_SIZE,
+        },
+        {
+            .mutate  = [](vmxDeckFwHeader_t &h) { h.boardId ^= 1U; },
+            .verdict = VMXDECK_FW_HEADER_WRONG_BOARD,
+        },
+        {
+            .mutate  = [](vmxDeckFwHeader_t &h) { h.loadAddress += 4U; },
+            .verdict = VMXDECK_FW_HEADER_BAD_LOAD_ADDRESS,
+        },
+        {
+            .mutate  = [](vmxDeckFwHeader_t &h) { h.bodySize = 0; },
+            .verdict = VMXDECK_FW_HEADER_BODY_EMPTY,
+        },
+        {
+            .mutate  = [](vmxDeckFwHeader_t &h) { h.bodySize = kMaxBody + 4U; },
+            .verdict = VMXDECK_FW_HEADER_BODY_TOO_LARGE,
+        },
+        {
+            .mutate  = [](vmxDeckFwHeader_t &h) { h.bodySize = 1001; },
+            .verdict = VMXDECK_FW_HEADER_BODY_UNALIGNED,
+        },
+        {
+            .mutate  = [](vmxDeckFwHeader_t &h) { h.minProtocolMinor = 1; },
+            .verdict = VMXDECK_FW_HEADER_NEEDS_NEWER_BOOTLOADER,
+        },
+        {
+            .mutate  = [](vmxDeckFwHeader_t &h) { h.signatureScheme = 7; },
+            .verdict = VMXDECK_FW_HEADER_UNKNOWN_SIGNATURE_SCHEME,
+        },
     };
     for (const auto &c : cases)
     {
@@ -328,7 +363,7 @@ TEST(
 )
 {
     const auto good = validHeader();
-    for (size_t bit = 0; bit < 256U * 8U; ++bit)
+    for (size_t bit = 0; bit < size_t{256} * 8U; ++bit)
     {
         auto raw       = good;
         raw[bit / 8U] ^= static_cast<uint8_t>(1U << (bit % 8U));
@@ -346,14 +381,19 @@ TEST(
     MinProtocolMinorAgainstBootloader
 )
 {
-    for (uint16_t need : {0, 1, 2})
+    for (uint16_t const need : {0, 1, 2})
     {
         vmxDeckFwHeader_t header = describeBody(makeBody(64), kBoard, kLoad);
         header.minProtocolMinor  = need;
         std::array<uint8_t, 256> raw{};
         vmxDeckFwHeaderEncode(&header, raw.data());
         vmxDeckFwHeaderSeal(raw.data());
-        const vmxDeckFwLimits_t limits = {kBoard, kLoad, kMaxBody, 1};
+        const vmxDeckFwLimits_t limits = {
+            .boardId       = kBoard,
+            .loadAddress   = kLoad,
+            .maxBodySize   = kMaxBody,
+            .protocolMinor = 1,
+        };
         EXPECT_EQ(
             vmxDeckFwHeaderCheck(raw.data(), &limits, true),
             need > 1 ? VMXDECK_FW_HEADER_NEEDS_NEWER_BOOTLOADER
@@ -404,7 +444,7 @@ TEST(
     std::array<uint8_t, 64> sk{};
     std::array<uint8_t, 32> pk{};
     std::array<uint8_t, 32> seed{};
-    std::copy(secret.begin(), secret.end(), seed.begin());
+    std::ranges::copy(secret, seed.begin());
     crypto_ed25519_key_pair(sk.data(), pk.data(), seed.data());
     EXPECT_EQ(std::vector<uint8_t>(pk.begin(), pk.end()), pub);
     EXPECT_EQ(crypto_ed25519_check(sig.data(), pub.data(), nullptr, 0), 0);
@@ -422,22 +462,26 @@ TEST(
     EXPECT_TRUE(vmxDeckFwSignatureCheck(raw.data(), key.publicKey.data()));
     EXPECT_FALSE(vmxDeckFwSignatureCheck(raw.data(), other.publicKey.data()));
 
-    auto badSig                            = raw;
-    badSig[VMXDECK_FW_OFF_SIGNATURE + 10] ^= 0x01;
+    auto badSig                           = raw;
+    badSig[VMXDECK_FW_OFF_SIGNATURE + 10] = static_cast<uint8_t>(
+        static_cast<uint32_t>(badSig[VMXDECK_FW_OFF_SIGNATURE + 10]) ^ 0x01U
+    );
     EXPECT_FALSE(vmxDeckFwSignatureCheck(badSig.data(), key.publicKey.data()));
 
-    for (size_t offset :
+    for (size_t const offset :
          {size_t{4}, size_t{VMXDECK_FW_OFF_BODY_HASH}, size_t{127}})
     {
-        auto tampered     = raw;
-        tampered[offset] ^= 0x80;
+        auto tampered    = raw;
+        tampered[offset] = static_cast<uint8_t>(
+            static_cast<uint32_t>(tampered[offset]) ^ 0x80U
+        );
         EXPECT_FALSE(
             vmxDeckFwSignatureCheck(tampered.data(), key.publicKey.data())
         ) << offset;
     }
 
-    auto badKey  = key.publicKey;
-    badKey[0]   ^= 0x01;
+    auto badKey = key.publicKey;
+    badKey[0] = static_cast<uint8_t>(static_cast<uint32_t>(badKey[0]) ^ 0x01U);
     EXPECT_FALSE(vmxDeckFwSignatureCheck(raw.data(), badKey.data()));
 }
 
@@ -448,9 +492,11 @@ TEST(
 {
     const TestKey key(1);
     auto raw = sealHeader(describeBody(makeBody(512), kBoard, kLoad), &key);
-    raw[0]   = 0;                           // the magic
-    raw[VMXDECK_FW_OFF_RESERVED_C]  = 0x00; // reserved_c
-    raw[VMXDECK_FW_OFF_HEADER_CRC] ^= 0xFF; // the CRC
+    raw[0]   = 0;                          // the magic
+    raw[VMXDECK_FW_OFF_RESERVED_C] = 0x00; // reserved_c
+    raw[VMXDECK_FW_OFF_HEADER_CRC] = static_cast<uint8_t>(
+        static_cast<uint32_t>(raw[VMXDECK_FW_OFF_HEADER_CRC]) ^ 0xFFU
+    ); // the CRC
     EXPECT_TRUE(vmxDeckFwSignatureCheck(raw.data(), key.publicKey.data()));
 }
 
