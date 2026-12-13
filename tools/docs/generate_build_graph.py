@@ -187,14 +187,14 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     ext_rtos = add(Box("ext_rtos", 196, 1304, 210, 84, "FreeRTOS-Kernel V11.3.3", "GCC_ARM_CM4F · heap_4", "EXT (FW)", "external", True))
     ext_stm = add(Box("ext_stm", 448, 1304, 222, 84, "STM32CubeF4 & CMSIS", "stm32-cmake · arm-none-eabi-gcc", "EXT (FW)", "external", True))
     ext_sdl = add(Box("ext_sdl", 1310, 1304, 148, 84, "SDL2 2.32.10", "Desktop GUI (or Sys)", "EXT (HOST)", "external", True))
-    ext_vmx = add(Box("ext_vmx", 1470, 1304, 208, 84, "vmx v0.2.1 (vmx::core)", "CoreAudio · WASAPI bridge", "EXT (HOST)", "external", True))
+    ext_vmx = add(Box("ext_vmx", 1470, 1304, 208, 84, "vmx v0.3.0 (vmx::core)", "CoreAudio · WASAPI bridge", "EXT (HOST)", "external", True))
     ext_asio = add(Box("ext_asio", 1690, 1304, 206, 84, "Standalone Asio 1.36.0", "Threads · IOKit / setupapi", "EXT (HOST)", "external", True))
     ext_cli = add(Box("ext_cli", 1908, 1304, 166, 84, "CLI11 & fmt", "v2.7.2 · 12.2.1 (shared)", "EXT (HOST)", "external", True))
     ext_ftxui = add(Box("ext_ftxui", 2086, 1304, 148, 84, "FTXUI v6.1.9", "Interactive TUI", "EXT (HOST)", "external", True))
 
     # ---- Tier 1: Interfaces, Wire Protocol & Transport (y = 1086, h = 84) ---
     os_if = add(Box("os_if", 248, 1086, 198, 84, "vmxdeck::client_os_if", "os.h (RTOS contract)", "INTERFACE (C11)", "shared"))
-    hal_start = add(Box("hal_start", 458, 1086, 220, 84, "vmxdeck::client_hal_startup", "CMSIS::STM32::F411CE | NoSys", "INTERFACE (FW)", "firmware"))
+    hal_start = add(Box("hal_start", 458, 1086, 250, 84, "vmxdeck::client_hal_startup", "CMSIS::STM32::F411CE | NoSys", "INTERFACE (FW)", "firmware"))
     hal_if = add(Box("hal_if", 780, 1086, 232, 84, "vmxdeck::client_hal_if", "gpio | pwm | qtim | spi | uart | usb", "INTERFACE (C11)", "shared"))
     wp = add(Box("wp", 1048, 1086, 255, 84, "vmxdeck::wire_protocol", "cobs · crc16 · frame · codec · vmx_if", "STATIC (C11)", "shared"))
     transport = add(Box("transport", 1518, 1086, 250, 84, "vmxdeck::server_transport", "TcpListener · Serial · PortWatcher", "STATIC (C++20)", "host"))
@@ -212,8 +212,8 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     # ---- Tier 3: BSP, Drivers & Headless Sim Core (y = 622, h = 84) ---------
     board = add(Box("board", 482, 622, 248, 84, "vmxdeck::board (BSP OBJECT)", "stm32f411ce_blackpill (IRQs via hook)", "OBJECT (FW)", "firmware"))
     drivers = add(Box("drivers", 756, 622, 272, 84, "vmxdeck::client_drivers (6)", "led · backlight · enc · st7789 · uart · usb", "INTERFACE (C11)", "shared"))
-    fp_core = add(Box("fp_core", 1168, 622, 268, 84, "vmxdeck::client_front_panel_sim", "_core: PanelProtocol · KnobCtrl · Bridge", "STATIC (C++20)", "host"))
-    host_service = add(Box("host_service", 1572, 622, 190, 84, "vmxdeck::host_service", "ClientHost · status", "STATIC (C++20)", "host"))
+    fp_core = add(Box("fp_core", 1168, 622, 280, 84, "vmxdeck::client_front_panel_sim", "_core: PanelProtocol · KnobCtrl · Bridge", "STATIC (C++20)", "host"))
+    host_service = add(Box("host_service", 1572, 622, 196, 84, "vmxdeck::host_service", "ClientHost · status", "STATIC (C++20)", "host"))
 
     # ---- Tier 4: Runnable Executables (y = 392, h = 84) ---------------------
     client_elf = add(Box("client_elf", 196, 392, 650, 84, "client (client.elf)", "main.c · system_context · tasks/*", "EXECUTABLE (FW)", "firmware"))

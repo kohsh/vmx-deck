@@ -283,7 +283,7 @@
   <rect x="1470" y="1304" width="208" height="84" rx="8" fill="#161b22" stroke="#6e7681" stroke-width="2" stroke-dasharray="5 4"/>
   <rect x="1592" y="1311" width="78" height="17" rx="4" fill="#334155" fill-opacity="0.9"/>
   <text x="1631" y="1323" text-anchor="middle" class="box-meta">EXT (HOST)</text>
-  <text x="1574" y="1348" text-anchor="middle" class="box-title" fill="#cbd5e1">vmx v0.2.1 (vmx::core)</text>
+  <text x="1574" y="1348" text-anchor="middle" class="box-title" fill="#cbd5e1">vmx v0.3.0 (vmx::core)</text>
   <text x="1574" y="1370" text-anchor="middle" class="box-sub">CoreAudio · WASAPI bridge</text>
   <rect x="1690" y="1304" width="206" height="84" rx="8" fill="#161b22" stroke="#6e7681" stroke-width="2" stroke-dasharray="5 4"/>
   <rect x="1810" y="1311" width="78" height="17" rx="4" fill="#334155" fill-opacity="0.9"/>
@@ -305,11 +305,11 @@
   <text x="383" y="1105" text-anchor="middle" class="box-meta">INTERFACE (C11)</text>
   <text x="347" y="1130" text-anchor="middle" class="box-title" fill="#fde68a">vmxdeck::client_os_if</text>
   <text x="347" y="1152" text-anchor="middle" class="box-sub">os.h (RTOS contract)</text>
-  <rect x="458" y="1086" width="220" height="84" rx="8" fill="#1f1221" stroke="#db2777" stroke-width="2"/>
-  <rect x="567" y="1093" width="103" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
-  <text x="618" y="1105" text-anchor="middle" class="box-meta">INTERFACE (FW)</text>
-  <text x="568" y="1130" text-anchor="middle" class="box-title" fill="#fbcfe8">vmxdeck::client_hal_startup</text>
-  <text x="568" y="1152" text-anchor="middle" class="box-sub">CMSIS::STM32::F411CE | NoSys</text>
+  <rect x="458" y="1086" width="250" height="84" rx="8" fill="#1f1221" stroke="#db2777" stroke-width="2"/>
+  <rect x="597" y="1093" width="103" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
+  <text x="648" y="1105" text-anchor="middle" class="box-meta">INTERFACE (FW)</text>
+  <text x="583" y="1130" text-anchor="middle" class="box-title" fill="#fbcfe8">vmxdeck::client_hal_startup</text>
+  <text x="583" y="1152" text-anchor="middle" class="box-sub">CMSIS::STM32::F411CE | NoSys</text>
   <rect x="780" y="1086" width="232" height="84" rx="8" fill="#1c1917" stroke="#d97706" stroke-width="2"/>
   <rect x="894" y="1093" width="110" height="17" rx="4" fill="#78350f" fill-opacity="0.9"/>
   <text x="949" y="1105" text-anchor="middle" class="box-meta">INTERFACE (C11)</text>
@@ -375,16 +375,16 @@
   <text x="965" y="641" text-anchor="middle" class="box-meta">INTERFACE (C11)</text>
   <text x="892" y="666" text-anchor="middle" class="box-title" fill="#fde68a">vmxdeck::client_drivers (6)</text>
   <text x="892" y="688" text-anchor="middle" class="box-sub">led · backlight · enc · st7789 · uart · usb</text>
-  <rect x="1168" y="622" width="268" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
-  <rect x="1325" y="629" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
-  <text x="1376" y="641" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
-  <text x="1302" y="666" text-anchor="middle" class="box-title" fill="#bfdbfe">vmxdeck::client_front_panel_sim</text>
-  <text x="1302" y="688" text-anchor="middle" class="box-sub">_core: PanelProtocol · KnobCtrl · Bridge</text>
-  <rect x="1572" y="622" width="190" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
-  <rect x="1651" y="629" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
-  <text x="1702" y="641" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
-  <text x="1667" y="666" text-anchor="middle" class="box-title" fill="#bfdbfe">vmxdeck::host_service</text>
-  <text x="1667" y="688" text-anchor="middle" class="box-sub">ClientHost · status</text>
+  <rect x="1168" y="622" width="280" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
+  <rect x="1337" y="629" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
+  <text x="1388" y="641" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
+  <text x="1308" y="666" text-anchor="middle" class="box-title" fill="#bfdbfe">vmxdeck::client_front_panel_sim</text>
+  <text x="1308" y="688" text-anchor="middle" class="box-sub">_core: PanelProtocol · KnobCtrl · Bridge</text>
+  <rect x="1572" y="622" width="196" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
+  <rect x="1657" y="629" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
+  <text x="1708" y="641" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
+  <text x="1670" y="666" text-anchor="middle" class="box-title" fill="#bfdbfe">vmxdeck::host_service</text>
+  <text x="1670" y="688" text-anchor="middle" class="box-sub">ClientHost · status</text>
   <rect x="196" y="392" width="650" height="84" rx="8" fill="#1f1221" stroke="#db2777" stroke-width="2"/>
   <rect x="728" y="399" width="110" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
   <text x="783" y="411" text-anchor="middle" class="box-meta">EXECUTABLE (FW)</text>
