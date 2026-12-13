@@ -37,6 +37,8 @@ set(vmxdeck_unit_test_sources
   unit/VmxBridgeSharingTest.cpp
   unit/ServerOptionsTest.cpp
   unit/AppCoreTest.cpp
+  unit/AppVolumeMemoryTest.cpp
+  unit/AppVolumeStoreTest.cpp
   unit/ClientCoreTest.cpp
   unit/ClientUiGoldenTest.cpp
   unit/ClientUiTest.cpp
@@ -105,8 +107,9 @@ target_include_directories(vmxdeck_unit_tests
 # once (Apple's linker warns about repeats).
 set(vmxdeck_unit_test_libraries
   vmxdeck::app_core
-  vmxdeck::local_mixer
   vmxdeck_server_app
+  vmxdeck::volume_memory
+  vmxdeck::local_mixer
   vmxdeck::host_service
   vmxdeck::server_core
   vmxdeck::mixer_host
@@ -191,6 +194,16 @@ if (VMXDECK_BUILD_SERVER_TEST_CLIENT)
       )
     endif()
   endif()
+endif()
+
+# The release tooling's own tests (CHANGELOG.md upkeep).
+find_package(Python3 COMPONENTS Interpreter)
+if (Python3_FOUND)
+  add_test(
+    NAME Tools.Changelog
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/test_changelog.py
+  )
+  set_tests_properties(Tools.Changelog PROPERTIES LABELS "unit" TIMEOUT 30)
 endif()
 
 # The web mixer page against a real `server --web` (Node 22+ plays the

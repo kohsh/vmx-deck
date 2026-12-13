@@ -47,6 +47,7 @@ target_include_directories(vmxdeck_app_core
 # ==== Link Libraries ==========================================================
 
 target_link_libraries(vmxdeck_app_core
+  PRIVATE vmxdeck::volume_memory # Before what it links, for Apple's ld.
   PUBLIC vmxdeck::local_mixer
   PUBLIC vmxdeck::host_service
   PRIVATE vmxdeck::mixer_mock
@@ -59,6 +60,7 @@ if (TARGET vmxdeck_app_core_sdk)
     PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
   )
   target_link_libraries(vmxdeck_app_core_sdk
+    PRIVATE vmxdeck::volume_memory # Before what it links, for Apple's ld.
     PUBLIC vmxdeck::local_mixer
     PUBLIC vmxdeck::host_service
     PRIVATE vmxdeck::mixer_mock

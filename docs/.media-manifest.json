@@ -3,16 +3,16 @@
   "targets": {
     "demo": {
       "inputs": {
-        "src/server/ServerSession.cpp": "57f77d79a7e3b131389ab352d8b49ad29d0df9669dd90012ec3e7416aab6cf98",
-        "src/server/main.cpp": "ff934006e5f1c9c48fcf31d501c150370103c22d7166a8b7907177cf7da82f9d",
+        "src/server/ServerSession.cpp": "018c0e75046f04c7d2ae04f99e9edd5cd9c9c2f5ed50050b807f7cecbc271676",
+        "src/server/main.cpp": "aafb672981fb0356d3a292688c01bd57bbcc769f74bfbcfe893899c5086e0ace",
         "src/server_test_client/InteractiveRunner.cpp": "a4025e62ae2b7d202481c5aef1c8ed58a6b176b7711939a913b5d2d3d47578a8",
-        "src/server_test_client/main.cpp": "93f6aed2f170b89f5f04ffb5ee2e8262b1886b99ae71016217ae0ec81cc42148",
-        "src/wire_protocol/include/vmxdeck/wire_protocol/vmx_serial_if.h": "ffae88a028e8f776c05525131ae1526db9df10b878f968ce8801841f29fefe26",
+        "src/server_test_client/main.cpp": "6fa6823772e9eed9c345b05b94f6c19e49bf5fe5669ee1062f9126907439cb77",
+        "src/wire_protocol/include/vmxdeck/wire_protocol/vmx_serial_if.h": "db549e643c2eefe6e6544d5549d420f00e550b0acbf7d70b8181c9f507c3dcd7",
         "tools/media/record_demo_gif.py": "119a56c765125e7f8124ab4360c6837279c63db9575dd6250496edb3a1a99b86"
       },
       "output": "docs/demo.gif",
-      "output_bytes": 1134408,
-      "output_sha256": "df2142fe110f6c1aef3970ff2942bf5cfc64c3de8dee16c422366d631f2579cc",
+      "output_bytes": 1098851,
+      "output_sha256": "9ab9a3571d2c33714794001b1b6a281e1b12674503ef7adaf1777c7a1f10e21a",
       "script": "tools/media/record_demo_gif.py"
     },
     "emulator": {
@@ -36,11 +36,11 @@
     "workbench": {
       "inputs": {
         "tools/media/record_workbench_gif.py": "2838efc0f2e02ea3a5b9668958638c62d0d99522bddb229585a9578cccc7133b",
-        "vmxdeck.py": "3497b7bab52cddb2a88e9ecc2cb1d2df1f5fdd22bf8bbf277237604f8cb8517c"
+        "vmxdeck.py": "cd499f199fef53daa0be356600e041cae506fbd936763a5e5fff38feab849877"
       },
       "output": "docs/workbench_demo.gif",
-      "output_bytes": 1165194,
-      "output_sha256": "472e4816f8bf8eddc949f2d0b68f639932f4e17eb2cffab5f4ad77afde5ef791",
+      "output_bytes": 1007569,
+      "output_sha256": "0f1e9a8504ca6e40e3ec79f25358240535cce4066360e7e5e48ee974ce836042",
       "script": "tools/media/record_workbench_gif.py"
     }
   }

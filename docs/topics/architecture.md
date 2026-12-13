@@ -86,8 +86,8 @@ client and the browser run the same protocol code.
 | :-- | :-- |
 | Firmware | [wire_protocol](../../src/wire_protocol/README.md), [client_core](../../src/client_core/README.md), [client_drivers](../../src/client_drivers/README.md), [client_hal](../../src/client_hal/README.md), [client_os](../../src/client_os/README.md), [board_spec](../../src/board_spec/README.md) |
 | Web mixer | [wire_protocol](../../src/wire_protocol/README.md), [client_core](../../src/client_core/README.md), [secure_channel](../../src/secure_channel/README.md), and its page, served by [web_service](../../src/web_service/README.md) from [web_assets](../../src/web_assets/README.md) |
-| Desktop apps | [app_core](../../src/app_core/README.md), over [host_service](../../src/host_service/README.md), [client_auth](../../src/client_auth/README.md), [local_mixer](../../src/local_mixer/README.md), [mixer_host](../../src/mixer_host/README.md) |
-| `server` | [host_service](../../src/host_service/README.md), its own session library, [client_auth](../../src/client_auth/README.md), [secure_channel](../../src/secure_channel/README.md), [server_transport](../../src/server_transport/README.md), [mixer_host](../../src/mixer_host/README.md), [mixer_mock](../../src/mixer_mock/README.md) |
+| Desktop apps | [app_core](../../src/app_core/README.md), over [host_service](../../src/host_service/README.md), [client_auth](../../src/client_auth/README.md), [local_mixer](../../src/local_mixer/README.md), [volume_memory](../../src/volume_memory/README.md), [mixer_host](../../src/mixer_host/README.md) |
+| `server` | [host_service](../../src/host_service/README.md), its own session library, [client_auth](../../src/client_auth/README.md), [secure_channel](../../src/secure_channel/README.md), [server_transport](../../src/server_transport/README.md), [mixer_host](../../src/mixer_host/README.md), [mixer_mock](../../src/mixer_mock/README.md), [volume_memory](../../src/volume_memory/README.md) |
 
 [Build Architecture](build_architecture.md) draws every library and test
 target with its dependencies, and lists which headers each may see.

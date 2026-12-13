@@ -20,7 +20,8 @@ Get the latest release from the
 [Releases page](https://github.com/kohsh/vmx-deck/releases/latest): a disk
 image for macOS, an installer for Windows, the command-line server for macOS,
 Windows and Linux, and the deck's firmware. The release notes say how to open
-the apps, which aren't code-signed yet.
+the apps, which aren't code-signed yet. What changed in each release is in
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Desktop Apps
 

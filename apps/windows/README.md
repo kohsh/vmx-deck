@@ -9,7 +9,9 @@ client waiting to be approved is listed with **Approve**, which pairs it
 without a code. Like the macOS app, it hosts hardware decks, network clients and the
 web mixer, with the same settings in the same three tabs (**General**,
 **Network** and **Paired Devices**; see
-[Security](../../docs/topics/security.md)).
+[Security](../../docs/topics/security.md)). Each app's volume is
+remembered (in `app-volumes.txt` beside the settings) and set again when the
+app next plays.
 
 ![The tray flyout](../../docs/windows_tray.png)
 

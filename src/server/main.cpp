@@ -21,6 +21,7 @@
 #include <vmxdeck/host_service/PairingLink.h>
 #include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/mixer_mock/MockVolumeMixer.h>
+#include <vmxdeck/volume_memory/AppVolumeMemory.h>
 #include <vmxdeck/web_assets/WebAssets.h>
 
 /* ==== Standard Library Includes =========================================== */
@@ -166,6 +167,16 @@ runServer
     const auto pHostKey   = hostConfig.pHostKey;
     vmxdeck::host_service::ClientHost host(pMixerHost, std::move(hostConfig));
 
+    vmxdeck::volume_memory::AppVolumeMemory appVolumes(pMixerHost);
+    if (!opts.appVolumesFile.empty())
+    {
+        appVolumes.start(opts.appVolumesFile);
+        if (!appVolumes.lastError().empty())
+        {
+            fmt::print(stderr, "App volumes: {}\n", appVolumes.lastError());
+        }
+    }
+
     installShutdownHandlers();
     const bool bStarted = host.start();
     const auto snap     = host.snapshot();
@@ -227,6 +238,7 @@ runServer
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
 
+    appVolumes.stop();
     host.stop();
     removeShutdownHandlers();
     return EXIT_SUCCESS;

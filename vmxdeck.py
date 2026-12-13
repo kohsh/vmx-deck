@@ -2449,7 +2449,7 @@ def recipe_lint(host_preset: str) -> int:
     from concurrent.futures import ThreadPoolExecutor
 
     def tidy(fpath: Path) -> subprocess.CompletedProcess:
-        return subprocess.run([ct, "-p", str(build_dir), str(fpath)], cwd=REPO_ROOT, env=env,
+        return subprocess.run([ct, "--quiet", "-p", str(build_dir), str(fpath)], cwd=REPO_ROOT, env=env,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
 
     overall_rc = 0

@@ -7,7 +7,8 @@ wake callback. It also owns the paired devices
 link and QR code the apps' **Add Device** sheet shows, and
 `pairedClients()` and `revokePairedClient()` back their **Paired Devices**
 list. The host key for the encrypted channel is kept as `host-key.txt` beside
-the pairing file (`hostKeyFingerprint()`). `vmxdeck_app_core_sdk` packages it as a dynamic library for
+the pairing file (`hostKeyFingerprint()`). With `AppSettings::appVolumesFile`
+set, it remembers each app's volume ([Volume Memory](../volume_memory/README.md)). `vmxdeck_app_core_sdk` packages it as a dynamic library for
 the macOS app.
 
 Used by the [macOS App](../../apps/macos/README.md) and the [Windows App](../../apps/windows/README.md).

@@ -40,6 +40,10 @@ Network clients must also encrypt (the
 the host key, printed as `HOST KEY <fingerprint>`, across runs (a new one
 every run otherwise, which makes clients pair again).
 
+`--app-volumes-file <path>` remembers each app's volume in that file and sets
+it again when the app next plays ([Volume Memory](../volume_memory/README.md));
+off without it.
+
 ## Inside
 
 `server/main.cpp` parses options and runs
