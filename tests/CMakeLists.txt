@@ -224,3 +224,8 @@ if (VMXDECK_NODE_EXECUTABLE)
     SKIP_RETURN_CODE 77
   )
 endif()
+
+# The USB bootloader set's own tests (tests/bootloader/).
+if (VMXDECK_BUILD_BOOTLOADER)
+  add_subdirectory(bootloader)
+endif()

@@ -21,6 +21,12 @@ add_subdirectory(client_hal)
 add_subdirectory(client_os)
 add_subdirectory(client_drivers)
 
+# The USB bootloader, its test apps and its host updater, built but not yet
+# linked by the deck's own firmware or apps (src/bootloader/CMakeLists.txt).
+if(VMXDECK_BUILD_BOOTLOADER)
+  add_subdirectory(bootloader)
+endif()
+
 if(VMXDECK_TARGET STREQUAL "host")
   add_subdirectory(secure_channel)
   add_subdirectory(server_transport)

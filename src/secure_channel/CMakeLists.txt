@@ -7,21 +7,9 @@
 # ==== Dependencies (FetchContent / find_package) ==============================
 
 # Monocypher (BSD-2-Clause or CC0): X25519, XChaCha20-Poly1305 and BLAKE2b in
-# one C file. SOURCE_SUBDIR keeps its own makefile build out.
-include(FetchContent)
-FetchContent_Declare(
-  monocypher
-  GIT_REPOSITORY https://github.com/LoupVaillant/Monocypher.git
-  GIT_TAG        4.0.2
-  GIT_SHALLOW    TRUE
-  SOURCE_SUBDIR  do-not-build
-)
-vmxdeck_make_third_party_available(monocypher)
-if (NOT TARGET monocypher)
-  add_library(monocypher STATIC ${monocypher_SOURCE_DIR}/src/monocypher.c)
-  target_include_directories(monocypher SYSTEM PUBLIC ${monocypher_SOURCE_DIR}/src)
-  target_compile_features(monocypher PUBLIC c_std_99)
-endif()
+# one C file (cmake/VmxDeckMonocypher.cmake).
+include("${PROJECT_SOURCE_DIR}/cmake/VmxDeckMonocypher.cmake")
+vmxdeck_fetch_monocypher()
 
 # ==== Sources =================================================================
 

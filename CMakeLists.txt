@@ -13,6 +13,10 @@ endif()
 # toolchain-agnostic display spec (`vmxdeck::board_spec`).
 set(VMXDECK_BOARD "stm32f411ce_blackpill" CACHE STRING "Board package (src/client/boards/<VMXDECK_BOARD>)")
 
+# The USB bootloader set (src/bootloader/): its libraries, firmware, test apps,
+# host updater and their tests. Not linked by the deck's firmware or apps.
+option(VMXDECK_BUILD_BOOTLOADER "Build the USB bootloader, its test apps and its host updater" ON)
+
 if(VMXDECK_TARGET STREQUAL "firmware")
   set(VMXDECK_HAL_BACKEND "stm32f4"               CACHE STRING "Firmware HAL backend implementation (stm32f4)")
   set(VMXDECK_OS_BACKEND  "freertos"              CACHE STRING "Firmware OS backend implementation (freertos)")
