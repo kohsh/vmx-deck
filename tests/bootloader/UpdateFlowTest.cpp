@@ -150,6 +150,13 @@ TEST(
     );
     EXPECT_EQ(result.error, fu::UpdateError::BadSignature);
     EXPECT_EQ(device.flash().ops(), opsBefore);
+
+    // The refusal is the last error, which the deck's screen shows.
+    SimTransport         transport(device);
+    fu::BootloaderClient client(transport);
+    const auto           status = client.status();
+    ASSERT_TRUE(status.ok());
+    EXPECT_EQ(status.value.lastError, VMXDECK_BL_ERR_BAD_SIGNATURE);
 }
 
 TEST(

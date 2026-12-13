@@ -485,20 +485,24 @@ sessionHandleBegin
     const vmxDeckFwLimits_t limits  = vmxDeckBlLimits(pConfig);
     const vmxDeckBlStatus_t verdict =
         sessionVerdictStatus(vmxDeckFwHeaderCheck(pHeader, &limits, true));
-    if (verdict != VMXDECK_BL_OK)
-    {
-        sessionReply(pSession, pFrame, verdict, NULL, 0U);
-        return;
-    }
-    const int policy = vmxDeckBlSignaturePolicy(pConfig, pHeader);
+    /* A refused image is the last error too, so the screen can say why. */
+    vmxDeckBlStatus_t refusal = verdict;
+    const int         policy  = (refusal == VMXDECK_BL_OK)
+                                    ? vmxDeckBlSignaturePolicy(pConfig, pHeader)
+                                    : 0;
     if (policy < 0)
     {
-        sessionReply(pSession, pFrame, VMXDECK_BL_ERR_BAD_SIGNATURE, NULL, 0U);
-        return;
+        refusal = VMXDECK_BL_ERR_BAD_SIGNATURE;
     }
-    if (!sessionPowerSafe(pSession))
+    else if ((refusal == VMXDECK_BL_OK) && !sessionPowerSafe(pSession))
     {
-        sessionReply(pSession, pFrame, VMXDECK_BL_ERR_UNSAFE_POWER, NULL, 0U);
+        refusal = VMXDECK_BL_ERR_UNSAFE_POWER;
+    }
+    if (refusal != VMXDECK_BL_OK)
+    {
+        pSession->lastError = (uint8_t)refusal;
+        sessionReply(pSession, pFrame, refusal, NULL, 0U);
+        sessionShow(pSession);
         return;
     }
 
