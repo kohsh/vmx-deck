@@ -9,6 +9,7 @@
 
 /* ==== Library Includes ==================================================== */
 #include <vmxdeck/client_front_panel_sim/UsbHostLink.h>
+#include <vmxdeck/firmware_update/BootloaderClient.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <atomic>
@@ -37,10 +38,11 @@ enum class UpdateFault : uint8_t
     DropLink,     ///< The computer's end of the link goes away.
     HostSleep,    ///< The computer goes to sleep (USB suspend).
     CorruptFrame, ///< One frame is damaged on its way to the device.
+    CorruptData,  ///< One write's data is changed, in a well-formed frame.
 };
 
 /** @brief How many UpdateFault values there are. */
-inline constexpr int kUpdateFaultCount = 6;
+inline constexpr int kUpdateFaultCount = 7;
 
 /** @brief A short upper-case label for @p fault. */
 [[nodiscard]] const char *updateFaultLabel(UpdateFault fault);
@@ -51,6 +53,11 @@ struct FaultPlan
     UpdateFault fault = UpdateFault::None;
     /** @brief Once this share of the image (0–100) is written. */
     int atPercent = 50;
+    /**
+     * @brief Skip the computer's checks of the image, so the device's own
+     *        checks (board, address, size, protocol) refuse it.
+     */
+    bool bSkipHostChecks = false;
 };
 
 /** @brief What the bench is doing and what it last found. */
@@ -110,6 +117,9 @@ class FirmwareBench
     listPackages(const std::filesystem::path &dir);
 
   private:
+    /// Touches the device into its bootloader if an app answers instead.
+    void enterBootloader(firmware_update::BootloaderClient &client);
+
     bool start(const char *pJob, std::function<void()> work);
     void finish(bool bOk, std::string result);
     void runInfo();

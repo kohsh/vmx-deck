@@ -9,6 +9,8 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
+#include <vmxdeck/bootloader_protocol/bl_frame.h>
+#include <vmxdeck/bootloader_protocol/bl_protocol.h>
 #include <vmxdeck/client_front_panel_sim/FaultyTransport.h>
 #include <vmxdeck/client_front_panel_sim/HostSidebar.h>
 #include <vmxdeck/client_front_panel_sim/KnobController.h>
@@ -725,6 +727,63 @@ TEST(
 
 TEST(
     ClientFrontPanelSimTest,
+    FaultyTransportChangesOneWriteDataByteInAWellFormedFrame
+)
+{
+    RecordingTransport inner;
+    FaultyTransport    faulty(inner);
+    const auto         frame = [](uint8_t type, std::vector<uint8_t> payload)
+    {
+        std::vector<uint8_t> out(VMXDECK_BL_MAX_ENCODED_FRAME);
+        size_t               len = 0;
+        EXPECT_TRUE(vmxDeckBlFrameEncode(
+            type, 7, payload.data(), static_cast<uint16_t>(payload.size()),
+            out.data(), out.size(), &len
+        ));
+        out.resize(len);
+        return out;
+    };
+    const std::vector<uint8_t> status = frame(VMXDECK_BL_CMD_STATUS, {});
+    const std::vector<uint8_t> write =
+        frame(VMXDECK_BL_CMD_WRITE, {0, 0, 0, 0, 1, 2, 3, 4});
+
+    faulty.corruptNextWriteData();
+    faulty.write(status); // not a WRITE: left alone, still armed
+    faulty.write(write);
+    faulty.write(write); // only the one
+    ASSERT_EQ(inner.writes.size(), 3U);
+    EXPECT_EQ(inner.writes[0], status);
+    EXPECT_EQ(inner.writes[2], write);
+    EXPECT_EQ(faulty.corruptedWrites(), 1);
+
+    // The changed frame still decodes: one data byte differs.
+    struct Seen
+    {
+        int                  frames = 0;
+        std::vector<uint8_t> payload;
+    } seen;
+    vmxDeckBlDecoder_t decoder;
+    vmxDeckBlDecoderInit(&decoder);
+    vmxDeckBlDecoderFeed(
+        &decoder, inner.writes[1].data(), inner.writes[1].size(),
+        [](const vmxDeckBlFrame_t *pFrame, void *pUser)
+        {
+            auto &s = *static_cast<Seen *>(pUser);
+            ++s.frames;
+            EXPECT_EQ(pFrame->type, VMXDECK_BL_CMD_WRITE);
+            EXPECT_EQ(pFrame->seq, 7);
+            s.payload.assign(
+                pFrame->pPayload, pFrame->pPayload + pFrame->payloadLen
+            );
+        },
+        &seen
+    );
+    EXPECT_EQ(seen.frames, 1);
+    EXPECT_EQ(seen.payload, (std::vector<uint8_t>{0, 0, 0, 0, 1, 2, 2, 4}));
+}
+
+TEST(
+    ClientFrontPanelSimTest,
     HostSidebarLaysOutItsWidgetsInsideItsArea
 )
 {
@@ -795,6 +854,7 @@ TEST(
              SidebarAction::NextFault,
              SidebarAction::EarlierFault,
              SidebarAction::LaterFault,
+             SidebarAction::ToggleHostChecks,
              SidebarAction::StartUpdate,
          })
     {
@@ -891,7 +951,11 @@ TEST(
     EXPECT_EQ(sidebar.faultPlan().fault, UpdateFault::ResetDevice);
     EXPECT_TRUE(sidebar.choose(SidebarAction::PreviousFault));
     EXPECT_TRUE(sidebar.choose(SidebarAction::PreviousFault));
-    EXPECT_EQ(sidebar.faultPlan().fault, UpdateFault::CorruptFrame); // wraps
+    EXPECT_EQ(sidebar.faultPlan().fault, UpdateFault::CorruptData); // wraps
+
+    EXPECT_FALSE(sidebar.faultPlan().bSkipHostChecks);
+    EXPECT_TRUE(sidebar.choose(SidebarAction::ToggleHostChecks));
+    EXPECT_TRUE(sidebar.faultPlan().bSkipHostChecks);
 
     EXPECT_EQ(sidebar.faultPlan().atPercent, 50);
     for (int i = 0; i < 8; ++i)
@@ -925,6 +989,9 @@ TEST(
         sidebarActionFromName("reset-vol"), SidebarAction::ResetHoldingKnob
     );
     EXPECT_EQ(sidebarActionFromName("update"), SidebarAction::StartUpdate);
+    EXPECT_EQ(
+        sidebarActionFromName("host-checks"), SidebarAction::ToggleHostChecks
+    );
     EXPECT_EQ(sidebarActionFromName("nonsense"), SidebarAction::None);
 
     EXPECT_EQ(usbHostCommandText(UsbHostCommand::Touch), "touch");

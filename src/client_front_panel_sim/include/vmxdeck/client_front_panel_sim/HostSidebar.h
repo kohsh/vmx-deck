@@ -46,6 +46,7 @@ enum class SidebarAction : uint8_t
     NextFault,        ///< Choose the fault after.
     EarlierFault,     ///< Make the fault happen earlier in the upload.
     LaterFault,       ///< Make it happen later.
+    ToggleHostChecks, ///< Let the computer check the image, or only the deck.
     StartUpdate,      ///< Update to the chosen package.
 };
 

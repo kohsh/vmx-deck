@@ -32,6 +32,9 @@ namespace
 /// Time for the USB host to open the port before a job talks.
 constexpr std::chrono::milliseconds kPortOpenWait{500};
 
+/// Time for an app to restart into the bootloader after the touch.
+constexpr std::chrono::milliseconds kRestartWait{4000};
+
 const char *
 stageLabel
 (
@@ -104,6 +107,7 @@ updateFaultLabel
         case UpdateFault::DropLink: return "DROP LINK";
         case UpdateFault::HostSleep: return "HOST SLEEPS";
         case UpdateFault::CorruptFrame: return "CORRUPT FRAME";
+        case UpdateFault::CorruptData: return "CORRUPT DATA";
     }
     return "";
 }
@@ -257,6 +261,38 @@ FirmwareBench::runInfo()
 }
 
 void
+FirmwareBench::enterBootloader
+(
+    fu::BootloaderClient &client
+)
+{
+    // As an updater on a computer does: if an app answers rather than the
+    // bootloader, ask it to restart into the bootloader (the 1200-baud
+    // touch), then open the port it comes back on.
+    bool bBootloader = false;
+    try
+    {
+        bBootloader = client.getInfo().ok();
+    }
+    catch (const fu::ResponseTimeout &)
+    {
+        bBootloader = false; // an app, or nothing yet: touch it
+    }
+    if (bBootloader)
+    {
+        return;
+    }
+    {
+        const std::scoped_lock lock(m_mutex);
+        m_state.stage = "1200 TOUCH";
+    }
+    m_hostAction(UsbHostCommand::Touch);
+    std::this_thread::sleep_for(kRestartWait);
+    m_hostAction(UsbHostCommand::OpenPort);
+    std::this_thread::sleep_for(kPortOpenWait);
+}
+
+void
 FirmwareBench::runUpdate
 (
     const std::filesystem::path &path,
@@ -267,7 +303,10 @@ FirmwareBench::runUpdate
     const auto           transport = fu::StreamTransport::open(m_spec);
     FaultyTransport      faulty(*transport);
     fu::BootloaderClient client(faulty);
-    fu::Updater          updater(client);
+    fu::UpdaterOptions   options;
+    options.bSkipHostChecks = plan.bSkipHostChecks;
+    fu::Updater updater(client, options);
+    enterBootloader(client);
 
     bool       bFired     = plan.fault == UpdateFault::None;
     const auto onProgress = [&](const fu::UpdateProgress &progress)
@@ -302,6 +341,7 @@ FirmwareBench::runUpdate
                 break;
             case UpdateFault::DropLink: faulty.dropLink(); break;
             case UpdateFault::CorruptFrame: faulty.corruptNextWrite(); break;
+            case UpdateFault::CorruptData: faulty.corruptNextWriteData(); break;
             case UpdateFault::None: break;
         }
     };
@@ -321,10 +361,6 @@ FirmwareBench::runUpdate
     if (result.bResumed)
     {
         text += " (RESUMED)";
-    }
-    if (faulty.corruptedWrites() > 0)
-    {
-        text += " (A FRAME WAS DAMAGED)";
     }
     finish(result.ok(), text);
 }

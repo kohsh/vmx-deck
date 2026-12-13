@@ -242,6 +242,7 @@ sidebarActionFromName
         {.name = "next-fault", .action = SidebarAction::NextFault},
         {.name = "earlier", .action = SidebarAction::EarlierFault},
         {.name = "later", .action = SidebarAction::LaterFault},
+        {.name = "host-checks", .action = SidebarAction::ToggleHostChecks},
         {.name = "update", .action = SidebarAction::StartUpdate},
     };
     for (const Named &n : kNames)
@@ -340,6 +341,10 @@ HostSidebar::widgets
         "AT", bFault ? std::to_string(m_plan.atPercent) + "% WRITTEN" : "-",
         SidebarAction::EarlierFault, SidebarAction::LaterFault, bFault
     );
+    col.chooser(
+        "CHECKS", m_plan.bSkipHostChecks ? "DECK ONLY" : "COMPUTER, THEN DECK",
+        SidebarAction::ToggleHostChecks, SidebarAction::ToggleHostChecks, true
+    );
     col.buttons(
         {
             makeButton(
@@ -415,6 +420,9 @@ HostSidebar::choose
             return true;
         case SidebarAction::LaterFault:
             m_plan.atPercent = std::min(100, m_plan.atPercent + kStepPct);
+            return true;
+        case SidebarAction::ToggleHostChecks:
+            m_plan.bSkipHostChecks = !m_plan.bSkipHostChecks;
             return true;
         default: return false;
     }

@@ -77,6 +77,7 @@ constexpr uint8_t kVolButton = 2U;
 
 /// How long RESET+VOL holds the knob: the bootloader wants 1 s of it, in
 /// emulated time, which runs slower than real time.
+constexpr uint32_t kVolPressMs = 300U; ///< A scripted press of the VOL knob.
 constexpr uint32_t kHoldKnobMs = 8000U;
 
 /// The computer's side: present when the deck is on USB-C.
@@ -87,6 +88,7 @@ struct Host
     HostSidebar                       *pSidebar = nullptr;
     std::vector<std::filesystem::path> packages;
     uint32_t                           releaseKnobAtMs = 0U; ///< 0: not held.
+    std::string                        caption; ///< A scripted run's narration.
 };
 
 /// Set before the first layout(): the window has room for the sidebar.
@@ -97,8 +99,11 @@ struct TimedStep
 {
     uint32_t      atMs   = 0U;
     SidebarAction action = SidebarAction::None; ///< A button to press.
-    std::string   path;          ///< Or a window snapshot to save.
-    bool          bQuit = false; ///< Or time to quit.
+    std::string   path;              ///< Or a window snapshot to save.
+    bool          bQuit     = false; ///< Or time to quit.
+    bool          bVolPress = false; ///< Or a press of the VOL knob.
+    std::string   caption;           ///< Or narration to show.
+    bool          bCaption = false;  ///< (The caption may be empty: clear.)
 };
 
 /// The command line.
@@ -169,6 +174,7 @@ bool runDueSteps(
 );
 void saveWindowBmp(SDL_Renderer *pRenderer, const std::string &path);
 void drawSidebar(SDL_Renderer *pRenderer, const Host &host);
+void drawCaption(SDL_Renderer *pRenderer, const std::string &caption);
 void runSidebarAction(
     SidebarAction              action,
     Host                      &host,
@@ -789,6 +795,63 @@ drawSidebar
     {
         drawSidebarWidget(pRenderer, w);
     }
+    drawCaption(pRenderer, host.caption);
+}
+
+/// A scripted run's narration, word-wrapped at the foot of the sidebar.
+void
+drawCaption
+(
+    SDL_Renderer      *pRenderer,
+    const std::string &caption
+)
+{
+    if (caption.empty())
+    {
+        return;
+    }
+    constexpr size_t         kCharsPerLine = 48U;
+    constexpr int            kLineH        = 12;
+    constexpr int            kMaxLines     = 4;
+    std::vector<std::string> lines;
+    std::string              line;
+    size_t                   pos = 0U;
+    while (pos < caption.size())
+    {
+        size_t end = caption.find(' ', pos);
+        if (end == std::string::npos)
+        {
+            end = caption.size();
+        }
+        const std::string word = caption.substr(pos, end - pos);
+        if (!line.empty() && line.size() + 1U + word.size() > kCharsPerLine)
+        {
+            lines.push_back(line);
+            line.clear();
+        }
+        line += (line.empty() ? "" : " ") + word;
+        pos   = end + 1U;
+    }
+    lines.push_back(line);
+    if (lines.size() > static_cast<size_t>(kMaxLines))
+    {
+        lines.resize(static_cast<size_t>(kMaxLines));
+    }
+    const auto &area = layout().hostSidebar;
+    const int   top  = layout().windowH - 24 - (kLineH * kMaxLines);
+    drawTextSdl(
+        pRenderer, area.x, top, "TOUR", 1,
+        SDL_Color{.r = 250, .g = 204, .b = 21, .a = 255}
+    );
+    int y = top + 16;
+    for (const std::string &l : lines)
+    {
+        drawTextSdl(
+            pRenderer, area.x, y, l.c_str(), 1,
+            SDL_Color{.r = 255, .g = 255, .b = 255, .a = 255}
+        );
+        y += kLineH;
+    }
 }
 
 /// Carries out a sidebar button.
@@ -1111,6 +1174,17 @@ parseTimedStep
         step.path = what;
         return true;
     }
+    if (std::strcmp(pFlag, "--caption") == 0)
+    {
+        step.caption  = what;
+        step.bCaption = true;
+        return true;
+    }
+    if (what == "vol-knob")
+    {
+        step.bVolPress = true;
+        return true;
+    }
     step.action = vmxdeck::client_front_panel_sim::sidebarActionFromName(what);
     if (step.action == SidebarAction::None)
     {
@@ -1154,7 +1228,8 @@ parseOptions
             opts.packageDir = pArg;
         }
         else if (std::strcmp(pFlag, "--press") == 0 ||
-                 std::strcmp(pFlag, "--snapshot") == 0)
+                 std::strcmp(pFlag, "--snapshot") == 0 ||
+                 std::strcmp(pFlag, "--caption") == 0)
         {
             TimedStep step;
             if (!parseTimedStep(pFlag, pArg, step))
@@ -1246,6 +1321,15 @@ runDueSteps
         else if (!it->path.empty())
         {
             snapshotsDue.push_back(it->path);
+        }
+        else if (it->bCaption)
+        {
+            hostSide.caption = it->caption;
+        }
+        else if (it->bVolPress)
+        {
+            dispatchCommands(client, controls.setButton(kVolButton, true));
+            hostSide.releaseKnobAtMs = SDL_GetTicks() + kVolPressMs;
         }
         else if (hostSide.pSidebar != nullptr)
         {

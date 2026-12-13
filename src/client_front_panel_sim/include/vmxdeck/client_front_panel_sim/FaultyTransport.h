@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <vector>
 
 namespace vmxdeck::client_front_panel_sim
 {
@@ -42,6 +43,13 @@ class FaultyTransport : public firmware_update::ByteTransport
     /** @brief Flips one bit in the middle of the next write. */
     void corruptNextWrite();
 
+    /**
+     * @brief Changes one byte of the next `WRITE`'s data and frames it again
+     *        (a good CRC): the device stores it, and only its check of the
+     *        whole image at `FINISH` can catch it.
+     */
+    void corruptNextWriteData();
+
     /** @brief Writes damaged so far. */
     [[nodiscard]] int corruptedWrites() const;
 
@@ -51,11 +59,15 @@ class FaultyTransport : public firmware_update::ByteTransport
     void sleep(std::chrono::milliseconds duration) override;
 
   private:
+    /// The frame in @p data with a data byte changed; empty if it isn't a WRITE.
+    static std::vector<uint8_t> withDataChanged(std::span<const uint8_t> data);
+
     void throwIfDropped() const;
 
     firmware_update::ByteTransport &m_inner;
     std::atomic<bool>               m_bDropped{false};
     std::atomic<bool>               m_bCorruptNext{false};
+    std::atomic<bool>               m_bCorruptDataNext{false};
     std::atomic<int>                m_corrupted{0};
 };
 
