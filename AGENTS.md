@@ -78,7 +78,7 @@ cmake --build --preset firmware-debug --parallel
 cmake --build --preset firmware-release --parallel
 cmake --build --preset host-debug --parallel
 ctest --preset host-debug
-python3 vmxdeck.py --run e2e     # full-ELF Renode end-to-end (7 checks)
+python3 vmxdeck.py --run e2e     # full-ELF Renode end-to-end (10 checks)
 python3 vmxdeck.py --run docs    # Doxygen must build with 0 warnings
 python3 vmxdeck.py --run lint    # clang-tidy: any finding fails
 ```

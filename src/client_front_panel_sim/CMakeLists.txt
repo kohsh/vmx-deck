@@ -94,10 +94,12 @@ set(vmxdeck_client_front_panel_sim_core_sources
   PanelLayout.cpp
   KnobController.cpp
   RenodeBridgeClient.cpp
+  UsbHostLink.cpp
   include/vmxdeck/client_front_panel_sim/PanelProtocol.h
   include/vmxdeck/client_front_panel_sim/KnobController.h
   include/vmxdeck/client_front_panel_sim/PanelLayout.h
   include/vmxdeck/client_front_panel_sim/RenodeBridgeClient.h
+  include/vmxdeck/client_front_panel_sim/UsbHostLink.h
   BridgeSocket.h
 )
 

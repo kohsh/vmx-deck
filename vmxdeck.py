@@ -1843,6 +1843,7 @@ def recipe_renode_gui(host_preset: str, fw_preset: str, mode: str, server_port: 
     print("    K1 (Nav/Mute)  : W/S or Up/Down or Hover+Wheel/Drag  |  M / Space / Click = Mute")
     print("    K2 (Vol/Mode)  : A/D or Left/Right or Hover+Wheel    |  Tab / Enter / Click = Mode")
     print("    Sleep / Wake   : Hold K2 (>=700ms) or Right-Click K2 or press L")
+    print("    Host sleep     : Click HOST between the knobs or press H (USB suspend / resume)")
     print("    Screenshot     : F12 (saves 320x240 RGB565 BMP)      |  Q / Esc = Quit\n")
     return run_cmd_live(cmd, env=build_child_env())
 
@@ -2647,7 +2648,7 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
         key="emu_attach",
         section="STM32F411CE EMULATION (RENODE) & HARDWARE FLASHING",
         label="Renode Emulator + SDL2 Front Panel  (Attach to Server...)",
-        description="Connect emulated STM32 USART1 to an already-running host server on a custom localhost TCP port.",
+        description="Connect the emulated deck's USB serial port to an already-running host server on a custom localhost TCP port.",
         enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
     ))
     ok, mp, mt, bdg = gate(need_server=True, need_elf=True, need_renode=True)
@@ -2887,7 +2888,7 @@ def execute_workbench_action(item: WorkbenchItem, ws: WorkspaceState, statuses: 
     elif k == "emu_attach":
         form = tui_form(
             "Renode Attach Configuration",
-            "Connect emulated STM32 USART1 to an already-running host server.",
+            "Connect the emulated deck's USB serial port to an already-running host server.",
             [FormField("port", "Server TCP Port (127.0.0.1)", "9000", help_text="TCP port where `server` is listening.")],
             submit_label="Launch Renode",
         )

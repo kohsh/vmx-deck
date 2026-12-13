@@ -11,6 +11,10 @@
  * vmxdeck::client_front_panel_sim::computePanelLayout) with simulated TIM2 PWM
  * backlight dimming and PC13 LED state, and injects interactive rotary encoder
  * detents and pushbutton press/release events back into the emulated STM32.
+ *
+ * When the emulator runs the deck on USB-C (`--usb-port`), a toggle between
+ * the knobs puts the emulated computer to sleep (USB suspend) and wakes it
+ * (resume), through @ref vmxdeck::client_front_panel_sim::UsbHostLink.
  */
 
 /* ==== Library Includes ==================================================== */
@@ -18,6 +22,7 @@
 #include <vmxdeck/client_front_panel_sim/KnobController.h>
 #include <vmxdeck/client_front_panel_sim/PanelProtocol.h>
 #include <vmxdeck/client_front_panel_sim/RenodeBridgeClient.h>
+#include <vmxdeck/client_front_panel_sim/UsbHostLink.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <cmath>
@@ -26,6 +31,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <exception>
+#include <memory>
 #include <numbers>
 #include <string>
 #include <vector>
@@ -45,6 +51,8 @@ using vmxdeck::client_front_panel_sim::PanelCommand;
 using vmxdeck::client_front_panel_sim::PanelLayout;
 using vmxdeck::client_front_panel_sim::PanelSnapshot;
 using vmxdeck::client_front_panel_sim::RenodeBridgeClient;
+using vmxdeck::client_front_panel_sim::UsbHostLink;
+using vmxdeck::client_front_panel_sim::UsbHostState;
 
 constexpr int kLcdW = static_cast<int>(kLcdWidth);
 constexpr int kLcdH = static_cast<int>(kLcdHeight);
@@ -84,10 +92,14 @@ void drawCircleOutline(
 void
 drawKnob(SDL_Renderer *pRenderer, const KnobWidget &knob, SDL_Color accent);
 void saveScreenshotBmp(const std::vector<uint16_t> &fb, const char *pPath);
+void toggleHostSleep(UsbHostLink *pUsbHost);
+bool isInHostSleepButton(int x, int y);
+void drawHostSleepButton(SDL_Renderer *pRenderer, const UsbHostState &usb);
 void handleKeyDown(
     const SDL_KeyboardEvent   &keyEv,
     RenodeBridgeClient        &client,
     FrontPanelInputController &controls,
+    UsbHostLink               *pUsbHost,
     bool                      &bQuit
 );
 void handleKeyUp(
@@ -99,13 +111,15 @@ void handleSdlEvent(
     const SDL_Event           &ev,
     RenodeBridgeClient        &client,
     FrontPanelInputController &controls,
+    UsbHostLink               *pUsbHost,
     bool                      &bQuit
 );
 void renderFrame(
     SDL_Renderer                    *pRenderer,
     SDL_Texture                     *pLcdTex,
     const PanelSnapshot             &snap,
-    const FrontPanelInputController &controls
+    const FrontPanelInputController &controls,
+    const UsbHostLink               *pUsbHost
 );
 int runApp(int argc, const char *const *ppArgv);
 
@@ -450,19 +464,91 @@ saveScreenshotBmp
     }
 }
 
+/// Puts the emulated computer to sleep, or wakes it (no-op without USB).
+void
+toggleHostSleep
+(
+    UsbHostLink *pUsbHost
+)
+{
+    if (pUsbHost == nullptr)
+    {
+        return;
+    }
+    const UsbHostState usb = pUsbHost->state();
+    if (usb.bConnected)
+    {
+        pUsbHost->requestSleep(!usb.bSuspended);
+    }
+}
+
+bool
+isInHostSleepButton
+(
+    int x,
+    int y
+)
+{
+    const auto &btn = layout().hostSleepButton;
+    return x >= btn.x && x < btn.x + btn.w && y >= btn.y && y < btn.y + btn.h;
+}
+
+/// The host sleep toggle: shows whether the computer is awake or asleep.
+void
+drawHostSleepButton
+(
+    SDL_Renderer       *pRenderer,
+    const UsbHostState &usb
+)
+{
+    const auto     &btn = layout().hostSleepButton;
+    const SDL_Rect  rect{.x = btn.x, .y = btn.y, .w = btn.w, .h = btn.h};
+    const SDL_Color fill = usb.bSuspended
+                               ? SDL_Color{.r = 69, .g = 26, .b = 3, .a = 255}
+                               : SDL_Color{.r = 22, .g = 27, .b = 34, .a = 255};
+    SDL_Color       edge = {.r = 56, .g = 189, .b = 248, .a = 255};
+    const char     *pTitle = "HOST: AWAKE";
+    if (!usb.bConnected)
+    {
+        edge   = SDL_Color{.r = 71, .g = 85, .b = 105, .a = 255};
+        pTitle = "HOST: ---";
+    }
+    else if (usb.bSuspended)
+    {
+        edge   = SDL_Color{.r = 245, .g = 158, .b = 11, .a = 255};
+        pTitle = "HOST: ASLEEP";
+    }
+    SDL_SetRenderDrawColor(pRenderer, fill.r, fill.g, fill.b, fill.a);
+    SDL_RenderFillRect(pRenderer, &rect);
+    SDL_SetRenderDrawColor(pRenderer, edge.r, edge.g, edge.b, edge.a);
+    SDL_RenderDrawRect(pRenderer, &rect);
+
+    const char *pHint = usb.bSuspended ? "CLICK / H: WAKE" : "CLICK / H: SLEEP";
+    const int   titleW = static_cast<int>(std::strlen(pTitle)) * 12;
+    const int   hintW  = static_cast<int>(std::strlen(pHint)) * 6;
+    drawTextSdl(
+        pRenderer, btn.x + ((btn.w - titleW) / 2), btn.y + 8, pTitle, 2, edge
+    );
+    drawTextSdl(
+        pRenderer, btn.x + ((btn.w - hintW) / 2), btn.y + 29, pHint, 1,
+        SDL_Color{.r = 139, .g = 148, .b = 158, .a = 255}
+    );
+}
+
 void
 handleKeyDown
 (
     const SDL_KeyboardEvent   &keyEv,
     RenodeBridgeClient        &client,
     FrontPanelInputController &controls,
+    UsbHostLink               *pUsbHost,
     bool                      &bQuit
 )
 {
     const SDL_Keycode sym = keyEv.keysym.sym;
     if (keyEv.repeat != 0U &&
         (sym == SDLK_m || sym == SDLK_SPACE || sym == SDLK_TAB ||
-         sym == SDLK_RETURN || sym == SDLK_l))
+         sym == SDLK_RETURN || sym == SDLK_l || sym == SDLK_h))
     {
         return;
     }
@@ -500,6 +586,7 @@ handleKeyDown
                 client, controls.triggerK1LongPress(SDL_GetTicks())
             );
             break;
+        case SDLK_h: toggleHostSleep(pUsbHost); break;
         case SDLK_F12:
         {
             const PanelSnapshot cur = client.snapshot();
@@ -535,6 +622,7 @@ handleSdlEvent
     const SDL_Event           &ev,
     RenodeBridgeClient        &client,
     FrontPanelInputController &controls,
+    UsbHostLink               *pUsbHost,
     bool                      &bQuit
 )
 {
@@ -542,7 +630,9 @@ handleSdlEvent
     {
         case SDL_QUIT: bQuit = true; break;
 
-        case SDL_KEYDOWN: handleKeyDown(ev.key, client, controls, bQuit); break;
+        case SDL_KEYDOWN:
+            handleKeyDown(ev.key, client, controls, pUsbHost, bQuit);
+            break;
 
         case SDL_KEYUP: handleKeyUp(ev.key, client, controls); break;
 
@@ -556,6 +646,12 @@ handleSdlEvent
         }
 
         case SDL_MOUSEBUTTONDOWN:
+            if (pUsbHost != nullptr && ev.button.button == SDL_BUTTON_LEFT &&
+                isInHostSleepButton(ev.button.x, ev.button.y))
+            {
+                toggleHostSleep(pUsbHost);
+                break;
+            }
             dispatchCommands(
                 client, controls.onMouseDown(
                             ev.button.x, ev.button.y,
@@ -585,7 +681,8 @@ renderFrame
     SDL_Renderer                    *pRenderer,
     SDL_Texture                     *pLcdTex,
     const PanelSnapshot             &snap,
-    const FrontPanelInputController &controls
+    const FrontPanelInputController &controls,
+    const UsbHostLink               *pUsbHost
 )
 {
     /* Render enclosure background. */
@@ -663,6 +760,10 @@ renderFrame
         SDL_Color{.r = 167, .g = 139, .b = 250, .a = 255}
     );
 
+    if (pUsbHost != nullptr)
+    {
+        drawHostSleepButton(pRenderer, pUsbHost->state());
+    }
     /* Bottom hint bar. */
     drawTextSdl(
         pRenderer, (lay.windowW / 2) - 175, lay.windowH - 18,
@@ -680,8 +781,9 @@ runApp
     const char *const *ppArgv
 )
 {
-    std::string host = "127.0.0.1";
-    uint16_t    port = 9100U;
+    std::string host    = "127.0.0.1";
+    uint16_t    port    = 9100U;
+    uint16_t    usbPort = 0U; // The USB host's command port; 0: no USB.
 
     for (int i = 1; i < argc; ++i)
     {
@@ -692,6 +794,10 @@ runApp
         else if (std::strcmp(ppArgv[i], "--port") == 0 && i + 1 < argc)
         {
             port = parsePortArg(ppArgv[++i], port);
+        }
+        else if (std::strcmp(ppArgv[i], "--usb-port") == 0 && i + 1 < argc)
+        {
+            usbPort = parsePortArg(ppArgv[++i], usbPort);
         }
     }
 
@@ -743,6 +849,12 @@ runApp
     PanelSnapshot             snap;
 
     client.start();
+    std::unique_ptr<UsbHostLink> pUsbHost;
+    if (usbPort != 0U)
+    {
+        pUsbHost = std::make_unique<UsbHostLink>(host, usbPort);
+        pUsbHost->start();
+    }
 
     bool bQuit = false;
     while (!bQuit)
@@ -753,7 +865,7 @@ runApp
         SDL_Event ev;
         while (SDL_PollEvent(&ev) != 0)
         {
-            handleSdlEvent(ev, client, controls, bQuit);
+            handleSdlEvent(ev, client, controls, pUsbHost.get(), bQuit);
         }
 
         if (client.consumeFrame(snap))
@@ -763,13 +875,17 @@ runApp
             );
         }
 
-        renderFrame(pRenderer, pLcdTex, snap, controls);
+        renderFrame(pRenderer, pLcdTex, snap, controls, pUsbHost.get());
         if (!bVsync)
         {
             SDL_Delay(16);
         }
     }
 
+    if (pUsbHost != nullptr)
+    {
+        pUsbHost->stop();
+    }
     client.stop();
     SDL_DestroyTexture(pLcdTex);
     SDL_DestroyRenderer(pRenderer);

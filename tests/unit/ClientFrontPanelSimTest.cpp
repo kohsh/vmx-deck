@@ -13,6 +13,7 @@
 #include <vmxdeck/client_front_panel_sim/PanelLayout.h>
 #include <vmxdeck/client_front_panel_sim/PanelProtocol.h>
 #include <vmxdeck/client_front_panel_sim/RenodeBridgeClient.h>
+#include <vmxdeck/client_front_panel_sim/UsbHostLink.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -24,6 +25,7 @@
 #include <cstring>
 #include <functional>
 #include <span>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -327,6 +329,11 @@ TEST(
     EXPECT_EQ(ref.knobY, 586);
     EXPECT_EQ(ref.knob1X, 185);
     EXPECT_EQ(ref.knob2X, 515);
+    // The host sleep toggle sits centred between the knobs, clear of both.
+    EXPECT_EQ(ref.hostSleepButton.x + (ref.hostSleepButton.w / 2), 350);
+    EXPECT_EQ(ref.hostSleepButton.y + (ref.hostSleepButton.h / 2), ref.knobY);
+    EXPECT_LT(ref.knob1X + 42, ref.hostSleepButton.x);
+    EXPECT_GT(ref.knob2X - 42, ref.hostSleepButton.x + ref.hostSleepButton.w);
 
     // The default controller places its knobs for the board's panel.
     const PanelLayout board = computePanelLayout(kLcdWidth, kLcdHeight);
@@ -538,4 +545,93 @@ TEST(
     EXPECT_EQ(rxCmd4, (std::array<uint8_t, 4>{'B', 2U, 0U, 0U}));
 
     client.stop();
+}
+
+TEST(
+    ClientFrontPanelSimTest,
+    ParsesUsbHostStateLines
+)
+{
+    UsbHostState st;
+    ASSERT_TRUE(parseUsbHostState("configured=1 dtr=0 suspended=1", st));
+    EXPECT_TRUE(st.bConfigured);
+    EXPECT_FALSE(st.bDtr);
+    EXPECT_TRUE(st.bSuspended);
+    EXPECT_FALSE(st.bConnected); // Only the link itself sets this.
+
+    // A missing or malformed flag leaves the state as it was.
+    EXPECT_FALSE(parseUsbHostState("configured=0 dtr=1", st));
+    EXPECT_FALSE(parseUsbHostState("configured=0 xdtr=1 suspended=0", st));
+    EXPECT_FALSE(parseUsbHostState("configured=x dtr=1 suspended=0", st));
+    EXPECT_TRUE(st.bConfigured);
+}
+
+TEST(
+    ClientFrontPanelSimTest,
+    UsbHostLinkSendsSleepAndWakeToTheCommandPort
+)
+{
+    // Stand-in for VmxDeckUsbOtgFs.cs: answers every command line with the
+    // state, and records the commands.
+    uint16_t         port     = 0U;
+    const TestSocket listener = TestSocket::listenLoopback(port);
+    ASSERT_TRUE(listener.isValid());
+
+    std::atomic<bool> bSawSuspend{false};
+    std::atomic<bool> bSawResume{false};
+    std::thread       mockHost(
+        [&listener, &bSawSuspend, &bSawResume]
+        {
+            const TestSocket       peer    = listener.accept();
+            bool                   bAsleep = false;
+            std::string            line;
+            std::array<uint8_t, 1> ch{};
+            while (!bSawResume.load() && peer.recvExact(ch))
+            {
+                if (ch[0] != '\n')
+                {
+                    line.push_back(static_cast<char>(ch[0]));
+                    continue;
+                }
+                if (line == "suspend")
+                {
+                    bAsleep = true;
+                    bSawSuspend.store(true);
+                }
+                else if (line == "resume")
+                {
+                    bAsleep = false;
+                    bSawResume.store(true);
+                }
+                line.clear();
+                const std::string reply =
+                    std::string("configured=1 dtr=1 suspended=") +
+                    (bAsleep ? "1\n" : "0\n");
+                const std::span<const uint8_t> bytes(
+                    reinterpret_cast<const uint8_t *>(reply.data()),
+                    reply.size()
+                );
+                if (!peer.sendAll(bytes))
+                {
+                    return;
+                }
+            }
+        }
+    );
+
+    UsbHostLink link("127.0.0.1", port);
+    link.start();
+    ASSERT_TRUE(waitUntil([&link] { return link.state().bConnected; }));
+    EXPECT_TRUE(link.state().bDtr);
+    EXPECT_FALSE(link.state().bSuspended);
+
+    link.requestSleep(true);
+    ASSERT_TRUE(waitUntil([&link] { return link.state().bSuspended; }));
+    EXPECT_TRUE(bSawSuspend.load());
+
+    link.requestSleep(false);
+    ASSERT_TRUE(waitUntil([&bSawResume] { return bSawResume.load(); }));
+
+    mockHost.join();
+    link.stop();
 }

@@ -87,6 +87,7 @@ static void s_handleCdcClassSetup(
 static void s_usbResetCb(void *pCtx);
 static void s_usbDisconnectCb(void *pCtx);
 static void s_usbSuspendCb(void *pCtx);
+static void s_usbResumeCb(void *pCtx);
 static void s_usbSetupCb(void *pCtx, const uint8_t setup[8]);
 static void s_usbDataInCb(void *pCtx, uint8_t epNum);
 static void s_usbDataOutCb(void *pCtx, uint8_t epNum);
@@ -224,6 +225,7 @@ static const vmxDeckHalUsbPcdCallbacks_t usbPcdCallbacks = {
     .onReset      = s_usbResetCb,
     .onDisconnect = s_usbDisconnectCb,
     .onSuspend    = s_usbSuspendCb,
+    .onResume     = s_usbResumeCb,
     .onSetup      = s_usbSetupCb,
     .onDataIn     = s_usbDataInCb,
     .onDataOut    = s_usbDataOutCb,
@@ -351,7 +353,8 @@ vmxDeckSerialUsbIsReady
     const vmxDeckSerialUsbDev_t *pDev
 )
 {
-    return (pDev != NULL) && pDev->bUsbPresent && pDev->bUsbConfigured;
+    return (pDev != NULL) && pDev->bUsbPresent && pDev->bUsbConfigured &&
+           !pDev->bUsbSuspended;
 }
 
 bool
@@ -361,7 +364,7 @@ vmxDeckSerialUsbIsDtrActive
 )
 {
     return (pDev != NULL) && pDev->bUsbPresent && pDev->bUsbConfigured &&
-           pDev->bUsbDtr;
+           !pDev->bUsbSuspended && pDev->bUsbDtr;
 }
 
 uint32_t
@@ -481,9 +484,11 @@ vmxDeckSerialUsbOnResetIsr
         return;
     }
 
-    bool bWasActive      = pDev->bUsbConfigured || pDev->bUsbDtr;
+    bool bWasActive =
+        (pDev->bUsbConfigured || pDev->bUsbDtr) && !pDev->bUsbSuspended;
     pDev->bUsbConfigured = false;
     pDev->bUsbDtr        = false;
+    pDev->bUsbSuspended  = false;
     pDev->ep0State       = VMXDECK_USB_EP0_IDLE;
     pDev->pcd.iface.pOps->epFlush(pDev->pcd.iface.pCtx, USB_EP_CDC_IN);
     s_releaseTxWaiterFromIsr(pDev);
@@ -513,6 +518,7 @@ vmxDeckSerialUsbOnDisconnectIsr
 
     pDev->bUsbConfigured = false;
     pDev->bUsbDtr        = false;
+    pDev->bUsbSuspended  = false;
     pDev->pcd.iface.pOps->epFlush(pDev->pcd.iface.pCtx, USB_EP_CDC_IN);
     s_releaseTxWaiterFromIsr(pDev);
     s_postUsbEventFromIsr(pDev, VMXDECK_USB_EVENT_DISCONNECTED);
@@ -529,14 +535,39 @@ vmxDeckSerialUsbOnSuspendIsr
         return;
     }
 
-    bool bWasActive      = pDev->bUsbConfigured || pDev->bUsbDtr;
-    pDev->bUsbConfigured = false;
-    pDev->bUsbDtr        = false;
+    /*
+     * A suspended device keeps its configuration (USB 2.0 §9.1.1.6), and on
+     * resume the host neither reconfigures it nor repeats DTR: the port it
+     * had open is still open. So keep both, and only stop sending; the link
+     * drops until resume.
+     */
+    bool bWasActive =
+        (pDev->bUsbConfigured || pDev->bUsbDtr) && !pDev->bUsbSuspended;
+    pDev->bUsbSuspended = true;
     pDev->pcd.iface.pOps->epFlush(pDev->pcd.iface.pCtx, USB_EP_CDC_IN);
     s_releaseTxWaiterFromIsr(pDev);
     if (bWasActive)
     {
         s_postUsbEventFromIsr(pDev, VMXDECK_USB_EVENT_DISCONNECTED);
+    }
+}
+
+void
+vmxDeckSerialUsbOnResumeIsr
+(
+    vmxDeckSerialUsbDev_t *pDev
+)
+{
+    if (pDev == NULL || pDev->pcd.iface.pOps == NULL || !pDev->bUsbSuspended)
+    {
+        return;
+    }
+
+    pDev->bUsbSuspended = false;
+    if (pDev->bUsbConfigured && pDev->bUsbDtr)
+    {
+        /* The host's port is still open: say hello again at once. */
+        s_postUsbEventFromIsr(pDev, VMXDECK_USB_EVENT_DTR_ASSERTED);
     }
 }
 
@@ -561,6 +592,13 @@ vmxDeckSerialUsbOnSetupIsr
     uint16_t wLength =
         (uint16_t)((uint32_t)setup[6] | ((uint32_t)setup[7] << 8U));
     uint8_t reqType = bmReqType & 0x60U;
+
+    /* A setup packet means the bus is awake, whether or not the resume
+     * interrupt was seen. */
+    if (pDev->bUsbSuspended)
+    {
+        vmxDeckSerialUsbOnResumeIsr(pDev);
+    }
 
     if (reqType == 0x00U)
     {
@@ -1158,6 +1196,15 @@ s_usbSuspendCb
 )
 {
     vmxDeckSerialUsbOnSuspendIsr((vmxDeckSerialUsbDev_t *)pCtx);
+}
+
+static void
+s_usbResumeCb
+(
+    void *pCtx
+)
+{
+    vmxDeckSerialUsbOnResumeIsr((vmxDeckSerialUsbDev_t *)pCtx);
 }
 
 static void

@@ -35,13 +35,14 @@ struct PanelRect
  */
 struct PanelLayout
 {
-    int       scale   = 1; ///< Integer LCD upscaling factor (1 or 2).
-    int       windowW = 0; ///< Window width.
-    int       windowH = 0; ///< Window height.
-    PanelRect lcd;         ///< Scaled LCD viewport.
-    int       knobY  = 0;  ///< Centre Y of both knobs.
-    int       knob1X = 0;  ///< Centre X of K1 (NAV).
-    int       knob2X = 0;  ///< Centre X of K2 (VOL).
+    int       scale   = 1;     ///< Integer LCD upscaling factor (1 or 2).
+    int       windowW = 0;     ///< Window width.
+    int       windowH = 0;     ///< Window height.
+    PanelRect lcd;             ///< Scaled LCD viewport.
+    int       knobY  = 0;      ///< Centre Y of both knobs.
+    int       knob1X = 0;      ///< Centre X of K1 (NAV).
+    int       knob2X = 0;      ///< Centre X of K2 (VOL).
+    PanelRect hostSleepButton; ///< Host sleep/wake toggle, between the knobs.
 };
 
 /**

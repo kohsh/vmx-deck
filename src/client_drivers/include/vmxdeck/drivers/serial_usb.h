@@ -122,9 +122,12 @@ typedef struct vmxDeckSerialUsbDev
     const char           *pProduct;
     const char           *pSerialPrefix;
 
-    volatile bool     bUsbPresent;
-    volatile bool     bUsbConfigured;
-    volatile bool     bUsbDtr;
+    volatile bool bUsbPresent;
+    volatile bool bUsbConfigured;
+    volatile bool bUsbDtr;
+    /* Bus suspended (host asleep or idle): configuration and DTR are kept,
+     * as USB requires, but nothing is sent until it resumes. */
+    volatile bool     bUsbSuspended;
     volatile uint32_t usbEvents;
 
     vmxDeckUsbEp0State_t ep0State;
@@ -216,6 +219,7 @@ bool vmxDeckSerialUsbWrite(
 void vmxDeckSerialUsbOnResetIsr(vmxDeckSerialUsbDev_t *pDev);
 void vmxDeckSerialUsbOnDisconnectIsr(vmxDeckSerialUsbDev_t *pDev);
 void vmxDeckSerialUsbOnSuspendIsr(vmxDeckSerialUsbDev_t *pDev);
+void vmxDeckSerialUsbOnResumeIsr(vmxDeckSerialUsbDev_t *pDev);
 void
 vmxDeckSerialUsbOnSetupIsr(vmxDeckSerialUsbDev_t *pDev, const uint8_t setup[8]);
 void vmxDeckSerialUsbOnDataInIsr(vmxDeckSerialUsbDev_t *pDev, uint8_t epNum);

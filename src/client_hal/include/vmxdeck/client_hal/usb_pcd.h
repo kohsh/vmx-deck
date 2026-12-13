@@ -55,6 +55,7 @@ typedef struct vmxDeckHalUsbPcdCallbacks
     void (*onReset)(void *pCtx);
     void (*onDisconnect)(void *pCtx);
     void (*onSuspend)(void *pCtx);
+    void (*onResume)(void *pCtx);
     void (*onSetup)(void *pCtx, const uint8_t setup[8]);
     void (*onDataIn)(void *pCtx, uint8_t epNum);
     void (*onDataOut)(void *pCtx, uint8_t epNum);
