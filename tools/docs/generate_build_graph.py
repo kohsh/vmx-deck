@@ -24,9 +24,15 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUT_SVG = REPO_ROOT / "docs/build_dependency_graph.svg"
 
-CANVAS_W = 3440
-CANVAS_H = 1480
-SIDEBAR_W = 164  # Dedicated left tier-label column (zero wire crossings!)
+CANVAS_W = 3960
+CANVAS_H = 1710
+SIDEBAR_W = 164
+# Section 8 of build_diagram() opens a strip and a row (see there).
+SHIFT_X = 1772  # wire points at or right of this move right
+SHIFT_BOX_X = 1700  # boxes starting at or right of this move right
+SHIFT_DX = 520
+SHIFT_Y = 1190  # points and boxes at or below this move down
+SHIFT_DY = 230  # Dedicated left tier-label column (zero wire crossings!)
 
 
 # Strictly 4 connecting line semantics across the entire graph & legend:
@@ -174,12 +180,13 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     # Tier bands: (tier_code, tier_sub, x, y, w, h, color, style)
     band_w = CANVAS_W - 56
     tier_bands = [
-        ("TIER 5", "Testing & HIL\nOffshoots", 28, 114, band_w, 118, "#a855f7", "dotted"),
-        ("TIER 4", "Executables &\nFirmware ELF", 28, 378, band_w, 112, "#38bdf8", "solid"),
-        ("TIER 3", "BSP, Drivers &\nSim Core", 28, 608, band_w, 112, "#ea580c", "solid"),
-        ("TIER 2", "HAL / OS Impl &\nCore Libraries", 28, 840, band_w, 112, "#d97706", "solid"),
-        ("TIER 1", "Interfaces, Proto &\nTransport", 28, 1072, band_w, 112, "#ca8a04", "solid"),
-        ("TIER 0", "External Libs &\nToolchains", 28, 1290, band_w, 112, "#64748b", "dashed"),
+        ("TIER 6", "Testing & HIL\nOffshoots", 28, 114, band_w, 118, "#a855f7", "dotted"),
+        ("TIER 5", "Executables &\nApps", 28, 378, band_w, 112, "#38bdf8", "solid"),
+        ("TIER 4", "BSP, Drivers, Sim\n& App Cores", 28, 608, band_w, 112, "#ea580c", "solid"),
+        ("TIER 3", "HAL / OS Impl &\nCore Libraries", 28, 840, band_w, 112, "#d97706", "solid"),
+        ("TIER 2", "Interfaces, Mixer\n& Transport", 28, 1072, band_w, 112, "#ca8a04", "solid"),
+        ("TIER 1", "Protocol, Crypto\n& Auth", 28, 1302, band_w, 112, "#a16207", "solid"),
+        ("TIER 0", "External Libs &\nToolchains", 28, 1520, band_w, 112, "#64748b", "dashed"),
     ]
 
     # ---- Tier 0: External Libraries & Toolchains (y = 1304, h = 84) ---------
@@ -229,7 +236,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     ext_renode = add(Box("ext_renode", 196, 130, 224, 86, "Renode v1.17.1", "STM32F411CE + VmxDeckFrontPanel.cs", "EXT HIL", "external", True))
     renode_hil = add(Box("renode_hil", 446, 130, 320, 86, "Tier 5: Renode Full-ELF HIL", "sim/renode/run_e2e.py (10 checks) · run_emulator.py", "END-TO-END", "test"))
     ext_py = add(Box("ext_py", 1072, 130, 220, 86, "Python 3 & CTest", "OS subprocess + POSIX PTY", "EXT TEST", "external", True))
-    int_tests = add(Box("int_tests", 1316, 130, 344, 86, "Tier 4: Two-Process Integration", "test_tcp_lifecycle.py · test_serial_pty.py", "INTEGRATION", "test"))
+    int_tests = add(Box("int_tests", 1316, 130, 392, 86, "Tier 4: Two-Process Integration", "test_tcp_lifecycle.py · test_serial_pty.py · test_web_mixer.mjs", "INTEGRATION", "test"))
     unit_tests = add(Box("unit_tests", 1712, 130, 316, 86, "vmxdeck_unit_tests (Tiers 1–3)", "GoogleTest / GMock across all core libs", "UNIT SUITE", "test"))
     ext_gtest = add(Box("ext_gtest", 2048, 130, 196, 86, "GoogleTest v1.17.0", "GTest::gtest_main · gmock", "EXT TEST", "external", True))
     app_tests = add(Box("app_tests", 2820, 130, 580, 86, "Desktop app tests", "VmxDeckKitTests (swift test) · VmxDeckKit.Tests & VmxDeckBridge.Tests (xUnit) · snapshots", "APP SUITES", "test"))
@@ -420,15 +427,16 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_ut_gtest.left_arrows.append((unit_tests.right, unit_tests.cy))
 
     # --- 6. Muted vmxdeck_unit_tests Bus (unit_test, painted behind prod lines) ---
-    # Explicitly collects all 13 testable core libs (volume_memory and app_core join in section 7):
+    # Explicitly collects all 18 testable core libs (volume_memory and app_core join in
+    # section 7; the crypto, auth and web libraries in section 8):
     #   client_drivers, wire_protocol, client_core, client_front_panel_sim,
     #   server_transport, server_core, server_test_client, host_service,
     #   local_mixer, mixer_host, mixer_mock
     # Merged along y=546, rising up far-right gutter x=2158 (outside ALL Tier 4->5 lines!).
     n_ut = new_net("unit_tests_bus", "unit_test")
     n_ut.add_seg(995, drivers.top, 995, 546)  # client_drivers
-    n_ut.route_trunk_up((1076, wp.top), 1038, 1044, 546, (1038, 546), with_arrow=False)  # wire_protocol
-    n_ut.dots.append((1038, 546))
+    n_ut.route_trunk_up((1076, wp.top), 1042, 1044, 546, (1042, 546), with_arrow=False)  # wire_protocol
+    n_ut.dots.append((1042, 546))
     n_ut.add_seg(1152, client_core.top, 1152, 546)  # client_core
     n_ut.dots.append((1152, 546))
     n_ut.add_seg(1240, fp_core.top, 1240, 546)  # client_front_panel_sim
@@ -460,7 +468,10 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     # vmxdeck::local_mixer & vmxdeck::host_service -> vmxdeck::app_core (PUBLIC)
     n_ac = new_net("app_core_pub", "public")
     n_ac.connect_up((2360, local_mixer.top), (2860, app_core.bottom), bus_y=790)
-    n_ac.add_seg(host_service.right, 650, app_core.left, 650)
+    n_ac.add_seg(1710, host_service.top, 1710, 580)
+    n_ac.add_seg(1710, 580, 3320 - SHIFT_DX, 580)
+    n_ac.add_seg(3320 - SHIFT_DX, 580, 3320 - SHIFT_DX, 650)
+    n_ac.add_seg(3320 - SHIFT_DX, 650, app_core.left, 650)
     n_ac.right_arrows.append((app_core.left, 650))
 
     # vmxdeck::volume_memory -> vmxdeck::app_core (PRIVATE, straight up)
@@ -489,6 +500,139 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_ut.add_seg(2790, 880, 2790, 546)
     n_ut.dots.append((2560, 546))
     n_ut.add_seg(2560, 546, 2790, 546)
+
+    # =========================================================================
+    # 8. Make room, then add the crypto, auth, web and board-spec targets
+    # =========================================================================
+    # Everything right of x=1772 moves right by SHIFT_DX (a clear strip for the
+    # web libraries), everything below y=1190 moves down by SHIFT_DY (a new
+    # Tier 1 row), and wire_protocol drops into that row.
+    def shift_pt(x: int, y: int) -> tuple[int, int]:
+        return (x + SHIFT_DX if x >= SHIFT_X else x, y + SHIFT_DY if y >= SHIFT_Y else y)
+
+    for b in boxes:
+        if b.x >= SHIFT_BOX_X:
+            b.x += SHIFT_DX
+        if b.y >= SHIFT_Y:
+            b.y += SHIFT_DY
+    for n in nets:
+        n.segments = [(*shift_pt(x1, y1), *shift_pt(x2, y2)) for (x1, y1, x2, y2) in n.segments]
+        for pts in (n.up_arrows, n.left_arrows, n.right_arrows, n.dots):
+            pts[:] = [shift_pt(x, y) for (x, y) in pts]
+
+    old_wp_top = wp.top
+    wp.y = 1316
+    for n in nets:
+        n.segments = [
+            tuple(
+                (x, wp.top) if (y == old_wp_top and wp.left <= x <= wp.right) else (x, y)
+                for (x, y) in ((x1, y1), (x2, y2))
+            )
+            for (x1, y1, x2, y2) in n.segments
+        ]
+        n.segments = [(a[0], a[1], b[0], b[1]) for (a, b) in n.segments]
+
+    board_spec = add(Box("board_spec", 480, 854, 220, 84, "vmxdeck::board_spec", "display · panel geometry", "INTERFACE (C11)", "shared"))
+    secure_channel = add(Box("secure_channel", 790, 1316, 240, 84, "vmxdeck::secure_channel", "encrypted host ↔ client channel", "STATIC (C11)", "shared"))
+    client_auth = add(Box("client_auth", 1730, 1316, 260, 84, "vmxdeck::client_auth", "pairing · who may connect", "STATIC (C++20)", "host"))
+    web_service = add(Box("web_service", 1830, 854, 240, 84, "vmxdeck::web_service", "WebListener · HTTP + WebSocket", "STATIC (C++20)", "host"))
+    web_assets = add(Box("web_assets", 1830, 622, 240, 84, "vmxdeck::web_assets", "web mixer page + .wasm, embedded", "STATIC (C++20)", "host"))
+    web_client = add(Box("web_client", 2110, 622, 180, 84, "vmxdeck::web_client", "web mixer client (C11)", "STATIC (C11)", "shared"))
+    wasm = add(Box("wasm", 870, 392, 270, 84, "vmxdeck_web_client_wasm", "web mixer module (Emscripten)", "EXECUTABLE (WASM)", "host_exe"))
+    wasm_tests = add(Box("wasm_tests", 785, 130, 270, 86, "WebAssembly tests (Node)", "vmxdeck_wasm_tests · web_client_smoke.mjs", "WASM SUITE", "test"))
+    ext_mono = add(Box("ext_mono", 800, 1534, 180, 84, "Monocypher 4.0.2", "crypto primitives (C99)", "EXT (SHARED)", "external", True))
+    ext_crow = add(Box("ext_crow", 1910, 1534, 190, 84, "Crow v1.3.5", "HTTP + WebSocket headers", "EXT (HOST)", "external", True))
+
+    # Monocypher -> secure_channel; Crow -> web_service (PRIVATE, straight up)
+    n_mono = new_net("monocypher_to_secure_channel", "private")
+    n_mono.connect_up((890, ext_mono.top), (890, secure_channel.bottom))
+    n_crow = new_net("crow_to_web_service", "private")
+    n_crow.connect_up((2000, ext_crow.top), (2000, web_service.bottom))
+
+    # vmxdeck::secure_channel -> client_auth, server_transport, web_client, the .wasm (PRIVATE)
+    n_sc = new_net("secure_channel_priv", "private")
+    n_sc.add_seg(1000, secure_channel.bottom, 1000, 1420)
+    n_sc.add_seg(1000, 1420, 2250, 1420)
+    n_sc.add_seg(1760, 1420, 1760, client_auth.bottom)
+    n_sc.up_arrows.append((1760, client_auth.bottom))
+    n_sc.dots.append((1760, 1420))
+    n_sc.add_seg(1700, 1420, 1700, transport.bottom)
+    n_sc.up_arrows.append((1700, transport.bottom))
+    n_sc.dots.append((1700, 1420))
+    n_sc.add_seg(2250, 1420, 2250, web_client.bottom)
+    n_sc.up_arrows.append((2250, web_client.bottom))
+    n_sc.add_seg(1020, secure_channel.top, 1020, 1290)
+    n_sc.add_seg(1020, 1290, 1033, 1290)
+    n_sc.add_seg(1033, 1290, 1033, wasm.bottom)
+    n_sc.up_arrows.append((1033, wasm.bottom))
+
+    # vmxdeck::wire_protocol -> client_auth (PUBLIC, along Tier 1)
+    n_wp_ca = new_net("wire_protocol_to_client_auth", "public")
+    n_wp_ca.add_seg(wp.right, 1350, client_auth.left, 1350)
+    n_wp_ca.right_arrows.append((client_auth.left, 1350))
+
+    # vmxdeck::client_auth -> server_transport, host_service, server (PUBLIC)
+    n_ca = new_net("client_auth_pub", "public")
+    n_ca.connect_up((1750, client_auth.top), (1750, transport.bottom))
+    n_ca.add_seg(1800, client_auth.top, 1800, 532)
+    n_ca.dots.append((1800, 696))
+    n_ca.add_seg(1800, 696, host_service.right, 696)
+    n_ca.left_arrows.append((host_service.right, 696))
+    n_ca.dots.append((1800, 532))  # joins the PUBLIC bus into server (vmxdeck_server_app)
+
+    # vmxdeck::server_transport -> web_service (PUBLIC)
+    n_tr_ws = new_net("transport_to_web_service", "public")
+    n_tr_ws.add_seg(transport.right, 1110, 1860, 1110)
+    n_tr_ws.add_seg(1860, 1110, 1860, web_service.bottom)
+    n_tr_ws.up_arrows.append((1860, web_service.bottom))
+
+    # vmxdeck::web_service -> web_assets & host_service (PUBLIC)
+    n_ws = new_net("web_service_pub", "public")
+    n_ws.connect_up((1960, web_service.top), (1960, web_assets.bottom))
+    n_ws.add_seg(web_service.left, 900, 1822, 900)
+    n_ws.add_seg(1822, 900, 1822, 676)
+    n_ws.add_seg(1822, 676, host_service.right, 676)
+    n_ws.left_arrows.append((host_service.right, 676))
+
+    # vmxdeck::web_assets -> server (PUBLIC, via vmxdeck_server_app) & app_core (PRIVATE)
+    n_vm_srv.add_seg(1880, web_assets.top, 1880, 532)
+    n_vm_srv.dots.append((1880, 532))
+    n_wa_ac = new_net("web_assets_to_app_core", "private")
+    n_wa_ac.add_seg(2050, web_assets.top, 2050, 596)
+    n_wa_ac.add_seg(2050, 596, 3300, 596)
+    n_wa_ac.add_seg(3300, 596, 3300, 670)
+    n_wa_ac.add_seg(3300, 670, app_core.left, 670)
+    n_wa_ac.right_arrows.append((app_core.left, 670))
+
+    # vmxdeck::client_core -> web_client (PUBLIC) & the .wasm (PRIVATE)
+    n_cc_wc = new_net("client_core_to_web_client", "public")
+    n_cc_wc.connect_up((1280, client_core.top), (2160, web_client.bottom), bus_y=800)
+    n_cc_wasm = new_net("client_core_to_wasm", "private")
+    n_cc_wasm.connect_up((1090, client_core.top), (1090, wasm.bottom))
+
+    # vmxdeck::board_spec -> client.elf (PRIVATE) & client_front_panel_sim core (PUBLIC)
+    n_bs_elf = new_net("board_spec_to_elf", "private")
+    n_bs_elf.connect_up((690, board_spec.top), (742, client_elf.bottom), bus_y=800)
+    n_bs_fp = new_net("board_spec_to_fp_core", "public")
+    n_bs_fp.connect_up((600, board_spec.top), (1300, fp_core.bottom), bus_y=760)
+
+    # The .wasm -> its tests under Node (INTERFACE: the smoke test loads the module)
+    n_wasm_t = new_net("wasm_tests_if", "interface")
+    n_wasm_t.connect_up((920, wasm.top), (920, wasm_tests.bottom))
+
+    # vmxdeck_unit_tests -> secure_channel, client_auth, web_service, web_assets, web_client
+    n_ut.add_seg(900, secure_channel.top, 900, 1300)
+    n_ut.add_seg(900, 1300, 1076, 1300)
+    n_ut.dots.append((1076, 1300))
+    n_ut.add_seg(1811, client_auth.top, 1811, 546)
+    n_ut.dots.append((1811, 546))
+    n_ut.add_seg(1930, web_assets.top, 1930, 546)
+    n_ut.dots.append((1930, 546))
+    n_ut.add_seg(web_service.right, 880, 2090, 880)
+    n_ut.add_seg(2090, 880, 2090, 546)
+    n_ut.dots.append((2090, 546))
+    n_ut.add_seg(2270, web_client.top, 2270, 546)
+    n_ut.dots.append((2270, 546))
 
     return boxes, nets, tier_bands
 
@@ -669,7 +813,7 @@ def render_svg(
             )
 
     # Bottom-up direction indicator
-    parts.append('  <line x1="20" y1="1380" x2="20" y2="128" stroke="#475569" stroke-width="2" stroke-dasharray="4 4"/>')
+    parts.append(f'  <line x1="20" y1="{CANVAS_H - 100}" x2="20" y2="128" stroke="#475569" stroke-width="2" stroke-dasharray="4 4"/>')
     parts.append('  <polygon points="20,120 15,131 25,131" fill="#64748b"/>')
 
     # Wires pass 1: Vertical segments (unit_test painted first)
@@ -761,7 +905,7 @@ def render_svg(
             )
 
     # Legend bar — 1-to-1 strictly matching LINK_STYLES & ZONE_COLORS!
-    ly = 1412
+    ly = CANVAS_H - 68
     parts.append(f'  <rect x="28" y="{ly}" width="{CANVAS_W - 56}" height="56" rx="8" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>')
     parts.append(f'  <text x="52" y="{ly + 24}" class="band-lbl" fill="#94a3b8">LEGEND</text>')
 
