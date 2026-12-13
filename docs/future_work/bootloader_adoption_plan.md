@@ -1,6 +1,7 @@
 # Bootloader Adoption Plan: Moving the Deck onto Embr Boot
 
-**Status:** proposed. The bootloader itself is built and tested
+**Status:** proposed, after phase 1 of the [Embr plan](embr_framework_plan.md).
+The bootloader itself is built and tested
 (`src/embr/boot/`, `src/bootloader/`), but nothing else uses it yet: the
 deck's firmware still links at `0x08000000`, and no host app can update it.
 This plan covers what's left, in the order to do it.
@@ -43,7 +44,9 @@ both Renode suites; the deck keeps working at every step.
 
 ### 2. The app's side of the contract
 
-A small module in the deck's firmware, not in a driver:
+Embr Boot's `embr::boot_app` provides the mechanisms; the deck's firmware
+calls them and makes the choices (which tasks must check in, when it is
+healthy):
 
 - **Watchdog:** feed the IWDG the bootloader started (8 s), only while every task
   has checked in. This is a new behaviour for the deck and needs its own tests:
@@ -122,8 +125,11 @@ Ask one at a time, as each step reaches it:
 
 ## Relation to the Embr split
 
-Nothing here waits for the [Embr repository split](embr_framework_plan.md).
-The app-side contract module (step 2) is product code and stays in the deck;
-the parts that are generic (the slot linker script template, the confirm
-and mailbox helpers, the package step in CMake) are written so they can move
-into Embr Boot when the split happens.
+This plan is phase 2 of the [Embr plan](embr_framework_plan.md): the deck
+first moves onto Embr with the bootloader off (`EMBR_WITH_BOOT=OFF`), and
+adopts it afterwards by turning that option on. So the steps above use
+Embr's pieces: the slot linker script and packaging from Embr Boot's CMake
+helpers, the app's side of the contract from `embr::boot_app`, and the
+flashing and update recipes from Embr's workbench. Only the deck's
+choices (its keys, its USB identity, its screen, when it confirms) are
+written in this repository.
