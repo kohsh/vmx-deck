@@ -102,6 +102,13 @@ For threading or memory-sensitive changes, also run `ctest` on the
   target's own `README.md` when targets, tests or behaviour change. A new
   target gets a `README.md` and an entry in `docs/navigation.dox`. README demo GIFs are regenerated with `python3 vmxdeck.py --run
   refresh-media`.
+- Every new component goes into the dependency graph by default: a library,
+  executable, app or test suite, with each of its CMake links and the external
+  dependencies it brings. Add it in `tools/docs/generate_build_graph.py`, run
+  `python3 tools/docs/generate_build_graph.py` (it refuses overlaps, wires
+  through boxes and text that doesn't fit), look at the rendered
+  `docs/build_dependency_graph.svg`, and commit both. Changed links get the
+  same treatment.
 
 ## Executing a Plan
 
