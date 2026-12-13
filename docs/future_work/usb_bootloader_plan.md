@@ -1,32 +1,47 @@
 # USB Bootloader Plan: Firmware Updates over the Deck's USB-C Cable
 
-Status: **proposed, not started**. Nothing in this plan touches a real deck
-until every gate in [Ready for Hardware](#ready-for-hardware) is green in
+Status: **proposed, not started** (revision 2). Nothing in this plan touches a
+real deck until every gate in §6.3, "Done before hardware", is green in
 simulation and emulation.
 
-## 1. Goal
+Revision 2 rethinks revision 1 against the corner cases in §5 and against
+the open-source bootloaders in §3. The main changes:
 
-A user updates the deck's firmware from the host app over the same USB-C cable
-the deck already uses. No debugger, no drivers, no buttons in the normal case.
+| Change | Why |
+| :-- | :-- |
+| A **staging slot**: the image is downloaded into slot B and verified, then the bootloader copies it into slot A (MCUboot's "overwrite-only" upgrade) | The running app is never erased until a complete, verified image is on the chip. A pulled cable no longer leaves the deck stuck in the bootloader, and the risky step becomes a local copy that resumes on its own after a power cut |
+| A **separate USB identity** for the bootloader (serial `VXB-…`, manufacturer and product without "VMX Deck") | Hosts already released match any port whose serial starts with `VXD-` or whose manufacturer contains "VMX Deck" (`scoreSerialPort()` in `SerialDiscovery.cpp`). They would open the bootloader's port and hold it during an update |
+| **Write-once flags** with an "observe, re-check, solidify, act" rule, and a flash model with **unstable bits** | On the STM32F4 a program or erase cut short leaves bits that can read differently on each read. Revision 1 treated half-programmed values as stable |
+| **Reset-based hand-off**: the bootloader only jumps to the app from a fresh reset, before it has started any clock or peripheral | No de-initialisation code to get wrong, and the app always starts from the chip's reset state |
+| **Ed25519 signatures in v1**, with a physical consent press for unsigned builds | The bootloader is never updated, so anything it must enforce has to be in its first version |
+| **Watchdog rules** for an IWDG that can't be stopped, an LSI clock that can be anywhere from 17 to 47 kHz, and erases of up to seconds | Revision 1 started the IWDG only before the jump and assumed its timeout |
+| **Crash-loop detection** and **self-healing** from the staging copy | A confirmed app that later crashes on every boot ends up waiting for the host instead of resetting for ever. Corruption in slot A is repaired from slot B without a host |
+| A **host-handshake confirm** on the first boot after an update | A new build that breaks USB or the app protocol can't confirm itself while the host is watching |
+| Hardware **CRC unit** at boot; SHA-256 and the signature at install | Boot stays fast at the 16 MHz reset clock, and the strong checks run once per install |
+| A stronger **validation plan**: an exhaustive crash simulator, a branch-coverage gate, fuzzing, strict Renode models, and an optional automated power-cut rig | "Rock-solid before hardware" needs evidence, not only test count |
 
-Requirements, in priority order:
+## 1. Goal and Invariants
 
-1. **The deck can't be bricked by an update.** A power cut, an unplugged
-   cable, a crashed host, a corrupt or wrong file, or a new firmware that
-   hangs at boot must always leave the deck either running a valid image or
-   waiting in the bootloader for the host to try again.
-2. **A stable interface.** Every future host can find, identify and flash
-   every bootloader ever shipped, and every future app firmware can be put
-   into the bootloader the same way. Versions are negotiated with capability
-   bits, never by assuming the other side's version.
-3. **Proven in emulation first.** The real bootloader and app binaries run in
-   Renode against a strict flash model that injects power cuts, and the real
-   host code drives them. Hardware comes last, as a short checklist.
-4. **Small and simple.** It fits in 48 KB, updates only the app (never
-   itself), and has one image slot.
+A user updates the deck's firmware from the host app over the USB-C cable the
+deck already uses. No debugger, no drivers, and no buttons in the normal case.
 
-Out of scope for v1: updating the bootloader itself over USB, A/B image slots
-with rollback, encrypted images, updates over TCP or the web mixer.
+These invariants are the acceptance criteria. Every test in §7 checks one or
+more of them.
+
+| ID | Invariant |
+| :-- | :-- |
+| I-1 | **Never brick.** Whatever happens (power cut at any instant, cable pull, host crash, corrupt, wrong or hostile file, a new app that hangs, crashes or breaks USB), the deck ends up running a valid app or waiting in the bootloader. The ROM bootloader and SWD are never disabled. |
+| I-2 | **Never run a bad image.** The bootloader only jumps to an image whose header and body pass their checks at that boot, and that was fully verified (hash and signature policy) when it was installed. |
+| I-3 | **The running app survives a failed download.** Until a verified image is complete in slot B and the host has asked for it to be installed, slot A is not touched. |
+| I-4 | **Bounded trials.** A newly installed app gets at most 3 trial boots, counted in flash, across any mix of resets and power cuts. |
+| I-5 | **Protected regions.** Sectors 0–2 (bootloader) and 3 (app settings) are never erased or programmed by the bootloader or by the update path. |
+| I-6 | **Converges.** After any interruption, repeating the host's update procedure finishes the update. Installation from slot B to slot A finishes without the host. |
+| I-7 | **Stable interface.** Every future host can find, identify and update every bootloader ever shipped. Versions are negotiated with capability bits, never by assuming the other side's version. |
+| I-8 | **Proven before hardware.** The real bootloader and app binaries run in Renode against a strict flash model that injects power cuts, and the real host code drives them. Hardware comes last, as a short checklist. |
+
+Out of scope for v1: updating the bootloader over USB, reverting to the
+previous app automatically, encrypted images, delta updates, and updates over
+TCP or from the web mixer.
 
 ## 2. Decisions to Confirm
 
@@ -34,483 +49,919 @@ The plan proceeds on the recommended option for each of these.
 
 | # | Question | Recommended | Why | Alternative |
 | :-- | :-- | :-- | :-- | :-- |
-| D1 | Own bootloader, or the STM32's built-in DFU? | **Own bootloader** | DFU needs a WinUSB driver on Windows (Zadig) and a DFU library in every host app. Our own bootloader uses the CDC serial driver every OS already has. | ST system-memory DFU |
-| D2 | How the host asks a running app to enter the bootloader | **"1200-baud touch"**: open the port at 1200 baud and drop DTR | Handled in the USB driver, below the app protocol, so it never changes with app protocol versions. Arduino has used it for a decade. Fallback: hold K1 while plugging in. | A new app wire-protocol message (ties the entry path to the app protocol) |
-| D3 | One image slot or two (A/B)? | **One slot** | The bootloader itself is the recovery path and stays intact, so a failed update can't brick the deck. A/B needs position-independent images or a swap. | A/B with rollback (more flash, more code, more states to test) |
-| D4 | Signed images? | **Integrity only (SHA-256) in v1**, with the signature field and capability bit reserved | Anyone who can send bytes to the deck's USB port already controls the host. A signing key in CI is real work. The format can add Ed25519 later without breaking anything. | Ed25519-signed images from day one (Monocypher is already a dependency) |
-| D5 | Does the bootloader draw on the screen? | **Yes, minimal**: "UPDATE MODE", the reason, and a progress bar, using the existing ST7789 driver and a built-in font | It tells you the deck is alive and waiting. It must fit the size budget, so drop it if it doesn't. | Status LED blink codes only |
+| D1 | Own bootloader, a port of MCUboot, or the STM32's ROM DFU? | **Own bootloader**, small and auditable (about 1,500 lines of core logic), reusing MCUboot's proven ideas (§3) | MCUboot on bare metal needs a port for this flash, our own USB CDC, and SMP/CBOR for serial recovery, in about 48 KB. The ROM DFU needs a WinUSB driver on Windows. Our own bootloader uses the CDC serial driver every OS has. | Port MCUboot (overwrite-only, serial recovery over CDC); ROM DFU |
+| D2 | How does the host put a running deck into the bootloader? | **The 1200-baud touch** (open the port at 1200 baud and drop DTR), plus **holding the volume knob** (encoder 2's switch) for 1 s while plugging in | The touch lives in the USB driver, below the app protocol, so it never changes with app versions. The knob is on the outside of the case; the Black Pill's KEY button works too but may be inside. | A new app-protocol message |
+| D3 | One slot, a staging slot, or two slots with swapping? | **Staging slot**: download to slot B, verify, then copy to slot A ("overwrite-only") | The running app stays intact until a verified image is on the chip, and the copy resumes by itself after a power cut. A swap with revert needs equal sector layouts, which the F411 doesn't have, and much more state. Cost: the largest app becomes 191.5 KB (today 108 KB release, 139 KB debug). | One slot (448 KB app, but a pulled cable leaves the deck in the bootloader until the host retries) |
+| D4 | Signed images? | **Ed25519 in v1.** Images signed by the release key install silently. Unsigned or unknown-key images install only after a **press of the volume knob** on the bootloader's screen. Two key slots allow one key rotation. | The bootloader is never updated, so signing can't be added later. The consent press keeps debug builds easy. Monocypher is already in the tree. | Integrity only (SHA-256): smaller, no key to manage, no protection against a hostile host |
+| D5 | Does the bootloader draw on the screen? | **Yes, minimal**: "UPDATE MODE", the reason, progress, and the consent prompt | It shows the deck is alive and why it stopped, and D4's consent needs it. Dropped first if the size budget is tight. | Status-LED blink codes only (D4's consent would then use the LED) |
+| D6 | The bootloader's USB identity | **Separate**: manufacturer "VMXD", product "VMXD Bootloader", serial `VXB-<UID>`, same VID/PID | Released hosts score this port 0 and leave it alone (§4.9). Cost: on Windows it gets its own COM port, set up automatically the first time (a few seconds). | Same strings as the app except the product (revision 1); released hosts would grab the port |
+| D7 | Which USB stack in the bootloader? | **Reuse the app's CDC driver** (ST HAL PCD), with its RTOS coupling factored out. Phase 0 measures size; TinyUSB is the fallback. | One stack for app and bootloader, already proven on hardware and in the Renode USB model | TinyUSB (MIT, small, well tested) |
+| D8 | Can the bootloader update itself? | **Never over USB.** Sectors 0–2 stay write-protected; a new bootloader is a debugger or ROM-bootloader job | A self-update has a window where a power cut bricks the deck, which breaks I-1. Frozen protocol and capability bits make a new bootloader unnecessary. | A guarded self-update with a verified copy |
+| D9 | When does a new app confirm itself? | **After 10 s with every task healthy**, and, on the first boot after a host-driven install, **only after a host handshake** (within 120 s) | A build that breaks USB or the protocol can't confirm while the host watches. A deck on a charger still confirms by stability, because a power cut clears the "first boot after install" note. | Stability only (revision 1) |
+| D10 | Downgrades? | **Allowed**, with a warning in the host. A `security_counter` header field is reserved for anti-rollback later. | A user must be able to go back to a working version. Anti-rollback without secure storage only blocks that. | Refuse downgrades |
+| D11 | Option bytes | Set once at the debugger or ROM install: **WRP on sectors 0–2, BOR level 3 (about 2.7 V), RDP level 0, software watchdog**. Firmware never writes option bytes. | WRP guards the bootloader. BOR resets the chip before the supply drops below safe flash-programming voltage. A power cut while writing option bytes can corrupt them, so firmware never writes them. RDP 1 or 2 would block recovery. | Leave BOR off (the factory default) |
+| D12 | An automated hardware power-cut rig before v1 ships? | **Yes, if a USB hub with per-port power switching is at hand** (`uhubctl`): 1,000 real power cuts at random moments, with the ST-Link attached for recovery | Emulation can't prove the chip's analog behaviour. The rig is cheap evidence. | Manual cable pulls only (§9) |
 
-## 3. Design
+## 3. Prior Art: What to Use and What to Learn From
 
-### 3.1 Flash layout (STM32F411CE, 512 KB, 8 sectors)
-
-| Sector | Address | Size | Use | Written by |
-| :-- | :-- | :-- | :-- | :-- |
-| 0–2 | `0x08000000`–`0x0800BFFF` | 48 KB | Bootloader (size gate: 44 KB) | Debugger only; write-protected with the WRP option bytes |
-| 3 | `0x0800C000`–`0x0800FFFF` | 16 KB | Reserved for app settings, kept across updates | The app (in future), never the bootloader |
-| 4–7 | `0x08010000`–`0x0807FFFF` | 448 KB | App slot (today's app: 107 KB release, 139 KB debug) | The bootloader |
-
-App slot layout:
-
-| Offset | Size | Contents | Mutable? |
+| Project | Licence | Decision | What this plan takes from it |
 | :-- | :-- | :-- | :-- |
-| `0x000` | 256 B | **Image header**: immutable, written last, CRC-protected | No |
-| `0x100` | 256 B | **Boot state**: trial-boot tally bytes and confirm byte. Each byte goes from `0xFF` to `0x00` once and is never reprogrammed. | Program-only |
-| `0x200` | ≤ 447.5 KB | **Body**: the app's vector table (aligned to 512 B, as VTOR needs) and code | No |
+| [MCUboot](https://docs.mcuboot.com/design.html) | Apache-2.0 | **Learn** (D1) | Write-once trailer flags (magic, `copy_done`, `image_ok`) programmed separately and never copied; the overwrite-only upgrade from a secondary slot; test-then-confirm semantics; a signed header that binds the body by hash; [the simulator](https://raw.githubusercontent.com/mcu-tools/mcuboot/main/sim/README.rst) that counts flash operations and fails at each one in turn |
+| mcumgr / SMP image upload | Apache-2.0 | Learn | Offset-based, idempotent writes; the device reports state; the host can resend any chunk safely |
+| [wolfBoot](https://github.com/wolfssl/wolfboot) | GPL-3.0 or commercial | Learn only (licence) | Flags updated by programming zeroes; a [power-fail simulator in CI](https://www.github.com/wolfSSL/wolfBoot/blob/672e90bb32c4a269a96fb6cced14521d4df67dfa/.github/workflows/test-powerfail-simulator.yml); its warning that a write-once mode breaks fail-safe swapping |
+| [TinyUSB](https://github.com/hathach/tinyusb) | MIT | Fallback for D7 | A small, well-tested CDC device stack with an STM32F4 OTG FS (dwc2) driver |
+| [TinyUF2](https://github.com/adafruit/tinyuf2) and [UF2](https://microsoft.github.io/uf2/) | MIT | Not for v1 | Drag-and-drop updates need a FAT emulation and give no progress or confirm path; the host app drives updates here anyway. Taken: double-tap-reset style entry ideas, and the "family ID" check (our `board_id`) |
+| STM32 ROM bootloader ([AN2606](https://www.st.com/resource/en/application_note/cd00167594-stm32-microcontroler-system-memory%20-Boot-mode-stmicroelectronics.pdf), [AN3155](https://www.st.com/resource/en/application_note/an3155-how-to-use-the-usart-protocol-in-the-bootloader-on-stm32-mcus-stmicroelectronics.pdf) USART, AN3156 DFU) | ROM | **Recovery path** | BOOT0 + NRST gives USB DFU on PA11/PA12, and the USART bootloader on USART1 PA9/PA10, the same pins as the deck's debug UART. Reports that ROM DFU is [unreliable on some 25 MHz Black Pills](https://www.stm32duino.com/viewtopic.php?p=8166) make the USART path the dependable one |
+| USB DFU 1.1, DfuSe, dfu-util | spec; GPL tool | Recovery only | Used with the ROM bootloader; not our protocol (Windows needs a WinUSB driver) |
+| [OpenBLT](https://github.com/rusefi/openblt) | GPL-3.0 or commercial | Learn only | A small bootloader with a checksum check before starting the app, and a USB CDC transport (its F4 port moved to TinyUSB) |
+| libopencm3 `usbdfu` example | LGPL-3.0 | Learn only | How small a register-level USB device can be |
+| [Interrupt: a bootloader from scratch](https://interrupt.memfault.com/blog/how-to-write-a-bootloader-from-scratch) and [the DFU cookbook](https://interrupt.memfault.com/blog/device-firmware-update-cookbook) | articles | Learn | Reboot-loop detection, a bootable-app checklist, keeping update code apart from the app, recovering from a failed update or power loss |
+| Arduino's 1200-baud touch | convention | **Adopt** (D2) | Entering a bootloader by opening the port at 1200 baud and dropping DTR |
+| [Monocypher](https://monocypher.org) | BSD-2 / CC0 | **Use** (D4) | Ed25519 verification (its optional `monocypher-ed25519` with SHA-512, so standard tools can sign); already a dependency of `secure_channel` |
 
-The app is linked at `0x08010200`. Its startup sets `SCB->VTOR` from a linker
-symbol, so it doesn't depend on the bootloader having done so.
+## 4. Design
 
-RAM: the top 32 bytes of SRAM (`0x2001FFE0`) are a `.noinit` **boot mailbox**
-that both linker scripts reserve. It holds a magic word, its complement, an
-entry reason and a trial-boot counter. It survives a reset but not a power
-cycle.
+### 4.1 Flash and RAM map (STM32F411CE: 512 KB flash, 128 KB SRAM)
 
-### 3.2 Image header (format version 1)
+| Sector | Address | Size | Use | Erased or programmed by |
+| :-- | :-- | :-- | :-- | :-- |
+| 0–2 | `0x08000000`–`0x0800BFFF` | 48 KB | Bootloader (size gate 44 KB), including the info block at `0x08000200` | Debugger or ROM bootloader only; WRP |
+| 3 | `0x0800C000`–`0x0800FFFF` | 16 KB | App settings, kept across updates | The app only |
+| 4–5 | `0x08010000`–`0x0803FFFF` | 192 KB | **Slot A**: the image that runs | The bootloader (install); the app (only its confirm word) |
+| 6–7 | `0x08040000`–`0x0807FFFF` | 256 KB | **Slot B**: staging | The bootloader (upload) |
 
-All fields are little-endian. The layout is frozen: new fields go only into
-the reserved space, and readers ignore what they don't understand.
+Both slots have the same layout:
 
-| Field | Type | Notes |
+| Offset | Size | Contents |
 | :-- | :-- | :-- |
-| `magic` | u32 | `"VXFW"`. Programmed **last of all**, so an interrupted update never looks valid. |
-| `header_version` | u16 | 1 |
-| `header_size` | u16 | 256 |
-| `board_id` | u32 | From the board spec, e.g. `stm32f411ce_blackpill` → a fixed number. The bootloader refuses any other value. |
-| `load_address` | u32 | `0x08010200`; must equal the bootloader's slot body address |
-| `body_size` | u32 | 1 … 458,240 |
-| `body_sha256` | u8[32] | SHA-256 of the body |
-| `app_version` | u8 major, u8 minor, u16 patch | From `project(VERSION)` |
-| `min_bootloader_protocol` | u16 major, u16 minor | The oldest bootloader protocol this image needs |
-| `flags` | u32 | bit 0: debug build; the rest are reserved (0) |
-| `git_sha` | u8[20] | For support |
-| `signature_scheme` | u16 | 0 = none (v1); 1 = Ed25519 (reserved) |
-| `signature` | u8[64] | Zero in v1 |
-| `reserved` | … | `0xFF` up to offset 252 |
-| `header_crc32` | u32 | CRC-32 of bytes 4–251 (everything but the magic and itself) |
+| `0x000` | 256 B | Image header (§4.2), its magic programmed last |
+| `0x100` | 256 B | State words (§4.3), each written once per erase |
+| `0x200` | up to 191.5 KB | Body: the app's vector table and code, linked to run at `0x08010200` |
 
-An update package (`.vxfw`) is just the 256-byte header followed by the body.
-`tools/firmware/make_package.py` writes it from `client.bin` at build time,
-next to `client.elf`.
+The app is always linked at `0x08010200`. The vector table needs 512-byte
+alignment (102 vectors × 4 bytes, rounded up to a power of two), which this
+meets. Slot B holds the same bytes but never runs them. The largest body is
+196,096 bytes; CI fails a build at 160 KB as an early warning.
 
-### 3.3 Boot flow
+RAM: the bootloader runs entirely from SRAM (§4.13). The top 64 bytes,
+`0x2001FFC0`–`0x2001FFFF`, are the **mailbox**: `.noinit` in both linker
+scripts, with both stacks ending below it. It survives a system reset
+(software, watchdog, NRST) but not a power cut.
+
+### 4.2 Image header (format version 1, 256 bytes, little-endian)
+
+| Offset | Size | Field | Notes |
+| :-- | :-- | :-- | :-- |
+| 0 | 4 | `magic` | `"VXFW"`. Not covered by the CRC or the signature; programmed **last** |
+| 4 | 2 | `header_version` | 1 |
+| 6 | 2 | `header_size` | 256 |
+| 8 | 4 | `board_id` | From `board_spec`; any other value is refused |
+| 12 | 4 | `load_address` | `0x08010200` |
+| 16 | 4 | `body_size` | 1 … 196,096, a multiple of 4 (the packager pads with `0xFF`) |
+| 20 | 4 | `body_crc` | The F4 CRC unit's CRC-32 over the body as 32-bit words (§4.11) |
+| 24 | 32 | `body_sha256` | SHA-256 of the body |
+| 56 | 4 | `version` | major u8, minor u8, patch u16 |
+| 60 | 4 | `security_counter` | Reserved for anti-rollback; 0 in v1 |
+| 64 | 2 | `min_protocol_minor` | The oldest bootloader protocol 1.x this image needs |
+| 66 | 2 | `flags` | bit 0: debug build; others 0 |
+| 68 | 20 | `git_sha` | For support |
+| 88 | 40 | `reserved_a` | `0xFF` |
+| 128 | 2 | `signature_scheme` | 0 none, 1 Ed25519 |
+| 130 | 1 | `key_id` | Which public key slot signed it |
+| 131 | 1 | `reserved_b` | `0xFF` |
+| 132 | 64 | `signature` | Ed25519 over bytes 4–127; zero when unsigned |
+| 196 | 56 | `reserved_c` | `0xFF` |
+| 252 | 4 | `header_crc` | CRC (same algorithm) over bytes 4–251 |
+
+The signature covers `body_sha256`, so it binds the whole body. New fields go
+only into reserved space, and readers ignore reserved bytes, which still count
+in the CRC. A package (`.vxfw`) is the header followed by the body.
+`tools/firmware/make_package.py` writes it from `client.bin`, and
+`tools/firmware/sign_package.py` signs it; the release workflow signs with a
+key held in a GitHub Actions secret.
+
+### 4.3 State words: write-once flags
+
+Each state word is 32 bits at a fixed offset in a slot's state area. After an
+erase it reads `0xFFFFFFFF` (unset), and it is programmed at most once, to its
+own constant (set). Any other value is **torn**: a program was cut short, and
+its bits may read differently on each read.
+
+| Slot | Offset | Word | Written by | When | Precondition, re-checked from flash |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| B | `0x100` | `UPLOAD_OPEN` | bootloader | After `BEGIN`'s erase of slot B completes | B's sectors read blank except this word |
+| B | `0x104` | `VERIFIED` | bootloader | `FINISH` passed | B's header and body pass every check (§4.11) |
+| B | `0x108` | `CONSENTED` | bootloader | The user pressed the knob for an unsigned image | — (a torn value means "ask again") |
+| B | `0x10C` | `INSTALL` | bootloader | The host sent `INSTALL` | `VERIFIED` and the signature policy hold |
+| B | `0x110` | `COPY_DONE` | bootloader | Slot A equals slot B and A's magic is set | A's header and body equal B's |
+| B | `0x114` | `INVALID` | bootloader | B failed a re-check | — |
+| A | `0x100`–`0x108` | `TRIAL[0..2]` | bootloader | Before each trial boot | — |
+| A | `0x10C` | `CONFIRMED` | the app | Health criteria met (D9) | — |
+| A | `0x110` | `FIRST_INSTALL_BOOT_DONE` | bootloader | The first boot after a copy | — |
+
+**The rule: observe, re-check, solidify, act.** When the bootloader finds a
+word that is not erased, it re-checks the word's precondition from the data
+itself, not from the word. If the check passes, it programs the word to its
+set value (programming zeroes over a torn word is allowed on the F4, which has
+no flash ECC; Phase 0 confirms this against RM0383), and then acts on it. If
+the check fails, it marks `INVALID` and takes the safe branch. A torn word
+therefore never causes an action on bad data, and once solidified it reads the
+same every time.
+
+A torn `TRIAL` counts as burned, which only makes the deck more cautious. A
+torn `CONFIRMED` counts as confirmed and is solidified, because the app only
+starts writing it once its health criteria are met.
+
+No sector is ever erased only to update state: each state area is reset by the
+same erase that replaces its slot's image. Flash endurance (10,000 erase
+cycles) is not a constraint.
+
+### 4.4 Boot flow
+
+The fast path runs at the reset clock (16 MHz HSI) with no peripherals
+started except the CRC unit, the IWDG and two GPIO inputs.
 
 ```text
 reset
- ├─ mailbox says "enter bootloader" (touch from the app)     → BOOTLOADER (reason: requested)
- ├─ K1 held for 1 s at power-up                              → BOOTLOADER (reason: button)
- ├─ header invalid (magic, CRC, board, address, size)        → BOOTLOADER (reason: no valid app)
- ├─ body SHA-256 mismatch                                    → BOOTLOADER (reason: corrupt app)
- ├─ not confirmed and 3 tally bytes already burned           → BOOTLOADER (reason: app failed trial boots)
- ├─ not confirmed → burn the next tally byte, start IWDG     → APP (trial boot)
- └─ confirmed → start IWDG                                   → APP
+ ├─ read and clear RCC_CSR reset flags; read the mailbox (valid only if its CRC is good)
+ ├─ configure IWDG (§4.6); freeze it under the debugger
+ ├─ B.INSTALL set, B.COPY_DONE not set              → INSTALL (§4.5), then reset
+ ├─ mailbox: "enter bootloader" (touch from the app) → UPDATE MODE (reason: requested)
+ ├─ volume knob or KEY held for 1 s                 → UPDATE MODE (reason: button)
+ ├─ A's header or body check fails
+ │    ├─ B verified, installed and copy done, same image → INSTALL again (self-heal), then reset
+ │    └─ otherwise                                  → UPDATE MODE (reason: no valid app)
+ ├─ A not confirmed and 3 TRIAL words used          → UPDATE MODE (reason: new firmware failed to start)
+ ├─ A confirmed and the crash counter ≥ 5           → UPDATE MODE (reason: app keeps restarting)
+ ├─ A not confirmed → program the next TRIAL word   → JUMP (trial n of 3)
+ └─ A confirmed                                     → JUMP
 ```
 
-- **Trial boot and confirm.** A newly flashed app gets three boots to prove
-  itself. Once it has run for 5 s with every task's watchdog check-in healthy,
-  it programs the confirm byte. Confirmation doesn't depend on a host, so a
-  deck on a charger still confirms. A hang becomes an IWDG reset. Because the
-  tally is kept in flash, the count also survives a user unplugging a hung
-  deck.
-- **Half-programmed bytes** (power cut during a byte write): a tally byte
-  counts as burned if it isn't `0xFF`, and the confirm byte counts as set if
-  it isn't `0xFF`.
-- **Jump to the app:** de-initialise USB, clocks and SysTick; disable and clear
-  every IRQ; set VTOR and MSP from the body's vector table; branch to its
-  reset handler.
-- **Bootloader idle timeout:** if it was entered by request or button, a valid
-  confirmed app exists, and no `BEGIN` has arrived within 30 s, it boots the
-  app. A stray 1200-baud touch therefore never strands the deck.
-- **Boot time budget:** reset to app reset handler in ≤ 150 ms, including the
-  full SHA-256. Software SHA-256 at 96 MHz on ≤ 448 KB fits, and CI checks the
-  emulated cycle count.
+- **Crash counter.** It is kept in the mailbox. It goes up on every boot of a
+  confirmed app that follows a watchdog reset, a lockup, or a fault the app's
+  fault handler recorded. The app clears it after 60 s of healthy running. A
+  power cut clears it, so a deck that keeps crashing tries five more times
+  after each power-up, then waits for the host.
+- **Update mode** raises the clock to 96 MHz (HSE and PLL), starts USB, the
+  display and the protocol, and stays until the host or the idle timeout
+  ends it. It always ends with a system reset into the fast path (§4.7).
+- **Idle timeout.** If update mode was entered by request or by the button, A
+  is valid and confirmed, and no `BEGIN` has arrived within 30 s, the
+  bootloader resets into the app. A stray touch therefore never strands the
+  deck. After a `BEGIN`, or with no valid app, it never times out.
+- **Boot-time budget:** reset to the app's reset handler in at most 30 ms for
+  the largest image at 16 MHz. The hardware CRC over 196 KB takes about
+  20 ms. CI checks the cycle count in Renode.
 
-### 3.4 Running from RAM
+### 4.5 Upload and install
 
-The whole bootloader (≤ 48 KB) is copied to SRAM at startup and runs from
-there, vector table included. The F411 has a single flash bank, so code
-executing from flash stalls for the whole of a sector erase (up to 2 s per
-128 KB, worst case 4 s). Running from RAM keeps USB interrupts and the
-protocol answering during erases, and no code can be fetched from a sector
-that is being erased.
+Upload (update mode, slot B only):
 
-### 3.5 Updating the app (bootloader side)
+1. `BEGIN(header)`: the bootloader validates the header (board, address,
+   size, protocol needs, CRC, signature scheme known) before touching flash.
+   - If slot B already holds `UPLOAD_OPEN` with the same header bytes, it
+     **resumes**: no erase.
+   - Otherwise it erases sectors 6–7 (in the background, with the host
+     polling `STATUS`), checks they read blank, writes the header without its
+     magic, and programs `UPLOAD_OPEN`.
+2. `WRITE(offset, data)`: in range, word-aligned. For each word, if flash
+   already equals the data, nothing is done. If the data only clears bits
+   that are still set (`old & new == new`, as after a torn program), it is
+   programmed and read back. Otherwise `ERR_NOT_ERASED`, and the host starts
+   again with a fresh `BEGIN`, which erases. Retries and resends are
+   therefore idempotent.
+3. `FINISH`: checks B fully (§4.11). If the image is signed by a known key,
+   it programs `VERIFIED`. If it is unsigned or the key is unknown, it shows
+   the consent prompt; a press within 60 s programs `CONSENTED`, then
+   `VERIFIED`.
+4. `INSTALL`: needs `VERIFIED`. It programs B's magic, then `INSTALL`,
+   replies, and resets. The copy happens on the next boot without the host.
 
-1. `BEGIN(header)`: validate the header before touching flash (board,
-   address, size, protocol needs, CRC). If it is bad, reply with an error and
-   the old app stays intact. If it is good, mark the update in progress and
-   erase only the sectors the new body needs, plus sector 4 for the
-   header. This runs in the background; the host polls `STATUS`.
-2. `WRITE(offset, bytes)`: the offset is relative to the body start. The bytes
-   must be in range, and the target must be erased or already hold the same
-   bytes, which makes retries idempotent. Writing different bytes over
-   programmed ones is refused (`ERR_NOT_ERASED`), never silently ANDed.
-3. `FINISH`: read the body back from flash, SHA-256 it, and compare with the
-   header. On a match, program header bytes 4–255 and verify them, then
-   program the magic and verify it. Reply `OK`.
-4. `BOOT`: reset into the app, which runs its first trial boot.
+Install (fast path, raised to 96 MHz for speed, display on). It runs again
+from the start after any power cut until `COPY_DONE` is set:
 
-The bootloader never writes outside sectors 4–7, never erases sector 3, and
-can't write sectors 0–2 (WRP, and the flash driver's own bounds check).
-
-### 3.6 The stable host interface
-
-**USB identity.**
-- The bootloader uses the same VID/PID as the app (`0x0483:0x5740`), the same
-  manufacturer string ("VMX Deck") and the **same serial number**
-  (`VXD-<UID>`). This lets the host recognise the same deck after it
-  re-enumerates, and Windows keeps the same COM port.
-- The product string is **"VMX Deck Bootloader"**. It lives in `usb_identity.h`
-  beside the app's, and host discovery uses it to tell the two modes apart.
-  The app's ClientHost never opens a port in bootloader mode.
-- Older hosts that don't know the bootloader would try the app protocol on it.
-  The bootloader ignores frames it can't parse, so nothing happens.
-
-**Bootloader protocol v1** (`src/bootloader_protocol/`, C11, shared by the
-bootloader and the host):
-- Framing is the same as the app's: COBS-delimited frames with a CRC-16. The
-  header is `'V' 'B' version type seq len16`, so neither side can mistake one
-  protocol for the other.
-- One request gets one response, and the response echoes `seq`. Payloads are
-  ≤ the frame size the bootloader advertises (at least 1,024 B).
-- Commands. Their numbers are **never reused or renumbered**:
-
-  | Code | Command | Request | Response |
-  | :-- | :-- | :-- | :-- |
-  | `0x01` | `GET_INFO` | none | `INFO` (below) |
-  | `0x02` | `BEGIN` | 256-byte header | status |
-  | `0x03` | `WRITE` | u32 offset, bytes | status |
-  | `0x04` | `FINISH` | none | status |
-  | `0x05` | `BOOT` | none | status, then a reset |
-  | `0x06` | `STATUS` | none | state, progress, last error |
-  | `0x07` | `ABORT` | none | status |
-  | `0x08`–`0x7F` | reserved for later minor versions | | |
-
-- Status codes are also frozen: `OK`, `BUSY`, `ERR_UNSUPPORTED`,
-  `ERR_BAD_FRAME`, `ERR_BAD_STATE`, `ERR_BAD_HEADER`, `ERR_WRONG_BOARD`,
-  `ERR_TOO_LARGE`, `ERR_NEEDS_NEWER_BOOTLOADER`, `ERR_OUT_OF_RANGE`,
-  `ERR_NOT_ERASED`, `ERR_FLASH`, `ERR_HASH_MISMATCH`.
-- `INFO` has a fixed prefix (protocol major and minor, bootloader version,
-  board ID, MCU UID, slot address and size, max frame size, capability bits,
-  app status, app version, entry reason). A TLV list follows for anything
-  added later.
-- **Compatibility rules**, which also go into `docs/topics/bootloader_protocol.md`:
-  1. Major version 1 is forever. A different major would be a different
-     protocol on a different product string, and the host would keep its
-     v1 client.
-  2. A minor version only adds commands, TLVs and capability bits.
-  3. The host uses capability bits to decide what to do, never version
-     comparisons.
-  4. Both sides ignore TLVs they don't know and accept longer `INFO` and
-     `STATUS` payloads than they expect.
-  5. An unknown command gets `ERR_UNSUPPORTED` and never a hang. A malformed
-     frame is dropped.
-  6. The host never sends more than the advertised max frame size.
-
-**Entering the bootloader from the app.**
-- The 1200-baud touch is permanent and lives in `serial_usb.c`. On
-  `SET_LINE_CODING` to 1200 baud followed by DTR dropping, the app writes the
-  mailbox and resets.
-- Every app version must keep it, and an emulation check on every app build
-  enforces that.
-
-**The app reports its firmware version.** A firmware version and a
-"has bootloader" capability bit are added to `CLIENT_HELLO` as a backward-
-compatible extension, so the host can offer an update while the deck is
-running normally. v0.4.0 decks don't send it; the host shows "needs a
-one-time install with a debugger" for those.
-
-### 3.7 Host side
-
-- `vmxdeck::firmware_image` (C11, shared): header struct, validation,
-  SHA-256 and CRC-32. It runs on the deck, in the host and in tests.
-- `vmxdeck::bootloader_protocol` (C11, shared): codec, commands, status codes,
-  `INFO`/TLV.
-- `vmxdeck::firmware_update` (C++20, host):
-  - `Package`: reads and validates a `.vxfw`.
-  - `BootloaderClient`: commands with timeouts and retries over any byte
-    transport.
-  - `Updater`: the state machine below, which reports progress events.
-
-  ```text
-  find deck → touch 1200 → wait for "VMX Deck Bootloader" with the same serial → GET_INFO
-   → check board, size, needs, capabilities → BEGIN → poll erase → WRITE chunks
-     (retry each up to 5×; idempotent) → FINISH → BOOT → wait for the app port with the
-     same serial → handshake → check the reported version
-  ```
-
-  - **Resume.** If anything fails after `BEGIN`, the deck stays in the
-    bootloader. The Updater starts again at `GET_INFO`. A fresh `BEGIN`
-    re-erases, so v1 needs no partial-resume bookkeeping.
-- `ClientHost` pauses the deck's serial session for the update and gives the
-  port back afterwards.
-- **Interfaces:**
-  - `server --update-firmware <file.vxfw> [--serial <port>]`
-  - an "Update deck firmware" row in the macOS and Windows apps when the
-    bundled firmware is newer
-  - a workbench item in `vmxdeck.py`
-- **Release:**
-  - `vmxdeck-firmware-<v>-blackpill-f411.vxfw`, which the apps bundle.
-  - `…-full.hex` (bootloader + app) for the one-time debugger install, which
-    also sets the WRP option bytes.
-  - `.elf` files for both.
-
-## 4. Emulation Infrastructure
-
-Everything here is built before the bootloader, so the bootloader is
-developed against it.
-
-1. **`sim/renode/VmxDeckFlash.cs`**: a strict STM32F4 flash controller plus
-   memory, replacing Renode's lenient `STM32F4_FlashController`.
-   - **Registers:**
-     - `KEYR` unlock sequence, where a wrong key locks until reset.
-     - `CR`: `LOCK`, `PG`, `SER`, `SNB`, `PSIZE`, `STRT`, `MER`.
-     - `SR`: `BSY`, `EOP`, `WRPERR`, `PGAERR`, `PGPERR`, `PGSERR`, `OPERR`.
-     - `OPTCR` WRP bits.
-   - **Strictness.** Each of these is a bus error plus a logged violation that
-     fails the test:
-     - writing flash without `PG` or while locked;
-     - programming a byte that isn't `0xFF`;
-     - writing a WRP sector;
-     - wrong `PSIZE` alignment;
-     - reading flash while `BSY` with code executing from flash (detected
-       through the CPU's PC).
-   - **Timing.** Erase and program take configurable virtual time, by default
-     the datasheet's typical values, with worst-case values as an option.
-   - **Persistence.** The flash contents are backed by a file, so they survive
-     machine resets and Renode restarts.
-   - **Power-cut injection.**
-     - `CutPowerAtOp(n, seed)`: when flash operation *n* begins, apply a
-       partial effect and power off. A program clears a random subset of its
-       bits. An erase leaves a random mix of erased and old words.
-     - Powering back on clears SRAM to a random pattern, so the mailbox is
-       lost as on real hardware. A plain reset (`SYSRESETREQ`, IWDG) keeps
-       SRAM.
-   - **An op log** that tests read: every erase and program with address,
-     size and time.
-2. **`VmxDeckUsbOtgFs.cs` extensions:**
-   - `SET_LINE_CODING` and `SET_CONTROL_LINE_STATE` from the emulated host.
-   - a `touch1200` command.
-   - a soft disconnect (`DCTL.SDIS`) followed by re-enumeration that reads the
-     new descriptors.
-   - `state` also reports `product=` and `serial=`.
-3. **Power, reset and button control:** `power-cycle`, `reset` and
-   `hold-k1 <ms>` commands on the existing command port.
-4. **`sim/renode/run_bootloader_e2e.py`:**
-   - Loads `bootloader.elf` and a chosen app package into the flash file, then
-     drives everything through the real `server --update-firmware` over the
-     emulated USB data socket.
-   - Every random choice comes from a printed seed, and `--seed` replays a
-     failure exactly.
-
-## 5. Phases
-
-| Phase | Work | Done when |
+| Step | Action | If power is cut here |
 | :-- | :-- | :-- |
-| **0. Spikes** | Renode semantics: does SRAM survive `SYSRESETREQ`, and does machine reset reload flash? A bootloader running from RAM under stm32-cmake. Linking the app at `0x08010200` (custom linker script vs stm32-cmake's generator). A size estimate with USB + SHA-256 + LCD. | A written note per spike in this plan; budget ≤ 44 KB confirmed |
-| **1. Shared C libraries** | `firmware_image`, `bootloader_protocol`, `docs/topics/bootloader_protocol.md` (the spec), and the first compatibility fixtures | Unit tests U-*, P-* green on host and wasm |
-| **2. Bootloader core on the host** | `bootloader_core.c`: the state machine, compiled for the host against a fake flash with the same strictness and power-cut injection as the Renode model | Tests B-*, X-* and the fuzzers green |
-| **3. Firmware** | Flash HAL (stm32 + host fake); the `bootloader.elf` target (`-Os`, runs from RAM, size gate); the app relocated, with VTOR, the 1200-baud touch, IWDG + task health, the confirm byte, and the version in `CLIENT_HELLO`; `make_package.py` | Both build in every firmware preset; existing e2e 1–10 still green with the app now behind the bootloader |
-| **4. Emulation** | `VmxDeckFlash.cs`, USB extensions, power and button control, `run_bootloader_e2e.py` | Tests E-* green |
-| **5. Host updater** | `firmware_update` library, `server --update-firmware`, ClientHost hand-over, compatibility fixtures | Tests H-*, C-* green; E-* now driven by the real host code |
-| **6. Apps and release** | Update row in both apps, bundled `.vxfw`, release assets, `vmxdeck.py` items, docs | Release dry run produces every asset; snapshot tests for the update UI |
-| **7. Soak** | `bootloader-soak.yml` (manual dispatch and weekly): thousands of randomized updates with fault injection | S-* green; zero flash-model violations |
-| **8. Hardware** | The checklist in §7, with you at the bench | Every HW-* item passes |
+| N1 | Re-check B: header, `body_sha256`, signature policy (or `CONSENTED`) | Nothing written yet; N1 runs again |
+| N2 | Erase the A sectors the image needs (always sector 4, which holds A's header and state) | A is invalid (no magic); N1 runs again |
+| N3 | Copy B's body to A, reading each word back | Same |
+| N4 | Program A's header bytes 4–255, then compare A with B byte for byte | Same |
+| N5 | Program A's magic and read it back | A torn magic fails A's check, so N1 runs again (B is intact) |
+| N6 | Program `B.COPY_DONE` | A torn word is re-checked (A equals B), solidified, and the boot continues |
+| N7 | Mailbox: "first boot after install"; reset | A boots its first trial |
 
-Each phase is one branch and one PR, with the full local gate and CI green.
+If N1 fails (B was corrupted after `INSTALL`), the bootloader programs
+`B.INVALID` and waits in update mode. Slot A has not been erased at that point
+unless an earlier pass had already reached N2, in which case "no valid app" is
+the honest state and the host reflashes.
 
-## 6. Test Cases
+### 4.6 Watchdog
 
-IDs are stable, so failures and this plan can refer to each other. "Fake
-flash" is the host-side model; "Renode" is the real binaries in emulation.
+- The IWDG can't be stopped once started, keeps running through a system
+  reset, and its LSI clock can be anywhere from 17 to 47 kHz. Every timeout
+  is designed for that whole range.
+- The option bytes keep the software watchdog mode, so the IWDG starts only
+  when firmware starts it.
+- The bootloader starts or re-programs the IWDG at the top of every boot,
+  with a timeout of about 8 s nominal (at least 5.4 s at the fastest LSI). It
+  refreshes it at least every 1 s, including while it polls a flash erase
+  from RAM.
+- The bootloader jumps with the IWDG running. The app must refresh it within
+  5 s of its reset handler (its contract, §4.10), so a hang anywhere becomes a
+  reset.
+- `DBGMCU` freezes the IWDG while the core is halted, so debugging doesn't
+  reset the chip.
+- If the bootloader itself hangs, the watchdog resets it into the bootloader
+  again. The mailbox counts bootloader resets, and the screen reports them.
 
-### 6.1 Image format and hashing (unit, host + wasm): `U-*`
+### 4.7 Hand-off to the app
+
+The bootloader only jumps from the fast path, before it has changed a clock or
+started a peripheral beyond the CRC unit and two GPIO inputs. When update mode
+or an install ends, it resets and comes back through the fast path. The jump
+then needs no de-initialisation:
+
+1. Return the GPIO and CRC clocks it enabled to their reset values.
+2. Check the image's initial stack pointer (inside SRAM, below the mailbox,
+   8-byte aligned) and reset vector (inside the body, Thumb bit set).
+3. Set `VTOR` to `0x08010200`, set MSP, and branch.
+
+The app's startup sets `VTOR` itself from a linker symbol too, so it doesn't
+depend on the bootloader having done so.
+
+### 4.8 Entering update mode
+
+- **1200-baud touch** (in the app's `serial_usb.c`, permanent). On
+  `SET_LINE_CODING` with 1200 baud, followed by DTR dropping while at
+  1200 baud, the app writes "enter bootloader" to the mailbox and resets.
+  - Every app version must keep this. A Renode check on every app build
+    enforces it (C-05).
+  - Other baud rates and DTR toggles behave as today.
+- **Button.** The volume knob's switch (encoder 2, PB3) or the KEY button
+  (PA0), held for 1 s at reset. Only a power-up with the button held costs any
+  time, so normal boots don't wait.
+- **Automatic:** no valid app, failed trials, a crash loop, or an install that
+  can't finish.
+
+### 4.9 USB identity and host discovery
+
+| | App | Bootloader |
+| :-- | :-- | :-- |
+| VID:PID | `0483:5740` | `0483:5740` |
+| Manufacturer | "VMX Deck" | **"VMXD"** |
+| Product | "VMX Deck Audio Controller" | **"VMXD Bootloader"** |
+| Serial | `VXD-<UID>` | **`VXB-<UID>`** (the same 96-bit UID) |
+| `bcdDevice` | app version | `0xB1nn` (protocol 1, minor `nn`) |
+
+- **Why the bootloader's strings differ.** `scoreSerialPort()` in hosts
+  already released adds points for a `VXD-` serial (45), "VMX Deck Audio
+  Controller" in the product (35), and "VMX Deck" in the manufacturer (20).
+  It opens the best-scoring port, so any of those would make a released host
+  open the bootloader's port. The bootloader's strings score 0. A test pins
+  this against the released scoring code (C-07).
+- **New hosts.** A port is a bootloader if its serial starts with `VXB-` and
+  `GET_INFO` answers. The answer is authoritative; the strings are only hints.
+  `ClientHost` shows "Deck is in update mode" for such a port instead of
+  ignoring it.
+- **The same deck.** The host pairs `VXB-<UID>` with `VXD-<UID>`.
+- **Windows** gives the bootloader its own COM port. The first time, it sets
+  the device up with the in-box `usbser` driver (CDC ACM class), which can
+  take several seconds, so the host waits up to 60 s the first time and 15 s
+  afterwards. Later re-enumerations reuse the same COM port.
+- **macOS** names the device node from the USB location, so after
+  re-enumeration it may reuse the same `/dev/cu.usbmodem…` name. The host
+  closes every handle before the touch and never reuses a file descriptor
+  across re-enumeration.
+
+### 4.10 The app's contract
+
+Every app image must:
+
+1. Link at `0x08010200`, set `VTOR` itself, and keep its stack and data out of
+   the mailbox.
+2. Refresh the IWDG within 5 s of reset and keep task-health supervision (the
+   watchdog is fed only while every task checks in).
+3. Implement the 1200-baud touch.
+4. Confirm itself (D9) by programming its `CONFIRMED` word through a small
+   module that can program only that one address, with bounds checks.
+5. Clear the mailbox crash counter after 60 s of healthy running, and record
+   the fault address in the mailbox from its fault handler before resetting.
+6. Read the reset reason from the mailbox, because the bootloader has cleared
+   `RCC_CSR`.
+7. Report its version, its image's SHA-256 prefix, and the bootloader's
+   version and capabilities (read from the bootloader info block) in
+   `CLIENT_HELLO`, as a backward-compatible extension.
+8. Keep its settings in sector 3 versioned, so a downgrade reads newer
+   settings safely or ignores them.
+
+The bootloader **info block** is a fixed 64-byte structure at `0x08000200`
+(after the bootloader's vector table): magic, bootloader version, protocol
+version, capability bits, board ID, and a CRC. It lets the app and the host
+learn about the bootloader without entering it.
+
+### 4.11 Integrity and authenticity
+
+- **At every boot:** A's header CRC, then the body CRC with the hardware CRC
+  unit. That unit computes CRC-32 with polynomial `0x04C11DB7`, initial value
+  `0xFFFFFFFF`, over 32-bit words, with no reflection and no final XOR (the
+  MPEG-2 variant). The host and the tests implement the same algorithm, and
+  U-03 pins its test vectors.
+- **At `FINISH` and at install (N1):** the header checks, the body SHA-256,
+  and the signature policy:
+  - `signature_scheme` 1 with a `key_id` whose public key is in the
+    bootloader, and a valid Ed25519 signature over header bytes 4–127:
+    **signed**.
+  - Scheme 0, an unknown key, or a bad signature: **needs consent** (D4). A
+    bad signature on an image that claims a known key is reported as
+    `ERR_BAD_SIGNATURE`, and the screen says so.
+- **Keys.** Two public-key slots: slot 0 is the release key, and slot 1 is
+  its successor for a single rotation. The private keys never enter the repo.
+  The release workflow signs from a secret, and an offline copy is kept.
+- **Version rules.** `min_protocol_minor` above the bootloader's own minor
+  version gives `ERR_NEEDS_NEWER_BOOTLOADER`. Downgrades are allowed (D10).
+
+### 4.12 Bootloader protocol v1
+
+Code lives in `src/bootloader_protocol/` (C11, shared by the bootloader, the
+host and the tests). The spec goes into `docs/topics/bootloader_protocol.md`.
+
+**Framing.**
+- The same COBS framing and CRC-16 as the app's wire protocol, with `0x00` as
+  the frame delimiter.
+- An 8-byte header: `'V' 'B'`, `protocol_major` (1), `type`, `seq`, `flags`
+  (0), and a u16 payload length. A response's type is the request's with bit
+  7 set, and it echoes `seq`.
+- One request at a time. The device's maximum payload is in `INFO`
+  (at least 1,024 bytes); the host never exceeds it.
+- Frames that fail COBS, CRC, magic or length checks are dropped silently.
+  App-protocol frames therefore can't confuse the bootloader, nor the other
+  way round.
+
+**Commands.** Codes are never reused or renumbered. Every response payload
+starts with a u8 status.
+
+| Code | Command | Request payload | Response payload after the status |
+| :-- | :-- | :-- | :-- |
+| `0x01` | `GET_INFO` | — | `INFO` (below) |
+| `0x02` | `BEGIN` | 256-byte header | u8 `resumed` |
+| `0x03` | `WRITE` | u32 offset, data | u32 bytes accepted |
+| `0x04` | `FINISH` | — | u8 policy (signed, awaiting consent) |
+| `0x05` | `INSTALL` | — | — (then a reset) |
+| `0x06` | `STATUS` | — | u8 state, u8 operation, u32 done, u32 total, u8 last error |
+| `0x07` | `ABORT` | — | — (a running erase finishes first) |
+| `0x08` | `REBOOT` | u8: 0 = app if valid, 1 = stay in the bootloader | — (then a reset) |
+| `0x09`–`0x7F` | reserved for later minor versions | | |
+
+**Status codes** (frozen, numbered in this order from 0): `OK`, `BUSY`,
+`ERR_UNSUPPORTED`, `ERR_BAD_FRAME`, `ERR_BAD_STATE`, `ERR_BAD_HEADER`,
+`ERR_WRONG_BOARD`, `ERR_TOO_LARGE`, `ERR_NEEDS_NEWER_BOOTLOADER`,
+`ERR_OUT_OF_RANGE`, `ERR_NOT_ERASED`, `ERR_FLASH`, `ERR_HASH_MISMATCH`,
+`ERR_BAD_SIGNATURE`, `ERR_CONSENT_DENIED`, `ERR_UNSAFE_POWER`.
+
+**`INFO` fixed prefix** (64 bytes in v1.0; its own length is a field, so it can
+grow):
+
+| Offset | Size | Field |
+| :-- | :-- | :-- |
+| 0 | 2 | `protocol_major` (1) |
+| 2 | 2 | `protocol_minor` |
+| 4 | 2 | `prefix_length` (64) |
+| 6 | 2 | `max_payload` |
+| 8 | 4 | `capabilities` (bit 0 Ed25519, 1 resume, 2 staging install, 3 consent, 4 display, 5 crash report) |
+| 12 | 4 | `bootloader_version` |
+| 16 | 4 | `board_id` |
+| 20 | 12 | MCU UID |
+| 32 | 4 | slot A address |
+| 36 | 4 | slot A size |
+| 40 | 4 | slot B address |
+| 44 | 4 | slot B size |
+| 48 | 1 | state |
+| 49 | 1 | entry reason |
+| 50 | 1 | app status (none, confirmed, trial *n*, failed trials, crash loop, corrupt) |
+| 51 | 1 | staging status (empty, open, verified, awaiting consent, installed, invalid) |
+| 52 | 4 | app version |
+| 56 | 4 | app SHA-256 prefix |
+| 60 | 4 | option-byte report (WRP sectors, BOR level, RDP level) |
+
+TLVs follow the prefix: u8 type, u8 length, then the data. v1.0 defines the
+bootloader's git SHA, reset flags, the crash counter and last fault address,
+key IDs, and the staging header. Unknown TLV types are skipped.
+
+**Compatibility rules.**
+1. Major version 1 is forever. A different major would be a different
+   protocol on a different serial prefix, and the host would keep its v1
+   client.
+2. A minor version only adds commands, TLVs, capability bits and `INFO`
+   prefix bytes.
+3. The host decides by capability bits, never by comparing versions.
+4. Both sides accept longer payloads than they expect and ignore what they
+   don't know.
+5. An unknown command gets `ERR_UNSUPPORTED`, never a hang.
+6. Fixtures recorded from each release are never edited (C-01, C-02).
+
+### 4.13 Bootloader code rules
+
+- C11; no heap, no recursion; every loop bounded; static buffers only.
+- Built with the project's strict warnings as errors, `-Os`, and
+  `-fstack-usage`. CI gates the worst-case stack depth and the 44 KB size.
+- **Runs from SRAM.** Its startup copies code, read-only data and the vector
+  table into RAM and sets `VTOR` there. Nothing is fetched from flash while a
+  flash operation runs; the F411 has one bank, so a fetch would stall the
+  bus for the whole erase.
+- **The flash driver is the only code that writes flash:**
+  - It allows only slot A's and slot B's ranges.
+  - It unlocks just before an operation and locks just after.
+  - It clears error flags first and checks every error flag after.
+  - It uses 32-bit parallelism and reads back every programmed word.
+  - It refuses to write if the BOR level is below level 3, returning
+    `ERR_UNSAFE_POWER`, or if the supply is reported low.
+- **Structure:**
+  - `bootloader_core` is platform-free logic (boot decision, upload, install,
+    the state words, the protocol handler) behind a HAL interface: flash,
+    CRC, clock and time, watchdog, buttons, display, reset, the byte stream.
+  - Platform code sits under `src/bootloader/stm32f4/`.
+  - The core compiles for the host unchanged.
+
+### 4.14 Host side
+
+- **New libraries:**
+  - `vmxdeck::firmware_image` (C11, shared): the header, CRC, SHA-256, and
+    signature checks.
+  - `vmxdeck::bootloader_protocol` (C11, shared).
+  - `vmxdeck::firmware_update` (C++20, host): `Package`, `BootloaderClient`
+    (timeouts and retries over any byte transport), and `Updater` (the state
+    machine below, which reports progress events).
+- **The update is run by whichever host process owns the deck's port**: the
+  menu bar or tray app, or `server`. `ClientHost` pauses the deck's session
+  and gives the port back afterwards. `server --update-firmware` refuses with
+  "quit the VMX Deck app first" if the port is busy. The port is opened
+  exclusively (`TIOCEXCL` on macOS; COM ports are exclusive on Windows).
+
+```text
+find deck (VXD-<UID>) → check CLIENT_HELLO: has bootloader? bootloader caps?
+ → close every handle → touch 1200 → wait for VXB-<UID> (15 s; 60 s the first time on Windows)
+ → GET_INFO → check board, size, caps, min protocol, signature policy
+ → BEGIN (resume if possible) → poll STATUS through the erase
+ → WRITE chunks (each retried up to 5×; idempotent) → FINISH
+ → [consent prompt on the deck, if unsigned] → INSTALL
+ → wait for VXD-<UID> (the deck copies and reboots by itself)
+ → handshake → check version and SHA prefix → done (the app confirms)
+```
+
+- **Timeouts:**
+
+  | Step | Timeout |
+  | :-- | :-- |
+  | `GET_INFO`, `WRITE` | 0.5 s |
+  | `FINISH` | 5 s |
+  | An erase (polled) | 30 s |
+  | Waiting for the app after `INSTALL` | 60 s |
+  | The whole update | 5 min |
+
+  Retries back off.
+- **Keeping the computer awake** during an update: a power assertion on macOS
+  (`IOPMAssertionCreateWithName`) and `SetThreadExecutionState` on Windows,
+  in platform files, never behind `#if` in shared code.
+- **Recovery UI:**
+  - If anything fails before `INSTALL`, the deck still runs its old app; the
+    host says so and offers to retry.
+  - If the new app fails its trials, the host offers the previous version.
+    It keeps the last good package and the bundled one.
+  - If the deck never re-appears after a touch, the host shows the
+    knob-at-power-up instructions.
+- **Where users find it:**
+  - an "Update deck firmware" row in both apps when the bundled firmware is
+    newer than the deck's, and never automatically
+  - `server --update-firmware <file> [--serial <port>]`
+  - a `vmxdeck.py` item
+- **Release assets:**
+  - `vmxdeck-firmware-<v>-blackpill-f411.vxfw` (signed)
+  - `…-full.hex` (bootloader + app, for the one-time install)
+  - `bootloader-<v>.elf` and `client-<v>.elf`
+
+### 4.15 Recovery ladder
+
+From least to most invasive. Each step needs only the step below it to be
+intact.
+
+| Step | Needs | How |
+| :-- | :-- | :-- |
+| 1 | The host app | Automatic retry and resume |
+| 2 | The bootloader | Hold the volume knob while plugging in, then update from the host |
+| 3 | The ROM | BOOT0 + NRST: USB DFU with STM32CubeProgrammer or dfu-util, or the **USART bootloader on PA9/PA10** with any USB-serial adapter (more dependable on 25 MHz Black Pills) |
+| 4 | SWD pads | ST-Link |
+
+The ROM and SWD can't be lost, because RDP stays at level 0 (D11). The
+one-time install script sets WRP and BOR and prints the option bytes it read
+back.
+
+### 4.16 Moving existing decks to the bootloader
+
+Decks on v0.4.0 have the app at `0x08000000`, and an app can't replace the
+flash it runs from. Each one is moved once, through step 3 or 4 of the
+ladder, with `…-full.hex`. `tools/firmware/install_bootloader.py` wraps
+STM32CubeProgrammer's command line for the three paths (SWD, USB DFU, USART),
+writes the option bytes, and verifies. A host that finds a deck without the
+bootloader capability shows "needs a one-time install" and links to the steps.
+
+## 5. Corner Cases
+
+Each line names the case, the design's answer, and the tests that prove it.
+
+### 5.1 Power and flash
+
+| ID | Case | Answer | Tests |
+| :-- | :-- | :-- | :-- |
+| K-01 | Power cut during an erase leaves bits that may read either way | Never trust a possibly interrupted erase. `BEGIN` always erases unless `UPLOAD_OPEN` (written after the erase) reads set; install step N2 always erases. Data written over a bad erase fails its read-back or the hash. | X-01, X-09, X-10 |
+| K-02 | Power cut during a program leaves a torn word | Write-once state words with "observe, re-check, solidify, act" (§4.3); data words read back; `WRITE` reprograms bits that only need clearing | X-03 to X-05, X-09 |
+| K-03 | Torn bits read differently on each read | The flash model makes them unstable (random on every read, seeded); every decision is re-derived from re-checked data | X-09, X-10 |
+| K-04 | A torn header magic | Magic is programmed last and excluded from the CRC; a torn magic fails A's check, and install re-runs from intact slot B | X-03, X-11 |
+| K-05 | The supply sags during programming (brown-out) | BOR level 3 resets the chip before flash becomes unsafe; the flash driver refuses writes when BOR isn't set | B-34, HW-02 |
+| K-06 | Executing from flash during an erase stalls the bus for seconds | The bootloader runs entirely from SRAM, with its vector table in SRAM | E-16, E-17 |
+| K-07 | Flash wear on state words | Write-once words reset by the slot's own erase; at most one erase per slot per update | B-25, E-12 |
+| K-08 | The F4 might reject programming over programmed bits | Phase 0 confirms against RM0383 and on hardware (HW-10); if rejected, torn words are treated as burned and a fresh erase is used instead | Phase 0, HW-10 |
+| K-09 | A bug writes into the bootloader or settings | The flash driver's whitelist, WRP on sectors 0–2, and the app's confirm module writing only its one word | B-24, E-13 |
+| K-10 | An app's own flash writes touch the slot it runs in | The app only programs one word (`CONFIRMED`), a short stall the F4 tolerates | E-07 |
+
+### 5.2 Boot decision and images
+
+| ID | Case | Answer | Tests |
+| :-- | :-- | :-- | :-- |
+| K-11 | Wrong board, too large, wrong load address, needs a newer bootloader | Refused at `BEGIN` before any flash change, with its own status code | B-11, H-02, H-03 |
+| K-12 | Wrong signing key or tampered image | `ERR_BAD_SIGNATURE`, or the consent prompt for unknown keys | B-36, E-22 |
+| K-13 | Unsigned debug builds | The consent press; Renode presses the knob in tests | B-37, E-21 |
+| K-14 | Bad stack pointer or reset vector in a valid-looking image | Checked before the jump; such an image is treated as corrupt | B-31 |
+| K-15 | A new app hangs or crashes before confirming | 3 trials, counted in flash, then update mode | B-03, B-04, E-07 |
+| K-16 | A new app runs but breaks USB or the protocol | D9: on the first boot after an install it confirms only after a host handshake | B-38, E-23 |
+| K-17 | A confirmed app later crashes on every boot | The mailbox crash counter; update mode after 5 | B-39, E-08 |
+| K-18 | Slot A corrupted later (bit rot, a stray write) | The CRC fails at boot; the bootloader self-heals from B if B holds the same verified image | B-40, E-24 |
+| K-19 | Downgrade | Allowed; the host warns; the app's settings are versioned | E-04 |
+| K-20 | An image larger than slot A but smaller than slot B | Refused at `BEGIN` (body size is checked against slot A) | B-13 |
+
+### 5.3 Watchdog, resets and RAM
+
+| ID | Case | Answer | Tests |
+| :-- | :-- | :-- | :-- |
+| K-21 | The IWDG keeps running after the app resets into the bootloader | The bootloader re-programs and refreshes it from its first instructions | B-41, E-25 |
+| K-22 | LSI drift (17 to 47 kHz) | Timeouts designed for the whole range; refresh every 1 s or faster | E-25 (fast and slow LSI) |
+| K-23 | A long erase outlasts the watchdog | The bootloader refreshes while it polls `BSY` from RAM | E-16 |
+| K-24 | SRAM holds garbage after power-up | The mailbox is valid only if its magic and CRC match | B-07 |
+| K-25 | The stack grows into the mailbox | Both linker scripts end the stack below `0x2001FFC0`; a link-map check in CI | B-42 |
+| K-26 | The bootloader clears `RCC_CSR`, hiding the reset cause from the app | The cause is passed in the mailbox | B-43 |
+| K-27 | The debugger halts the core and the IWDG fires | `DBGMCU` freezes the IWDG while halted | HW-11 |
+
+### 5.4 Hand-off
+
+| ID | Case | Answer | Tests |
+| :-- | :-- | :-- | :-- |
+| K-28 | Peripheral, clock or interrupt state left over from the bootloader | Reset-based hand-off: the jump only happens from the fast path | B-31, E-01 |
+| K-29 | A pending interrupt fires into the app's vector table too early | No interrupt is enabled on the fast path | B-31 |
+| K-30 | The app assumes the reset clock configuration | It gets exactly that (HSI, no PLL) | E-01 |
+
+### 5.5 USB and the host
+
+| ID | Case | Answer | Tests |
+| :-- | :-- | :-- | :-- |
+| K-31 | A released host opens the bootloader's port | The bootloader's strings score 0 in `scoreSerialPort()` | C-07, E-26 |
+| K-32 | Two host programs (the app and `server`) fight over the port | The update runs in the process that owns the port; exclusive open; a clear message otherwise | H-16 |
+| K-33 | Windows' first-time setup of the bootloader device is slow | 60 s first-time wait | HW-04 |
+| K-34 | A stray 1200-baud touch from another program | The idle timeout returns to the app after 30 s | B-27, E-10 |
+| K-35 | The cable is pulled, or the deck is unplugged, during upload | Slot A untouched; the deck boots its app when powered; the host resumes later | E-06, X-01 |
+| K-36 | The cable is pulled during install | The copy resumes on next power-up without the host | X-11, E-27 |
+| K-37 | The computer sleeps mid-update | The host holds a power assertion; the bootloader keeps its state through USB suspend | E-14 |
+| K-38 | No VBUS sensing (PA9 is the debug UART) | Suspend and resume, and host timeouts, detect a disconnect instead | E-06 |
+| K-39 | Linux ModemManager probes new CDC devices | Unrecognised frames are dropped; documented `udev` rule | P-03 |
+| K-40 | Several decks connected | Everything is keyed by UID | H-09 |
+
+### 5.6 Protocol and versions
+
+| ID | Case | Answer | Tests |
+| :-- | :-- | :-- | :-- |
+| K-41 | Duplicate, reordered or retried writes | Offset-based, idempotent `WRITE` | B-17, B-19 |
+| K-42 | Lost or corrupted frames | Dropped by the CRC; the host retries by `seq` | H-05, E-18 |
+| K-43 | A future host talks to a v1.0 bootloader, or the reverse | Capability bits, ignored TLVs, `ERR_UNSUPPORTED`, frozen fixtures | C-01 to C-04 |
+| K-44 | A bootloader protocol bug ships for ever | Host workarounds keyed off capability bits and `INFO`, never off versions; the fuzzers and the coverage gate make this unlikely | C-02, F-* |
+
+### 5.7 Recovery and installation
+
+| ID | Case | Answer | Tests |
+| :-- | :-- | :-- | :-- |
+| K-45 | The bootloader itself has a fatal bug | The ROM and SWD stay available (RDP 0); the USART path avoids the ROM DFU's 25 MHz issue | HW-12 |
+| K-46 | Option bytes written wrongly during the one-time install | The script reads them back and refuses to finish on a mismatch; firmware never writes them | HW-02 |
+| K-47 | The ROM DFU doesn't enumerate on a 25 MHz Black Pill | The USART bootloader on PA9/PA10 | HW-12 |
+
+## 6. Validation
+
+### 6.1 Layers
+
+| Layer | What | Runs in | ctest label |
+| :-- | :-- | :-- | :-- |
+| L1 | Unit tests of `firmware_image`, `bootloader_protocol` and `bootloader_core` | Ubuntu, macOS, Windows CI; wasm for the shared C | `unit` |
+| L2 | The **crash-consistency simulator** (§6.2) | Ubuntu, macOS, Windows CI (bounded); the soak (deep) | `bootsim` |
+| L3 | **Branch coverage** of `bootloader_core`: 100% of lines and branches, or a written exclusion in the source | Ubuntu CI (gcovr) | `coverage` |
+| L4 | **Fuzzing** (libFuzzer with ASan and UBSan): 60 s per target in CI, 1 h in the soak | Ubuntu CI (Clang) | `fuzz` |
+| L5 | **Renode full-ELF**: the real bootloader and app binaries, strict flash and reset models, the real host updater | Ubuntu and macOS CI | `e2e` |
+| L6 | **Compatibility fixtures**: recorded transcripts and packages from every release | All CI | `unit` |
+| L7 | **Soak**: L2, L4 and L5 at depth | `bootloader-soak.yml`: weekly and on demand | — |
+| L8 | **Hardware**: the checklist (§9), then the optional power-cut rig (D12) | The bench | — |
+
+Static analysis covers the bootloader like the rest of the firmware:
+clang-tidy at the project's settings, plus GCC's `-fanalyzer` on the
+bootloader.
+
+### 6.2 The crash-consistency simulator
+
+The simulator is a host C++ harness around the unchanged `bootloader_core`
+and a fake flash that is stricter than the chip. It is modelled on MCUboot's
+simulator.
+
+- **The fake flash:**
+  - It has the F411's real sector map, and programming can only clear bits.
+  - It counts operations, and a cut can be injected at operation *n*. A cut
+    program clears a random subset of the bits it was clearing. A cut erase
+    sets a random subset of the bits it was setting.
+  - Every bit a cut touched is **unstable**: it reads randomly, from a seeded
+    generator, until the next erase or a program that clears it. A program
+    that finishes solidifies the bits it clears.
+- **Resets:**
+  - A power cut randomises SRAM, so the mailbox is lost.
+  - A system reset or watchdog reset keeps SRAM.
+  - A watchdog reset fires if the core goes too long without a refresh, in
+    simulated time.
+- **Scenarios:**
+  - a first install onto a blank chip
+  - an update from A to B
+  - a resumed upload
+  - a reinstall of the same version
+  - trial boots, confirmation, a crash loop, a self-heal
+- **Exhaustive mode:** for every scenario, a cut at every operation index,
+  repeated for 8 seeds of partial effects and unstable reads. After each cut,
+  the harness powers on, runs the host's procedure again, and checks every
+  invariant.
+- **Deep mode** (in the soak): up to 3 cuts per scenario, combined with
+  system resets, 1,000,000 random sequences. Every failure prints its seed,
+  and `--seed` replays it exactly.
+- **An oracle:** after every run, the harness checks I-1 to I-6 directly from
+  the fake flash and the operation log, not from the core's own view.
+
+### 6.3 Done before hardware
+
+Hardware work (§9) starts only when all of these hold on `main`:
+
+1. Every test in §7 except HW-* is green in CI on all platforms.
+2. The exhaustive simulator passes for every scenario.
+3. A clean soak has run, including 1,000,000 deep sequences.
+4. Branch coverage of `bootloader_core` is at 100% (or documented
+   exclusions).
+5. The fuzzers have run 1 h each with no findings.
+6. Renode has shown 1,000 consecutive updates with random power cuts and zero
+   flash-model violations.
+7. The bootloader is under 44 KB, and its worst-case stack fits with 50%
+   headroom.
+8. The one-time install has been rehearsed in Renode from a v0.4.0 flash
+   image.
+
+## 7. Test Cases
+
+IDs are stable, so failures, commits and this plan can refer to each other.
+"Fake flash" is the simulator of §6.2; "Renode" means the real binaries in
+emulation.
+
+### 7.1 Image format, hashing and signatures (unit, host and wasm): `U-*`
 
 | ID | Case | Expected |
 | :-- | :-- | :-- |
-| U-01 | SHA-256 against the NIST vectors (empty, "abc", 448-bit, 896-bit, 1,000,000 × 'a') | Exact digests |
+| U-01 | SHA-256 NIST vectors (empty, "abc", 448-bit, 896-bit, 1,000,000 × 'a') | Exact digests |
 | U-02 | SHA-256 fed in random chunk sizes (1 B … 4 KB) | Same digest as one call |
-| U-03 | CRC-32 known vectors | Exact |
-| U-04 | Valid header round-trips (write → parse) | Identical fields |
-| U-05 | Each wrong field in turn: magic, `header_version` 0 and 2, `header_size`, board, load address, size 0, size > slot, CRC off by one bit | Each rejected with its own reason code |
-| U-06 | Every single-bit flip in the 256-byte header (2,048 cases) | Rejected (CRC or magic) |
-| U-07 | `min_bootloader_protocol` above, equal to and below this bootloader's | Rejected, accepted, accepted |
-| U-08 | Unknown `flags` bits and non-`0xFF` reserved bytes | Accepted (forward compatibility), but they still count in the CRC |
-| U-09 | `signature_scheme` 1 on a bootloader without the capability | `ERR_UNSUPPORTED` reason, not a crash |
-| U-10 | `make_package.py` output parsed by the C parser | Valid; hash matches `client.bin` |
-| U-11 | Struct layout: `static_assert`s on every offset and on `sizeof` == 256 | Compile-time |
-| U-12 | Boot-state decoding: tally bytes in every pattern (`FF`, `00`, half-programmed values such as `7F`, `A5`), confirm byte `FF`/`00`/other | Burned count and confirmed flag as §3.3 defines |
+| U-03 | The CRC unit's algorithm: published MPEG-2 vectors, and vectors captured from the real F411 in Phase 0 | Exact |
+| U-04 | A valid header round-trips (write, then parse) | Identical fields |
+| U-05 | Each wrong field in turn: magic, version 0 and 2, size, board, load address, body size 0, too large, not a multiple of 4, CRC off by one bit | Each rejected with its own reason |
+| U-06 | Every single-bit flip in the header (2,048 cases) | Rejected (CRC, magic or signature) |
+| U-07 | `min_protocol_minor` above, equal to and below the bootloader's | Rejected, accepted, accepted |
+| U-08 | Unknown `flags` bits and non-`0xFF` reserved bytes | Accepted, still covered by the CRC |
+| U-09 | Ed25519: RFC 8032 vectors; a valid signature; one flipped bit in the signature, the signed bytes or the key | Accept; then reject each |
+| U-10 | An unknown `key_id`, `signature_scheme` 0, and an unknown scheme | "Needs consent", "needs consent", rejected |
+| U-11 | `make_package.py` and `sign_package.py` output parsed by the C code | Valid; the hashes match `client.bin` |
+| U-12 | `static_assert`s on every header, state-word and `INFO` offset and size | Compile-time |
+| U-13 | State-word decoding: erased, set, and torn values (random, `0x7FFFFFFF`, set-value with one bit still 1) | Unset, set, torn (§4.3) |
+| U-14 | The bootloader info block layout and CRC | Exact; readable by the app's parser |
 
-### 6.2 Protocol codec (unit, host + wasm): `P-*`
-
-| ID | Case | Expected |
-| :-- | :-- | :-- |
-| P-01 | Every request and response type round-trips | Identical |
-| P-02 | Frames at max size and max + 1 | Accepted / `ERR_BAD_FRAME` |
-| P-03 | CRC error, truncated frame, empty frame, COBS error, missing delimiter | Dropped, no response, decoder resyncs at the next delimiter |
-| P-04 | An app-protocol frame sent to the bootloader decoder, and the other way round | Each side ignores the other's |
-| P-05 | `INFO` with extra TLVs, unknown TLV types, a longer fixed prefix (future minor) | The current host parses what it knows and ignores the rest |
-| P-06 | `INFO` truncated inside the fixed prefix or a TLV | Rejected cleanly |
-| P-07 | TLV length pointing past the end; zero-length TLV; 255 TLVs | Bounded parse, no overread (ASan) |
-| P-08 | `seq` wrap-around 255 → 0 | Responses still matched |
-
-### 6.3 Bootloader core (fake flash, host): `B-*`
+### 7.2 Protocol codec (unit, host and wasm): `P-*`
 
 | ID | Case | Expected |
 | :-- | :-- | :-- |
-| B-01 | Blank flash at boot | Bootloader, reason "no valid app" |
-| B-02 | Valid confirmed app | Jumps; no flash writes at all (op log empty) |
-| B-03 | Valid unconfirmed app, boots 1–3 | Burns tally byte 1, 2, 3 in turn, jumps each time |
-| B-04 | Unconfirmed after 3 burned | Bootloader, reason "failed trial boots"; no 4th byte burned |
-| B-05 | App confirms during trial 2 | Later boots jump without burning |
-| B-06 | Mailbox request with a valid app | Bootloader, reason "requested"; mailbox cleared |
-| B-07 | Mailbox magic without its complement, or a random SRAM pattern | Ignored; normal boot |
-| B-08 | K1 held < 1 s / ≥ 1 s at power-up | Normal boot / bootloader, reason "button" |
-| B-09 | Body hash mismatch (one flipped body bit anywhere: 1,000 random positions) | Bootloader, reason "corrupt app" |
-| B-10 | Full update: `BEGIN` → `WRITE`s → `FINISH` → `BOOT` | New app valid, unconfirmed, tally fresh |
-| B-11 | `BEGIN` with each bad header (U-05 list) | Error; **flash untouched**; the old app still boots |
-| B-12 | `BEGIN` for a 10 KB image | Erases only sector 4; sectors 5–7 untouched |
-| B-13 | `BEGIN` for a maximum-size image | Erases 4–7 |
-| B-14 | `BEGIN` twice | Second one restarts cleanly |
-| B-15 | `WRITE` before `BEGIN`, `FINISH` before `BEGIN`, `BOOT` during an erase | `ERR_BAD_STATE` |
-| B-16 | `WRITE` at offset < 0, at or past `body_size`, straddling the end, of length 0 | `ERR_OUT_OF_RANGE` (0 length: `OK`, no op) |
-| B-17 | Same `WRITE` repeated (retry) | `OK`, no second program op |
-| B-18 | `WRITE` of different bytes over programmed ones | `ERR_NOT_ERASED`; flash unchanged |
-| B-19 | Writes out of order, overlapping identical, every chunk size 1 … max | Image valid |
-| B-20 | `FINISH` with a body gap (never written) | `ERR_HASH_MISMATCH`; header not written |
-| B-21 | `FINISH` with one wrong body byte | `ERR_HASH_MISMATCH`; header not written |
-| B-22 | `FINISH` success | Header programmed; magic is the **last** op in the log |
-| B-23 | `ABORT` mid-transfer | Back to idle; the slot has no valid magic |
-| B-24 | Any address the flash driver is asked to touch outside sectors 4–7 | Refused by the driver itself (defence in depth) |
-| B-25 | Sector 3 contents before and after any update | Byte-identical |
-| B-26 | Flash error flag (`PGSERR` etc.) injected on op *n* | `ERR_FLASH`; state recoverable by a new `BEGIN` |
-| B-27 | Idle timeout: requested entry, valid confirmed app, no `BEGIN` for 30 s | Boots the app |
-| B-28 | Idle timeout with no valid app, or after a `BEGIN` | Never leaves the bootloader |
-| B-29 | `GET_INFO` in every state | Correct state, reason, app version and capabilities |
-| B-30 | Unknown command codes `0x08`–`0xFF` | `ERR_UNSUPPORTED`, state unchanged |
-| B-31 | Jump preparation: IRQs disabled and pending cleared, SysTick off, VTOR and MSP from the image | Checked through the HAL fakes |
-| B-32 | Boot time: SHA-256 of a maximum-size body | Within the budget's cycle count (checked again on Renode, E-20) |
+| P-01 | Every request and response round-trips | Identical |
+| P-02 | Payloads at the maximum and one byte over | Accepted / dropped |
+| P-03 | Bad CRC, truncated frame, empty frame, COBS error, missing delimiter, random bytes, AT commands | Dropped, no response; the decoder resyncs at the next delimiter |
+| P-04 | An app-protocol frame sent to the bootloader decoder, and the reverse | Each side ignores the other's |
+| P-05 | `INFO` with a longer prefix, extra TLVs and unknown types | The host parses what it knows and skips the rest |
+| P-06 | `INFO` cut inside the prefix or a TLV | Rejected cleanly |
+| P-07 | A TLV length past the end; zero-length TLVs; 255 TLVs | Bounded parse, no over-read (ASan) |
+| P-08 | `seq` wraps from 255 to 0 | Responses still matched |
 
-### 6.4 Power cuts and crash consistency (fake flash, host): `X-*`
-
-These are exhaustive: every flash operation of a full update gets a cut.
+### 7.3 Bootloader core (fake flash, host): `B-*`
 
 | ID | Case | Expected |
 | :-- | :-- | :-- |
-| X-01 | For each op *n* of a maximum-size update (erases, every program, header, magic): cut at *n* with a partial effect, power on | Ends in exactly one of: the old app boots (cut before the first erase), or the bootloader waits with "no valid app". **Never** a jump to an image that fails validation. |
-| X-02 | After each X-01 cut, run the update again from `GET_INFO` | Completes; the new app is valid |
-| X-03 | Cut during the magic program itself (partial bits) | Magic is not "VXFW", so the bootloader waits; a retry completes |
-| X-04 | Cut while burning a tally byte, at every bit pattern | Counted as burned; never more than 3 trial boots in total |
-| X-05 | Cut while programming the confirm byte | Either confirmed or one more trial counted; never a 4th trial |
+| B-01 | Blank flash | Update mode, "no valid app" |
+| B-02 | Valid confirmed app | Jumps; the operation log is empty |
+| B-03 | Valid unconfirmed app, boots 1–3 | Programs TRIAL 0, 1, 2 in turn and jumps each time |
+| B-04 | Unconfirmed after 3 trials | Update mode, "new firmware failed to start"; no fourth word |
+| B-05 | The app confirms during trial 2 | Later boots jump without writing |
+| B-06 | Mailbox request with a valid app | Update mode, "requested"; mailbox cleared |
+| B-07 | Mailbox with a bad CRC, or random SRAM | Ignored; normal boot |
+| B-08 | Knob or KEY held for less than and more than 1 s at reset | Normal boot / update mode, "button" |
+| B-09 | One flipped body bit at 1,000 random positions | Update mode, "corrupt app" (or a self-heal, B-40) |
+| B-10 | Full update: `BEGIN`, `WRITE`s, `FINISH`, `INSTALL`, then boot | A holds the new image, unconfirmed; B shows `COPY_DONE` |
+| B-11 | `BEGIN` with each bad header from U-05 | Error; **flash untouched**; the old app still boots |
+| B-12 | A 10 KB image | B: erases sectors 6–7 only. A: erases sector 4 only |
+| B-13 | The largest image, and one 4 bytes too large | Accepted / `ERR_TOO_LARGE` before any erase |
+| B-14 | `BEGIN` twice with different headers | The second erases B again and restarts |
+| B-15 | `BEGIN` again with the same header after a reset | Resumes: no erase; earlier writes kept |
+| B-16 | `WRITE` before `BEGIN`; `FINISH` before `BEGIN`; `INSTALL` before `VERIFIED`; any command during an erase | `ERR_BAD_STATE` (`GET_INFO` and `STATUS` always answer) |
+| B-17 | The same `WRITE` repeated | `OK`; no second program operation |
+| B-18 | `WRITE` that would set a cleared bit | `ERR_NOT_ERASED`; flash unchanged |
+| B-19 | Writes in any order, overlapping identically, every chunk size from 4 B to the maximum | Image valid |
+| B-20 | `FINISH` with a gap, or with one wrong byte | `ERR_HASH_MISMATCH`; nothing marked |
+| B-21 | `FINISH` success | `VERIFIED` programmed |
+| B-22 | `INSTALL` | B's magic, then `INSTALL`, programmed in that order; a reset follows |
+| B-23 | `ABORT` mid-transfer | Idle; slot A untouched; a later `BEGIN` with the same header resumes |
+| B-24 | Any address outside slots A and B asked of the flash driver | Refused by the driver itself |
+| B-25 | Sectors 0–3 before and after every scenario | Byte-identical |
+| B-26 | A flash error flag injected on operation *n* | `ERR_FLASH`; a fresh `BEGIN` recovers |
+| B-27 | Idle timeout: requested entry, valid confirmed app, no `BEGIN` for 30 s | Resets into the app |
+| B-28 | Idle timeout with no valid app, or after a `BEGIN` | Never leaves update mode |
+| B-29 | `GET_INFO` in every state | Correct state, reasons, statuses and capabilities |
+| B-30 | Unknown command codes `0x09`–`0x7F` | `ERR_UNSUPPORTED`; state unchanged |
+| B-31 | The jump: stack pointer and reset vector checks (out of RAM, unaligned, outside the body, no Thumb bit); only from the fast path; no interrupt enabled | Each bad value refused; checked through the HAL fakes |
+| B-32 | Boot-time cycle count with the largest body | Within the 30 ms budget at 16 MHz |
+| B-33 | Install steps N1–N7 in order; the operation log shows only A's sectors erased and A's magic programmed after the byte comparison | Exact order |
+| B-34 | BOR level below 3 reported by the option bytes | Writes refused with `ERR_UNSAFE_POWER`; `INFO` reports it |
+| B-35 | `INSTALL` when B fails its re-check at N1 | `B.INVALID` programmed; update mode; A untouched if N2 never ran |
+| B-36 | A known `key_id` with a bad signature | `ERR_BAD_SIGNATURE`; no consent offered |
+| B-37 | An unsigned image: no press within 60 s / a press | `ERR_CONSENT_DENIED` / `CONSENTED` then `VERIFIED` |
+| B-38 | The first boot after an install with "first boot after install" in the mailbox | `CONFIRMED` is written only after the handshake signal (through the app-side test double) |
+| B-39 | A confirmed app: 4 crashes, then 5, with the counter cleared by 60 s of health in between | Boots; then update mode, "app keeps restarting" |
+| B-40 | A corrupt, B verified with `COPY_DONE` and the same image | Self-heal copy, then boot; with a different image in B, no self-heal |
+| B-41 | The IWDG already running at boot | Re-programmed and refreshed before anything else |
+| B-42 | The linker map: stacks, `.noinit` and the mailbox | The mailbox lies outside every other section |
+| B-43 | Each `RCC_CSR` reset flag | Passed to the app in the mailbox; flags cleared |
+
+### 7.4 Power cuts and crash consistency (fake flash): `X-*`
+
+| ID | Case | Expected |
+| :-- | :-- | :-- |
+| X-01 | Cut at every operation of a maximum-size upload; power on | The old app boots if it was valid (I-3); a rerun of the host procedure completes |
+| X-02 | After each X-01 cut, the update run again | Completes with the new image |
+| X-03 | Cut while programming each state word, at every bit pattern | The rule in §4.3 holds; no action on unverified data |
+| X-04 | Cut while programming each TRIAL word | Counted as burned; never more than 3 trials (I-4) |
+| X-05 | Cut while the app programs `CONFIRMED` | Confirmed or one more trial; never a fourth trial |
 | X-06 | Two cuts in a row during the retry | Still converges |
-| X-07 | 10,000 random multi-cut sequences (seeded) | Always converges; every seed is printed on failure |
-| X-08 | A plain reset (SRAM kept) instead of a power cut at each op | Same guarantees |
+| X-07 | 10,000 random multi-cut sequences per CI run (1,000,000 in the soak) | Always converges; seeds printed |
+| X-08 | A system reset (SRAM kept) instead of a power cut at each operation | Same guarantees |
+| X-09 | Unstable bits after every cut, read differently each time | No decision differs from the one the re-checked data supports; I-1 and I-2 hold |
+| X-10 | A cut erase of B followed by a resumed `BEGIN` | Detected (no `UPLOAD_OPEN`); B erased again |
+| X-11 | Cut at every operation of install (N1–N7) | Install resumes at the next power-up without the host and finishes; A never runs before N5 completes |
+| X-12 | A watchdog reset in the middle of each install and upload step | Same as a cut, with SRAM kept |
 
-### 6.5 Fuzzing (libFuzzer + ASan/UBSan, Clang hosts in CI for a fixed time; longer in the soak): `F-*`
+### 7.5 Fuzzing (libFuzzer with ASan and UBSan): `F-*`
 
 | ID | Target | Property |
 | :-- | :-- | :-- |
-| F-01 | Frame decoder fed random bytes | No crash, no overread, no hang |
-| F-02 | Bootloader core fed random command sequences on fake flash | No writes outside sectors 4–7; no flash-model violation; `INFO` always answers |
-| F-03 | Header parser fed random 256-byte inputs | Rejects or accepts consistently with a reference Python parser (differential) |
-| F-04 | Host `INFO`/`STATUS` parser fed random responses | No crash; unknown data ignored |
+| F-01 | Frame decoder fed random bytes | No crash, no over-read, no hang |
+| F-02 | Bootloader core fed random command sequences on fake flash | No write outside the slots; no flash-model violation; `GET_INFO` always answers |
+| F-03 | Header parser fed random 256-byte inputs | Same verdict as a reference Python parser (differential) |
+| F-04 | Host `INFO` and `STATUS` parsers fed random responses | No crash; unknown data ignored |
+| F-05 | Boot decision fed random flash states (slots, state words, mailbox) | Never a jump to an image failing its checks; never a write outside the slots |
 
-### 6.6 Host updater (C++, simulated bootloader in-process): `H-*`
-
-The bootloader core from phase 2 runs behind a loopback transport, so these
-tests use the real bootloader logic, not a mock.
+### 7.6 Host updater (C++, the real core in-process): `H-*`
 
 | ID | Case | Expected |
 | :-- | :-- | :-- |
-| H-01 | Happy path | Progress events in order; the final version check passes |
-| H-02 | Package for the wrong board | Refused **before** touching the deck |
-| H-03 | Package needing a newer bootloader protocol | Refused with a clear message, before `BEGIN` |
-| H-04 | Corrupt `.vxfw` (truncated, bad hash, bad CRC) | Refused locally |
+| H-01 | Happy path | Progress events in order; final version and SHA check pass |
+| H-02 | Package for the wrong board | Refused before touching the deck |
+| H-03 | Package needing a newer bootloader protocol | Refused before `BEGIN`, with a clear message |
+| H-04 | Corrupt package (truncated, bad hash, bad CRC, bad signature) | Refused locally |
 | H-05 | Each response dropped once at random | Retry succeeds; no duplicate side effects |
-| H-06 | Every response delayed past the timeout once | Retry succeeds |
-| H-07 | Transport closes mid-`WRITE` (cable pull) | Updater reports "reconnect the deck"; the next run completes from `GET_INFO` |
-| H-08 | Deck never reappears after the touch (old firmware without a bootloader) | Times out with "hold K1 while plugging in" instructions |
-| H-09 | Two decks connected; update one by serial | The other deck's session is untouched |
-| H-10 | ClientHost hand-over: the session pauses, the port is released, then resumes after the update | Mixer state resyncs; no duplicate sessions |
-| H-11 | Host cancelled mid-update | `ABORT` sent; deck in bootloader; clean retry |
-| H-12 | Bootloader advertises a smaller max frame | Host chunks to fit |
-| H-13 | Bootloader advertises unknown capabilities and TLVs | Ignored; update proceeds |
-| H-14 | After `BOOT`, the app reports the wrong version | Updater reports failure (a deck stuck on the old image is still usable) |
-| H-15 | After `BOOT`, the app fails its trial boots and the deck returns to the bootloader | Updater reports "new firmware failed to start", offers reflashing a chosen file |
+| H-06 | Each response delayed past its timeout once | Retry succeeds |
+| H-07 | The transport closes mid-`WRITE` | "Reconnect the deck"; the next run resumes |
+| H-08 | The deck never re-appears after the touch | Times out with the knob-at-power-up instructions |
+| H-09 | Two decks; update one by UID | The other's session is untouched |
+| H-10 | `ClientHost` hand-over: pause, release, resume after the update | Mixer state resyncs; no duplicate sessions |
+| H-11 | Cancelled mid-upload | `ABORT` sent; the old app still runs |
+| H-12 | A smaller advertised maximum payload | The host chunks to fit |
+| H-13 | Unknown capabilities and TLVs | Ignored; update proceeds |
+| H-14 | After install, the app reports the wrong version or SHA prefix | Reported as a failure |
+| H-15 | The new app fails its trials | "New firmware failed to start"; offers the previous package |
+| H-16 | The port is held by another process | A clear message; nothing sent |
+| H-17 | Unsigned package | The host tells the user to press the knob on the deck; consent timeout reported |
+| H-18 | Downgrade | Warning; proceeds when the user confirms |
 
-### 6.7 Compatibility (the stable interface): `C-*`
+### 7.7 Compatibility (the stable interface): `C-*`
 
 Fixtures live in `tests/fixtures/bootloader/<protocol version>/` and are
 **never edited**, only added to.
 
 | ID | Case | Expected |
 | :-- | :-- | :-- |
-| C-01 | Every recorded bootloader transcript (each released bootloader's responses to a full update) replayed against the current host | Update completes |
-| C-02 | Every recorded host request sequence (each released host) replayed into the current bootloader core | Same responses as recorded, or a documented superset |
-| C-03 | Synthetic "future minor" bootloader: extra commands, TLVs, capabilities, larger `INFO` | Current host updates it |
-| C-04 | Synthetic "future host" using a new command on a v1.0 bootloader | Gets `ERR_UNSUPPORTED` and falls back by capability |
-| C-05 | Every released app `.elf` in Renode answers the 1200-baud touch by entering the bootloader | Pass, for every app version ever released (the list grows) |
-| C-06 | Wire constants: command codes, status codes, header offsets checked against a frozen table | Exact; any change fails the build |
-| C-07 | A v0.4.0 host (the released binary) against a deck in bootloader mode | Doesn't crash; doesn't hold the port forever |
-| C-08 | A new host against a v0.4.0 deck (no bootloader, no version in `CLIENT_HELLO`) | Shows "needs a one-time debugger install"; offers no update |
+| C-01 | Every recorded bootloader transcript replayed against the current host | Update completes |
+| C-02 | Every recorded host request sequence replayed into the current core | The recorded responses, or a documented superset |
+| C-03 | A synthetic "future minor" bootloader: new commands, TLVs, capabilities, a longer `INFO` prefix | The current host updates it |
+| C-04 | A synthetic "future host" using a new command on a v1.0 bootloader | `ERR_UNSUPPORTED`; it falls back by capability |
+| C-05 | Every released app `.elf` in Renode answers the 1200-baud touch | Enters the bootloader, for every app version ever released |
+| C-06 | Wire constants (commands, status codes, header, state-word and `INFO` offsets) against a frozen table | Exact; any change fails the build |
+| C-07 | The scoring code of every released host (`scoreSerialPort()` from v0.4.0 onwards) against the bootloader's USB strings | Score 0 |
+| C-08 | A new host against a v0.4.0 deck (no bootloader capability in `CLIENT_HELLO`) | "Needs a one-time install"; no update offered |
 
-### 6.8 Emulation end to end (Renode, real binaries, real host): `E-*`
+### 7.8 Emulation end to end (Renode, real binaries, real host): `E-*`
 
 | ID | Case | Expected |
 | :-- | :-- | :-- |
-| E-01 | Full image (bootloader + app A) boots | App A runs; existing e2e checks 1–10 pass behind the bootloader |
-| E-02 | `server --update-firmware B.vxfw` | Touch, re-enumeration as "VMX Deck Bootloader" with the same serial, update, reboot; app B handshakes and reports B's version |
-| E-03 | E-02 with app B = A (same version) | Works (reinstall) |
-| E-04 | Downgrade B → A | Works (allowed; the host warns) |
-| E-05 | Power cut at 50 random ops across E-02 (seeded), then rerun the update | Always recovers; zero flash-model violations |
-| E-06 | Cable pull (USB detach) mid-transfer, then reattach | Deck stays in the bootloader; the rerun completes |
-| E-07 | App C built with `VMXDECK_TEST_HANG_AT_BOOT` | 3 watchdog resets, then the bootloader reports "failed trial boots"; flashing A recovers |
-| E-08 | App D built with `VMXDECK_TEST_CRASH_AFTER_CONFIRM` (crashes later) | Stays on D (it was confirmed); an IWDG reset loop is visible; the button path recovers |
-| E-09 | Hold K1 at power-up | Bootloader with LCD "UPDATE MODE"; idle timeout returns to the app |
-| E-10 | Stray touch with no update | Boots back to the app after 30 s |
+| E-01 | The full image (bootloader + app A) boots | App A runs; existing e2e checks 1–10 pass behind the bootloader |
+| E-02 | `server --update-firmware B.vxfw` | Touch, `VXB-` enumeration, upload, install, reboot; app B reports B's version and SHA |
+| E-03 | Reinstall of the same version | Works |
+| E-04 | Downgrade B to A | Works, with the host's warning |
+| E-05 | Power cut at 50 random operations across E-02 (seeded), then rerun | Always recovers; zero flash-model violations |
+| E-06 | USB detach mid-upload, then reattach | The deck runs app A meanwhile; the rerun resumes |
+| E-07 | App built with `VMXDECK_TEST_HANG_AT_BOOT` | 3 watchdog resets, then update mode; flashing A recovers |
+| E-08 | App built with `VMXDECK_TEST_CRASH_AFTER_CONFIRM` | 5 crashes, then "app keeps restarting"; flashing A recovers |
+| E-09 | Knob held at power-up | Update mode on screen; the idle timeout returns to the app |
+| E-10 | Stray touch with no update | Back to the app after 30 s |
 | E-11 | Package for another board | Refused before `BEGIN`; app A still runs |
-| E-12 | The strict flash model's op log after E-02 | Only sectors 4–7 touched; magic programmed last; no reprogrammed bytes |
-| E-13 | App A writes to sector 0 (test build) | WRP error; bootloader intact |
-| E-14 | Host suspend/resume (existing HOST toggle) during an update | The transfer resumes or the rerun completes |
-| E-15 | LCD frames in the bootloader show the reason and progress | Golden images, as `ClientUiGoldenTest` does |
-| E-16 | Update with worst-case erase timing | Host timeouts hold; USB stays responsive during the erase (bootloader runs from RAM) |
-| E-17 | `GET_INFO` keeps answering during every erase | Each response ≤ 50 ms of virtual time |
-| E-18 | Update over the simulated low-speed path (frames dropped by the USB model at 1%) | Completes via retries |
-| E-19 | The SDL front panel and `run_emulator.py` show an update | Manual tool; also covered by E-15 |
-| E-20 | Boot-time budget | Bootloader reset → app reset handler ≤ 150 ms of virtual time with a maximum-size image |
+| E-12 | The flash model's log after E-02 | Only slot sectors touched; magics last; no reprogrammed bits except solidified state words |
+| E-13 | Test app writes to sector 0 | WRP error; bootloader intact |
+| E-14 | Host suspend and resume (existing toggle) during upload and during erase | The transfer continues or resumes |
+| E-15 | Bootloader screens (each reason, progress, consent) | Golden images, as `ClientUiGoldenTest` does |
+| E-16 | Worst-case erase timing | Host timeouts hold; the watchdog never fires; USB keeps answering |
+| E-17 | `GET_INFO` during every erase | Each answered within 50 ms of virtual time |
+| E-18 | 1% of USB packets dropped by the model | Completes through retries |
+| E-19 | Boot-time budget | Reset to the app's reset handler within 30 ms of virtual time |
+| E-20 | The one-time install, rehearsed from a v0.4.0 flash image | The deck ends on the bootloader + app with the expected option bytes in the model |
+| E-21 | Unsigned package with a knob press in Renode | Installs; without the press, `ERR_CONSENT_DENIED` |
+| E-22 | Package signed by an unknown key | Consent prompt; a tampered package signed by the known key is refused |
+| E-23 | App built with `VMXDECK_TEST_NO_USB` (runs, never enumerates) | Never confirms on the first boot after install; 3 trials, then update mode; the host reports it |
+| E-24 | Slot A corrupted in the flash file | Self-heal from slot B at the next boot |
+| E-25 | IWDG at the fastest and slowest LSI | No spurious reset in any path; a hang still resets |
+| E-26 | A v0.4.0 `server` binary running while a deck is in update mode | It doesn't open the bootloader's port |
+| E-27 | Power cut during install, then power-up with no host attached | Install finishes alone; the app runs |
 
-### 6.9 Soak (manual and weekly workflow): `S-*`
+### 7.9 Soak (weekly and on demand): `S-*`
 
 | ID | Case | Pass criterion |
 | :-- | :-- | :-- |
-| S-01 | 1,000 consecutive Renode updates alternating A ↔ B, power cut on a random 30% of them | 1,000/1,000 end on a valid image; zero violations |
+| S-01 | 1,000 consecutive Renode updates alternating A and B, with a power cut in a random 30% of them | 1,000 of 1,000 end on a valid image; zero violations |
 | S-02 | X-07 at 1,000,000 sequences | Zero failures |
-| S-03 | Fuzzers F-01 to F-04 for 1 hour each | No findings |
+| S-03 | F-01 to F-05 for 1 h each | No findings |
 
-## 7. Hardware Bring-up (you, at the bench, after everything above passes)
+## 8. Phases
 
-Keep the ST-Link at hand: until these pass, it is the recovery path.
+Each phase is one branch and one PR, with the full local gate and CI green.
+
+| Phase | Work | Done when |
+| :-- | :-- | :-- |
+| **0. Spikes** | Confirm in RM0383, the datasheet and on the bench: reprogramming zeroes over torn words (K-08); exact erase and program timings; the CRC unit's vectors; LSI range. In Renode: SRAM across `SYSRESETREQ`, what a machine reset reloads, the IWDG model, `RCC_CSR` flags. Size: the USB CDC without the RTOS (D7), Ed25519 verify (size and cycles), the display. Linking the app at `0x08010200`. | A written note per spike in this plan; the size budget confirmed |
+| **1. Shared C libraries** | `firmware_image`, `bootloader_protocol`, the spec in `docs/topics/bootloader_protocol.md`, the packaging and signing tools, the first fixtures | U-*, P-* green on host and wasm |
+| **2. The simulator** | The strict fake flash with cuts and unstable bits, the reset models, the oracle | Its own tests catch seeded bugs (a deliberately wrong core must fail) |
+| **3. The core on the host** | `bootloader_core`: boot decision, upload, install, state words, protocol handler | B-*, X-*, F-* green; 100% branch coverage |
+| **4. Firmware** | Flash HAL and the bootloader target (runs from RAM, size and stack gates); the app relocated, with VTOR, the touch, IWDG supervision, confirm, the crash counter, the version in `CLIENT_HELLO` | Builds in every firmware preset; existing e2e 1–10 green behind the bootloader |
+| **5. Emulation** | `VmxDeckFlash.cs` (strict, timed, persistent, cut injection, unstable bits); USB re-enumeration with string descriptors and `bcdDevice`; reset-cause and LSI control; power, reset and button commands; `run_bootloader_e2e.py` | E-* green |
+| **6. Host updater** | `firmware_update`, `server --update-firmware`, `ClientHost` hand-over and the update-mode state, power assertions | H-*, C-* green; E-* driven by the real host code |
+| **7. Apps and release** | The update row in both apps; bundled signed `.vxfw`; release signing; `install_bootloader.py`; user docs for the recovery ladder | A release dry run produces every asset; snapshot tests of the update UI |
+| **8. Soak** | `bootloader-soak.yml` | S-* green; every item of §6.3 met |
+| **9. Hardware** | §9 at the bench, then the rig (D12) | Every HW-* passes |
+
+## 9. Hardware Bring-up (at the bench, after §6.3 is met)
+
+Keep the ST-Link and a USB-serial adapter at hand: until these pass, they are
+the recovery path.
 
 | ID | Step | Expected |
 | :-- | :-- | :-- |
-| HW-01 | Flash `…-full.hex` with the debugger (also sets WRP on sectors 0–2) | App runs as before |
-| HW-02 | Option bytes read back | WRP set on sectors 0–2 only |
-| HW-03 | macOS: update from the menu bar app | Completes; app reports the new version |
-| HW-04 | Windows: the same from the tray app | Completes **with no driver install**; same COM port before and after |
-| HW-05 | Pull the cable at roughly 25%, 50% and 99% of a transfer | Plug back in: bootloader on the screen; the update completes |
-| HW-06 | Hold K1 while plugging in | Bootloader screen; returns to the app after 30 s |
-| HW-07 | Flash the hang test build (E-07's app C) | Three resets, then the bootloader; flashing a good image recovers |
-| HW-08 | Ten updates back to back | All succeed |
-| HW-09 | Time a full update and a cold boot | Update ≤ 20 s; boot to UI no slower than today + 150 ms |
+| HW-01 | Rehearse recovery first: put the deck into the ROM bootloader (BOOT0 + NRST) and reach it over USART1 and over USB DFU | At least the USART path works on this board |
+| HW-02 | `install_bootloader.py` over SWD; read the option bytes back | WRP on sectors 0–2 only, BOR level 3, RDP level 0, software watchdog |
+| HW-03 | macOS: update from the menu bar app | Completes; the new version is reported |
+| HW-04 | Windows: update from the tray app, the first time and again | No driver install; the first `VXB-` setup within 60 s |
+| HW-05 | Pull the cable at about 25%, 50% and 99% of an upload | The old app keeps running; the retry resumes and completes |
+| HW-06 | Pull the cable during install (watch the deck's screen) | At the next power-up the install finishes by itself |
+| HW-07 | Hold the knob while plugging in | Update mode; back to the app after 30 s |
+| HW-08 | Flash the hang test build | Three resets, then update mode; flashing a good image recovers |
+| HW-09 | Ten updates back to back | All succeed |
+| HW-10 | K-08: program zeroes over a deliberately torn word (cut with the ST-Link during a program) | The F4 accepts it, as Phase 0 expected |
+| HW-11 | Halt the core in the debugger for 30 s in the bootloader and in the app | No watchdog reset |
+| HW-12 | Erase sector 0 with the ST-Link, then recover over the USART bootloader alone | The deck is fully restored |
+| HW-13 | Time a full update and a cold boot | Update within 20 s; boot to the UI no slower than today plus 30 ms |
+| HW-14 | The power-cut rig (D12): 1,000 cuts at random moments during updates | 1,000 of 1,000 end on a valid image or in update mode with the old app intact |
 
-## 8. Risks
+## 10. Risks
 
 | Risk | Mitigation |
 | :-- | :-- |
-| Renode resets don't behave like the chip (SRAM, flash reload) | Phase 0 spike; the flash model owns persistence and power semantics instead of relying on Renode |
-| Bootloader exceeds 48 KB | Size gate in CI; LCD (D5) is the first thing to drop |
-| A host-side update tool holds the port while the OS re-enumerates | Updater closes every handle before the touch; H-07/H-10 and E-02 cover it |
-| A brownout during a flash program leaves weird bits | Strict model's partial-bit effects (X-*, E-05) |
-| The 1200-baud touch triggered by other software | Idle timeout (B-27, E-10) returns to the app |
-| A released bootloader has a protocol bug forever | Fixtures plus the compatibility rules; the host carries per-capability workarounds keyed off `INFO`, never off versions |
-| Borrowing ST's VID/PID (`0x0483:0x5740`) | Fine for a hobby device; a pid.codes PID is a later, separate change. The bootloader's identity is tied to the product string and serial, not the PID. |
+| Renode resets or the IWDG don't behave like the chip | Phase 0 spikes; the custom flash model owns persistence and power semantics; HW-10 to HW-14 check the chip itself |
+| The F4 rejects reprogramming zeroes over torn bits | Phase 0 and HW-10; the fallback treats any torn word as burned and erases instead (K-08) |
+| The bootloader exceeds 44 KB | Size gate in CI; the display goes first, then the second key slot; TinyUSB if the HAL-based USB is too large |
+| Ed25519 verification is too slow at install | Measured in Phase 0; it runs once per install, not at every boot |
+| The signing key is lost or leaked | Two key slots; an offline backup; unsigned images remain installable with consent |
+| A host process holds the port during re-enumeration | The update runs in the process that owns the port; exclusive opens; H-16 and E-26 |
+| The ROM DFU doesn't work on this board | The USART bootloader on PA9/PA10, rehearsed first (HW-01) |
+| A released bootloader has a protocol bug for ever | Fixtures, the coverage gate and fuzzing; host workarounds keyed off capabilities and `INFO`, never off versions |
+| Borrowing ST's VID/PID (`0483:5740`) | Fine for a hobby device. A pid.codes PID is a later, separate change; identity rests on the serial prefix and `GET_INFO`, not the PID |
