@@ -17,7 +17,7 @@
     },
     "emulator": {
       "inputs": {
-        "sim/renode/VmxDeckFrontPanel.cs": "d23d5bd1403ed8233f23e440e264f5b84bd41723e0b57cf44ce27d0894476204",
+        "sim/renode/VmxDeckFrontPanel.cs": "e807951c6de61d398464acdc40c5932bfe75d9d9be915d1edc90b2ecf56fc922",
         "sim/renode/stm32f411ce_vmxdeck.repl": "c360c2f2c5a875b0e24c4d18ce3ab3052abdcafe123538db7cbe93a89e4128ce",
         "src/client/boards/stm32f411ce_blackpill/board_config.c": "429a3d17d38afeb1f77afab6391d810880ccf5051e8264432acdd3016bc4aabc",
         "src/client/main.c": "dddb1e364b84816b220aaff154db8c90096fe81efaf65c6e5704900ebaf2187c",
