@@ -24,7 +24,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUT_SVG = REPO_ROOT / "docs/build_dependency_graph.svg"
 
-CANVAS_W = 2780
+CANVAS_W = 3440
 CANVAS_H = 1480
 SIDEBAR_W = 164  # Dedicated left tier-label column (zero wire crossings!)
 
@@ -208,18 +208,22 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     server_core = add(Box("server_core", 1482, 854, 280, 84, "vmxdeck::server_core", "VmxBridge · ServerSession", "STATIC (C++20)", "host"))
     test_cli_core = add(Box("test_cli_core", 1824, 854, 305, 84, "vmxdeck::server_test_client", "vmxdeck_server_test_client_core (ClientModel)", "STATIC (C++20)", "host"))
     local_mixer = add(Box("local_mixer", 2280, 854, 190, 84, "vmxdeck::local_mixer", "LocalMixerObserver (apps)", "STATIC (C++20)", "host"))
+    volume_memory = add(Box("volume_memory", 2820, 854, 250, 84, "vmxdeck::volume_memory", "AppVolumeMemory · AppVolumeStore", "STATIC (C++20)", "host"))
 
     # ---- Tier 3: BSP, Drivers & Headless Sim Core (y = 622, h = 84) ---------
     board = add(Box("board", 482, 622, 248, 84, "vmxdeck::board (BSP OBJECT)", "stm32f411ce_blackpill (IRQs via hook)", "OBJECT (FW)", "firmware"))
     drivers = add(Box("drivers", 756, 622, 272, 84, "vmxdeck::client_drivers (6)", "led · backlight · enc · st7789 · uart · usb", "INTERFACE (C11)", "shared"))
     fp_core = add(Box("fp_core", 1168, 622, 280, 84, "vmxdeck::client_front_panel_sim", "_core: PanelProtocol · KnobCtrl · Bridge", "STATIC (C++20)", "host"))
     host_service = add(Box("host_service", 1572, 622, 196, 84, "vmxdeck::host_service", "ClientHost · status", "STATIC (C++20)", "host"))
+    app_core = add(Box("app_core", 2820, 622, 300, 84, "vmxdeck::app_core", "AppCore · AppSettings (+ _sdk dylib on macOS)", "STATIC (C++20)", "host"))
 
     # ---- Tier 4: Runnable Executables (y = 392, h = 84) ---------------------
     client_elf = add(Box("client_elf", 196, 392, 650, 84, "client (client.elf)", "main.c · system_context · tasks/*", "EXECUTABLE (FW)", "firmware"))
     fp_exe = add(Box("fp_exe", 1168, 392, 268, 84, "client_front_panel_sim", "main.cpp (Virtual Hardware Panel GUI)", "EXECUTABLE", "host_exe"))
     server_exe = add(Box("server_exe", 1482, 392, 280, 84, "server", "server/main.cpp (WASAPI/CoreAudio/Mock)", "EXECUTABLE", "host_exe"))
     test_cli_exe = add(Box("test_cli_exe", 1824, 392, 305, 84, "server_test_client", "main · HeadlessRunner · InteractiveRunner", "EXECUTABLE", "host_exe"))
+    mac_app = add(Box("mac_app", 2820, 392, 250, 84, "VMX Deck.app (macOS)", "VmxDeckMenuBar · VmxDeckKit (SwiftUI)", "MENU BAR APP", "host_exe"))
+    win_app = add(Box("win_app", 3100, 392, 300, 84, "VMX Deck (Windows)", "VmxDeckMixer (WinUI 3) · VmxDeckBridge (C++/CLI)", "TRAY APP", "host_exe"))
 
     # ---- Tier 5: Testing & Verification Offshoots (y = 130, h = 86) ---------
     ext_renode = add(Box("ext_renode", 196, 130, 224, 86, "Renode v1.17.1", "STM32F411CE + VmxDeckFrontPanel.cs", "EXT HIL", "external", True))
@@ -228,6 +232,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     int_tests = add(Box("int_tests", 1316, 130, 344, 86, "Tier 4: Two-Process Integration", "test_tcp_lifecycle.py · test_serial_pty.py", "INTEGRATION", "test"))
     unit_tests = add(Box("unit_tests", 1712, 130, 316, 86, "vmxdeck_unit_tests (Tiers 1–3)", "GoogleTest / GMock across all core libs", "UNIT SUITE", "test"))
     ext_gtest = add(Box("ext_gtest", 2048, 130, 196, 86, "GoogleTest v1.17.0", "GTest::gtest_main · gmock", "EXT TEST", "external", True))
+    app_tests = add(Box("app_tests", 2820, 130, 580, 86, "Desktop app tests", "VmxDeckKitTests (swift test) · VmxDeckKit.Tests & VmxDeckBridge.Tests (xUnit) · snapshots", "APP SUITES", "test"))
 
     # =========================================================================
     # ROUTING NETS — 100% orthogonal, dimmed unit-test bus, minimal line jumps
@@ -415,7 +420,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_ut_gtest.left_arrows.append((unit_tests.right, unit_tests.cy))
 
     # --- 6. Muted vmxdeck_unit_tests Bus (unit_test, painted behind prod lines) ---
-    # Explicitly collects all 11 testable core libs:
+    # Explicitly collects all 13 testable core libs (volume_memory and app_core join in section 7):
     #   client_drivers, wire_protocol, client_core, client_front_panel_sim,
     #   server_transport, server_core, server_test_client, host_service,
     #   local_mixer, mixer_host, mixer_mock
@@ -444,6 +449,46 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_ut.dots.append((2182, 546))
     n_ut.add_seg(995, 546, 2560, 546)
     n_ut.route_trunk_up((2182, 546), 2182, 546, 256, (1940, unit_tests.bottom))
+
+    # --- 7. Desktop apps (right-hand column, clear of every other gutter) ---
+    # vmxdeck::local_mixer & vmxdeck::mixer_host -> vmxdeck::volume_memory (PUBLIC)
+    n_vm = new_net("volume_memory_pub", "public")
+    n_vm.add_seg(local_mixer.right, 920, volume_memory.left, 920)
+    n_vm.right_arrows.append((volume_memory.left, 920))
+    n_vm.connect_up((2400, mixer_host.top), (2860, volume_memory.bottom), bus_y=1034)
+
+    # vmxdeck::local_mixer & vmxdeck::host_service -> vmxdeck::app_core (PUBLIC)
+    n_ac = new_net("app_core_pub", "public")
+    n_ac.connect_up((2360, local_mixer.top), (2860, app_core.bottom), bus_y=790)
+    n_ac.add_seg(host_service.right, 650, app_core.left, 650)
+    n_ac.right_arrows.append((app_core.left, 650))
+
+    # vmxdeck::volume_memory -> vmxdeck::app_core (PRIVATE, straight up)
+    n_vm_ac = new_net("volume_memory_to_app_core", "private")
+    n_vm_ac.connect_up((2980, volume_memory.top), (2980, app_core.bottom))
+
+    # vmxdeck::volume_memory -> server EXE (via vmxdeck_server_app, PUBLIC)
+    n_vm_srv = new_net("volume_memory_to_server", "public")
+    n_vm_srv.route_trunk_up((3040, volume_memory.top), 3150, 820, 532, (1700, server_exe.bottom))
+
+    # vmxdeck::app_core -> the apps (PRIVATE: the _sdk dylib on macOS, VmxDeckBridge on Windows)
+    n_ac_apps = new_net("app_core_to_apps", "private")
+    n_ac_apps.connect_up((2900, app_core.top), (2900, mac_app.bottom))
+    n_ac_apps.connect_up((3060, app_core.top), (3200, win_app.bottom), bus_y=560)
+
+    # The apps -> their test suites (PRIVATE)
+    n_app_t = new_net("apps_to_app_tests", "private")
+    n_app_t.connect_up((2945, mac_app.top), (2945, app_tests.bottom))
+    n_app_t.connect_up((3250, win_app.top), (3250, app_tests.bottom))
+
+    # vmxdeck_unit_tests also links volume_memory and app_core: join the bus
+    # from their left sides, clear of the app column's own wires.
+    n_ut.add_seg(volume_memory.left, 880, 2790, 880)
+    n_ut.add_seg(app_core.left, 690, 2790, 690)
+    n_ut.dots.append((2790, 690))
+    n_ut.add_seg(2790, 880, 2790, 546)
+    n_ut.dots.append((2560, 546))
+    n_ut.add_seg(2560, 546, 2790, 546)
 
     return boxes, nets, tier_bands
 
