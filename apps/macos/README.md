@@ -15,6 +15,9 @@ alongside it.
 To control each app's volume, allow **System Audio Recording** when macOS asks
 (System Settings → Privacy & Security → Screen & System Audio Recording);
 until then the panel shows app levels read-only and links to that setting.
+**System Sounds** (alerts and sound effects, macOS's `systemsoundserverd`) is
+always listed, last on its device with the Sound settings icon, as on
+Windows.
 The settings window has three tabs: **General** (launch at login, the serial
 port, auto-detected by default), **Network** (network clients, off by
 default, this Mac only or the local network; the web mixer, on by default,
