@@ -9,4 +9,10 @@ VMX Deck bootloader's identity on this board: its board ID and its USB
 identity (`bl_usb_identity.h`, chosen so released deck hosts ignore its port).
 Pure data, so the host simulator uses the same map as the firmware.
 
+On firmware builds, `vmxdeck::bootloader_bsp` (`bl_bsp.c`) adds the board
+support package for [Embr Boot's STM32F4 port](../../../embr/boot/port/stm32f4/README.md):
+the 25 MHz crystal's PLL settings, the update button (PB3), USB on
+PA11/PA12, and the ST7789 on SPI1 with DMA2 stream 3, the same wiring as
+the deck's app. Another STM32F4 board is a new BSP, not a new port.
+
 API: [`vmxdeck_bootloader_board`](https://kohsh.github.io/vmx-deck/group__vmxdeck__bootloader__board.html).

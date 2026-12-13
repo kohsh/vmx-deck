@@ -9,8 +9,8 @@
  * host's bytes to the session until it asks for a reset.
  *
  * @defgroup vmxdeck_bl_firmware Bootloader Firmware (STM32F411)
- * @brief The bootloader image: bootloader_core wired to the chip, flash and
- * USB services of @ref vmxdeck_bl_platform. All code but the reset handler
+ * @brief The bootloader image: Embr Boot's core wired to the STM32F4 port
+ * (@ref embr_boot_port_stm32f4) and the Black Pill's BSP. All code but the reset handler
  * runs from RAM (bootloader.ld), so flash erases never stall it.
  * @{
  */
@@ -20,16 +20,16 @@
 #include <embr/boot/contract/mailbox.h>
 #include <embr/boot/core/bl_boot.h>
 #include <embr/boot/core/bl_session.h>
+#include <embr/boot/port/stm32f4/button.h>
+#include <embr/boot/port/stm32f4/chip.h>
+#include <embr/boot/port/stm32f4/clock.h>
+#include <embr/boot/port/stm32f4/display.h>
+#include <embr/boot/port/stm32f4/flash.h>
+#include <embr/boot/port/stm32f4/usb_cdc.h>
 #include <embr/boot/protocol/bl_protocol.h>
-#include <vmxdeck/bl_platform/bl_chip.h>
-#include <vmxdeck/bl_platform/bl_display.h>
-#include <vmxdeck/bl_platform/bl_flash.h>
-#include <vmxdeck/bl_platform/bl_usb.h>
 #include <vmxdeck/bootloader_board/bl_board.h>
+#include <vmxdeck/bootloader_board/bl_bsp.h>
 #include <vmxdeck/bootloader_board/bl_usb_identity.h>
-
-/* ==== System Includes ===================================================== */
-#include <stm32f4xx.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <string.h>
@@ -48,12 +48,8 @@
 
 /* ==== Private Macros ====================================================== */
 
-/** @brief Vector table entries on the F411 (16 core + 86 IRQs). */
-#define BL_VECTOR_COUNT 102U
 /** @brief The watchdog timeout (plan §4.6: about 8 s nominal). */
 #define BL_WATCHDOG_MS 8000U
-/** @brief The reset clock (HSI). */
-#define BL_RESET_CLOCK_HZ 16000000U
 /** @brief The test signing key's ID and public key (tests/bootloader/keys). */
 #define BL_TEST_KEY_ID 0U
 
@@ -81,14 +77,10 @@ const embrBootInfoBlock_t gVmxDeckInfoBlock = {
 
 /* ==== Private Variables =================================================== */
 
-/** @brief The vector table in RAM, so an interrupt never fetches from flash. */
-__attribute__((aligned(512))) static uint32_t s_ramVectors[BL_VECTOR_COUNT];
-
 static embrBootConfig_t     s_config;
 static embrBootBootResult_t s_boot;
 static embrBootSession_t    s_session;
-static bool                 s_bClocksRunning = false;
-static uint32_t             s_fastPathMs     = 0U;
+static const embrBootBsp_t *s_pBsp = NULL;
 
 /** @brief Ed25519 public key of the test signing key. */
 static const uint8_t kTestPublicKey[EMBR_BOOT_IMAGE_PUBLIC_KEY_SIZE] = {
@@ -121,7 +113,7 @@ halFlashProgramWord
 )
 {
     (void)pCtx;
-    return vmxDeckBlFlashProgramWord(address, value);
+    return embrBootPortFlashProgramWord(s_pBsp->pLayout, address, value);
 }
 
 static bool
@@ -132,7 +124,7 @@ halFlashEraseStart
 )
 {
     (void)pCtx;
-    return vmxDeckBlFlashEraseStart(sectorIndex);
+    return embrBootPortFlashEraseStart(s_pBsp->pLayout, sectorIndex);
 }
 
 static embrBootEraseState_t
@@ -142,7 +134,7 @@ halFlashErasePoll
 )
 {
     (void)pCtx;
-    return vmxDeckBlFlashErasePoll();
+    return embrBootPortFlashErasePoll();
 }
 
 static uint32_t
@@ -154,13 +146,9 @@ halFlashCrc
 )
 {
     (void)pCtx;
-    return vmxDeckBlChipCrc(address, len);
+    return embrBootPortChipCrc(address, len);
 }
 
-/**
- * @brief Milliseconds: in the fast path, SysTick's wrap flag at the reset
- *        clock, counted as it's polled; in update mode, the HAL tick.
- */
 static uint32_t
 halNowMs
 (
@@ -168,15 +156,7 @@ halNowMs
 )
 {
     (void)pCtx;
-    if (s_bClocksRunning)
-    {
-        return vmxDeckBlNowMs();
-    }
-    if ((SysTick->CTRL & SysTick_CTRL_COUNTFLAG_Msk) != 0U)
-    {
-        ++s_fastPathMs;
-    }
-    return s_fastPathMs;
+    return embrBootPortClockNowMs();
 }
 
 static void
@@ -186,7 +166,7 @@ halWatchdogKick
 )
 {
     (void)pCtx;
-    vmxDeckBlChipWatchdogKick();
+    embrBootPortChipWatchdogKick();
 }
 
 static bool
@@ -196,7 +176,7 @@ halButtonDown
 )
 {
     (void)pCtx;
-    return vmxDeckBlChipButtonDown();
+    return embrBootPortButtonDown(&s_pBsp->button);
 }
 
 static void
@@ -208,7 +188,7 @@ halTransportWrite
 )
 {
     (void)pCtx;
-    (void)vmxDeckBlUsbWrite(pData, len);
+    (void)embrBootPortUsbWrite(pData, len);
 }
 
 static uint32_t
@@ -218,7 +198,7 @@ halOptionBytes
 )
 {
     (void)pCtx;
-    return vmxDeckBlChipOptionBytes();
+    return embrBootPortChipOptionBytes();
 }
 
 /* ==== Screen ============================================================== */
@@ -330,7 +310,7 @@ halDisplay
     const bool  bAsk  = pView->state == (uint8_t)EMBR_BOOT_STATE_CONSENT;
     const char *pError =
         blTextAt(kErrorText, BL_ARRAY_LEN(kErrorText), pView->lastError);
-    vmxDeckBlScreen_t screen = {
+    embrBootScreen_t screen = {
         .pTitle = "VMX DECK UPDATE",
         .pLine1 =
             blTextAt(kReasonText, BL_ARRAY_LEN(kReasonText), pView->reason),
@@ -341,7 +321,7 @@ halDisplay
             (bBusy && (pError == NULL)) ? (int8_t)pView->percent : (int8_t)-1,
         .pFooter = s_footer,
     };
-    vmxDeckBlDisplayDraw(&screen);
+    embrBootPortDisplayDraw(&screen);
 }
 
 static const embrBootHal_t kHal = {
@@ -362,26 +342,12 @@ static const embrBootHal_t kHal = {
 /* ==== Private Function Implementations ==================================== */
 
 static void
-blMoveVectorsToRam
-(
-    void
-)
-{
-    (void)memcpy(
-        s_ramVectors, (const void *)VMXDECK_BL_FLASH_BASE, sizeof(s_ramVectors)
-    );
-    SCB->VTOR = (uint32_t)s_ramVectors;
-    __DSB();
-    __ISB();
-}
-
-static void
 blConfigure
 (
     void
 )
 {
-    embrBootConfigDefaults(&s_config, vmxDeckBlBoardLayout());
+    embrBootConfigDefaults(&s_config, s_pBsp->pLayout);
     s_config.boardId           = VMXDECK_BL_BOARD_ID;
     s_config.bootloaderVersion = VMXDECK_BL_VERSION;
     s_config.capabilities      = gVmxDeckInfoBlock.capabilities;
@@ -391,7 +357,7 @@ blConfigure
     (void)memcpy(
         s_config.publicKeys[0], kTestPublicKey, sizeof(kTestPublicKey)
     );
-    vmxDeckBlChipUid(s_config.uid);
+    embrBootPortChipUid(s_config.uid);
 }
 
 /** @brief Puts back what the fast path started, then starts the app. */
@@ -401,13 +367,8 @@ blJumpToApp
     void
 )
 {
-    SysTick->CTRL  = 0U;
-    SysTick->LOAD  = 0U;
-    SysTick->VAL   = 0U;
-    RCC->AHB1RSTR |= RCC_AHB1RSTR_GPIOBRST;
-    RCC->AHB1RSTR &= ~RCC_AHB1RSTR_GPIOBRST;
-    RCC->AHB1ENR  &= ~RCC_AHB1ENR_GPIOBEN;
-    vmxDeckBlChipJump(
+    embrBootPortButtonRelease(&s_pBsp->button);
+    embrBootPortChipJump(
         VMXDECK_BL_APP_LOAD_ADDRESS, s_boot.stackPointer, s_boot.entry
     );
 }
@@ -418,7 +379,7 @@ blUpdateMode
     void
 )
 {
-    static const vmxDeckBlUsbIdentity_t kIdentity = {
+    static const embrBootUsbIdentity_t kIdentity = {
         .vid           = VMXDECK_BL_USB_VID,
         .pid           = VMXDECK_BL_USB_PID,
         .bcdDevice     = VMXDECK_BL_USB_BCD_DEVICE,
@@ -426,13 +387,12 @@ blUpdateMode
         .pProduct      = VMXDECK_BL_USB_PRODUCT_STR,
         .pSerialPrefix = VMXDECK_BL_USB_SERIAL_PREFIX_STR,
     };
-    SysTick->CTRL    = 0U;
-    s_bClocksRunning = vmxDeckBlClockInit();
+    const bool bClocks = embrBootPortClockInit(&s_pBsp->clock);
     /* The screen before USB: the panel's start-up (about 0.4 s) blocks, and a
      * computer must not find the port before it is served. The bootloader
      * works without a screen. */
     blFormatFooter();
-    if (s_bClocksRunning && vmxDeckBlDisplayInit())
+    if (bClocks && embrBootPortDisplayInit(s_pBsp->pLcd))
     {
         const embrBootView_t first = {
             .state  = (uint8_t)EMBR_BOOT_STATE_IDLE,
@@ -440,7 +400,7 @@ blUpdateMode
         };
         halDisplay(NULL, &first);
     }
-    if (!s_bClocksRunning || !vmxDeckBlUsbStart(&kIdentity))
+    if (!bClocks || !embrBootPortUsbStart(&s_pBsp->usb, &kIdentity))
     {
         /* Without clocks or USB there is nothing to serve: let the watchdog
          * bring us round again (the mailbox counts the resets). */
@@ -453,8 +413,8 @@ blUpdateMode
     uint8_t rx[64];
     for (;;)
     {
-        vmxDeckBlChipWatchdogKick();
-        const size_t n = vmxDeckBlUsbRead(rx, sizeof(rx));
+        embrBootPortChipWatchdogKick();
+        const size_t n = embrBootPortUsbRead(rx, sizeof(rx));
         if (n > 0U)
         {
             embrBootSessionFeed(&s_session, rx, n);
@@ -462,13 +422,10 @@ blUpdateMode
         if (embrBootSessionPoll(&s_session) == EMBR_BOOT_SESSION_RESET)
         {
             /* Let the last reply leave before the bus goes away. */
-            const uint32_t start = vmxDeckBlNowMs();
-            while ((uint32_t)(vmxDeckBlNowMs() - start) < 20U)
-            {
-            }
-            vmxDeckBlDisplayStop();
-            vmxDeckBlUsbStop();
-            vmxDeckBlChipReset();
+            embrBootPortClockDelayMs(20U);
+            embrBootPortDisplayStop();
+            embrBootPortUsbStop();
+            embrBootPortChipReset();
         }
     }
 }
@@ -483,16 +440,14 @@ main
     void
 )
 {
-    vmxDeckBlChipWatchdogStart(BL_WATCHDOG_MS);
-    blMoveVectorsToRam();
+    embrBootPortChipWatchdogStart(BL_WATCHDOG_MS);
+    embrBootPortChipVectorsToRam(VMXDECK_BL_FLASH_BASE);
+    embrBootPortClockStartAtReset();
 
-    SysTick->LOAD = (BL_RESET_CLOCK_HZ / 1000U) - 1U;
-    SysTick->VAL  = 0U;
-    SysTick->CTRL = SysTick_CTRL_CLKSOURCE_Msk | SysTick_CTRL_ENABLE_Msk;
-
+    s_pBsp = vmxDeckBlBsp();
     blConfigure();
-    embrBootMailboxOnReset(&s_mailbox, vmxDeckBlChipTakeResetCause());
-    vmxDeckBlChipButtonInit();
+    embrBootMailboxOnReset(&s_mailbox, embrBootPortChipTakeResetCause());
+    embrBootPortButtonInit(&s_pBsp->button);
     const bool bHeld = embrBootButtonHeld(&kHal, &s_config);
     embrBootBoot(&kHal, &s_config, &s_mailbox, bHeld, &s_boot);
 

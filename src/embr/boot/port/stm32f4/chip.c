@@ -1,11 +1,12 @@
 /**
- * @file bl_chip.c
- * @ingroup vmxdeck_bl_platform
- * @brief STM32F411 chip services, register level.
+ * @file chip.c
+ * @ingroup embr_boot_port_stm32f4
+ * @brief The STM32F4's reset causes, unique ID, CRC unit, watchdog, option
+ *        bytes, vector table, reset and jump, on the registers.
  */
 
 /* ==== Application Includes ================================================ */
-#include <vmxdeck/bl_platform/bl_chip.h>
+#include <embr/boot/port/stm32f4/chip.h>
 
 /* ==== Library Includes ==================================================== */
 #include <embr/boot/contract/mailbox.h>
@@ -19,19 +20,27 @@
 
 /* ==== Private Macros ====================================================== */
 
-/** @brief The unique device ID. */
+/** @brief The unique device ID (RM0383 §28.2). */
 #define CHIP_UID_ADDRESS 0x1FFF7A10UL
-/** @brief The knob button: PB3 (encoder 2 switch). */
-#define CHIP_BUTTON_PIN 3U
+
 /** @brief IWDG keys. */
 #define CHIP_IWDG_KEY_START  0xCCCCU
 #define CHIP_IWDG_KEY_ACCESS 0x5555U
 #define CHIP_IWDG_KEY_RELOAD 0xAAAAU
 
+/** @brief Vector table entries copied to RAM: enough for any STM32F4 (16
+ *         core + up to 98 IRQs), and 512 bytes, VTOR's alignment. */
+#define CHIP_VECTOR_COUNT 128U
+
+/* ==== Private Variables =================================================== */
+
+/** @brief The vector table in RAM. */
+__attribute__((aligned(512))) static uint32_t s_ramVectors[CHIP_VECTOR_COUNT];
+
 /* ==== Public Function Implementations ===================================== */
 
 uint32_t
-vmxDeckBlChipTakeResetCause
+embrBootPortChipTakeResetCause
 (
     void
 )
@@ -50,7 +59,7 @@ vmxDeckBlChipTakeResetCause
     {
         cause |= EMBR_BOOT_RESET_WATCHDOG;
     }
-    if ((csr & RCC_CSR_PINRSTF) != 0U && cause == 0U)
+    if (((csr & RCC_CSR_PINRSTF) != 0U) && (cause == 0U))
     {
         /* Every reset also pulls NRST, so PIN alone means the pin. */
         cause |= EMBR_BOOT_RESET_PIN;
@@ -60,7 +69,7 @@ vmxDeckBlChipTakeResetCause
 }
 
 void
-vmxDeckBlChipUid
+embrBootPortChipUid
 (
     uint8_t uid[12]
 )
@@ -69,7 +78,7 @@ vmxDeckBlChipUid
 }
 
 uint32_t
-vmxDeckBlChipCrc
+embrBootPortChipCrc
 (
     uint32_t address,
     uint32_t len
@@ -84,7 +93,7 @@ vmxDeckBlChipCrc
         CRC->DR = pWord[i];
         if ((i & 0x3FFFU) == 0U)
         {
-            vmxDeckBlChipWatchdogKick();
+            embrBootPortChipWatchdogKick();
         }
     }
     const uint32_t crc  = CRC->DR;
@@ -93,7 +102,7 @@ vmxDeckBlChipCrc
 }
 
 void
-vmxDeckBlChipWatchdogStart
+embrBootPortChipWatchdogStart
 (
     uint32_t timeoutMs
 )
@@ -112,7 +121,7 @@ vmxDeckBlChipWatchdogStart
 }
 
 void
-vmxDeckBlChipWatchdogKick
+embrBootPortChipWatchdogKick
 (
     void
 )
@@ -121,30 +130,8 @@ vmxDeckBlChipWatchdogKick
     IWDG->KR = CHIP_IWDG_KEY_RELOAD;
 }
 
-void
-vmxDeckBlChipButtonInit
-(
-    void
-)
-{
-    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOBEN;
-    (void)RCC->AHB1ENR;
-    GPIOB->MODER &= ~(3UL << (2U * CHIP_BUTTON_PIN));
-    GPIOB->PUPDR  = (GPIOB->PUPDR & ~(3UL << (2U * CHIP_BUTTON_PIN))) |
-                    (1UL << (2U * CHIP_BUTTON_PIN));
-}
-
-bool
-vmxDeckBlChipButtonDown
-(
-    void
-)
-{
-    return (GPIOB->IDR & (1UL << CHIP_BUTTON_PIN)) == 0U;
-}
-
 uint32_t
-vmxDeckBlChipOptionBytes
+embrBootPortChipOptionBytes
 (
     void
 )
@@ -159,8 +146,20 @@ vmxDeckBlChipOptionBytes
            (rdp << EMBR_BOOT_OPT_RDP_SHIFT);
 }
 
+void
+embrBootPortChipVectorsToRam
+(
+    uint32_t flashBase
+)
+{
+    (void)memcpy(s_ramVectors, (const void *)flashBase, sizeof(s_ramVectors));
+    SCB->VTOR = (uint32_t)s_ramVectors;
+    __DSB();
+    __ISB();
+}
+
 _Noreturn void
-vmxDeckBlChipReset
+embrBootPortChipReset
 (
     void
 )
@@ -169,7 +168,7 @@ vmxDeckBlChipReset
 }
 
 _Noreturn void
-vmxDeckBlChipJump
+embrBootPortChipJump
 (
     uint32_t vectorTable,
     uint32_t sp,
@@ -178,6 +177,8 @@ vmxDeckBlChipJump
 {
     __disable_irq();
     SysTick->CTRL = 0U;
+    SysTick->LOAD = 0U;
+    SysTick->VAL  = 0U;
     for (uint32_t i = 0U; i < 8U; ++i)
     {
         NVIC->ICER[i] = 0xFFFFFFFFU;
@@ -190,18 +191,6 @@ vmxDeckBlChipJump
     __enable_irq();
     ((void (*)(void))entry)();
     for (;;)
-    {
-    }
-}
-
-void
-vmxDeckBlChipDelayAtResetClock
-(
-    uint32_t ms
-)
-{
-    /* About 4 cycles per pass at 16 MHz. */
-    for (volatile uint32_t i = 0U; i < (ms * 4000U); ++i)
     {
     }
 }

@@ -13,7 +13,7 @@ foreach(kind IN LISTS _vmxdeck_test_app_kinds)
   add_executable(${target} main.c)
   target_link_libraries(${target}
     PRIVATE
-      vmxdeck::bl_platform
+      vmxdeck::bootloader_bsp
       CMSIS::STM32::F411xE
       STM32::NoSys
   )

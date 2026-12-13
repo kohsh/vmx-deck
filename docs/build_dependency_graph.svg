@@ -201,11 +201,11 @@
   <path d="M 4540 980 L 4540 938" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 4420 1086 L 4420 938" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 4465 854 L 4465 706" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 4115 854 L 4115 706" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 4100 622 L 4100 476" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 4200 622 L 4200 550" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 4400 550 L 4400 476" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 4560 622 L 4560 560" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
-  <path d="M 4720 560 L 4720 476" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 4640 560 L 4640 300" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 4520 300 L 4520 216" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 4800 622 L 4800 476" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
@@ -483,9 +483,10 @@
   <path d="M 3304 828 A 6 6 0 0 1 3316 828" class="halo" stroke-width="6.199999999999999"/>
   <path d="M 3494 828 A 6 6 0 0 1 3506 828" class="halo" stroke-width="6.199999999999999"/>
   <path d="M 3554 828 A 6 6 0 0 1 3566 828" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 4109 828 A 6 6 0 0 1 4121 828" class="halo" stroke-width="6.199999999999999"/>
   <path d="M 4459 828 A 6 6 0 0 1 4471 828" class="halo" stroke-width="6.199999999999999"/>
   <path d="M 4614 828 A 6 6 0 0 1 4626 828" class="halo" stroke-width="6.199999999999999"/>
-  <path d="M 1420 828 L 1442 828 A 6 6 0 0 1 1454 828 L 1458 828 A 6 6 0 0 1 1470 828 L 1509 828 A 6 6 0 0 1 1521 828 L 1536 828 A 6 6 0 0 1 1548 828 L 1644 828 A 6 6 0 0 1 1656 828 L 1794 828 A 6 6 0 0 1 1806 828 L 1805 828 A 6 6 0 0 1 1817 828 L 1816 828 A 6 6 0 0 1 1828 828 L 1954 828 A 6 6 0 0 1 1966 828 L 2084 828 A 6 6 0 0 1 2096 828 L 2244 828 A 6 6 0 0 1 2256 828 L 2294 828 A 6 6 0 0 1 2306 828 L 2310 828 A 6 6 0 0 1 2322 828 L 2326 828 A 6 6 0 0 1 2338 828 L 2479 828 A 6 6 0 0 1 2491 828 L 2570 828 A 6 6 0 0 1 2582 828 L 2656 828 A 6 6 0 0 1 2668 828 L 2874 828 A 6 6 0 0 1 2886 828 L 2954 828 A 6 6 0 0 1 2966 828 L 3004 828 A 6 6 0 0 1 3016 828 L 3074 828 A 6 6 0 0 1 3086 828 L 3214 828 A 6 6 0 0 1 3226 828 L 3304 828 A 6 6 0 0 1 3316 828 L 3494 828 A 6 6 0 0 1 3506 828 L 3554 828 A 6 6 0 0 1 3566 828 L 4459 828 A 6 6 0 0 1 4471 828 L 4614 828 A 6 6 0 0 1 4626 828 L 4660 828" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 1420 828 L 1442 828 A 6 6 0 0 1 1454 828 L 1458 828 A 6 6 0 0 1 1470 828 L 1509 828 A 6 6 0 0 1 1521 828 L 1536 828 A 6 6 0 0 1 1548 828 L 1644 828 A 6 6 0 0 1 1656 828 L 1794 828 A 6 6 0 0 1 1806 828 L 1805 828 A 6 6 0 0 1 1817 828 L 1816 828 A 6 6 0 0 1 1828 828 L 1954 828 A 6 6 0 0 1 1966 828 L 2084 828 A 6 6 0 0 1 2096 828 L 2244 828 A 6 6 0 0 1 2256 828 L 2294 828 A 6 6 0 0 1 2306 828 L 2310 828 A 6 6 0 0 1 2322 828 L 2326 828 A 6 6 0 0 1 2338 828 L 2479 828 A 6 6 0 0 1 2491 828 L 2570 828 A 6 6 0 0 1 2582 828 L 2656 828 A 6 6 0 0 1 2668 828 L 2874 828 A 6 6 0 0 1 2886 828 L 2954 828 A 6 6 0 0 1 2966 828 L 3004 828 A 6 6 0 0 1 3016 828 L 3074 828 A 6 6 0 0 1 3086 828 L 3214 828 A 6 6 0 0 1 3226 828 L 3304 828 A 6 6 0 0 1 3316 828 L 3494 828 A 6 6 0 0 1 3506 828 L 3554 828 A 6 6 0 0 1 3566 828 L 4109 828 A 6 6 0 0 1 4121 828 L 4459 828 A 6 6 0 0 1 4471 828 L 4614 828 A 6 6 0 0 1 4626 828 L 4660 828" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 4500 1250 L 4620 1250" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 4560 960 L 4620 960" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 4654 730 A 6 6 0 0 1 4666 730" class="halo" stroke-width="6.199999999999999"/>
@@ -493,9 +494,10 @@
   <path d="M 4640 1230 L 4900 1230" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 4614 980 A 6 6 0 0 1 4626 980" class="halo" stroke-width="6.199999999999999"/>
   <path d="M 4540 980 L 4614 980 A 6 6 0 0 1 4626 980 L 4640 980" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 4250 896 L 4330 896" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 4250 664 L 4330 664" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 4200 550 L 4400 550" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
-  <path d="M 4560 560 L 4720 560" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
+  <path d="M 4560 560 L 4640 560" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 4520 300 L 4640 300" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 4950 600 L 4995 600" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 4894 280 A 6 6 0 0 1 4906 280" class="halo" stroke-width="6.0"/>
@@ -621,11 +623,11 @@
   <polygon points="4540,938 4535,947 4545,947" fill="#38bdf8"/>
   <polygon points="4420,938 4415,947 4425,947" fill="#38bdf8"/>
   <polygon points="4465,706 4460,715 4470,715" fill="#38bdf8"/>
+  <polygon points="4250,896 4259,891 4259,901" fill="#38bdf8"/>
+  <polygon points="4115,706 4110,715 4120,715" fill="#38bdf8"/>
   <polygon points="4250,664 4259,659 4259,669" fill="#38bdf8"/>
   <polygon points="4100,476 4095,485 4105,485" fill="#f472b6"/>
   <polygon points="4400,476 4395,485 4405,485" fill="#f472b6"/>
-  <circle cx="4640" cy="560" r="4.0" fill="#f472b6" stroke="#0d1117" stroke-width="1.4"/>
-  <polygon points="4720,476 4715,485 4725,485" fill="#f472b6"/>
   <polygon points="4520,216 4515,225 4525,225" fill="#f472b6"/>
   <polygon points="4800,476 4795,485 4805,485" fill="#f472b6"/>
   <polygon points="4545,216 4540,225 4550,225" fill="#f472b6"/>
@@ -903,11 +905,16 @@
   <text x="4547" y="641" text-anchor="middle" class="box-meta">STATIC (C11)</text>
   <text x="4465" y="666" text-anchor="middle" class="box-title" fill="#fde68a">vmxdeck::bootloader_board</text>
   <text x="4465" y="688" text-anchor="middle" class="box-sub">F411 flash map · slot · mailbox</text>
+  <rect x="3980" y="854" width="270" height="84" rx="8" fill="#1f1221" stroke="#db2777" stroke-width="2"/>
+  <rect x="4158" y="861" width="84" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
+  <text x="4200" y="873" text-anchor="middle" class="box-meta">STATIC (FW)</text>
+  <text x="4115" y="898" text-anchor="middle" class="box-title" fill="#fbcfe8">embr::boot_port_stm32f4</text>
+  <text x="4115" y="920" text-anchor="middle" class="box-sub">lite HAL · flash · USB CDC · LCD</text>
   <rect x="3980" y="622" width="270" height="84" rx="8" fill="#1f1221" stroke="#db2777" stroke-width="2"/>
   <rect x="4158" y="629" width="84" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
   <text x="4200" y="641" text-anchor="middle" class="box-meta">STATIC (FW)</text>
-  <text x="4115" y="666" text-anchor="middle" class="box-title" fill="#fbcfe8">vmxdeck::bl_platform</text>
-  <text x="4115" y="688" text-anchor="middle" class="box-sub">flash · CRC · IWDG · USB (-Os HAL)</text>
+  <text x="4115" y="666" text-anchor="middle" class="box-title" fill="#fbcfe8">vmxdeck::bootloader_bsp</text>
+  <text x="4115" y="688" text-anchor="middle" class="box-sub">Black Pill pins · clocks · LCD</text>
   <rect x="4680" y="622" width="290" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
   <rect x="4859" y="629" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
   <text x="4910" y="641" text-anchor="middle" class="box-meta">STATIC (C++20)</text>

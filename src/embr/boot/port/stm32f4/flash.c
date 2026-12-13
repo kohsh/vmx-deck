@@ -1,14 +1,12 @@
 /**
- * @file bl_flash.c
- * @ingroup vmxdeck_bl_platform
- * @brief Flash programming and erase with a slot-only whitelist.
+ * @file flash.c
+ * @ingroup embr_boot_port_stm32f4
+ * @brief Register-level word programming and sector erase (RM0383 §3.5),
+ *        limited to the slot of the board's layout.
  */
 
 /* ==== Application Includes ================================================ */
-#include <vmxdeck/bl_platform/bl_flash.h>
-
-/* ==== Library Includes ==================================================== */
-#include <vmxdeck/bootloader_board/bl_board.h>
+#include <embr/boot/port/stm32f4/flash.h>
 
 /* ==== System Includes ===================================================== */
 #include <stm32f4xx.h>
@@ -61,26 +59,33 @@ flashFlushCaches
     FLASH->ACR = acr & ~(FLASH_ACR_DCRST | FLASH_ACR_ICRST);
 }
 
+/** @brief Locks the controller and reports the last operation's errors. */
 static bool
-flashInSlot
+flashFinish
 (
-    uint32_t address
+    void
 )
 {
-    return (address >= VMXDECK_BL_SLOT_ADDRESS) &&
-           (address < (VMXDECK_BL_SLOT_ADDRESS + VMXDECK_BL_SLOT_SIZE));
+    const uint32_t sr = FLASH->SR;
+    FLASH->CR         = FLASH_CR_LOCK;
+    FLASH->SR         = FLASH_ERRORS;
+    flashFlushCaches();
+    return (sr & FLASH_ERRORS) == 0U;
 }
 
 /* ==== Public Function Implementations ===================================== */
 
 bool
-vmxDeckBlFlashProgramWord
+embrBootPortFlashProgramWord
 (
-    uint32_t address,
-    uint32_t value
+    const embrBootLayout_t *pLayout,
+    uint32_t                address,
+    uint32_t                value
 )
 {
-    if (!flashInSlot(address) || ((address & 3U) != 0U))
+    if ((address < pLayout->slotAddress) ||
+        (address >= (pLayout->slotAddress + pLayout->slotSize)) ||
+        ((address & 3U) != 0U))
     {
         return false;
     }
@@ -91,21 +96,22 @@ vmxDeckBlFlashProgramWord
     *(volatile uint32_t *)address = value;
     __DSB();
     flashWaitIdle();
-    const uint32_t sr = FLASH->SR;
-    FLASH->CR         = FLASH_CR_LOCK;
-    FLASH->SR         = FLASH_ERRORS;
-    flashFlushCaches();
-    return (sr & FLASH_ERRORS) == 0U;
+    return flashFinish();
 }
 
 bool
-vmxDeckBlFlashEraseStart
+embrBootPortFlashEraseStart
 (
-    uint8_t sectorIndex
+    const embrBootLayout_t *pLayout,
+    uint8_t                 sectorNumber
 )
 {
-    if ((sectorIndex < VMXDECK_BL_SLOT_FIRST_SECTOR) ||
-        (sectorIndex >= VMXDECK_BL_SECTOR_COUNT))
+    bool bInSlot = false;
+    for (uint8_t i = pLayout->slotFirstSector; i < pLayout->sectorCount; ++i)
+    {
+        bInSlot = bInSlot || (pLayout->pSectors[i].index == sectorNumber);
+    }
+    if (!bInSlot)
     {
         return false;
     }
@@ -115,14 +121,14 @@ vmxDeckBlFlashEraseStart
     /* Whole-register writes, STRT again with SER and SNB: some models (and
      * Renode) only see the sector fields in the same write as STRT. */
     const uint32_t cr = FLASH_CR_PSIZE_1 | FLASH_CR_SER |
-                        ((uint32_t)sectorIndex << FLASH_CR_SNB_Pos);
+                        ((uint32_t)sectorNumber << FLASH_CR_SNB_Pos);
     FLASH->CR         = cr;
     FLASH->CR         = cr | FLASH_CR_STRT;
     return true;
 }
 
 embrBootEraseState_t
-vmxDeckBlFlashErasePoll
+embrBootPortFlashErasePoll
 (
     void
 )
@@ -131,10 +137,5 @@ vmxDeckBlFlashErasePoll
     {
         return EMBR_BOOT_ERASE_BUSY;
     }
-    const uint32_t sr = FLASH->SR;
-    FLASH->CR         = FLASH_CR_LOCK;
-    FLASH->SR         = FLASH_ERRORS;
-    flashFlushCaches();
-    return ((sr & FLASH_ERRORS) == 0U) ? EMBR_BOOT_ERASE_DONE
-                                       : EMBR_BOOT_ERASE_ERROR;
+    return flashFinish() ? EMBR_BOOT_ERASE_DONE : EMBR_BOOT_ERASE_ERROR;
 }

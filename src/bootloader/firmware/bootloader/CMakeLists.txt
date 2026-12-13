@@ -39,7 +39,7 @@ add_executable(vmxdeck_bootloader main.c)
 
 target_link_libraries(vmxdeck_bootloader
   PRIVATE
-    vmxdeck::bl_platform
+    vmxdeck::bootloader_bsp
     CMSIS::STM32::F411xE
     STM32::NoSys
 )

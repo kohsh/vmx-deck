@@ -7,6 +7,7 @@
 # - core (C11): the platform-free boot decision and upload logic
 # - update (C++20, host): packages, the protocol client and the updater
 # - tool (host): the command-line host over those
+# - port/stm32f4 (firmware): the lite HAL for STM32F4 boards
 
 # ==== Dependencies (FetchContent / find_package) ==============================
 
@@ -22,4 +23,6 @@ add_subdirectory(core)
 if(VMXDECK_TARGET STREQUAL "host")
   add_subdirectory(update)
   add_subdirectory(tool)
+elseif(VMXDECK_TARGET STREQUAL "firmware")
+  add_subdirectory(port/stm32f4)
 endif()

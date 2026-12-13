@@ -1,9 +1,9 @@
 /**
- * @file bl_syscalls.c
- * @ingroup vmxdeck_bl_platform
+ * @file syscalls.c
+ * @ingroup embr_boot_port_stm32f4
  * @brief The newlib I/O stubs the C runtime links against: there is no file
  *        I/O on the bootloader or its test apps. Compiled into each
- *        executable (an INTERFACE source of vmxdeck::bl_platform), since an
+ *        executable (an INTERFACE source of embr::boot_port_stm32f4), since an
  *        archive member would come too late for libc's references.
  */
 

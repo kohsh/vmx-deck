@@ -12,7 +12,7 @@ Embr Boot's C11 libraries (host and firmware), and this deck's board:
 - [Embr Boot Protocol](../embr/boot/protocol/README.md): the frozen wire protocol
 - [Embr Boot Contract](../embr/boot/contract/README.md): the slot words, mailbox and info block
 - [Embr Boot Core](../embr/boot/core/README.md): the boot decision and the update session
-- [Bootloader Board](boards/stm32f411ce_blackpill/README.md): the Black Pill's flash map
+- [Bootloader Board](boards/stm32f411ce_blackpill/README.md): the Black Pill's flash map, and (firmware) its BSP for the port
 
 Embr Boot's host side (C++20):
 
@@ -21,7 +21,7 @@ Embr Boot's host side (C++20):
 
 Firmware (STM32F411):
 
-- [Bootloader Platform](firmware/platform/README.md): chip, flash and bare-metal USB services
+- [Embr Boot Port: STM32F4](../embr/boot/port/stm32f4/README.md): the lite HAL the firmware runs on
 - [Bootloader Firmware](firmware/bootloader/README.md): the bootloader image
 - [Bootloader Test Apps](firmware/test_app/README.md): five apps that exercise the boot contract
 

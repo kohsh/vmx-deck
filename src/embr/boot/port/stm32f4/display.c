@@ -1,7 +1,8 @@
 /**
- * @file bl_display.c
- * @ingroup vmxdeck_bl_platform
- * @brief Text and a progress bar on the ST7789, drawn in 16-row bands.
+ * @file display.c
+ * @ingroup embr_boot_port_stm32f4
+ * @brief Text and a progress bar on the board's ST7789, drawn in 16-row
+ *        bands.
  *
  * Each band is rendered into one buffer and sent by DMA; the next waits for
  * it. A 5x7 font, scaled up, covers what the bootloader says. Only the bands
@@ -10,13 +11,8 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include <vmxdeck/bl_platform/bl_display.h>
-#include <vmxdeck/bl_platform/bl_os.h>
-
-/* ==== Library Includes ==================================================== */
-#include <vmxdeck/client_hal/gpio.h>
-#include <vmxdeck/client_hal/spi.h>
-#include <vmxdeck/drivers/st7789.h>
+#include "lcd.h"
+#include <embr/boot/port/stm32f4/display.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <stddef.h>
@@ -24,9 +20,7 @@
 
 /* ==== Private Macros ====================================================== */
 
-#define SCREEN_W 320U
-#define SCREEN_H 240U
-/** @brief Rows per band (divides SCREEN_H). */
+/** @brief Rows per band. */
 #define BAND_H 16U
 
 #define GLYPH_W 5U
@@ -48,7 +42,6 @@
 #define TEXT_SCALE   2U
 #define BAR_X        20U
 #define BAR_Y        136U
-#define BAR_W        280U
 #define BAR_H        24U
 #define PERCENT_Y    168U
 #define NOTICE_Y     196U
@@ -118,114 +111,13 @@ static const uint8_t kGlyphs[][GLYPH_W] = {
     {0x00U, 0x41U, 0x22U, 0x1CU, 0x00U}, /* rparen */
 };
 
-/* The deck's wiring (client board_config.c): backlight PA1, LCD
- * CS PA2, DC PA3, RST PA4, SPI1 SCK PA5 / MOSI PA7, TX DMA2 stream 3. */
-/* Full brightness without PWM: the bootloader doesn't dim, and the timer
- * and PWM drivers would cost it about 2 KB. */
-static const vmxDeckHalGpioConfig_t kBacklight = {
-    .port         = VMXDECK_GPIO_PORT_A,
-    .pin          = 1U,
-    .mode         = VMXDECK_GPIO_MODE_OUTPUT_PP,
-    .pull         = VMXDECK_GPIO_PULL_NONE,
-    .speed        = VMXDECK_GPIO_SPEED_LOW,
-    .bInitialHigh = false,
-};
+static const embrBootLcd_t *s_pLcd   = NULL;
+static uint16_t             s_width  = 0U;
+static bool                 s_bDrawn = false;
+static embrBootScreen_t     s_shown;
+static uint16_t             s_band[EMBR_BOOT_DISPLAY_MAX_WIDTH * BAND_H];
 
-static const vmxDeckHalGpioConfig_t kLcdCs = {
-    .port         = VMXDECK_GPIO_PORT_A,
-    .pin          = 2U,
-    .mode         = VMXDECK_GPIO_MODE_OUTPUT_PP,
-    .pull         = VMXDECK_GPIO_PULL_NONE,
-    .speed        = VMXDECK_GPIO_SPEED_HIGH,
-    .bInitialHigh = true,
-};
-
-static const vmxDeckHalGpioConfig_t kLcdDc = {
-    .port         = VMXDECK_GPIO_PORT_A,
-    .pin          = 3U,
-    .mode         = VMXDECK_GPIO_MODE_OUTPUT_PP,
-    .pull         = VMXDECK_GPIO_PULL_NONE,
-    .speed        = VMXDECK_GPIO_SPEED_HIGH,
-    .bInitialHigh = true,
-};
-
-static const vmxDeckHalGpioConfig_t kLcdRst = {
-    .port         = VMXDECK_GPIO_PORT_A,
-    .pin          = 4U,
-    .mode         = VMXDECK_GPIO_MODE_OUTPUT_PP,
-    .pull         = VMXDECK_GPIO_PULL_NONE,
-    .speed        = VMXDECK_GPIO_SPEED_HIGH,
-    .bInitialHigh = true,
-};
-
-static const vmxDeckHalSpiConfig_t kLcdSpi = {
-    .spi       = VMXDECK_SPI_1,
-    .prescaler = VMXDECK_SPI_PRESCALER_4,
-    .pinSck =
-        {
-            .port      = VMXDECK_GPIO_PORT_A,
-            .pin       = 5U,
-            .pull      = VMXDECK_GPIO_PULL_NONE,
-            .speed     = VMXDECK_GPIO_SPEED_VERY_HIGH,
-            .alternate = 5U,
-        },
-    .pinMosi =
-        {
-            .port      = VMXDECK_GPIO_PORT_A,
-            .pin       = 7U,
-            .pull      = VMXDECK_GPIO_PULL_NONE,
-            .speed     = VMXDECK_GPIO_SPEED_VERY_HIGH,
-            .alternate = 5U,
-        },
-    .dmaTx =
-        {
-            .bEnabled   = true,
-            .controller = 2U,
-            .stream     = 3U,
-            .channel    = 3U,
-            .irqPrio    = 7U,
-        },
-    .txCpltCb   = NULL,
-    .pTxCpltCtx = NULL,
-};
-
-static vmxDeckHalGpioObj_t s_backlight;
-static vmxDeckSt7789Dev_t  s_lcd;
-static bool                s_bReady = false;
-static bool                s_bDrawn = false;
-static vmxDeckBlScreen_t   s_shown;
-static uint16_t            s_band[SCREEN_W * BAND_H];
-
-/* ==== Interrupt Handlers ================================================== */
-
-void DMA2_Stream3_IRQHandler(void);
-void SPI1_IRQHandler(void);
-
-void
-DMA2_Stream3_IRQHandler
-(
-    void
-)
-{
-    if (s_bReady)
-    {
-        vmxDeckSt7789DmaTxIrqHandler(&s_lcd);
-    }
-}
-
-void
-SPI1_IRQHandler
-(
-    void
-)
-{
-    if (s_bReady)
-    {
-        vmxDeckSt7789SpiIrqHandler(&s_lcd);
-    }
-}
-
-/* ==== Private Functions =================================================== */
+/* ==== Private Function Implementations ==================================== */
 
 static const uint8_t *
 glyphFor
@@ -269,10 +161,10 @@ fillRect
                                 ? (uint16_t)(y + h)
                                 : (uint16_t)(bandY + BAND_H);
     const uint16_t right =
-        ((x + w) < SCREEN_W) ? (uint16_t)(x + w) : (uint16_t)SCREEN_W;
+        ((x + w) < s_width) ? (uint16_t)(x + w) : (uint16_t)s_width;
     for (uint16_t row = top; row < bottom; row++)
     {
-        uint16_t *pRow = &s_band[(size_t)(row - bandY) * SCREEN_W];
+        uint16_t *pRow = &s_band[(size_t)(row - bandY) * s_width];
         for (uint16_t col = x; col < right; col++)
         {
             pRow[col] = color;
@@ -296,8 +188,8 @@ drawText
     const uint16_t advance = (uint16_t)((GLYPH_W + 1U) * pItem->scale);
     const size_t   len     = strlen(pItem->pText);
     const uint32_t width   = (uint32_t)len * advance;
-    uint16_t x = (width < SCREEN_W) ? (uint16_t)((SCREEN_W - width) / 2U) : 0U;
-    for (size_t i = 0U; (i < len) && ((x + advance) <= SCREEN_W); i++)
+    uint16_t x = (width < s_width) ? (uint16_t)((s_width - width) / 2U) : 0U;
+    for (size_t i = 0U; (i < len) && ((x + advance) <= s_width); i++)
     {
         const uint8_t *pGlyph = glyphFor(pItem->pText[i]);
         for (uint16_t col = 0U; col < GLYPH_W; col++)
@@ -343,11 +235,12 @@ formatPercent
 static void
 renderBand
 (
-    uint16_t                 bandY,
-    const vmxDeckBlScreen_t *pScreen
+    uint16_t                bandY,
+    const embrBootScreen_t *pScreen
 )
 {
-    for (size_t i = 0U; i < (SCREEN_W * BAND_H); i++)
+    const uint16_t barW = (uint16_t)(s_width - (2U * BAR_X));
+    for (size_t i = 0U; i < ((size_t)s_width * BAND_H); i++)
     {
         s_band[i] = COLOR_BG;
     }
@@ -356,11 +249,11 @@ renderBand
     {
         formatPercent(pScreen->percent, percentText);
         const uint16_t fill =
-            (uint16_t)(((uint32_t)(BAR_W - 4U) * (uint32_t)pScreen->percent) /
+            (uint16_t)(((uint32_t)(barW - 4U) * (uint32_t)pScreen->percent) /
                        100U);
-        fillRect(bandY, BAR_X, BAR_Y, BAR_W, BAR_H, COLOR_DIM);
+        fillRect(bandY, BAR_X, BAR_Y, barW, BAR_H, COLOR_DIM);
         fillRect(
-            bandY, BAR_X + 2U, BAR_Y + 2U, BAR_W - 4U, BAR_H - 4U, COLOR_BG
+            bandY, BAR_X + 2U, BAR_Y + 2U, barW - 4U, BAR_H - 4U, COLOR_BG
         );
         fillRect(bandY, BAR_X + 2U, BAR_Y + 2U, fill, BAR_H - 4U, COLOR_BAR);
     }
@@ -396,16 +289,16 @@ bandHits
 static bool
 bandChanged
 (
-    uint16_t                 bandY,
-    const vmxDeckBlScreen_t *pScreen
+    uint16_t                bandY,
+    const embrBootScreen_t *pScreen
 )
 {
     if (!s_bDrawn)
     {
         return true;
     }
-    const vmxDeckBlScreen_t *pOld  = &s_shown;
-    const uint16_t           textH = (uint16_t)(GLYPH_H * TEXT_SCALE);
+    const embrBootScreen_t *pOld  = &s_shown;
+    const uint16_t          textH = (uint16_t)(GLYPH_H * TEXT_SCALE);
     return ((pOld->pTitle != pScreen->pTitle) &&
             bandHits(bandY, TITLE_Y, (uint16_t)(GLYPH_H * TITLE_SCALE))) ||
            ((pOld->pLine1 != pScreen->pLine1) &&
@@ -424,51 +317,44 @@ bandChanged
 /* ==== Public Function Implementations ===================================== */
 
 bool
-vmxDeckBlDisplayInit
+embrBootPortDisplayInit
 (
-    void
+    const embrBootLcd_t *pLcd
 )
 {
-    const vmxDeckSt7789Config_t lcd = {
-        .pSpiCfg     = &kLcdSpi,
-        .pCsCfg      = &kLcdCs,
-        .pDcCfg      = &kLcdDc,
-        .pRstCfg     = &kLcdRst,
-        .os          = vmxDeckBlOs(),
-        .orientation = VMXDECK_DISPLAY_ORIENTATION_LANDSCAPE_INVERTED,
-        .pixelFormat = VMXDECK_DISPLAY_PIXEL_FORMAT_RGB565,
-    };
-    s_bReady = vmxDeckHalGpioCreate(&s_backlight, &kBacklight) &&
-               vmxDeckSt7789Init(&s_lcd, &lcd);
-    if (s_bReady)
+    if ((pLcd == NULL) || (pLcd->width > EMBR_BOOT_DISPLAY_MAX_WIDTH) ||
+        ((pLcd->height % BAND_H) != 0U))
     {
-        vmxDeckHalGpioWrite(&s_backlight.iface, true);
+        return false;
     }
-    return s_bReady;
+    s_pLcd  = pLcd;
+    s_width = pLcd->width;
+    embrBootLcdInit(pLcd);
+    return true;
 }
 
 void
-vmxDeckBlDisplayDraw
+embrBootPortDisplayDraw
 (
-    const vmxDeckBlScreen_t *pScreen
+    const embrBootScreen_t *pScreen
 )
 {
-    if (!s_bReady || (pScreen == NULL))
+    if ((s_pLcd == NULL) || (pScreen == NULL))
     {
         return;
     }
-    for (uint16_t bandY = 0U; bandY < SCREEN_H;
+    for (uint16_t bandY = 0U; bandY < s_pLcd->height;
          bandY          = (uint16_t)(bandY + BAND_H))
     {
         if (!bandChanged(bandY, pScreen))
         {
             continue;
         }
-        vmxDeckSt7789WaitIdle(&s_lcd); /* the buffer is free again */
+        embrBootLcdWait(); /* the buffer is free again */
         renderBand(bandY, pScreen);
-        vmxDeckSt7789FlushRect(
-            &s_lcd, 0U, bandY, SCREEN_W - 1U, (uint16_t)(bandY + BAND_H - 1U),
-            s_band
+        embrBootLcdWrite(
+            0U, bandY, (uint16_t)(s_width - 1U),
+            (uint16_t)(bandY + BAND_H - 1U), s_band, (uint32_t)s_width * BAND_H
         );
     }
     s_shown  = *pScreen;
@@ -476,14 +362,10 @@ vmxDeckBlDisplayDraw
 }
 
 void
-vmxDeckBlDisplayStop
+embrBootPortDisplayStop
 (
     void
 )
 {
-    if (s_bReady)
-    {
-        vmxDeckSt7789WaitIdle(&s_lcd);
-        vmxDeckHalGpioWrite(&s_backlight.iface, false);
-    }
+    embrBootLcdOff();
 }

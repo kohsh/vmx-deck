@@ -66,5 +66,5 @@ What the build produces, by C4 level. Each library's API is under the
 - @subpage target_src_embr_boot_core
 - @subpage target_src_bootloader_boards_stm32f411ce_blackpill
 - @subpage target_src_embr_boot_update
-- @subpage target_src_bootloader_firmware_platform
+- @subpage target_src_embr_boot_port_stm32f4
 */

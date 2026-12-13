@@ -13,6 +13,7 @@ Embr Boot, a signed single-slot USB bootloader:
 - [Embr Boot Core](boot/core/README.md): the boot decision and the update session
 - [Embr Boot Update](boot/update/README.md) (host): packages, the protocol client, the updater
 - [Embr Boot Tool](boot/tool/README.md) (host): the command-line host
+- [Embr Boot Port: STM32F4](boot/port/stm32f4/README.md) (firmware): the lite HAL, configured by a board's BSP
 
 The VMX Deck's bootloader ([USB Bootloader](../bootloader/README.md)) is the
 first product built on it.
