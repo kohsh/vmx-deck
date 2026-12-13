@@ -21,10 +21,10 @@
 #include "FakeFlash.h"
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/boot_contract/mailbox.h>
-#include <vmxdeck/bootloader_core/bl_boot.h>
-#include <vmxdeck/bootloader_core/bl_session.h>
-#include <vmxdeck/firmware_update/ByteTransport.h>
+#include <embr/boot/contract/mailbox.h>
+#include <embr/boot/core/bl_boot.h>
+#include <embr/boot/core/bl_session.h>
+#include <embr/boot/update/ByteTransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <array>
@@ -82,7 +82,7 @@ class SimDevice
     /** @brief Power on (first boot or after a cut): RAM is garbage. */
     void powerOn();
 
-    /** @brief Resets with @p cause (a VMXDECK_RESET_* bit); runs the boot decision. */
+    /** @brief Resets with @p cause (a EMBR_BOOT_RESET_* bit); runs the boot decision. */
     void reset(uint32_t cause);
 
     /** @brief Runs @p ms of simulated time. */
@@ -114,7 +114,7 @@ class SimDevice
     {
         return m_mode;
     }
-    [[nodiscard]] const vmxDeckBlBootResult_t &lastBoot() const
+    [[nodiscard]] const embrBootBootResult_t &lastBoot() const
     {
         return m_lastBoot;
     }
@@ -138,11 +138,11 @@ class SimDevice
     {
         return m_appStarts;
     }
-    [[nodiscard]] const vmxDeckBlView_t &view() const
+    [[nodiscard]] const embrBootView_t &view() const
     {
         return m_view;
     }
-    [[nodiscard]] const vmxDeckBlSession_t &session() const
+    [[nodiscard]] const embrBootSession_t &session() const
     {
         return m_session;
     }
@@ -151,11 +151,11 @@ class SimDevice
     {
         return m_flash;
     }
-    vmxDeckMailbox_t &mailbox()
+    embrBootMailbox_t &mailbox()
     {
         return m_mailbox;
     }
-    vmxDeckBlConfig_t &config()
+    embrBootConfig_t &config()
     {
         return m_config;
     }
@@ -178,23 +178,23 @@ class SimDevice
     halRead(void *pCtx, uint32_t address, uint8_t *pOut, size_t len);
     static bool halProgram(void *pCtx, uint32_t address, uint32_t value);
     static bool halEraseStart(void *pCtx, uint8_t sectorIndex);
-    static vmxDeckBlEraseState_t halErasePoll(void *pCtx);
+    static embrBootEraseState_t halErasePoll(void *pCtx);
     static uint32_t halCrc(void *pCtx, uint32_t address, uint32_t len);
     static uint32_t halNow(void *pCtx);
     static void     halKick(void *pCtx);
     static bool     halButton(void *pCtx);
     static void     halWrite(void *pCtx, const uint8_t *pData, size_t len);
-    static void     halDisplay(void *pCtx, const vmxDeckBlView_t *pView);
+    static void     halDisplay(void *pCtx, const embrBootView_t *pView);
     static uint32_t halOptionBytes(void *pCtx);
 
     Options                 m_options;
     FakeFlash               m_flash;
-    vmxDeckBlHal_t          m_hal{};
-    vmxDeckBlConfig_t       m_config{};
-    vmxDeckMailbox_t        m_mailbox{};
-    vmxDeckBlSession_t      m_session{};
-    vmxDeckBlBootResult_t   m_lastBoot{};
-    vmxDeckBlView_t         m_view{};
+    embrBootHal_t           m_hal{};
+    embrBootConfig_t        m_config{};
+    embrBootMailbox_t       m_mailbox{};
+    embrBootSession_t       m_session{};
+    embrBootBootResult_t    m_lastBoot{};
+    embrBootView_t          m_view{};
     std::deque<uint8_t>     m_toHost;
     Mode                    m_mode       = Mode::Off;
     AppKind                 m_app        = AppKind::Good;
@@ -210,7 +210,7 @@ class SimDevice
 };
 
 /** @brief A ByteTransport onto a SimDevice; time passes while it waits. */
-class SimTransport : public vmxdeck::firmware_update::ByteTransport
+class SimTransport : public embr::boot::ByteTransport
 {
   public:
     explicit SimTransport(

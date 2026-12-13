@@ -15,8 +15,8 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/bootloader_core/bl_hal.h>
-#include <vmxdeck/bootloader_core/bl_layout.h>
+#include <embr/boot/core/bl_hal.h>
+#include <embr/boot/core/bl_layout.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <cstdint>
@@ -32,12 +32,12 @@ class FakeFlash
 {
   public:
     /** @brief Erased flash shaped like @p layout. */
-    FakeFlash(const vmxDeckBlLayout_t &layout, uint32_t seed);
+    FakeFlash(const embrBootLayout_t &layout, uint32_t seed);
 
-    void                  read(uint32_t address, uint8_t *pOut, size_t len);
-    bool                  programWord(uint32_t address, uint32_t value);
-    bool                  eraseStart(uint8_t sectorIndex);
-    vmxDeckBlEraseState_t erasePoll();
+    void                 read(uint32_t address, uint8_t *pOut, size_t len);
+    bool                 programWord(uint32_t address, uint32_t value);
+    bool                 eraseStart(uint8_t sectorIndex);
+    embrBootEraseState_t erasePoll();
 
     /** @brief Cuts the power during operation number @p op (counted from 0). */
     void armCut(
@@ -81,17 +81,17 @@ class FakeFlash
     [[nodiscard]] size_t indexOf(uint32_t address) const;
     bool                 cutNow();
 
-    const vmxDeckBlLayout_t &m_layout;
-    uint32_t                 m_base;
-    std::vector<uint32_t>    m_words;
-    std::vector<uint32_t>    m_weak;
-    std::mt19937             m_rng;
-    uint64_t                 m_ops = 0;
-    std::optional<uint64_t>  m_cutAt;
-    bool                     m_bDead      = false;
-    int                      m_violations = 0;
-    std::optional<uint8_t>   m_eraseSector;
-    int                      m_erasePollsLeft = 0;
+    const embrBootLayout_t &m_layout;
+    uint32_t                m_base;
+    std::vector<uint32_t>   m_words;
+    std::vector<uint32_t>   m_weak;
+    std::mt19937            m_rng;
+    uint64_t                m_ops = 0;
+    std::optional<uint64_t> m_cutAt;
+    bool                    m_bDead      = false;
+    int                     m_violations = 0;
+    std::optional<uint8_t>  m_eraseSector;
+    int                     m_erasePollsLeft = 0;
 };
 
 } // namespace vmxdeck::bltest

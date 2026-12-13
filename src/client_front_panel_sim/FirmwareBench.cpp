@@ -5,12 +5,12 @@
  */
 
 /* ==== Library Includes ==================================================== */
+#include <embr/boot/update/BootloaderClient.h>
+#include <embr/boot/update/Package.h>
+#include <embr/boot/update/StreamTransport.h>
+#include <embr/boot/update/Updater.h>
 #include <vmxdeck/client_front_panel_sim/FaultyTransport.h>
 #include <vmxdeck/client_front_panel_sim/FirmwareBench.h>
-#include <vmxdeck/firmware_update/BootloaderClient.h>
-#include <vmxdeck/firmware_update/Package.h>
-#include <vmxdeck/firmware_update/StreamTransport.h>
-#include <vmxdeck/firmware_update/Updater.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -22,7 +22,7 @@
 namespace vmxdeck::client_front_panel_sim
 {
 
-namespace fu = vmxdeck::firmware_update;
+namespace fu = embr::boot;
 
 /* ==== Internal Types ====================================================== */
 
@@ -172,7 +172,7 @@ FirmwareBench::listPackages
     std::error_code                    ec;
     for (const auto &entry : std::filesystem::directory_iterator(dir, ec))
     {
-        if (entry.is_regular_file() && entry.path().extension() == ".vxfw")
+        if (entry.is_regular_file() && entry.path().extension() == ".embr")
         {
             out.push_back(entry.path());
         }
@@ -371,15 +371,15 @@ FirmwareBench::runReboot
     bool bStay
 )
 {
-    const auto              transport = fu::StreamTransport::open(m_spec);
-    fu::BootloaderClient    client(*transport);
-    const vmxDeckBlStatus_t status =
-        client.reboot(bStay ? VMXDECK_BL_REBOOT_STAY : VMXDECK_BL_REBOOT_APP);
+    const auto             transport = fu::StreamTransport::open(m_spec);
+    fu::BootloaderClient   client(*transport);
+    const embrBootStatus_t status =
+        client.reboot(bStay ? EMBR_BOOT_REBOOT_STAY : EMBR_BOOT_REBOOT_APP);
     finish(
-        status == VMXDECK_BL_OK, std::string(
-                                     bStay ? "RESTARTING INTO THE BOOTLOADER: "
-                                           : "RESTARTING INTO THE APP: "
-                                 ) + fu::Updater::statusName(status)
+        status == EMBR_BOOT_OK, std::string(
+                                    bStay ? "RESTARTING INTO THE BOOTLOADER: "
+                                          : "RESTARTING INTO THE APP: "
+                                ) + fu::Updater::statusName(status)
     );
 }
 

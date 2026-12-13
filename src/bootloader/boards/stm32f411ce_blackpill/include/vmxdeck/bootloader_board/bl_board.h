@@ -13,7 +13,7 @@
 
 /* ==== Library Includes ==================================================== */
 
-#include <vmxdeck/bootloader_core/bl_layout.h>
+#include <embr/boot/core/bl_layout.h>
 
 /* ==== Standard Library Includes =========================================== */
 
@@ -59,7 +59,7 @@ extern "C"
 /* ==== Public Function Declarations ======================================== */
 
 /** @brief The STM32F411CE's layout. */
-const vmxDeckBlLayout_t *vmxDeckBlBoardLayout(void);
+const embrBootLayout_t *vmxDeckBlBoardLayout(void);
 
 #ifdef __cplusplus
 }

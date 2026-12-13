@@ -26,7 +26,7 @@ extern "C"
 
 /**
  * @brief Reads and clears the reset flags.
- * @return VMXDECK_RESET_* bits (boot_contract/mailbox.h).
+ * @return EMBR_BOOT_RESET_* bits (boot_contract/mailbox.h).
  */
 uint32_t vmxDeckBlChipTakeResetCause(void);
 

@@ -5,9 +5,9 @@
  */
 #pragma once
 
-#include <vmxdeck/firmware_image/crc32.h>
-#include <vmxdeck/firmware_image/image_crypto.h>
-#include <vmxdeck/firmware_image/image_header.h>
+#include <embr/boot/image/crc32.h>
+#include <embr/boot/image/image_crypto.h>
+#include <embr/boot/image/image_header.h>
 
 #include <monocypher-ed25519.h>
 
@@ -45,9 +45,9 @@ struct TestKey
     ) const
     {
         crypto_ed25519_sign(
-            &pRaw[VMXDECK_FW_OFF_SIGNATURE], secretKey.data(),
-            &pRaw[VMXDECK_FW_SIGNED_BEGIN],
-            VMXDECK_FW_SIGNED_END - VMXDECK_FW_SIGNED_BEGIN
+            &pRaw[EMBR_BOOT_IMAGE_OFF_SIGNATURE], secretKey.data(),
+            &pRaw[EMBR_BOOT_IMAGE_SIGNED_BEGIN],
+            EMBR_BOOT_IMAGE_SIGNED_END - EMBR_BOOT_IMAGE_SIGNED_BEGIN
         );
     }
 };
@@ -68,50 +68,51 @@ makeBody(
 }
 
 /** @brief Fills the header fields that describe @p body. */
-inline vmxDeckFwHeader_t
+inline embrBootImageHeader_t
 describeBody(
     const std::vector<uint8_t> &body,
     uint32_t                    boardId,
     uint32_t                    loadAddress
 )
 {
-    vmxDeckFwHeader_t header{};
-    header.headerVersion = VMXDECK_FW_HEADER_VERSION;
-    header.headerSize    = VMXDECK_FW_HEADER_SIZE;
+    embrBootImageHeader_t header{};
+    header.headerVersion = EMBR_BOOT_IMAGE_HEADER_VERSION;
+    header.headerSize    = EMBR_BOOT_IMAGE_HEADER_SIZE;
     header.boardId       = boardId;
     header.loadAddress   = loadAddress;
     header.bodySize      = static_cast<uint32_t>(body.size());
-    header.bodyCrc =
-        vmxDeckFwCrc32Update(VMXDECK_FW_CRC32_INIT, body.data(), body.size());
-    vmxDeckFwHash_t hash;
-    vmxDeckFwHashInit(&hash);
-    vmxDeckFwHashUpdate(&hash, body.data(), body.size());
-    vmxDeckFwHashFinal(&hash, header.bodyHash);
+    header.bodyCrc       = embrBootImageCrc32Update(
+        EMBR_BOOT_IMAGE_CRC32_INIT, body.data(), body.size()
+    );
+    embrBootImageHash_t hash;
+    embrBootImageHashInit(&hash);
+    embrBootImageHashUpdate(&hash, body.data(), body.size());
+    embrBootImageHashFinal(&hash, header.bodyHash);
     header.version         = 0x01020003U;
-    header.signatureScheme = VMXDECK_FW_SIG_NONE;
+    header.signatureScheme = EMBR_BOOT_IMAGE_SIG_NONE;
     return header;
 }
 
 /** @brief Encodes, optionally signs (with key slot @p keyId) and seals a header. */
-inline std::array<uint8_t, VMXDECK_FW_HEADER_SIZE>
+inline std::array<uint8_t, EMBR_BOOT_IMAGE_HEADER_SIZE>
 sealHeader(
-    vmxDeckFwHeader_t header,
-    const TestKey    *pKey,
-    uint8_t           keyId = 0
+    embrBootImageHeader_t header,
+    const TestKey        *pKey,
+    uint8_t               keyId = 0
 )
 {
-    std::array<uint8_t, VMXDECK_FW_HEADER_SIZE> raw{};
+    std::array<uint8_t, EMBR_BOOT_IMAGE_HEADER_SIZE> raw{};
     if (pKey != nullptr)
     {
-        header.signatureScheme = VMXDECK_FW_SIG_ED25519;
+        header.signatureScheme = EMBR_BOOT_IMAGE_SIG_ED25519;
         header.keyId           = keyId;
     }
-    vmxDeckFwHeaderEncode(&header, raw.data());
+    embrBootImageHeaderEncode(&header, raw.data());
     if (pKey != nullptr)
     {
         pKey->sign(raw.data());
     }
-    vmxDeckFwHeaderSeal(raw.data());
+    embrBootImageHeaderSeal(raw.data());
     return raw;
 }
 

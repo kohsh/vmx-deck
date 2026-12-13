@@ -121,7 +121,7 @@ vmxDeckBlFlashEraseStart
     return true;
 }
 
-vmxDeckBlEraseState_t
+embrBootEraseState_t
 vmxDeckBlFlashErasePoll
 (
     void
@@ -129,12 +129,12 @@ vmxDeckBlFlashErasePoll
 {
     if ((FLASH->SR & FLASH_SR_BSY) != 0U)
     {
-        return VMXDECK_BL_ERASE_BUSY;
+        return EMBR_BOOT_ERASE_BUSY;
     }
     const uint32_t sr = FLASH->SR;
     FLASH->CR         = FLASH_CR_LOCK;
     FLASH->SR         = FLASH_ERRORS;
     flashFlushCaches();
-    return ((sr & FLASH_ERRORS) == 0U) ? VMXDECK_BL_ERASE_DONE
-                                       : VMXDECK_BL_ERASE_ERROR;
+    return ((sr & FLASH_ERRORS) == 0U) ? EMBR_BOOT_ERASE_DONE
+                                       : EMBR_BOOT_ERASE_ERROR;
 }

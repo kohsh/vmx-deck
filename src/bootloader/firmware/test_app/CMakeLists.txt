@@ -1,7 +1,7 @@
 # Targets:
 # - vmxdeck_test_app_<kind> for kind good, nusb, hang, crsh, late: test apps
 #   linked at 0x08010200 for the bootloader's slot, each with a .bin beside
-#   the ELF for `vmxdeck_fwtool pack`.
+#   the ELF for `embr_boot_tool pack`.
 
 set(_vmxdeck_test_app_kinds good nusb hang crsh late)
 

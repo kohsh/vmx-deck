@@ -5,8 +5,8 @@ tests:
 
 - `FirmwareImageTest`, `BootloaderProtocolTest`: the shared formats
 - `BootDecisionTest` (B01-B12), `UpdateFlowTest` (H01-H15): the
-  [Bootloader Core](../../src/bootloader/bootloader_core/README.md) and
-  [Firmware Update](../../src/bootloader/firmware_update/README.md) on a
+  [Embr Boot Core](../../src/embr/boot/core/README.md) and
+  [Embr Boot Update](../../src/embr/boot/update/README.md) on a
   simulated device (`sim/SimDevice`) whose flash (`sim/FakeFlash`) only
   clears bits, takes time to erase and can lose power at any operation
 - `PowerCutTest` (X01-X04): a power cut at every flash operation of an

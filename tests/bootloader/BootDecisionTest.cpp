@@ -8,7 +8,7 @@
 #include "sim/SimHelpers.h"
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/boot_contract/slot_layout.h>
+#include <embr/boot/contract/slot_layout.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <gtest/gtest.h>
@@ -42,7 +42,7 @@ TEST(
     SimDevice device(deviceOptions());
     device.powerOn();
     EXPECT_EQ(device.mode(), SimDevice::Mode::Bootloader);
-    EXPECT_EQ(device.lastBoot().reason, VMXDECK_BL_REASON_NO_APP);
+    EXPECT_EQ(device.lastBoot().reason, EMBR_BOOT_REASON_NO_APP);
     device.run(60000);
     EXPECT_EQ(device.mode(), SimDevice::Mode::Bootloader)
         << "no idle timeout without an app";
@@ -57,7 +57,7 @@ TEST(
     installed(device, makePackage(AppKind::Good, 0x01000000));
     ASSERT_EQ(device.mode(), SimDevice::Mode::App);
     EXPECT_EQ(device.appVersion(), 0x01000000U);
-    EXPECT_EQ(device.lastBoot().reason, VMXDECK_BL_REASON_NONE);
+    EXPECT_EQ(device.lastBoot().reason, EMBR_BOOT_REASON_NONE);
 }
 
 TEST(
@@ -71,7 +71,7 @@ TEST(
     device.flash().poke(VMXDECK_BL_APP_LOAD_ADDRESS + 0x300, {0x00});
     device.powerOn();
     EXPECT_EQ(device.mode(), SimDevice::Mode::Bootloader);
-    EXPECT_EQ(device.lastBoot().reason, VMXDECK_BL_REASON_CORRUPT);
+    EXPECT_EQ(device.lastBoot().reason, EMBR_BOOT_REASON_CORRUPT);
 }
 
 TEST(
@@ -87,7 +87,7 @@ TEST(
     body[3]          = 0x30; // SP 0x30018000: outside RAM
     device.install(fu::PackageBuilder::build(body, info, testKey()).bytes());
     device.powerOn();
-    EXPECT_EQ(device.lastBoot().reason, VMXDECK_BL_REASON_CORRUPT);
+    EXPECT_EQ(device.lastBoot().reason, EMBR_BOOT_REASON_CORRUPT);
 }
 
 TEST(
@@ -100,7 +100,7 @@ TEST(
     device.run(1000);
     ASSERT_TRUE(device.requestBootloader());
     EXPECT_EQ(device.mode(), SimDevice::Mode::Bootloader);
-    EXPECT_EQ(device.lastBoot().reason, VMXDECK_BL_REASON_REQUESTED);
+    EXPECT_EQ(device.lastBoot().reason, EMBR_BOOT_REASON_REQUESTED);
     device.run(device.config().idleTimeoutMs - 10);
     EXPECT_EQ(device.mode(), SimDevice::Mode::Bootloader);
     device.run(20);
@@ -119,7 +119,7 @@ TEST(
     EXPECT_FALSE(device.requestBootloader()) << "the no-USB app can't be asked";
     device.resetWithButton();
     EXPECT_EQ(device.mode(), SimDevice::Mode::Bootloader);
-    EXPECT_EQ(device.lastBoot().reason, VMXDECK_BL_REASON_BUTTON);
+    EXPECT_EQ(device.lastBoot().reason, EMBR_BOOT_REASON_BUTTON);
 }
 
 TEST(
@@ -133,7 +133,7 @@ TEST(
     device.run(10000);
     EXPECT_EQ(device.appStarts(), 3);
     EXPECT_EQ(device.mode(), SimDevice::Mode::Bootloader);
-    EXPECT_EQ(device.lastBoot().reason, VMXDECK_BL_REASON_FAILED_TRIALS);
+    EXPECT_EQ(device.lastBoot().reason, EMBR_BOOT_REASON_FAILED_TRIALS);
 }
 
 TEST(
@@ -144,14 +144,14 @@ TEST(
     SimDevice device(deviceOptions());
     installed(device, makePackage(AppKind::Crash, 1), false);
     device.run(5000);
-    EXPECT_EQ(device.lastBoot().reason, VMXDECK_BL_REASON_FAILED_TRIALS);
+    EXPECT_EQ(device.lastBoot().reason, EMBR_BOOT_REASON_FAILED_TRIALS);
 
     SimTransport         transport(device);
     fu::BootloaderClient client(transport);
     const auto           info = client.getInfo();
     ASSERT_TRUE(info.ok());
     EXPECT_EQ(info.value.lastFault, 0x0BADC0DEU);
-    EXPECT_EQ(info.value.prefix.entryReason, VMXDECK_BL_REASON_FAILED_TRIALS);
+    EXPECT_EQ(info.value.prefix.entryReason, EMBR_BOOT_REASON_FAILED_TRIALS);
 }
 
 TEST(
@@ -163,8 +163,8 @@ TEST(
     installed(device, makePackage(AppKind::LateCrash, 1));
     device.run(5000);
     EXPECT_EQ(device.mode(), SimDevice::Mode::Bootloader);
-    EXPECT_EQ(device.lastBoot().reason, VMXDECK_BL_REASON_CRASH_LOOP);
-    EXPECT_EQ(device.appStarts(), VMXDECK_MAILBOX_CRASH_LIMIT);
+    EXPECT_EQ(device.lastBoot().reason, EMBR_BOOT_REASON_CRASH_LOOP);
+    EXPECT_EQ(device.appStarts(), EMBR_BOOT_MAILBOX_CRASH_LIMIT);
 }
 
 TEST(
@@ -177,15 +177,15 @@ TEST(
     device.run(1000);
     for (int i = 0; i < 5; ++i)
     {
-        device.reset(VMXDECK_RESET_PIN);
+        device.reset(EMBR_BOOT_RESET_PIN);
         device.run(1000);
         EXPECT_EQ(device.mode(), SimDevice::Mode::App);
     }
     EXPECT_EQ(
         device.flash().peekWord(
-            VMXDECK_BL_SLOT_ADDRESS + VMXDECK_SLOT_OFF_CONFIRMED
+            VMXDECK_BL_SLOT_ADDRESS + EMBR_BOOT_SLOT_OFF_CONFIRMED
         ),
-        VMXDECK_SLOT_SET_CONFIRMED
+        EMBR_BOOT_SLOT_SET_CONFIRMED
     );
 }
 
@@ -203,16 +203,16 @@ TEST(
         0xFF,
     }; // "CO" of "CONF": the rest not yet cleared
     device.flash().poke(
-        VMXDECK_BL_SLOT_ADDRESS + VMXDECK_SLOT_OFF_CONFIRMED, torn
+        VMXDECK_BL_SLOT_ADDRESS + EMBR_BOOT_SLOT_OFF_CONFIRMED, torn
     );
     device.powerOn();
     EXPECT_EQ(device.mode(), SimDevice::Mode::App);
     EXPECT_TRUE(device.lastBoot().bAppConfirmed);
     EXPECT_EQ(
         device.flash().peekWord(
-            VMXDECK_BL_SLOT_ADDRESS + VMXDECK_SLOT_OFF_CONFIRMED
+            VMXDECK_BL_SLOT_ADDRESS + EMBR_BOOT_SLOT_OFF_CONFIRMED
         ),
-        VMXDECK_SLOT_SET_CONFIRMED
+        EMBR_BOOT_SLOT_SET_CONFIRMED
     );
     EXPECT_EQ(device.flash().violations(), 0);
 }

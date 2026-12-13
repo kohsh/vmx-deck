@@ -8,9 +8,9 @@
 #include "TestSocket.h"
 
 /* ==== Library Includes ==================================================== */
+#include <embr/boot/protocol/bl_frame.h>
+#include <embr/boot/protocol/bl_protocol.h>
 #include <gtest/gtest.h>
-#include <vmxdeck/bootloader_protocol/bl_frame.h>
-#include <vmxdeck/bootloader_protocol/bl_protocol.h>
 #include <vmxdeck/client_front_panel_sim/FaultyTransport.h>
 #include <vmxdeck/client_front_panel_sim/HostSidebar.h>
 #include <vmxdeck/client_front_panel_sim/KnobController.h>
@@ -653,7 +653,7 @@ namespace
 {
 
 /** A transport that records writes and answers reads from a script. */
-class RecordingTransport : public vmxdeck::firmware_update::ByteTransport
+class RecordingTransport : public embr::boot::ByteTransport
 {
   public:
     void write(
@@ -715,12 +715,10 @@ TEST(
     EXPECT_EQ(faulty.read(buf, std::chrono::milliseconds(1)), 1U);
 
     faulty.dropLink();
-    EXPECT_THROW(
-        faulty.write(frame), vmxdeck::firmware_update::TransportClosed
-    );
+    EXPECT_THROW(faulty.write(frame), embr::boot::TransportClosed);
     EXPECT_THROW(
         (void)faulty.read(buf, std::chrono::milliseconds(1)),
-        vmxdeck::firmware_update::TransportClosed
+        embr::boot::TransportClosed
     );
     EXPECT_EQ(inner.writes.size(), 3U);
 }
@@ -734,18 +732,18 @@ TEST(
     FaultyTransport    faulty(inner);
     const auto         frame = [](uint8_t type, std::vector<uint8_t> payload)
     {
-        std::vector<uint8_t> out(VMXDECK_BL_MAX_ENCODED_FRAME);
+        std::vector<uint8_t> out(EMBR_BOOT_MAX_ENCODED_FRAME);
         size_t               len = 0;
-        EXPECT_TRUE(vmxDeckBlFrameEncode(
+        EXPECT_TRUE(embrBootFrameEncode(
             type, 7, payload.data(), static_cast<uint16_t>(payload.size()),
             out.data(), out.size(), &len
         ));
         out.resize(len);
         return out;
     };
-    const std::vector<uint8_t> status = frame(VMXDECK_BL_CMD_STATUS, {});
+    const std::vector<uint8_t> status = frame(EMBR_BOOT_CMD_STATUS, {});
     const std::vector<uint8_t> write =
-        frame(VMXDECK_BL_CMD_WRITE, {0, 0, 0, 0, 1, 2, 3, 4});
+        frame(EMBR_BOOT_CMD_WRITE, {0, 0, 0, 0, 1, 2, 3, 4});
 
     faulty.corruptNextWriteData();
     faulty.write(status); // not a WRITE: left alone, still armed
@@ -762,15 +760,15 @@ TEST(
         int                  frames = 0;
         std::vector<uint8_t> payload;
     } seen;
-    vmxDeckBlDecoder_t decoder;
-    vmxDeckBlDecoderInit(&decoder);
-    vmxDeckBlDecoderFeed(
+    embrBootDecoder_t decoder;
+    embrBootDecoderInit(&decoder);
+    embrBootDecoderFeed(
         &decoder, inner.writes[1].data(), inner.writes[1].size(),
-        [](const vmxDeckBlFrame_t *pFrame, void *pUser)
+        [](const embrBootFrame_t *pFrame, void *pUser)
         {
             auto &s = *static_cast<Seen *>(pUser);
             ++s.frames;
-            EXPECT_EQ(pFrame->type, VMXDECK_BL_CMD_WRITE);
+            EXPECT_EQ(pFrame->type, EMBR_BOOT_CMD_WRITE);
             EXPECT_EQ(pFrame->seq, 7);
             s.payload.assign(
                 pFrame->pPayload, pFrame->pPayload + pFrame->payloadLen

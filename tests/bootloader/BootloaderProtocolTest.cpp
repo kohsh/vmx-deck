@@ -4,10 +4,10 @@
  *        and the frozen wire constants.
  */
 
-#include <vmxdeck/bootloader_protocol/bl_frame.h>
-#include <vmxdeck/bootloader_protocol/bl_info.h>
-#include <vmxdeck/bootloader_protocol/bl_protocol.h>
-#include <vmxdeck/bootloader_protocol/bl_usb_identity.h>
+#include <embr/boot/protocol/bl_frame.h>
+#include <embr/boot/protocol/bl_info.h>
+#include <embr/boot/protocol/bl_protocol.h>
+#include <embr/boot/protocol/bl_usb_identity.h>
 
 #include <gtest/gtest.h>
 
@@ -32,25 +32,25 @@ class Collector
   public:
     Collector()
     {
-        vmxDeckBlDecoderInit(&decoder);
+        embrBootDecoderInit(&decoder);
     }
 
     void feed(
         const std::vector<uint8_t> &bytes
     )
     {
-        vmxDeckBlDecoderFeed(
+        embrBootDecoderFeed(
             &decoder, bytes.data(), bytes.size(), &Collector::onFrame, this
         );
     }
 
     std::vector<Received> frames;
-    vmxDeckBlDecoder_t    decoder{};
+    embrBootDecoder_t     decoder{};
 
   private:
     static void onFrame(
-        const vmxDeckBlFrame_t *pFrame,
-        void                   *pUser
+        const embrBootFrame_t *pFrame,
+        void                  *pUser
     )
     {
         auto *self = static_cast<Collector *>(pUser);
@@ -74,9 +74,9 @@ encode
     const std::vector<uint8_t> &payload
 )
 {
-    std::vector<uint8_t> out(VMXDECK_BL_MAX_ENCODED_FRAME);
+    std::vector<uint8_t> out(EMBR_BOOT_MAX_ENCODED_FRAME);
     size_t               len = 0;
-    EXPECT_TRUE(vmxDeckBlFrameEncode(
+    EXPECT_TRUE(embrBootFrameEncode(
         type, seq, payload.data(), static_cast<uint16_t>(payload.size()),
         out.data(), out.size(), &len
     ));
@@ -105,7 +105,7 @@ TEST(
                  size_t{254},
                  size_t{255},
                  size_t{1028},
-                 size_t{VMXDECK_BL_MAX_PAYLOAD},
+                 size_t{EMBR_BOOT_MAX_PAYLOAD},
              })
         {
             std::vector<uint8_t> payload(size);
@@ -133,10 +133,10 @@ TEST(
     PayloadOverMaximumRefused
 )
 {
-    std::vector<uint8_t> payload(VMXDECK_BL_MAX_PAYLOAD + 1U);
-    std::vector<uint8_t> out(VMXDECK_BL_MAX_ENCODED_FRAME + 16U);
+    std::vector<uint8_t> payload(EMBR_BOOT_MAX_PAYLOAD + 1U);
+    std::vector<uint8_t> out(EMBR_BOOT_MAX_ENCODED_FRAME + 16U);
     size_t               len = 0;
-    EXPECT_FALSE(vmxDeckBlFrameEncode(
+    EXPECT_FALSE(embrBootFrameEncode(
         1, 0, payload.data(), static_cast<uint16_t>(payload.size()), out.data(),
         out.size(), &len
     ));
@@ -150,7 +150,7 @@ TEST(
     std::vector<uint8_t> payload(100, 7);
     std::vector<uint8_t> out(50);
     size_t               len = 0;
-    EXPECT_FALSE(vmxDeckBlFrameEncode(
+    EXPECT_FALSE(embrBootFrameEncode(
         1, 0, payload.data(), 100, out.data(), out.size(), &len
     ));
 }
@@ -161,7 +161,7 @@ TEST(
     CorruptFramesDroppedThenResync
 )
 {
-    const auto good = encode(VMXDECK_BL_CMD_STATUS, 9, {1, 2, 3});
+    const auto good = encode(EMBR_BOOT_CMD_STATUS, 9, {1, 2, 3});
     std::vector<std::vector<uint8_t>> bad;
     auto                              flipped = good;
     flipped[3] =
@@ -205,7 +205,7 @@ TEST(
     }
     const size_t before = c.frames.size();
     c.feed({0});
-    c.feed(encode(VMXDECK_BL_CMD_GET_INFO, 1, {}));
+    c.feed(encode(EMBR_BOOT_CMD_GET_INFO, 1, {}));
     EXPECT_EQ(c.frames.size(), before + 1U);
 }
 
@@ -215,12 +215,12 @@ TEST(
 )
 {
     Collector                  c;
-    std::vector<uint8_t> const big(VMXDECK_BL_MAX_ENCODED_FRAME + 100U, 0x11);
+    std::vector<uint8_t> const big(EMBR_BOOT_MAX_ENCODED_FRAME + 100U, 0x11);
     c.feed(big);
     c.feed({0});
-    c.feed(encode(VMXDECK_BL_CMD_ABORT, 3, {}));
+    c.feed(encode(EMBR_BOOT_CMD_ABORT, 3, {}));
     ASSERT_EQ(c.frames.size(), 1U);
-    EXPECT_EQ(c.frames[0].type, VMXDECK_BL_CMD_ABORT);
+    EXPECT_EQ(c.frames[0].type, EMBR_BOOT_CMD_ABORT);
 }
 
 // P-04: wrong sync bytes or major version (an app-protocol frame) are ignored.
@@ -231,7 +231,7 @@ TEST(
 {
     auto const make = [](uint8_t s0, uint8_t major)
     {
-        std::vector<uint8_t> raw = {s0, VMXDECK_BL_SYNC1, major, 1, 0, 0, 0, 0};
+        std::vector<uint8_t> raw = {s0, EMBR_BOOT_SYNC1, major, 1, 0, 0, 0, 0};
         uint32_t             crc = 0xFFFF;
         for (uint8_t const byte : raw)
         {
@@ -267,10 +267,10 @@ TEST(
         return enc;
     };
     Collector c;
-    c.feed(make('X', VMXDECK_BL_PROTOCOL_MAJOR));
-    c.feed(make(VMXDECK_BL_SYNC0, 2));
+    c.feed(make('X', EMBR_BOOT_PROTOCOL_MAJOR));
+    c.feed(make(EMBR_BOOT_SYNC0, 2));
     EXPECT_TRUE(c.frames.empty());
-    c.feed(make(VMXDECK_BL_SYNC0, VMXDECK_BL_PROTOCOL_MAJOR));
+    c.feed(make(EMBR_BOOT_SYNC0, EMBR_BOOT_PROTOCOL_MAJOR));
     EXPECT_EQ(c.frames.size(), 1U);
 }
 
@@ -280,7 +280,7 @@ TEST(
 )
 {
     const auto bytes =
-        encode(VMXDECK_BL_CMD_WRITE, 200, std::vector<uint8_t>(600, 0));
+        encode(EMBR_BOOT_CMD_WRITE, 200, std::vector<uint8_t>(600, 0));
     Collector c;
     for (uint8_t const b : bytes)
     {
@@ -296,39 +296,39 @@ TEST(
     RoundTripWithTlvs
 )
 {
-    vmxDeckBlInfo_t in{};
+    embrBootInfo_t in{};
     in.protocolMajor     = 1;
     in.protocolMinor     = 0;
-    in.maxPayload        = VMXDECK_BL_MAX_PAYLOAD;
-    in.capabilities      = VMXDECK_BL_CAP_ED25519 | VMXDECK_BL_CAP_RESUME;
+    in.maxPayload        = EMBR_BOOT_MAX_PAYLOAD;
+    in.capabilities      = EMBR_BOOT_CAP_ED25519 | EMBR_BOOT_CAP_RESUME;
     in.bootloaderVersion = 0x00010000U;
     in.boardId           = 0xF411B1U;
     in.uid[11]           = 0x42;
     in.slotAddress       = 0x08010000U;
     in.slotSize          = 448U * 1024U;
-    in.state             = VMXDECK_BL_STATE_RECEIVING;
-    in.entryReason       = VMXDECK_BL_REASON_UNFINISHED;
-    in.appStatus         = VMXDECK_BL_APP_UNFINISHED;
-    in.uploadStatus      = VMXDECK_BL_UPLOAD_OPEN;
+    in.state             = EMBR_BOOT_STATE_RECEIVING;
+    in.entryReason       = EMBR_BOOT_REASON_UNFINISHED;
+    in.appStatus         = EMBR_BOOT_APP_UNFINISHED;
+    in.uploadStatus      = EMBR_BOOT_UPLOAD_OPEN;
     in.appVersion        = 0x01020003U;
     in.appHashPrefix     = 0xDEADBEEFU;
     in.optionBytes       = 0x00AA0007U;
 
-    std::vector<uint8_t> body(VMXDECK_BL_INFO_PREFIX_SIZE + 64U);
-    vmxDeckBlInfoEncodePrefix(&in, body.data());
-    size_t        len    = VMXDECK_BL_INFO_PREFIX_SIZE;
+    std::vector<uint8_t> body(EMBR_BOOT_INFO_PREFIX_SIZE + 64U);
+    embrBootInfoEncodePrefix(&in, body.data());
+    size_t        len    = EMBR_BOOT_INFO_PREFIX_SIZE;
     const uint8_t keys[] = {0, 1};
-    ASSERT_TRUE(vmxDeckBlInfoAppendTlv(
-        body.data(), body.size(), &len, VMXDECK_BL_TLV_KEY_IDS, keys, 2
+    ASSERT_TRUE(embrBootInfoAppendTlv(
+        body.data(), body.size(), &len, EMBR_BOOT_TLV_KEY_IDS, keys, 2
     ));
     ASSERT_TRUE(
-        vmxDeckBlInfoAppendTlv(body.data(), body.size(), &len, 0x7E, nullptr, 0)
+        embrBootInfoAppendTlv(body.data(), body.size(), &len, 0x7E, nullptr, 0)
     );
     body.resize(len);
 
-    vmxDeckBlInfo_t out{};
-    ASSERT_TRUE(vmxDeckBlInfoDecode(body.data(), body.size(), &out));
-    EXPECT_EQ(out.prefixLength, VMXDECK_BL_INFO_PREFIX_SIZE);
+    embrBootInfo_t out{};
+    ASSERT_TRUE(embrBootInfoDecode(body.data(), body.size(), &out));
+    EXPECT_EQ(out.prefixLength, EMBR_BOOT_INFO_PREFIX_SIZE);
     EXPECT_EQ(out.capabilities, in.capabilities);
     EXPECT_EQ(out.uid[11], 0x42);
     EXPECT_EQ(out.slotSize, in.slotSize);
@@ -336,7 +336,7 @@ TEST(
     EXPECT_EQ(out.optionBytes, in.optionBytes);
 
     std::vector<std::pair<uint8_t, size_t>> tlvs;
-    EXPECT_TRUE(vmxDeckBlInfoForEachTlv(
+    EXPECT_TRUE(embrBootInfoForEachTlv(
         body.data(), body.size(),
         [](uint8_t type, const uint8_t *, uint8_t l, void *u)
         {
@@ -346,7 +346,7 @@ TEST(
         &tlvs
     ));
     ASSERT_EQ(tlvs.size(), 2U);
-    EXPECT_EQ(tlvs[0].first, VMXDECK_BL_TLV_KEY_IDS);
+    EXPECT_EQ(tlvs[0].first, EMBR_BOOT_TLV_KEY_IDS);
     EXPECT_EQ(tlvs[1].second, 0U);
 }
 
@@ -355,20 +355,20 @@ TEST(
     LongerPrefixFromAFutureMinorIsAccepted
 )
 {
-    vmxDeckBlInfo_t in{};
+    embrBootInfo_t in{};
     in.appVersion = 77;
     std::vector<uint8_t> body(96, 0xEE);
-    vmxDeckBlInfoEncodePrefix(&in, body.data());
-    body[VMXDECK_BL_INFO_PREFIX_LENGTH] = 80;
+    embrBootInfoEncodePrefix(&in, body.data());
+    body[EMBR_BOOT_INFO_PREFIX_LENGTH] = 80;
     body.resize(80);
-    const uint8_t tlv[] = {VMXDECK_BL_TLV_CRASH, 5, 1, 0, 0, 0, 8};
+    const uint8_t tlv[] = {EMBR_BOOT_TLV_CRASH, 5, 1, 0, 0, 0, 8};
     body.insert(body.end(), std::begin(tlv), std::end(tlv));
 
-    vmxDeckBlInfo_t out{};
-    ASSERT_TRUE(vmxDeckBlInfoDecode(body.data(), body.size(), &out));
+    embrBootInfo_t out{};
+    ASSERT_TRUE(embrBootInfoDecode(body.data(), body.size(), &out));
     EXPECT_EQ(out.appVersion, 77U);
     int count = 0;
-    EXPECT_TRUE(vmxDeckBlInfoForEachTlv(
+    EXPECT_TRUE(embrBootInfoForEachTlv(
         body.data(), body.size(), [](uint8_t, const uint8_t *, uint8_t, void *u)
         { ++*static_cast<int *>(u); }, &count
     ));
@@ -380,15 +380,15 @@ TEST(
     TruncatedRejected
 )
 {
-    std::vector<uint8_t>  body(VMXDECK_BL_INFO_PREFIX_SIZE);
-    vmxDeckBlInfo_t const in{};
-    vmxDeckBlInfoEncodePrefix(&in, body.data());
-    vmxDeckBlInfo_t out{};
-    EXPECT_FALSE(vmxDeckBlInfoDecode(body.data(), body.size() - 1U, &out));
-    body[VMXDECK_BL_INFO_PREFIX_LENGTH] = 70; // claims more than it has
-    EXPECT_FALSE(vmxDeckBlInfoDecode(body.data(), body.size(), &out));
-    body[VMXDECK_BL_INFO_PREFIX_LENGTH] = 10; // shorter than v1.0's prefix
-    EXPECT_FALSE(vmxDeckBlInfoDecode(body.data(), body.size(), &out));
+    std::vector<uint8_t> body(EMBR_BOOT_INFO_PREFIX_SIZE);
+    embrBootInfo_t const in{};
+    embrBootInfoEncodePrefix(&in, body.data());
+    embrBootInfo_t out{};
+    EXPECT_FALSE(embrBootInfoDecode(body.data(), body.size() - 1U, &out));
+    body[EMBR_BOOT_INFO_PREFIX_LENGTH] = 70; // claims more than it has
+    EXPECT_FALSE(embrBootInfoDecode(body.data(), body.size(), &out));
+    body[EMBR_BOOT_INFO_PREFIX_LENGTH] = 10; // shorter than v1.0's prefix
+    EXPECT_FALSE(embrBootInfoDecode(body.data(), body.size(), &out));
 }
 
 TEST(
@@ -396,24 +396,24 @@ TEST(
     TlvPastTheEndStopsWithoutOverread
 )
 {
-    std::vector<uint8_t>  body(VMXDECK_BL_INFO_PREFIX_SIZE);
-    vmxDeckBlInfo_t const in{};
-    vmxDeckBlInfoEncodePrefix(&in, body.data());
+    std::vector<uint8_t> body(EMBR_BOOT_INFO_PREFIX_SIZE);
+    embrBootInfo_t const in{};
+    embrBootInfoEncodePrefix(&in, body.data());
     const uint8_t good[] = {9, 1, 0xAA};
     body.insert(body.end(), std::begin(good), std::end(good));
     body.push_back(10);
     body.push_back(200); // runs past the end
     body.push_back(1);
     int count = 0;
-    EXPECT_FALSE(vmxDeckBlInfoForEachTlv(
+    EXPECT_FALSE(embrBootInfoForEachTlv(
         body.data(), body.size(), [](uint8_t, const uint8_t *, uint8_t, void *u)
         { ++*static_cast<int *>(u); }, &count
     ));
     EXPECT_EQ(count, 1);
 
-    body.resize(VMXDECK_BL_INFO_PREFIX_SIZE + 3U + 1U); // a lone type byte
+    body.resize(EMBR_BOOT_INFO_PREFIX_SIZE + 3U + 1U); // a lone type byte
     count = 0;
-    EXPECT_FALSE(vmxDeckBlInfoForEachTlv(
+    EXPECT_FALSE(embrBootInfoForEachTlv(
         body.data(), body.size(), [](uint8_t, const uint8_t *, uint8_t, void *u)
         { ++*static_cast<int *>(u); }, &count
     ));
@@ -429,30 +429,30 @@ TEST(
     size_t               len    = 8;
     const uint8_t        data[] = {1, 2};
     EXPECT_FALSE(
-        vmxDeckBlInfoAppendTlv(buf.data(), buf.size(), &len, 1, data, 2)
+        embrBootInfoAppendTlv(buf.data(), buf.size(), &len, 1, data, 2)
     );
     EXPECT_EQ(len, 8U);
     EXPECT_TRUE(
-        vmxDeckBlInfoAppendTlv(buf.data(), buf.size(), &len, 1, nullptr, 0)
+        embrBootInfoAppendTlv(buf.data(), buf.size(), &len, 1, nullptr, 0)
     );
     EXPECT_EQ(len, 10U);
 }
 
 // C-06: wire constants against a frozen table. Any change fails the build.
-static_assert(VMXDECK_BL_CMD_GET_INFO == 0x01U);
-static_assert(VMXDECK_BL_CMD_BEGIN == 0x02U);
-static_assert(VMXDECK_BL_CMD_WRITE == 0x03U);
-static_assert(VMXDECK_BL_CMD_FINISH == 0x04U);
-static_assert(VMXDECK_BL_CMD_INSTALL_RESERVED == 0x05U);
-static_assert(VMXDECK_BL_CMD_STATUS == 0x06U);
-static_assert(VMXDECK_BL_CMD_ABORT == 0x07U);
-static_assert(VMXDECK_BL_CMD_REBOOT == 0x08U);
-static_assert(VMXDECK_BL_ERR_UNSAFE_POWER == 15);
-static_assert(VMXDECK_BL_ERR_CONSENT_DENIED == 14);
-static_assert(VMXDECK_BL_ERR_NOT_ERASED == 10);
-static_assert(VMXDECK_BL_INFO_PREFIX_SIZE == 64U);
-static_assert(VMXDECK_BL_INFO_OPTION_BYTES == 60U);
-static_assert(VMXDECK_BL_HEADER_SIZE == 8U);
+static_assert(EMBR_BOOT_CMD_GET_INFO == 0x01U);
+static_assert(EMBR_BOOT_CMD_BEGIN == 0x02U);
+static_assert(EMBR_BOOT_CMD_WRITE == 0x03U);
+static_assert(EMBR_BOOT_CMD_FINISH == 0x04U);
+static_assert(EMBR_BOOT_CMD_INSTALL_RESERVED == 0x05U);
+static_assert(EMBR_BOOT_CMD_STATUS == 0x06U);
+static_assert(EMBR_BOOT_CMD_ABORT == 0x07U);
+static_assert(EMBR_BOOT_CMD_REBOOT == 0x08U);
+static_assert(EMBR_BOOT_ERR_UNSAFE_POWER == 15);
+static_assert(EMBR_BOOT_ERR_CONSENT_DENIED == 14);
+static_assert(EMBR_BOOT_ERR_NOT_ERASED == 10);
+static_assert(EMBR_BOOT_INFO_PREFIX_SIZE == 64U);
+static_assert(EMBR_BOOT_INFO_OPTION_BYTES == 60U);
+static_assert(EMBR_BOOT_HEADER_SIZE == 8U);
 
 // C-07 (part): the bootloader's strings score 0 in released hosts'
 // scoreSerialPort(): no "VXD-" serial, no "VMX Deck" anywhere.
@@ -461,9 +461,9 @@ TEST(
     StringsAvoidReleasedHostMatches
 )
 {
-    const std::string manufacturer = VMXDECK_BL_USB_MANUFACTURER_STR;
-    const std::string product      = VMXDECK_BL_USB_PRODUCT_STR;
-    const std::string serial       = VMXDECK_BL_USB_SERIAL_PREFIX_STR;
+    const std::string manufacturer = EMBR_BOOT_USB_MANUFACTURER_STR;
+    const std::string product      = EMBR_BOOT_USB_PRODUCT_STR;
+    const std::string serial       = EMBR_BOOT_USB_SERIAL_PREFIX_STR;
     EXPECT_EQ(manufacturer.find("VMX Deck"), std::string::npos);
     EXPECT_EQ(product.find("VMX Deck"), std::string::npos);
     EXPECT_EQ(product.find("VMX Deck Audio Controller"), std::string::npos);

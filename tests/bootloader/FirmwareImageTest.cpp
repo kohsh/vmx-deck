@@ -6,9 +6,9 @@
 
 #include "TestKeys.h"
 
-#include <vmxdeck/firmware_image/crc32.h>
-#include <vmxdeck/firmware_image/image_crypto.h>
-#include <vmxdeck/firmware_image/image_header.h>
+#include <embr/boot/image/crc32.h>
+#include <embr/boot/image/image_crypto.h>
+#include <embr/boot/image/image_header.h>
 
 #include <gtest/gtest.h>
 
@@ -28,7 +28,7 @@ constexpr uint32_t kBoard   = 0x00F411B1U;
 constexpr uint32_t kLoad    = 0x08010200U;
 constexpr uint32_t kMaxBody = 458240U;
 
-const vmxDeckFwLimits_t kLimits = {
+const embrBootImageLimits_t kLimits = {
     .boardId       = kBoard,
     .loadAddress   = kLoad,
     .maxBodySize   = kMaxBody,
@@ -72,7 +72,7 @@ hexBytes
     return out;
 }
 
-std::array<uint8_t, VMXDECK_FW_HEADER_SIZE>
+std::array<uint8_t, EMBR_BOOT_IMAGE_HEADER_SIZE>
 validHeader()
 {
     return sealHeader(describeBody(makeBody(4096), kBoard, kLoad), nullptr);
@@ -119,8 +119,8 @@ TEST(
             bigEndian[i + 3] = words[i];
         }
         EXPECT_EQ(
-            vmxDeckFwCrc32Update(
-                VMXDECK_FW_CRC32_INIT, words.data(), words.size()
+            embrBootImageCrc32Update(
+                EMBR_BOOT_IMAGE_CRC32_INIT, words.data(), words.size()
             ),
             crcMpeg2Bytes(bigEndian.data(), bigEndian.size())
         );
@@ -134,7 +134,8 @@ TEST(
 {
     // The STM32 CRC unit's documented result for one word 0x12345678 after reset.
     EXPECT_EQ(
-        vmxDeckFwCrc32Word(VMXDECK_FW_CRC32_INIT, 0x12345678U), 0xDF8A8A2BU
+        embrBootImageCrc32Word(EMBR_BOOT_IMAGE_CRC32_INIT, 0x12345678U),
+        0xDF8A8A2BU
     );
 }
 
@@ -144,16 +145,17 @@ TEST(
 )
 {
     const auto body = makeBody(1024);
-    uint32_t   crc  = VMXDECK_FW_CRC32_INIT;
+    uint32_t   crc  = EMBR_BOOT_IMAGE_CRC32_INIT;
     for (size_t i = 0; i < body.size(); i += 12)
     {
-        crc = vmxDeckFwCrc32Update(
+        crc = embrBootImageCrc32Update(
             crc, &body[i], std::min<size_t>(12, body.size() - i)
         );
     }
     EXPECT_EQ(
-        crc,
-        vmxDeckFwCrc32Update(VMXDECK_FW_CRC32_INIT, body.data(), body.size())
+        crc, embrBootImageCrc32Update(
+                 EMBR_BOOT_IMAGE_CRC32_INIT, body.data(), body.size()
+             )
     );
 }
 
@@ -163,14 +165,14 @@ TEST(
     Sha512AbcPrefix
 )
 {
-    const std::string abc = "abc";
-    vmxDeckFwHash_t   hash;
-    vmxDeckFwHashInit(&hash);
-    vmxDeckFwHashUpdate(
+    const std::string   abc = "abc";
+    embrBootImageHash_t hash;
+    embrBootImageHashInit(&hash);
+    embrBootImageHashUpdate(
         &hash, reinterpret_cast<const uint8_t *>(abc.data()), abc.size()
     );
     std::array<uint8_t, 32> out{};
-    vmxDeckFwHashFinal(&hash, out.data());
+    embrBootImageHashFinal(&hash, out.data());
     const auto expected = hexBytes(
         "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a"
     );
@@ -182,10 +184,10 @@ TEST(
     Sha512EmptyPrefix
 )
 {
-    vmxDeckFwHash_t hash;
-    vmxDeckFwHashInit(&hash);
+    embrBootImageHash_t hash;
+    embrBootImageHashInit(&hash);
     std::array<uint8_t, 32> out{};
-    vmxDeckFwHashFinal(&hash, out.data());
+    embrBootImageHashFinal(&hash, out.data());
     const auto expected = hexBytes(
         "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce"
     );
@@ -197,27 +199,27 @@ TEST(
     RandomChunksEqualOneCall
 )
 {
-    const auto      body = makeBody(100000, 3);
-    vmxDeckFwHash_t whole;
-    vmxDeckFwHashInit(&whole);
-    vmxDeckFwHashUpdate(&whole, body.data(), body.size());
+    const auto          body = makeBody(100000, 3);
+    embrBootImageHash_t whole;
+    embrBootImageHashInit(&whole);
+    embrBootImageHashUpdate(&whole, body.data(), body.size());
     std::array<uint8_t, 32> expected{};
-    vmxDeckFwHashFinal(&whole, expected.data());
+    embrBootImageHashFinal(&whole, expected.data());
 
     // Fixed seed: a failure reproduces.
     // NOLINTNEXTLINE(bugprone-random-generator-seed)
-    std::mt19937    rng(11);
-    vmxDeckFwHash_t chunked;
-    vmxDeckFwHashInit(&chunked);
+    std::mt19937        rng(11);
+    embrBootImageHash_t chunked;
+    embrBootImageHashInit(&chunked);
     for (size_t pos = 0; pos < body.size();)
     {
         const size_t n =
             std::min<size_t>(1 + (rng() % 4096), body.size() - pos);
-        vmxDeckFwHashUpdate(&chunked, &body[pos], n);
+        embrBootImageHashUpdate(&chunked, &body[pos], n);
         pos += n;
     }
     std::array<uint8_t, 32> got{};
-    vmxDeckFwHashFinal(&chunked, got.data());
+    embrBootImageHashFinal(&chunked, got.data());
     EXPECT_EQ(got, expected);
 }
 
@@ -227,27 +229,27 @@ TEST(
     RoundTrip
 )
 {
-    vmxDeckFwHeader_t in = describeBody(makeBody(256), kBoard, kLoad);
-    in.minProtocolMinor  = 3;
-    in.flags             = VMXDECK_FW_FLAG_DEBUG;
-    in.gitSha[0]         = 0xAB;
-    in.keyId             = 1;
-    in.signature[63]     = 0x5A;
-    in.headerCrc         = 0x11223344U;
+    embrBootImageHeader_t in = describeBody(makeBody(256), kBoard, kLoad);
+    in.minProtocolMinor      = 3;
+    in.flags                 = EMBR_BOOT_IMAGE_FLAG_DEBUG;
+    in.gitSha[0]             = 0xAB;
+    in.keyId                 = 1;
+    in.signature[63]         = 0x5A;
+    in.headerCrc             = 0x11223344U;
     std::array<uint8_t, 256> raw{};
-    vmxDeckFwHeaderEncode(&in, raw.data());
-    vmxDeckFwHeader_t out{};
-    vmxDeckFwHeaderDecode(raw.data(), &out);
-    std::array<uint8_t, VMXDECK_FW_HEADER_SIZE> again{};
-    vmxDeckFwHeaderEncode(&out, again.data());
+    embrBootImageHeaderEncode(&in, raw.data());
+    embrBootImageHeader_t out{};
+    embrBootImageHeaderDecode(raw.data(), &out);
+    std::array<uint8_t, EMBR_BOOT_IMAGE_HEADER_SIZE> again{};
+    embrBootImageHeaderEncode(&out, again.data());
     EXPECT_EQ(again, raw) << "decode then encode gives the same bytes";
     EXPECT_EQ(out.headerCrc, in.headerCrc);
     EXPECT_EQ(out.signature[63], in.signature[63]);
-    EXPECT_EQ(vmxDeckFwReadU32(raw.data()), VMXDECK_FW_MAGIC);
-    EXPECT_EQ(raw[0], 'V');
+    EXPECT_EQ(embrBootImageReadU32(raw.data()), EMBR_BOOT_IMAGE_MAGIC);
+    EXPECT_EQ(raw[0], 'E');
     EXPECT_EQ(raw[3], 'W');
-    EXPECT_EQ(raw[VMXDECK_FW_OFF_RESERVED_A], 0xFF);
-    EXPECT_EQ(raw[VMXDECK_FW_OFF_RESERVED_C], 0xFF);
+    EXPECT_EQ(raw[EMBR_BOOT_IMAGE_OFF_RESERVED_A], 0xFF);
+    EXPECT_EQ(raw[EMBR_BOOT_IMAGE_OFF_RESERVED_C], 0xFF);
 }
 
 TEST(
@@ -257,7 +259,8 @@ TEST(
 {
     const auto raw = validHeader();
     EXPECT_EQ(
-        vmxDeckFwHeaderCheck(raw.data(), &kLimits, true), VMXDECK_FW_HEADER_OK
+        embrBootImageHeaderCheck(raw.data(), &kLimits, true),
+        EMBR_BOOT_IMAGE_HEADER_OK
     );
 }
 
@@ -269,59 +272,63 @@ TEST(
 {
     struct Case
     {
-        void (*mutate)(vmxDeckFwHeader_t &);
-        vmxDeckFwHeaderVerdict_t verdict;
+        void (*mutate)(embrBootImageHeader_t &);
+        embrBootImageHeaderVerdict_t verdict;
     };
     const Case cases[] = {
         {
-            .mutate  = [](vmxDeckFwHeader_t &h) { h.headerVersion = 0; },
-            .verdict = VMXDECK_FW_HEADER_BAD_VERSION,
+            .mutate  = [](embrBootImageHeader_t &h) { h.headerVersion = 0; },
+            .verdict = EMBR_BOOT_IMAGE_HEADER_BAD_VERSION,
         },
         {
-            .mutate  = [](vmxDeckFwHeader_t &h) { h.headerVersion = 2; },
-            .verdict = VMXDECK_FW_HEADER_BAD_VERSION,
+            .mutate  = [](embrBootImageHeader_t &h) { h.headerVersion = 2; },
+            .verdict = EMBR_BOOT_IMAGE_HEADER_BAD_VERSION,
         },
         {
-            .mutate  = [](vmxDeckFwHeader_t &h) { h.headerSize = 255; },
-            .verdict = VMXDECK_FW_HEADER_BAD_SIZE,
+            .mutate  = [](embrBootImageHeader_t &h) { h.headerSize = 255; },
+            .verdict = EMBR_BOOT_IMAGE_HEADER_BAD_SIZE,
         },
         {
-            .mutate  = [](vmxDeckFwHeader_t &h) { h.boardId ^= 1U; },
-            .verdict = VMXDECK_FW_HEADER_WRONG_BOARD,
+            .mutate  = [](embrBootImageHeader_t &h) { h.boardId ^= 1U; },
+            .verdict = EMBR_BOOT_IMAGE_HEADER_WRONG_BOARD,
         },
         {
-            .mutate  = [](vmxDeckFwHeader_t &h) { h.loadAddress += 4U; },
-            .verdict = VMXDECK_FW_HEADER_BAD_LOAD_ADDRESS,
+            .mutate  = [](embrBootImageHeader_t &h) { h.loadAddress += 4U; },
+            .verdict = EMBR_BOOT_IMAGE_HEADER_BAD_LOAD_ADDRESS,
         },
         {
-            .mutate  = [](vmxDeckFwHeader_t &h) { h.bodySize = 0; },
-            .verdict = VMXDECK_FW_HEADER_BODY_EMPTY,
+            .mutate  = [](embrBootImageHeader_t &h) { h.bodySize = 0; },
+            .verdict = EMBR_BOOT_IMAGE_HEADER_BODY_EMPTY,
         },
         {
-            .mutate  = [](vmxDeckFwHeader_t &h) { h.bodySize = kMaxBody + 4U; },
-            .verdict = VMXDECK_FW_HEADER_BODY_TOO_LARGE,
+            .mutate = [](embrBootImageHeader_t &h)
+            { h.bodySize = kMaxBody + 4U; },
+            .verdict = EMBR_BOOT_IMAGE_HEADER_BODY_TOO_LARGE,
         },
         {
-            .mutate  = [](vmxDeckFwHeader_t &h) { h.bodySize = 1001; },
-            .verdict = VMXDECK_FW_HEADER_BODY_UNALIGNED,
+            .mutate  = [](embrBootImageHeader_t &h) { h.bodySize = 1001; },
+            .verdict = EMBR_BOOT_IMAGE_HEADER_BODY_UNALIGNED,
         },
         {
-            .mutate  = [](vmxDeckFwHeader_t &h) { h.minProtocolMinor = 1; },
-            .verdict = VMXDECK_FW_HEADER_NEEDS_NEWER_BOOTLOADER,
+            .mutate  = [](embrBootImageHeader_t &h) { h.minProtocolMinor = 1; },
+            .verdict = EMBR_BOOT_IMAGE_HEADER_NEEDS_NEWER_BOOTLOADER,
         },
         {
-            .mutate  = [](vmxDeckFwHeader_t &h) { h.signatureScheme = 7; },
-            .verdict = VMXDECK_FW_HEADER_UNKNOWN_SIGNATURE_SCHEME,
+            .mutate  = [](embrBootImageHeader_t &h) { h.signatureScheme = 7; },
+            .verdict = EMBR_BOOT_IMAGE_HEADER_UNKNOWN_SIGNATURE_SCHEME,
         },
     };
     for (const auto &c : cases)
     {
-        vmxDeckFwHeader_t header = describeBody(makeBody(4096), kBoard, kLoad);
+        embrBootImageHeader_t header =
+            describeBody(makeBody(4096), kBoard, kLoad);
         c.mutate(header);
         std::array<uint8_t, 256> raw{};
-        vmxDeckFwHeaderEncode(&header, raw.data());
-        vmxDeckFwHeaderSeal(raw.data());
-        EXPECT_EQ(vmxDeckFwHeaderCheck(raw.data(), &kLimits, true), c.verdict);
+        embrBootImageHeaderEncode(&header, raw.data());
+        embrBootImageHeaderSeal(raw.data());
+        EXPECT_EQ(
+            embrBootImageHeaderCheck(raw.data(), &kLimits, true), c.verdict
+        );
     }
 }
 
@@ -330,13 +337,14 @@ TEST(
     LargestBodyAccepted
 )
 {
-    vmxDeckFwHeader_t header = describeBody(makeBody(16), kBoard, kLoad);
-    header.bodySize          = kMaxBody;
+    embrBootImageHeader_t header = describeBody(makeBody(16), kBoard, kLoad);
+    header.bodySize              = kMaxBody;
     std::array<uint8_t, 256> raw{};
-    vmxDeckFwHeaderEncode(&header, raw.data());
-    vmxDeckFwHeaderSeal(raw.data());
+    embrBootImageHeaderEncode(&header, raw.data());
+    embrBootImageHeaderSeal(raw.data());
     EXPECT_EQ(
-        vmxDeckFwHeaderCheck(raw.data(), &kLimits, true), VMXDECK_FW_HEADER_OK
+        embrBootImageHeaderCheck(raw.data(), &kLimits, true),
+        EMBR_BOOT_IMAGE_HEADER_OK
     );
 }
 
@@ -348,11 +356,12 @@ TEST(
     auto raw = validHeader();
     raw[0]   = 0xFF;
     EXPECT_EQ(
-        vmxDeckFwHeaderCheck(raw.data(), &kLimits, true),
-        VMXDECK_FW_HEADER_BAD_MAGIC
+        embrBootImageHeaderCheck(raw.data(), &kLimits, true),
+        EMBR_BOOT_IMAGE_HEADER_BAD_MAGIC
     );
     EXPECT_EQ(
-        vmxDeckFwHeaderCheck(raw.data(), &kLimits, false), VMXDECK_FW_HEADER_OK
+        embrBootImageHeaderCheck(raw.data(), &kLimits, false),
+        EMBR_BOOT_IMAGE_HEADER_OK
     );
 }
 
@@ -368,8 +377,8 @@ TEST(
         auto raw       = good;
         raw[bit / 8U] ^= static_cast<uint8_t>(1U << (bit % 8U));
         EXPECT_NE(
-            vmxDeckFwHeaderCheck(raw.data(), &kLimits, true),
-            VMXDECK_FW_HEADER_OK
+            embrBootImageHeaderCheck(raw.data(), &kLimits, true),
+            EMBR_BOOT_IMAGE_HEADER_OK
         ) << "bit "
           << bit;
     }
@@ -383,21 +392,22 @@ TEST(
 {
     for (uint16_t const need : {0, 1, 2})
     {
-        vmxDeckFwHeader_t header = describeBody(makeBody(64), kBoard, kLoad);
-        header.minProtocolMinor  = need;
+        embrBootImageHeader_t header =
+            describeBody(makeBody(64), kBoard, kLoad);
+        header.minProtocolMinor = need;
         std::array<uint8_t, 256> raw{};
-        vmxDeckFwHeaderEncode(&header, raw.data());
-        vmxDeckFwHeaderSeal(raw.data());
-        const vmxDeckFwLimits_t limits = {
+        embrBootImageHeaderEncode(&header, raw.data());
+        embrBootImageHeaderSeal(raw.data());
+        const embrBootImageLimits_t limits = {
             .boardId       = kBoard,
             .loadAddress   = kLoad,
             .maxBodySize   = kMaxBody,
             .protocolMinor = 1,
         };
         EXPECT_EQ(
-            vmxDeckFwHeaderCheck(raw.data(), &limits, true),
-            need > 1 ? VMXDECK_FW_HEADER_NEEDS_NEWER_BOOTLOADER
-                     : VMXDECK_FW_HEADER_OK
+            embrBootImageHeaderCheck(raw.data(), &limits, true),
+            need > 1 ? EMBR_BOOT_IMAGE_HEADER_NEEDS_NEWER_BOOTLOADER
+                     : EMBR_BOOT_IMAGE_HEADER_OK
         );
     }
 }
@@ -408,20 +418,21 @@ TEST(
     ReservedBytesAcceptedAndCovered
 )
 {
-    vmxDeckFwHeader_t header = describeBody(makeBody(64), kBoard, kLoad);
-    header.flags             = 0xFFFE;
+    embrBootImageHeader_t header = describeBody(makeBody(64), kBoard, kLoad);
+    header.flags                 = 0xFFFE;
     std::array<uint8_t, 256> raw{};
-    vmxDeckFwHeaderEncode(&header, raw.data());
-    raw[VMXDECK_FW_OFF_RESERVED_A + 3] = 0x12;
-    raw[VMXDECK_FW_OFF_RESERVED_C]     = 0x34;
-    vmxDeckFwHeaderSeal(raw.data());
+    embrBootImageHeaderEncode(&header, raw.data());
+    raw[EMBR_BOOT_IMAGE_OFF_RESERVED_A + 3] = 0x12;
+    raw[EMBR_BOOT_IMAGE_OFF_RESERVED_C]     = 0x34;
+    embrBootImageHeaderSeal(raw.data());
     EXPECT_EQ(
-        vmxDeckFwHeaderCheck(raw.data(), &kLimits, true), VMXDECK_FW_HEADER_OK
+        embrBootImageHeaderCheck(raw.data(), &kLimits, true),
+        EMBR_BOOT_IMAGE_HEADER_OK
     );
-    raw[VMXDECK_FW_OFF_RESERVED_C] = 0x35;
+    raw[EMBR_BOOT_IMAGE_OFF_RESERVED_C] = 0x35;
     EXPECT_EQ(
-        vmxDeckFwHeaderCheck(raw.data(), &kLimits, true),
-        VMXDECK_FW_HEADER_BAD_CRC
+        embrBootImageHeaderCheck(raw.data(), &kLimits, true),
+        EMBR_BOOT_IMAGE_HEADER_BAD_CRC
     );
 }
 
@@ -459,30 +470,35 @@ TEST(
     const TestKey other(2);
     const auto    raw =
         sealHeader(describeBody(makeBody(512), kBoard, kLoad), &key);
-    EXPECT_TRUE(vmxDeckFwSignatureCheck(raw.data(), key.publicKey.data()));
-    EXPECT_FALSE(vmxDeckFwSignatureCheck(raw.data(), other.publicKey.data()));
-
-    auto badSig                           = raw;
-    badSig[VMXDECK_FW_OFF_SIGNATURE + 10] = static_cast<uint8_t>(
-        static_cast<uint32_t>(badSig[VMXDECK_FW_OFF_SIGNATURE + 10]) ^ 0x01U
+    EXPECT_TRUE(embrBootImageSignatureCheck(raw.data(), key.publicKey.data()));
+    EXPECT_FALSE(
+        embrBootImageSignatureCheck(raw.data(), other.publicKey.data())
     );
-    EXPECT_FALSE(vmxDeckFwSignatureCheck(badSig.data(), key.publicKey.data()));
+
+    auto badSig                                = raw;
+    badSig[EMBR_BOOT_IMAGE_OFF_SIGNATURE + 10] = static_cast<uint8_t>(
+        static_cast<uint32_t>(badSig[EMBR_BOOT_IMAGE_OFF_SIGNATURE + 10]) ^
+        0x01U
+    );
+    EXPECT_FALSE(
+        embrBootImageSignatureCheck(badSig.data(), key.publicKey.data())
+    );
 
     for (size_t const offset :
-         {size_t{4}, size_t{VMXDECK_FW_OFF_BODY_HASH}, size_t{127}})
+         {size_t{4}, size_t{EMBR_BOOT_IMAGE_OFF_BODY_HASH}, size_t{127}})
     {
         auto tampered    = raw;
         tampered[offset] = static_cast<uint8_t>(
             static_cast<uint32_t>(tampered[offset]) ^ 0x80U
         );
         EXPECT_FALSE(
-            vmxDeckFwSignatureCheck(tampered.data(), key.publicKey.data())
+            embrBootImageSignatureCheck(tampered.data(), key.publicKey.data())
         ) << offset;
     }
 
     auto badKey = key.publicKey;
     badKey[0] = static_cast<uint8_t>(static_cast<uint32_t>(badKey[0]) ^ 0x01U);
-    EXPECT_FALSE(vmxDeckFwSignatureCheck(raw.data(), badKey.data()));
+    EXPECT_FALSE(embrBootImageSignatureCheck(raw.data(), badKey.data()));
 }
 
 TEST(
@@ -492,19 +508,19 @@ TEST(
 {
     const TestKey key(1);
     auto raw = sealHeader(describeBody(makeBody(512), kBoard, kLoad), &key);
-    raw[0]   = 0;                          // the magic
-    raw[VMXDECK_FW_OFF_RESERVED_C] = 0x00; // reserved_c
-    raw[VMXDECK_FW_OFF_HEADER_CRC] = static_cast<uint8_t>(
-        static_cast<uint32_t>(raw[VMXDECK_FW_OFF_HEADER_CRC]) ^ 0xFFU
+    raw[0]   = 0;                               // the magic
+    raw[EMBR_BOOT_IMAGE_OFF_RESERVED_C] = 0x00; // reserved_c
+    raw[EMBR_BOOT_IMAGE_OFF_HEADER_CRC] = static_cast<uint8_t>(
+        static_cast<uint32_t>(raw[EMBR_BOOT_IMAGE_OFF_HEADER_CRC]) ^ 0xFFU
     ); // the CRC
-    EXPECT_TRUE(vmxDeckFwSignatureCheck(raw.data(), key.publicKey.data()));
+    EXPECT_TRUE(embrBootImageSignatureCheck(raw.data(), key.publicKey.data()));
 }
 
 // U-12: frozen offsets.
-static_assert(VMXDECK_FW_OFF_BOARD_ID == 8U);
-static_assert(VMXDECK_FW_OFF_BODY_SIZE == 16U);
-static_assert(VMXDECK_FW_OFF_VERSION == 56U);
-static_assert(VMXDECK_FW_OFF_SIGNATURE_SCHEME == 128U);
-static_assert(VMXDECK_FW_OFF_SIGNATURE == 132U);
-static_assert(VMXDECK_FW_OFF_HEADER_CRC == 252U);
-static_assert(VMXDECK_FW_MAGIC == 0x57465856U);
+static_assert(EMBR_BOOT_IMAGE_OFF_BOARD_ID == 8U);
+static_assert(EMBR_BOOT_IMAGE_OFF_BODY_SIZE == 16U);
+static_assert(EMBR_BOOT_IMAGE_OFF_VERSION == 56U);
+static_assert(EMBR_BOOT_IMAGE_OFF_SIGNATURE_SCHEME == 128U);
+static_assert(EMBR_BOOT_IMAGE_OFF_SIGNATURE == 132U);
+static_assert(EMBR_BOOT_IMAGE_OFF_HEADER_CRC == 252U);
+static_assert(EMBR_BOOT_IMAGE_MAGIC == 0x57464D45U);

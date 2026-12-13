@@ -18,8 +18,8 @@ option(VMXDECK_BL_REQUIRE_BOR
 # everything it links is compiled with -Os (debug info kept). In firmware
 # builds these libraries serve only the bootloader and its test apps:
 foreach(_target
-    monocypher monocypher_ed25519 vmxdeck_firmware_image
-    vmxdeck_bootloader_protocol vmxdeck_boot_contract vmxdeck_bootloader_core
+    monocypher monocypher_ed25519 embr_boot_image
+    embr_boot_protocol embr_boot_contract embr_boot_core
     vmxdeck_bootloader_board)
   target_compile_options(${_target} PRIVATE -Os)
 endforeach()

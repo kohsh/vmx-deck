@@ -8,9 +8,9 @@
 #include "SimDevice.h"
 
 /* ==== Library Includes ==================================================== */
+#include <embr/boot/update/PackageBuilder.h>
+#include <embr/boot/update/Updater.h>
 #include <vmxdeck/bootloader_board/bl_board.h>
-#include <vmxdeck/firmware_update/PackageBuilder.h>
-#include <vmxdeck/firmware_update/Updater.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <optional>
@@ -18,7 +18,7 @@
 namespace vmxdeck::bltest
 {
 
-namespace fu = vmxdeck::firmware_update;
+namespace fu = embr::boot;
 
 /** @brief Test key slot 0 (seed 0x11 ...) and an unknown key (seed 0x77 ...). */
 inline fu::SigningKey

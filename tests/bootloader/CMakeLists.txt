@@ -35,7 +35,7 @@ add_executable(vmxdeck_bootloader_tests ${vmxdeck_bootloader_test_sources})
 # archive twice.
 target_link_libraries(vmxdeck_bootloader_tests
   PRIVATE vmxdeck::bootloader_board
-  PRIVATE vmxdeck::firmware_update
+  PRIVATE embr::boot_update
   PRIVATE asio_standalone
   PRIVATE GTest::gtest_main
 )

@@ -9,7 +9,7 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/bootloader_core/bl_hal.h>
+#include <embr/boot/core/bl_hal.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <stdbool.h>
@@ -29,7 +29,7 @@ bool vmxDeckBlFlashProgramWord(uint32_t address, uint32_t value);
 bool vmxDeckBlFlashEraseStart(uint8_t sectorIndex);
 
 /** @brief Whether the erase finished. */
-vmxDeckBlEraseState_t vmxDeckBlFlashErasePoll(void);
+embrBootEraseState_t vmxDeckBlFlashErasePoll(void);
 
 #ifdef __cplusplus
 }

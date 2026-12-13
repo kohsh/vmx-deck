@@ -5,7 +5,7 @@
 
 # ==== Info Block CRC ==========================================================
 
-# CRC-32/MPEG-2 over 32-bit words, as vmxDeckFwCrc32Word() computes it.
+# CRC-32/MPEG-2 over 32-bit words, as embrBootImageCrc32Word() computes it.
 function(_vmxdeck_crc32_mpeg2_words out_var)
   set(crc 4294967295)
   foreach(word IN LISTS ARGN)
@@ -29,7 +29,7 @@ math(EXPR _vmxdeck_bl_version
 # version, protocol 1.0, capabilities (ED25519 | RESUME | CONSENT |
 # CRASH_REPORT), board ID, two reserved words. main.c's initialiser must match.
 _vmxdeck_crc32_mpeg2_words(_vmxdeck_bl_info_crc
-  0x4C425856 ${_vmxdeck_bl_version} 0x00010000 0x2B 0x0F411B01 0 0)
+  0x4C424D45 ${_vmxdeck_bl_version} 0x00010000 0x2B 0x0F411B01 0 0)
 
 # ==== Target Definition =======================================================
 

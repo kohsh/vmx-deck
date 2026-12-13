@@ -43,7 +43,7 @@ vmxDeckCrc16Update
 }
 
 uint16_t
-vmxDeckCrc16
+embrBootCrc16
 (
     const uint8_t *pData,
     size_t         len

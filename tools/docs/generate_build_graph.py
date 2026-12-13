@@ -635,21 +635,21 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_ut.dots.append((2270, 546))
 
     # =========================================================================
-    # 9. The USB bootloader set (src/bootloader/), kept apart until accepted
+    # 9. The USB bootloader (Embr Boot in src/embr/, the deck's in src/bootloader/)
     # =========================================================================
     # Three columns right of the desktop apps: firmware (A), the shared C
     # libraries (B) and the host side (C), with gutters between them.
     col_a, col_b, col_c = 3980, 4330, 4680
-    bl_image = add(Box("bl_image", col_b, 1316, 270, 84, "vmxdeck::firmware_image", "header · CRC-32 · hash · Ed25519", "STATIC (C11)", "shared"))
-    bl_proto = add(Box("bl_proto", col_c, 1316, 290, 84, "vmxdeck::bootloader_protocol", "COBS frames · commands · INFO", "STATIC (C11)", "shared"))
-    bl_contract = add(Box("bl_contract", col_b, 1086, 270, 84, "vmxdeck::boot_contract", "slot words · mailbox · info block", "STATIC (C11)", "shared"))
-    bl_core = add(Box("bl_core", col_b, 854, 270, 84, "vmxdeck::bootloader_core", "boot decision · update session", "STATIC (C11)", "shared"))
+    bl_image = add(Box("bl_image", col_b, 1316, 270, 84, "embr::boot_image", "header · CRC-32 · hash · Ed25519", "STATIC (C11)", "shared"))
+    bl_proto = add(Box("bl_proto", col_c, 1316, 290, 84, "embr::boot_protocol", "COBS frames · commands · INFO", "STATIC (C11)", "shared"))
+    bl_contract = add(Box("bl_contract", col_b, 1086, 270, 84, "embr::boot_contract", "slot words · mailbox · info block", "STATIC (C11)", "shared"))
+    bl_core = add(Box("bl_core", col_b, 854, 270, 84, "embr::boot_core", "boot decision · update session", "STATIC (C11)", "shared"))
     bl_board = add(Box("bl_board", col_b, 622, 270, 84, "vmxdeck::bootloader_board", "F411 flash map · slot · mailbox", "STATIC (C11)", "shared"))
     bl_platform = add(Box("bl_platform", col_a, 622, 270, 84, "vmxdeck::bl_platform", "flash · CRC · IWDG · USB (-Os HAL)", "STATIC (FW)", "firmware"))
-    fw_update = add(Box("fw_update", col_c, 622, 290, 84, "vmxdeck::firmware_update", "Package · BootloaderClient · Updater", "STATIC (C++20)", "host"))
+    fw_update = add(Box("fw_update", col_c, 622, 290, 84, "embr::boot_update", "Package · BootloaderClient · Updater", "STATIC (C++20)", "host"))
     bl_elf = add(Box("bl_elf", col_a, 392, 270, 84, "vmxdeck_bootloader", "sectors 0-2 · runs from RAM", "EXECUTABLE (FW)", "firmware"))
     bl_apps = add(Box("bl_apps", col_b, 392, 270, 84, "vmxdeck_test_app_*", "good · nusb · hang · crsh · late", "EXECUTABLE (FW)", "firmware"))
-    fwtool = add(Box("fwtool", col_c, 392, 290, 84, "vmxdeck_fwtool", "pack · info · update · 1200 touch", "EXECUTABLE", "host_exe"))
+    fwtool = add(Box("fwtool", col_c, 392, 290, 84, "embr_boot_tool", "pack · info · update · 1200 touch", "EXECUTABLE", "host_exe"))
     bl_tests = add(Box("bl_tests", col_a, 130, 590, 86, "vmxdeck_bootloader_tests", "sim device · strict flash · every power cut · TCP", "UNIT SUITE", "test"))
     bl_e2e = add(Box("bl_e2e", col_c, 130, 320, 86, "Renode bootloader e2e", "run_bootloader_e2e.py (E1-E9)", "END-TO-END", "test"))
 

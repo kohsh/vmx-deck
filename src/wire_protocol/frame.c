@@ -51,7 +51,7 @@ vmxDeckFrameEncode
     uint8_t raw[VMXDECK_MAX_RAW_PACKET_SIZE];
     memcpy(raw, pPacket, packetLen);
 
-    uint16_t crc        = vmxDeckCrc16(raw, packetLen);
+    uint16_t crc        = embrBootCrc16(raw, packetLen);
     raw[packetLen]      = (uint8_t)(crc & 0xFFU);
     raw[packetLen + 1U] = (uint8_t)(((uint32_t)crc >> 8U) & 0xFFU);
 
@@ -187,7 +187,7 @@ s_processBuffer
     uint16_t expectedCrc =
         (uint16_t)((uint32_t)decoded[packetLen] |
                    ((uint32_t)decoded[packetLen + 1U] << 8U));
-    uint16_t actualCrc = vmxDeckCrc16(decoded, packetLen);
+    uint16_t actualCrc = embrBootCrc16(decoded, packetLen);
 
     if (actualCrc != expectedCrc)
     {

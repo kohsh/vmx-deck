@@ -15,11 +15,11 @@ namespace vmxdeck::bltest
 
 namespace
 {
-const vmxDeckBlSector_t *
+const embrBootSector_t *
 findSector
 (
-    const vmxDeckBlLayout_t &layout,
-    uint8_t                  index
+    const embrBootLayout_t &layout,
+    uint8_t                 index
 )
 {
     for (size_t i = 0; i < layout.sectorCount; ++i)
@@ -35,13 +35,13 @@ findSector
 
 FakeFlash::FakeFlash
 (
-    const vmxDeckBlLayout_t &layout,
-    uint32_t                 seed
+    const embrBootLayout_t &layout,
+    uint32_t                seed
 )
 : m_layout(layout), m_base(layout.pSectors[0].address), m_rng(seed)
 {
-    const vmxDeckBlSector_t &last  = layout.pSectors[layout.sectorCount - 1];
-    const size_t             words = (last.address + last.size - m_base) / 4U;
+    const embrBootSector_t &last  = layout.pSectors[layout.sectorCount - 1];
+    const size_t            words = (last.address + last.size - m_base) / 4U;
     m_words.assign(words, 0xFFFFFFFFU);
     m_weak.assign(words, 0U);
 }
@@ -146,7 +146,7 @@ FakeFlash::eraseStart
     uint8_t sectorIndex
 )
 {
-    const vmxDeckBlSector_t *pSector = findSector(m_layout, sectorIndex);
+    const embrBootSector_t *pSector = findSector(m_layout, sectorIndex);
     if (pSector == nullptr || m_eraseSector)
     {
         return false;
@@ -180,23 +180,23 @@ FakeFlash::eraseStart
     return true;
 }
 
-vmxDeckBlEraseState_t
+embrBootEraseState_t
 FakeFlash::erasePoll()
 {
     if (m_bDead)
     {
-        return VMXDECK_BL_ERASE_BUSY;
+        return EMBR_BOOT_ERASE_BUSY;
     }
     if (!m_eraseSector)
     {
-        return VMXDECK_BL_ERASE_DONE;
+        return EMBR_BOOT_ERASE_DONE;
     }
     if (--m_erasePollsLeft > 0)
     {
-        return VMXDECK_BL_ERASE_BUSY;
+        return EMBR_BOOT_ERASE_BUSY;
     }
     m_eraseSector.reset();
-    return VMXDECK_BL_ERASE_DONE;
+    return EMBR_BOOT_ERASE_DONE;
 }
 
 void

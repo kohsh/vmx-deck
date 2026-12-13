@@ -8,8 +8,8 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
+#include <embr/boot/update/BootloaderClient.h>
 #include <vmxdeck/client_front_panel_sim/UsbHostLink.h>
-#include <vmxdeck/firmware_update/BootloaderClient.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <atomic>
@@ -90,7 +90,7 @@ class FirmwareBench
 
     /**
      * @param transportSpec Where the bootloader is (`tcp:HOST:PORT`, or a
-     *        serial port), as firmware_update::StreamTransport::open takes it.
+     *        serial port), as embr::boot::StreamTransport::open takes it.
      * @param hostAction    Carries out resets, power cuts and sleep.
      */
     FirmwareBench(std::string transportSpec, HostAction hostAction);
@@ -112,13 +112,13 @@ class FirmwareBench
     /** @brief A snapshot of the state. */
     [[nodiscard]] BenchState state() const;
 
-    /** @brief The `.vxfw` packages in @p dir, by name. */
+    /** @brief The `.embr` packages in @p dir, by name. */
     [[nodiscard]] static std::vector<std::filesystem::path>
     listPackages(const std::filesystem::path &dir);
 
   private:
     /// Touches the device into its bootloader if an app answers instead.
-    void enterBootloader(firmware_update::BootloaderClient &client);
+    void enterBootloader(embr::boot::BootloaderClient &client);
 
     bool start(const char *pJob, std::function<void()> work);
     void finish(bool bOk, std::string result);

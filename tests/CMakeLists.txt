@@ -131,8 +131,8 @@ endif()
 if (VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM)
   list(APPEND vmxdeck_unit_test_libraries
     vmxdeck::client_front_panel_sim
-    vmxdeck::firmware_update
-    vmxdeck::bootloader_protocol
+    embr::boot_update
+    embr::boot_protocol
   )
 endif()
 list(APPEND vmxdeck_unit_test_libraries

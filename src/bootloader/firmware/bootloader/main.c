@@ -16,17 +16,17 @@
  */
 
 /* ==== Library Includes ==================================================== */
+#include <embr/boot/contract/info_block.h>
+#include <embr/boot/contract/mailbox.h>
+#include <embr/boot/core/bl_boot.h>
+#include <embr/boot/core/bl_session.h>
+#include <embr/boot/protocol/bl_protocol.h>
+#include <embr/boot/protocol/bl_usb_identity.h>
 #include <vmxdeck/bl_platform/bl_chip.h>
 #include <vmxdeck/bl_platform/bl_display.h>
 #include <vmxdeck/bl_platform/bl_flash.h>
 #include <vmxdeck/bl_platform/bl_usb.h>
-#include <vmxdeck/boot_contract/info_block.h>
-#include <vmxdeck/boot_contract/mailbox.h>
 #include <vmxdeck/bootloader_board/bl_board.h>
-#include <vmxdeck/bootloader_core/bl_boot.h>
-#include <vmxdeck/bootloader_core/bl_session.h>
-#include <vmxdeck/bootloader_protocol/bl_protocol.h>
-#include <vmxdeck/bootloader_protocol/bl_usb_identity.h>
 
 /* ==== System Includes ===================================================== */
 #include <stm32f4xx.h>
@@ -63,17 +63,17 @@
 __attribute__((
     section(".vmxdeck_mailbox"),
     used
-)) static vmxDeckMailbox_t s_mailbox;
+)) static embrBootMailbox_t s_mailbox;
 
 /** @brief The info block at 0x08000200 (plan §5.4). */
 __attribute__((section(".vmxdeck_info_block"), used))
-const vmxDeckInfoBlock_t gVmxDeckInfoBlock = {
-    .magic             = VMXDECK_INFO_BLOCK_MAGIC,
+const embrBootInfoBlock_t gVmxDeckInfoBlock = {
+    .magic             = EMBR_BOOT_INFO_BLOCK_MAGIC,
     .bootloaderVersion = VMXDECK_BL_VERSION,
     .protocolVersion =
-        (VMXDECK_BL_PROTOCOL_MAJOR << 16U) | VMXDECK_BL_PROTOCOL_MINOR,
-    .capabilities = VMXDECK_BL_CAP_ED25519 | VMXDECK_BL_CAP_RESUME |
-                    VMXDECK_BL_CAP_CONSENT | VMXDECK_BL_CAP_CRASH_REPORT,
+        (EMBR_BOOT_PROTOCOL_MAJOR << 16U) | EMBR_BOOT_PROTOCOL_MINOR,
+    .capabilities = EMBR_BOOT_CAP_ED25519 | EMBR_BOOT_CAP_RESUME |
+                    EMBR_BOOT_CAP_CONSENT | EMBR_BOOT_CAP_CRASH_REPORT,
     .boardId      = VMXDECK_BL_BOARD_ID,
     .reserved     = {0U, 0U},
     .crc          = VMXDECK_BL_INFO_CRC,
@@ -84,14 +84,14 @@ const vmxDeckInfoBlock_t gVmxDeckInfoBlock = {
 /** @brief The vector table in RAM, so an interrupt never fetches from flash. */
 __attribute__((aligned(512))) static uint32_t s_ramVectors[BL_VECTOR_COUNT];
 
-static vmxDeckBlConfig_t     s_config;
-static vmxDeckBlBootResult_t s_boot;
-static vmxDeckBlSession_t    s_session;
-static bool                  s_bClocksRunning = false;
-static uint32_t              s_fastPathMs     = 0U;
+static embrBootConfig_t     s_config;
+static embrBootBootResult_t s_boot;
+static embrBootSession_t    s_session;
+static bool                 s_bClocksRunning = false;
+static uint32_t             s_fastPathMs     = 0U;
 
 /** @brief Ed25519 public key of the test signing key. */
-static const uint8_t kTestPublicKey[VMXDECK_FW_PUBLIC_KEY_SIZE] = {
+static const uint8_t kTestPublicKey[EMBR_BOOT_IMAGE_PUBLIC_KEY_SIZE] = {
     0xed, 0x54, 0xa5, 0x9f, 0xb1, 0xac, 0x3a, 0x51, 0x23, 0x93, 0x51,
     0x36, 0x29, 0x41, 0xb8, 0x68, 0xe8, 0x5a, 0x60, 0xe3, 0xd7, 0xb2,
     0x48, 0x5d, 0x82, 0x88, 0x21, 0xdc, 0x7a, 0x69, 0xc2, 0x79,
@@ -135,7 +135,7 @@ halFlashEraseStart
     return vmxDeckBlFlashEraseStart(sectorIndex);
 }
 
-static vmxDeckBlEraseState_t
+static embrBootEraseState_t
 halFlashErasePoll
 (
     void *pCtx
@@ -223,7 +223,7 @@ halOptionBytes
 
 /* ==== Screen ============================================================== */
 
-/** @brief Why the bootloader is in update mode, by #vmxDeckBlEntryReason_t. */
+/** @brief Why the bootloader is in update mode, by #embrBootEntryReason_t. */
 static const char *const kReasonText[] = {
     NULL,
     "UPDATE REQUESTED",
@@ -235,13 +235,13 @@ static const char *const kReasonText[] = {
     "APP KEEPS CRASHING",
 };
 
-/** @brief What it is doing, by #vmxDeckBlState_t. */
+/** @brief What it is doing, by #embrBootState_t. */
 static const char *const kStateText[] = {
     "WAITING FOR COMPUTER", "UNKNOWN SIGNER",         "ERASING",
     "INSTALLING",           "INSTALLED - RESTARTING",
 };
 
-/** @brief Why the last upload stopped, by #vmxDeckBlStatus_t. */
+/** @brief Why the last upload stopped, by #embrBootStatus_t. */
 static const char *const kErrorText[] = {
     NULL,
     NULL,
@@ -320,14 +320,14 @@ blFormatFooter
 static void
 halDisplay
 (
-    void                  *pCtx,
-    const vmxDeckBlView_t *pView
+    void                 *pCtx,
+    const embrBootView_t *pView
 )
 {
     (void)pCtx;
-    const bool  bBusy = (pView->state == (uint8_t)VMXDECK_BL_STATE_ERASING) ||
-                        (pView->state == (uint8_t)VMXDECK_BL_STATE_RECEIVING);
-    const bool  bAsk  = pView->state == (uint8_t)VMXDECK_BL_STATE_CONSENT;
+    const bool  bBusy = (pView->state == (uint8_t)EMBR_BOOT_STATE_ERASING) ||
+                        (pView->state == (uint8_t)EMBR_BOOT_STATE_RECEIVING);
+    const bool  bAsk  = pView->state == (uint8_t)EMBR_BOOT_STATE_CONSENT;
     const char *pError =
         blTextAt(kErrorText, BL_ARRAY_LEN(kErrorText), pView->lastError);
     vmxDeckBlScreen_t screen = {
@@ -344,7 +344,7 @@ halDisplay
     vmxDeckBlDisplayDraw(&screen);
 }
 
-static const vmxDeckBlHal_t kHal = {
+static const embrBootHal_t kHal = {
     .pCtx             = NULL,
     .flashRead        = halFlashRead,
     .flashProgramWord = halFlashProgramWord,
@@ -381,7 +381,7 @@ blConfigure
     void
 )
 {
-    vmxDeckBlConfigDefaults(&s_config, vmxDeckBlBoardLayout());
+    embrBootConfigDefaults(&s_config, vmxDeckBlBoardLayout());
     s_config.boardId           = VMXDECK_BL_BOARD_ID;
     s_config.bootloaderVersion = VMXDECK_BL_VERSION;
     s_config.capabilities      = gVmxDeckInfoBlock.capabilities;
@@ -419,12 +419,12 @@ blUpdateMode
 )
 {
     static const vmxDeckBlUsbIdentity_t kIdentity = {
-        .vid           = VMXDECK_BL_USB_VID,
-        .pid           = VMXDECK_BL_USB_PID,
-        .bcdDevice     = VMXDECK_BL_USB_BCD_DEVICE,
-        .pManufacturer = VMXDECK_BL_USB_MANUFACTURER_STR,
-        .pProduct      = VMXDECK_BL_USB_PRODUCT_STR,
-        .pSerialPrefix = VMXDECK_BL_USB_SERIAL_PREFIX_STR,
+        .vid           = EMBR_BOOT_USB_VID,
+        .pid           = EMBR_BOOT_USB_PID,
+        .bcdDevice     = EMBR_BOOT_USB_BCD_DEVICE,
+        .pManufacturer = EMBR_BOOT_USB_MANUFACTURER_STR,
+        .pProduct      = EMBR_BOOT_USB_PRODUCT_STR,
+        .pSerialPrefix = EMBR_BOOT_USB_SERIAL_PREFIX_STR,
     };
     SysTick->CTRL    = 0U;
     s_bClocksRunning = vmxDeckBlClockInit();
@@ -434,8 +434,8 @@ blUpdateMode
     blFormatFooter();
     if (s_bClocksRunning && vmxDeckBlDisplayInit())
     {
-        const vmxDeckBlView_t first = {
-            .state  = (uint8_t)VMXDECK_BL_STATE_IDLE,
+        const embrBootView_t first = {
+            .state  = (uint8_t)EMBR_BOOT_STATE_IDLE,
             .reason = (uint8_t)s_boot.reason,
         };
         halDisplay(NULL, &first);
@@ -448,7 +448,7 @@ blUpdateMode
         {
         }
     }
-    vmxDeckBlSessionInit(&s_session, &kHal, &s_config, &s_mailbox, &s_boot);
+    embrBootSessionInit(&s_session, &kHal, &s_config, &s_mailbox, &s_boot);
 
     uint8_t rx[64];
     for (;;)
@@ -457,9 +457,9 @@ blUpdateMode
         const size_t n = vmxDeckBlUsbRead(rx, sizeof(rx));
         if (n > 0U)
         {
-            vmxDeckBlSessionFeed(&s_session, rx, n);
+            embrBootSessionFeed(&s_session, rx, n);
         }
-        if (vmxDeckBlSessionPoll(&s_session) == VMXDECK_BL_SESSION_RESET)
+        if (embrBootSessionPoll(&s_session) == EMBR_BOOT_SESSION_RESET)
         {
             /* Let the last reply leave before the bus goes away. */
             const uint32_t start = vmxDeckBlNowMs();
@@ -491,12 +491,12 @@ main
     SysTick->CTRL = SysTick_CTRL_CLKSOURCE_Msk | SysTick_CTRL_ENABLE_Msk;
 
     blConfigure();
-    vmxDeckBlMailboxOnReset(&s_mailbox, vmxDeckBlChipTakeResetCause());
+    embrBootMailboxOnReset(&s_mailbox, vmxDeckBlChipTakeResetCause());
     vmxDeckBlChipButtonInit();
-    const bool bHeld = vmxDeckBlButtonHeld(&kHal, &s_config);
-    vmxDeckBlBoot(&kHal, &s_config, &s_mailbox, bHeld, &s_boot);
+    const bool bHeld = embrBootButtonHeld(&kHal, &s_config);
+    embrBootBoot(&kHal, &s_config, &s_mailbox, bHeld, &s_boot);
 
-    if (s_boot.action == VMXDECK_BL_BOOT_JUMP)
+    if (s_boot.action == EMBR_BOOT_BOOT_JUMP)
     {
         blJumpToApp();
     }

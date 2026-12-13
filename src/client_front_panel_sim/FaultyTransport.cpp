@@ -8,8 +8,8 @@
 #include <vmxdeck/client_front_panel_sim/FaultyTransport.h>
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/bootloader_protocol/bl_frame.h>
-#include <vmxdeck/bootloader_protocol/bl_protocol.h>
+#include <embr/boot/protocol/bl_frame.h>
+#include <embr/boot/protocol/bl_protocol.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <vector>
@@ -21,7 +21,7 @@ namespace vmxdeck::client_front_panel_sim
 
 FaultyTransport::FaultyTransport
 (
-    firmware_update::ByteTransport &inner
+    embr::boot::ByteTransport &inner
 )
 : m_inner(inner)
 {
@@ -107,7 +107,7 @@ FaultyTransport::throwIfDropped() const
 {
     if (m_bDropped.load())
     {
-        throw firmware_update::TransportClosed("the link was dropped");
+        throw embr::boot::TransportClosed("the link was dropped");
     }
 }
 
@@ -123,15 +123,15 @@ FaultyTransport::withDataChanged
         uint8_t              seq    = 0;
         std::vector<uint8_t> payload;
     } caught;
-    vmxDeckBlDecoder_t decoder;
-    vmxDeckBlDecoderInit(&decoder);
-    vmxDeckBlDecoderFeed(
+    embrBootDecoder_t decoder;
+    embrBootDecoderInit(&decoder);
+    embrBootDecoderFeed(
         &decoder, data.data(), data.size(),
-        [](const vmxDeckBlFrame_t *pFrame, void *pUser)
+        [](const embrBootFrame_t *pFrame, void *pUser)
         {
             auto &c = *static_cast<Caught *>(pUser);
-            if (!c.bWrite && pFrame->type == VMXDECK_BL_CMD_WRITE &&
-                pFrame->payloadLen > VMXDECK_BL_WRITE_HEADER_SIZE)
+            if (!c.bWrite && pFrame->type == EMBR_BOOT_CMD_WRITE &&
+                pFrame->payloadLen > EMBR_BOOT_WRITE_HEADER_SIZE)
             {
                 c.bWrite = true;
                 c.seq    = pFrame->seq;
@@ -146,12 +146,12 @@ FaultyTransport::withDataChanged
     {
         return {};
     }
-    const size_t dataLen = caught.payload.size() - VMXDECK_BL_WRITE_HEADER_SIZE;
-    caught.payload[VMXDECK_BL_WRITE_HEADER_SIZE + (dataLen / 2U)] ^= 0x01U;
-    std::vector<uint8_t> out(VMXDECK_BL_MAX_ENCODED_FRAME);
+    const size_t dataLen = caught.payload.size() - EMBR_BOOT_WRITE_HEADER_SIZE;
+    caught.payload[EMBR_BOOT_WRITE_HEADER_SIZE + (dataLen / 2U)] ^= 0x01U;
+    std::vector<uint8_t> out(EMBR_BOOT_MAX_ENCODED_FRAME);
     size_t               outLen = 0;
-    if (!vmxDeckBlFrameEncode(
-            VMXDECK_BL_CMD_WRITE, caught.seq, caught.payload.data(),
+    if (!embrBootFrameEncode(
+            EMBR_BOOT_CMD_WRITE, caught.seq, caught.payload.data(),
             static_cast<uint16_t>(caught.payload.size()), out.data(),
             out.size(), &outLen
         ))

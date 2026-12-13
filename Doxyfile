@@ -39,6 +39,7 @@ INPUT                  = docs/index.md \
                          src/web_service \
                          src/web_assets \
                          src/web_client \
+                         src/embr \
                          src/bootloader \
                          src/client/main.c \
                          src/client/board.h \

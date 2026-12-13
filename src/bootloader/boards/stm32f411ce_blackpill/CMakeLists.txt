@@ -25,7 +25,7 @@ target_include_directories(vmxdeck_bootloader_board
 # ==== Link Libraries ==========================================================
 
 target_link_libraries(vmxdeck_bootloader_board
-  PUBLIC vmxdeck::bootloader_core
+  PUBLIC embr::boot_core
 )
 
 # ==== Compile Features & Options ==============================================

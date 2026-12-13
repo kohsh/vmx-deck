@@ -9,7 +9,7 @@
 #include "sim/TcpSimServer.h"
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/firmware_update/StreamTransport.h>
+#include <embr/boot/update/StreamTransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <gtest/gtest.h>

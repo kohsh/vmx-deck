@@ -41,7 +41,7 @@ uint16_t vmxDeckCrc16Update(uint16_t crc, const uint8_t *pData, size_t len);
  * @param len   Number of input bytes.
  * @return Computed 16-bit CRC value.
  */
-uint16_t vmxDeckCrc16(const uint8_t *pData, size_t len);
+uint16_t embrBootCrc16(const uint8_t *pData, size_t len);
 
 #ifdef __cplusplus
 }

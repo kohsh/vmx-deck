@@ -881,22 +881,22 @@
   <rect x="4330" y="1316" width="270" height="84" rx="8" fill="#1c1917" stroke="#d97706" stroke-width="2"/>
   <rect x="4502" y="1323" width="90" height="17" rx="4" fill="#78350f" fill-opacity="0.9"/>
   <text x="4547" y="1335" text-anchor="middle" class="box-meta">STATIC (C11)</text>
-  <text x="4465" y="1360" text-anchor="middle" class="box-title" fill="#fde68a">vmxdeck::firmware_image</text>
+  <text x="4465" y="1360" text-anchor="middle" class="box-title" fill="#fde68a">embr::boot_image</text>
   <text x="4465" y="1382" text-anchor="middle" class="box-sub">header · CRC-32 · hash · Ed25519</text>
   <rect x="4680" y="1316" width="290" height="84" rx="8" fill="#1c1917" stroke="#d97706" stroke-width="2"/>
   <rect x="4872" y="1323" width="90" height="17" rx="4" fill="#78350f" fill-opacity="0.9"/>
   <text x="4917" y="1335" text-anchor="middle" class="box-meta">STATIC (C11)</text>
-  <text x="4825" y="1360" text-anchor="middle" class="box-title" fill="#fde68a">vmxdeck::bootloader_protocol</text>
+  <text x="4825" y="1360" text-anchor="middle" class="box-title" fill="#fde68a">embr::boot_protocol</text>
   <text x="4825" y="1382" text-anchor="middle" class="box-sub">COBS frames · commands · INFO</text>
   <rect x="4330" y="1086" width="270" height="84" rx="8" fill="#1c1917" stroke="#d97706" stroke-width="2"/>
   <rect x="4502" y="1093" width="90" height="17" rx="4" fill="#78350f" fill-opacity="0.9"/>
   <text x="4547" y="1105" text-anchor="middle" class="box-meta">STATIC (C11)</text>
-  <text x="4465" y="1130" text-anchor="middle" class="box-title" fill="#fde68a">vmxdeck::boot_contract</text>
+  <text x="4465" y="1130" text-anchor="middle" class="box-title" fill="#fde68a">embr::boot_contract</text>
   <text x="4465" y="1152" text-anchor="middle" class="box-sub">slot words · mailbox · info block</text>
   <rect x="4330" y="854" width="270" height="84" rx="8" fill="#1c1917" stroke="#d97706" stroke-width="2"/>
   <rect x="4502" y="861" width="90" height="17" rx="4" fill="#78350f" fill-opacity="0.9"/>
   <text x="4547" y="873" text-anchor="middle" class="box-meta">STATIC (C11)</text>
-  <text x="4465" y="898" text-anchor="middle" class="box-title" fill="#fde68a">vmxdeck::bootloader_core</text>
+  <text x="4465" y="898" text-anchor="middle" class="box-title" fill="#fde68a">embr::boot_core</text>
   <text x="4465" y="920" text-anchor="middle" class="box-sub">boot decision · update session</text>
   <rect x="4330" y="622" width="270" height="84" rx="8" fill="#1c1917" stroke="#d97706" stroke-width="2"/>
   <rect x="4502" y="629" width="90" height="17" rx="4" fill="#78350f" fill-opacity="0.9"/>
@@ -911,7 +911,7 @@
   <rect x="4680" y="622" width="290" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
   <rect x="4859" y="629" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
   <text x="4910" y="641" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
-  <text x="4825" y="666" text-anchor="middle" class="box-title" fill="#bfdbfe">vmxdeck::firmware_update</text>
+  <text x="4825" y="666" text-anchor="middle" class="box-title" fill="#bfdbfe">embr::boot_update</text>
   <text x="4825" y="688" text-anchor="middle" class="box-sub">Package · BootloaderClient · Updater</text>
   <rect x="3980" y="392" width="270" height="84" rx="8" fill="#1f1221" stroke="#db2777" stroke-width="2"/>
   <rect x="4132" y="399" width="110" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
@@ -926,7 +926,7 @@
   <rect x="4680" y="392" width="290" height="84" rx="8" fill="#132238" stroke="#38bdf8" stroke-width="2"/>
   <rect x="4884" y="399" width="78" height="17" rx="4" fill="#0369a1" fill-opacity="0.9"/>
   <text x="4923" y="411" text-anchor="middle" class="box-meta">EXECUTABLE</text>
-  <text x="4825" y="436" text-anchor="middle" class="box-title" fill="#e0f2fe">vmxdeck_fwtool</text>
+  <text x="4825" y="436" text-anchor="middle" class="box-title" fill="#e0f2fe">embr_boot_tool</text>
   <text x="4825" y="458" text-anchor="middle" class="box-sub">pack · info · update · 1200 touch</text>
   <rect x="3980" y="130" width="590" height="86" rx="8" fill="#181326" stroke="#9333ea" stroke-width="2"/>
   <rect x="4484" y="137" width="78" height="17" rx="4" fill="#581c87" fill-opacity="0.9"/>

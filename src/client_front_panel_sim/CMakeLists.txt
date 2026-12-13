@@ -139,7 +139,7 @@ target_include_directories(vmxdeck_client_front_panel_sim_core
 target_link_libraries(vmxdeck_client_front_panel_sim_core
   PUBLIC
     vmxdeck::board_spec
-    vmxdeck::firmware_update
+    embr::boot_update
   PRIVATE
     Threads::Threads
 )

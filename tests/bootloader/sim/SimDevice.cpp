@@ -7,10 +7,10 @@
 #include "SimDevice.h"
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/boot_contract/slot_layout.h>
+#include <embr/boot/contract/slot_layout.h>
+#include <embr/boot/image/crc32.h>
+#include <embr/boot/image/image_header.h>
 #include <vmxdeck/bootloader_board/bl_board.h>
-#include <vmxdeck/firmware_image/crc32.h>
-#include <vmxdeck/firmware_image/image_header.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -94,7 +94,7 @@ SimDevice::SimDevice
     m_hal.display          = &SimDevice::halDisplay;
     m_hal.optionBytes      = &SimDevice::halOptionBytes;
 
-    vmxDeckBlConfigDefaults(&m_config, vmxDeckBlBoardLayout());
+    embrBootConfigDefaults(&m_config, vmxDeckBlBoardLayout());
     m_config.boardId           = VMXDECK_BL_BOARD_ID;
     m_config.bootloaderVersion = 0x01000000U;
     m_config.bRequireBor       = m_options.bRequireBor;
@@ -103,7 +103,7 @@ SimDevice::SimDevice
         m_config.uid[i] = static_cast<uint8_t>(0xA0U + i);
     }
     m_config.keyCount = static_cast<uint8_t>(
-        std::min<size_t>(m_options.keys.size(), VMXDECK_BL_MAX_KEYS)
+        std::min<size_t>(m_options.keys.size(), EMBR_BOOT_MAX_KEYS)
     );
     for (size_t i = 0; i < m_config.keyCount; ++i)
     {
@@ -126,21 +126,21 @@ SimDevice::install
     m_flash.poke(
         VMXDECK_BL_SLOT_ADDRESS,
         std::vector<uint8_t>(
-            package.begin(), package.begin() + VMXDECK_FW_HEADER_SIZE
+            package.begin(), package.begin() + EMBR_BOOT_IMAGE_HEADER_SIZE
         )
     );
     m_flash.poke(
-        VMXDECK_BL_SLOT_ADDRESS + VMXDECK_SLOT_OFF_BODY,
+        VMXDECK_BL_SLOT_ADDRESS + EMBR_BOOT_SLOT_OFF_BODY,
         std::vector<uint8_t>(
-            package.begin() + VMXDECK_FW_HEADER_SIZE, package.end()
+            package.begin() + EMBR_BOOT_IMAGE_HEADER_SIZE, package.end()
         )
     );
     if (bConfirmed)
     {
         std::vector<uint8_t> word(4);
-        putU32(word, 0, VMXDECK_SLOT_SET_CONFIRMED);
+        putU32(word, 0, EMBR_BOOT_SLOT_SET_CONFIRMED);
         m_flash.poke(
-            VMXDECK_BL_SLOT_ADDRESS + VMXDECK_SLOT_OFF_CONFIRMED, word
+            VMXDECK_BL_SLOT_ADDRESS + EMBR_BOOT_SLOT_OFF_CONFIRMED, word
         );
     }
 }
@@ -155,7 +155,7 @@ SimDevice::powerOn()
     {
         pWords[i] = static_cast<uint32_t>(m_rng());
     }
-    reset(VMXDECK_RESET_POWER);
+    reset(EMBR_BOOT_RESET_POWER);
 }
 
 void
@@ -171,23 +171,23 @@ SimDevice::reset
     }
     ++m_boots;
     m_consentSeenMs.reset();
-    vmxDeckBlMailboxOnReset(&m_mailbox, cause);
+    embrBootMailboxOnReset(&m_mailbox, cause);
     m_bBooting       = true;
-    const bool bHeld = vmxDeckBlButtonHeld(&m_hal, &m_config);
-    vmxDeckBlBoot(&m_hal, &m_config, &m_mailbox, bHeld, &m_lastBoot);
+    const bool bHeld = embrBootButtonHeld(&m_hal, &m_config);
+    embrBootBoot(&m_hal, &m_config, &m_mailbox, bHeld, &m_lastBoot);
     m_bBooting = false;
     if (m_flash.dead())
     {
         m_mode = Mode::Off;
         return;
     }
-    if (m_lastBoot.action == VMXDECK_BL_BOOT_JUMP)
+    if (m_lastBoot.action == EMBR_BOOT_BOOT_JUMP)
     {
         startApp();
     }
     else
     {
-        vmxDeckBlSessionInit(
+        embrBootSessionInit(
             &m_session, &m_hal, &m_config, &m_mailbox, &m_lastBoot
         );
         m_mode = Mode::Bootloader;
@@ -197,12 +197,12 @@ SimDevice::reset
 void
 SimDevice::startApp()
 {
-    uint8_t header[VMXDECK_FW_HEADER_SIZE];
+    uint8_t header[EMBR_BOOT_IMAGE_HEADER_SIZE];
     m_flash.read(VMXDECK_BL_SLOT_ADDRESS, header, sizeof header);
-    m_appVersion = vmxDeckFwReadU32(&header[VMXDECK_FW_OFF_VERSION]);
+    m_appVersion = embrBootImageReadU32(&header[EMBR_BOOT_IMAGE_OFF_VERSION]);
     uint8_t tag[4];
     m_flash.read(VMXDECK_BL_APP_LOAD_ADDRESS + kTagOffset, tag, sizeof tag);
-    m_app        = static_cast<AppKind>(vmxDeckFwReadU32(tag));
+    m_app        = static_cast<AppKind>(embrBootImageReadU32(tag));
     m_appStartMs = m_now;
     ++m_appStarts;
     m_mode = Mode::App;
@@ -221,7 +221,7 @@ void
 SimDevice::resetWithButton()
 {
     m_bButton = true;
-    reset(VMXDECK_RESET_PIN);
+    reset(EMBR_BOOT_RESET_PIN);
     m_bButton = false;
 }
 
@@ -232,9 +232,9 @@ SimDevice::requestBootloader()
     {
         return false;
     }
-    m_mailbox.requests |= VMXDECK_MAILBOX_REQ_ENTER_BOOTLOADER;
-    vmxDeckMailboxSeal(&m_mailbox);
-    reset(VMXDECK_RESET_SOFTWARE);
+    m_mailbox.requests |= EMBR_BOOT_MAILBOX_REQ_ENTER_BOOTLOADER;
+    embrBootMailboxSeal(&m_mailbox);
+    reset(EMBR_BOOT_RESET_SOFTWARE);
     return true;
 }
 
@@ -249,7 +249,7 @@ SimDevice::hostWrite
     {
         return;
     }
-    vmxDeckBlSessionFeed(&m_session, pData, len);
+    embrBootSessionFeed(&m_session, pData, len);
     afterCore();
 }
 
@@ -263,7 +263,7 @@ SimDevice::tick()
 
         case Mode::Bootloader:
         {
-            if (m_session.state == VMXDECK_BL_STATE_CONSENT &&
+            if (m_session.state == EMBR_BOOT_STATE_CONSENT &&
                 m_options.consentPressAfterMs)
             {
                 if (!m_consentSeenMs)
@@ -280,12 +280,11 @@ SimDevice::tick()
                 m_consentSeenMs.reset();
                 m_bButton = false;
             }
-            const auto action = vmxDeckBlSessionPoll(&m_session);
+            const auto action = embrBootSessionPoll(&m_session);
             afterCore();
-            if (m_mode == Mode::Bootloader &&
-                action == VMXDECK_BL_SESSION_RESET)
+            if (m_mode == Mode::Bootloader && action == EMBR_BOOT_SESSION_RESET)
             {
-                reset(VMXDECK_RESET_SOFTWARE);
+                reset(EMBR_BOOT_RESET_SOFTWARE);
             }
             return;
         }
@@ -303,14 +302,14 @@ SimDevice::tick()
             {
                 uint8_t word[4];
                 m_flash.read(
-                    VMXDECK_BL_SLOT_ADDRESS + VMXDECK_SLOT_OFF_CONFIRMED, word,
-                    4
+                    VMXDECK_BL_SLOT_ADDRESS + EMBR_BOOT_SLOT_OFF_CONFIRMED,
+                    word, 4
                 );
-                if (vmxDeckFwReadU32(word) != VMXDECK_SLOT_SET_CONFIRMED)
+                if (embrBootImageReadU32(word) != EMBR_BOOT_SLOT_SET_CONFIRMED)
                 {
                     (void)m_flash.programWord(
-                        VMXDECK_BL_SLOT_ADDRESS + VMXDECK_SLOT_OFF_CONFIRMED,
-                        VMXDECK_SLOT_SET_CONFIRMED
+                        VMXDECK_BL_SLOT_ADDRESS + EMBR_BOOT_SLOT_OFF_CONFIRMED,
+                        EMBR_BOOT_SLOT_SET_CONFIRMED
                     );
                 }
                 if (m_app != AppKind::LateCrash)
@@ -318,8 +317,8 @@ SimDevice::tick()
                     m_mailbox.crashCount = 0;
                 }
                 m_mailbox.requests &=
-                    ~VMXDECK_MAILBOX_REQ_FIRST_BOOT_AFTER_UPDATE;
-                vmxDeckMailboxSeal(&m_mailbox);
+                    ~EMBR_BOOT_MAILBOX_REQ_FIRST_BOOT_AFTER_UPDATE;
+                embrBootMailboxSeal(&m_mailbox);
                 afterCore();
             }
             if ((m_app == AppKind::Crash || m_app == AppKind::LateCrash) &&
@@ -327,14 +326,14 @@ SimDevice::tick()
             {
                 m_mailbox.faultRecorded = 1;
                 m_mailbox.lastFault     = 0x0BADC0DEU;
-                vmxDeckMailboxSeal(&m_mailbox);
-                reset(VMXDECK_RESET_SOFTWARE);
+                embrBootMailboxSeal(&m_mailbox);
+                reset(EMBR_BOOT_RESET_SOFTWARE);
             }
             else if (!bConfirms && m_app != AppKind::Crash &&
                      ran >= kHangWatchdogMs)
             {
                 // HANG, or an unknown tag: it doesn't feed the watchdog.
-                reset(VMXDECK_RESET_WATCHDOG);
+                reset(EMBR_BOOT_RESET_WATCHDOG);
             }
             return;
         }
@@ -388,7 +387,7 @@ SimDevice::halEraseStart
     return self(pCtx).m_flash.eraseStart(sectorIndex);
 }
 
-vmxDeckBlEraseState_t
+embrBootEraseState_t
 SimDevice::halErasePoll
 (
     void *pCtx
@@ -407,8 +406,8 @@ SimDevice::halCrc
 {
     std::vector<uint8_t> bytes(len);
     self(pCtx).m_flash.read(address, bytes.data(), len);
-    return vmxDeckFwCrc32Update(
-        VMXDECK_FW_CRC32_INIT, bytes.data(), bytes.size()
+    return embrBootImageCrc32Update(
+        EMBR_BOOT_IMAGE_CRC32_INIT, bytes.data(), bytes.size()
     );
 }
 
@@ -458,8 +457,8 @@ SimDevice::halWrite
 void
 SimDevice::halDisplay
 (
-    void                  *pCtx,
-    const vmxDeckBlView_t *pView
+    void                 *pCtx,
+    const embrBootView_t *pView
 )
 {
     self(pCtx).m_view = *pView;
@@ -471,8 +470,8 @@ SimDevice::halOptionBytes
     void *pCtx
 )
 {
-    return (self(pCtx).m_options.borRaw & VMXDECK_BL_OPT_BOR_MASK)
-           << VMXDECK_BL_OPT_BOR_SHIFT;
+    return (self(pCtx).m_options.borRaw & EMBR_BOOT_OPT_BOR_MASK)
+           << EMBR_BOOT_OPT_BOR_SHIFT;
 }
 
 /* ==== SimTransport ======================================================== */
@@ -482,9 +481,7 @@ SimTransport::checkAlive() const
 {
     if (m_device.mode() == SimDevice::Mode::Off)
     {
-        throw vmxdeck::firmware_update::TransportClosed(
-            "the device lost power"
-        );
+        throw embr::boot::TransportClosed("the device lost power");
     }
 }
 

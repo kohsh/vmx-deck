@@ -7,7 +7,7 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/firmware_update/ByteTransport.h>
+#include <embr/boot/update/ByteTransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <atomic>
@@ -31,11 +31,11 @@ namespace vmxdeck::client_front_panel_sim
  * The faults may be armed from any thread (the updater's progress callback,
  * the UI); they take effect on the next write or read.
  */
-class FaultyTransport : public firmware_update::ByteTransport
+class FaultyTransport : public embr::boot::ByteTransport
 {
   public:
     /** @param inner The transport underneath; must outlive this one. */
-    explicit FaultyTransport(firmware_update::ByteTransport &inner);
+    explicit FaultyTransport(embr::boot::ByteTransport &inner);
 
     /** @brief From now on every write and read throws TransportClosed. */
     void dropLink();
@@ -64,11 +64,11 @@ class FaultyTransport : public firmware_update::ByteTransport
 
     void throwIfDropped() const;
 
-    firmware_update::ByteTransport &m_inner;
-    std::atomic<bool>               m_bDropped{false};
-    std::atomic<bool>               m_bCorruptNext{false};
-    std::atomic<bool>               m_bCorruptDataNext{false};
-    std::atomic<int>                m_corrupted{0};
+    embr::boot::ByteTransport &m_inner;
+    std::atomic<bool>          m_bDropped{false};
+    std::atomic<bool>          m_bCorruptNext{false};
+    std::atomic<bool>          m_bCorruptDataNext{false};
+    std::atomic<int>           m_corrupted{0};
 };
 
 /** @} */

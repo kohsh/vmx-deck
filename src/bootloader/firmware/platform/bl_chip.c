@@ -8,8 +8,8 @@
 #include <vmxdeck/bl_platform/bl_chip.h>
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/boot_contract/mailbox.h>
-#include <vmxdeck/bootloader_core/bl_hal.h>
+#include <embr/boot/contract/mailbox.h>
+#include <embr/boot/core/bl_hal.h>
 
 /* ==== System Includes ===================================================== */
 #include <stm32f4xx.h>
@@ -40,20 +40,20 @@ vmxDeckBlChipTakeResetCause
     uint32_t       cause = 0U;
     if ((csr & (RCC_CSR_PORRSTF | RCC_CSR_BORRSTF)) != 0U)
     {
-        cause |= VMXDECK_RESET_POWER;
+        cause |= EMBR_BOOT_RESET_POWER;
     }
     if ((csr & RCC_CSR_SFTRSTF) != 0U)
     {
-        cause |= VMXDECK_RESET_SOFTWARE;
+        cause |= EMBR_BOOT_RESET_SOFTWARE;
     }
     if ((csr & (RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF)) != 0U)
     {
-        cause |= VMXDECK_RESET_WATCHDOG;
+        cause |= EMBR_BOOT_RESET_WATCHDOG;
     }
     if ((csr & RCC_CSR_PINRSTF) != 0U && cause == 0U)
     {
         /* Every reset also pulls NRST, so PIN alone means the pin. */
-        cause |= VMXDECK_RESET_PIN;
+        cause |= EMBR_BOOT_RESET_PIN;
     }
     RCC->CSR |= RCC_CSR_RMVF;
     return cause;
@@ -151,12 +151,12 @@ vmxDeckBlChipOptionBytes
 {
     const uint32_t optcr = FLASH->OPTCR;
     const uint32_t wrp =
-        (~(optcr >> FLASH_OPTCR_nWRP_Pos)) & VMXDECK_BL_OPT_WRP_MASK;
+        (~(optcr >> FLASH_OPTCR_nWRP_Pos)) & EMBR_BOOT_OPT_WRP_MASK;
     const uint32_t bor =
-        (optcr >> FLASH_OPTCR_BOR_LEV_Pos) & VMXDECK_BL_OPT_BOR_MASK;
+        (optcr >> FLASH_OPTCR_BOR_LEV_Pos) & EMBR_BOOT_OPT_BOR_MASK;
     const uint32_t rdp = (optcr >> FLASH_OPTCR_RDP_Pos) & 0xFFU;
-    return wrp | (bor << VMXDECK_BL_OPT_BOR_SHIFT) |
-           (rdp << VMXDECK_BL_OPT_RDP_SHIFT);
+    return wrp | (bor << EMBR_BOOT_OPT_BOR_SHIFT) |
+           (rdp << EMBR_BOOT_OPT_RDP_SHIFT);
 }
 
 _Noreturn void

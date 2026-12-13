@@ -8,7 +8,7 @@
 #include "sim/SimHelpers.h"
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/boot_contract/slot_layout.h>
+#include <embr/boot/contract/slot_layout.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <gtest/gtest.h>
@@ -49,9 +49,9 @@ expectRunning
     EXPECT_EQ(device.appVersion(), version);
     EXPECT_EQ(
         device.flash().peekWord(
-            VMXDECK_BL_SLOT_ADDRESS + VMXDECK_SLOT_OFF_CONFIRMED
+            VMXDECK_BL_SLOT_ADDRESS + EMBR_BOOT_SLOT_OFF_CONFIRMED
         ),
-        VMXDECK_SLOT_SET_CONFIRMED
+        EMBR_BOOT_SLOT_SET_CONFIRMED
     );
     EXPECT_EQ(device.flash().violations(), 0);
 }
@@ -114,7 +114,7 @@ TEST(
     EXPECT_EQ(result.error, fu::UpdateError::ConsentDenied);
     EXPECT_EQ(device.flash().ops(), opsBefore)
         << "nothing is erased before consent";
-    device.reset(VMXDECK_RESET_PIN);
+    device.reset(EMBR_BOOT_RESET_PIN);
     EXPECT_EQ(device.mode(), SimDevice::Mode::App);
     EXPECT_EQ(device.appVersion(), kV1);
 }
@@ -137,8 +137,8 @@ TEST(
     fu::BootloaderClient client(transport);
     const auto           status = client.status();
     ASSERT_TRUE(status.ok());
-    EXPECT_EQ(status.value.state, VMXDECK_BL_STATE_IDLE);
-    EXPECT_EQ(status.value.lastError, VMXDECK_BL_ERR_CONSENT_DENIED)
+    EXPECT_EQ(status.value.state, EMBR_BOOT_STATE_IDLE);
+    EXPECT_EQ(status.value.lastError, EMBR_BOOT_ERR_CONSENT_DENIED)
         << "the screen says it was not accepted";
 }
 
@@ -179,7 +179,7 @@ TEST(
     fu::BootloaderClient client(transport);
     const auto           status = client.status();
     ASSERT_TRUE(status.ok());
-    EXPECT_EQ(status.value.lastError, VMXDECK_BL_ERR_BAD_SIGNATURE);
+    EXPECT_EQ(status.value.lastError, EMBR_BOOT_ERR_BAD_SIGNATURE);
 }
 
 TEST(
@@ -230,8 +230,8 @@ TEST(
         deckOnly
     );
     EXPECT_EQ(result.error, fu::UpdateError::WrongBoard);
-    EXPECT_EQ(result.deviceStatus, VMXDECK_BL_ERR_WRONG_BOARD);
-    EXPECT_EQ(lastError(), VMXDECK_BL_ERR_WRONG_BOARD);
+    EXPECT_EQ(result.deviceStatus, EMBR_BOOT_ERR_WRONG_BOARD);
+    EXPECT_EQ(lastError(), EMBR_BOOT_ERR_WRONG_BOARD);
 
     EXPECT_EQ(
         runUpdate(
@@ -240,9 +240,9 @@ TEST(
             deckOnly
         )
             .deviceStatus,
-        VMXDECK_BL_ERR_TOO_LARGE
+        EMBR_BOOT_ERR_TOO_LARGE
     );
-    EXPECT_EQ(lastError(), VMXDECK_BL_ERR_TOO_LARGE);
+    EXPECT_EQ(lastError(), EMBR_BOOT_ERR_TOO_LARGE);
 
     info.boardId          = VMXDECK_BL_BOARD_ID;
     info.minProtocolMinor = 99;
@@ -255,9 +255,9 @@ TEST(
             deckOnly
         )
             .deviceStatus,
-        VMXDECK_BL_ERR_NEEDS_NEWER_BOOTLOADER
+        EMBR_BOOT_ERR_NEEDS_NEWER_BOOTLOADER
     );
-    EXPECT_EQ(lastError(), VMXDECK_BL_ERR_NEEDS_NEWER_BOOTLOADER);
+    EXPECT_EQ(lastError(), EMBR_BOOT_ERR_NEEDS_NEWER_BOOTLOADER);
     EXPECT_EQ(device.flash().violations(), 0);
 }
 
@@ -279,12 +279,12 @@ TEST(
     );
     EXPECT_EQ(
         client.begin(wrongBoard.headerBytes(), 0).status,
-        VMXDECK_BL_ERR_WRONG_BOARD
+        EMBR_BOOT_ERR_WRONG_BOARD
     );
 
     auto header  = makePackage(AppKind::Good, kV2).headerBytes();
     header[40]  ^= 1U;
-    EXPECT_EQ(client.begin(header, 0).status, VMXDECK_BL_ERR_BAD_HEADER);
+    EXPECT_EQ(client.begin(header, 0).status, EMBR_BOOT_ERR_BAD_HEADER);
 }
 
 TEST(
@@ -317,7 +317,7 @@ TEST(
         fu::BootloaderClient client(transport);
         ASSERT_TRUE(client.begin(package.headerBytes(), 0).ok());
         for (int i = 0; i < 200 && client.status().value.state !=
-                                       VMXDECK_BL_STATE_RECEIVING;
+                                       EMBR_BOOT_STATE_RECEIVING;
              ++i)
         {
             transport.sleep(std::chrono::milliseconds(10));
@@ -328,9 +328,9 @@ TEST(
         );
     }
     // The host went away; the device was reset into update mode again.
-    device.reset(VMXDECK_RESET_PIN);
+    device.reset(EMBR_BOOT_RESET_PIN);
     ASSERT_EQ(device.mode(), SimDevice::Mode::Bootloader);
-    EXPECT_EQ(device.lastBoot().reason, VMXDECK_BL_REASON_UNFINISHED);
+    EXPECT_EQ(device.lastBoot().reason, EMBR_BOOT_REASON_UNFINISHED);
 
     const auto result = runUpdate(device, package);
     ASSERT_TRUE(result.ok()) << result.message;
@@ -380,7 +380,7 @@ TEST(
     device.run(1000);
     enterBootloader(device);
     ASSERT_TRUE(
-        client.begin(package.headerBytes(), VMXDECK_BL_BEGIN_ERASE_ANYWAY).ok()
+        client.begin(package.headerBytes(), EMBR_BOOT_BEGIN_ERASE_ANYWAY).ok()
     );
     transport.sleep(std::chrono::milliseconds(500));
     for (int i = 0; i < 3; ++i)
@@ -414,27 +414,27 @@ TEST(
     SimTransport         transport(device);
     fu::BootloaderClient client(transport);
     const uint8_t        data[4] = {1, 2, 3, 4};
-    EXPECT_EQ(client.write(0, data).status, VMXDECK_BL_ERR_BAD_STATE);
-    EXPECT_EQ(client.finish().status, VMXDECK_BL_ERR_BAD_STATE);
+    EXPECT_EQ(client.write(0, data).status, EMBR_BOOT_ERR_BAD_STATE);
+    EXPECT_EQ(client.finish().status, EMBR_BOOT_ERR_BAD_STATE);
     EXPECT_EQ(
         client.request(0x05, {}, std::chrono::milliseconds(100), 1).at(0),
-        VMXDECK_BL_ERR_UNSUPPORTED
+        EMBR_BOOT_ERR_UNSUPPORTED
     );
 
     const auto package = makePackage(AppKind::Good, kV2);
     ASSERT_TRUE(client.begin(package.headerBytes(), 0).ok());
     EXPECT_EQ(
-        client.begin(package.headerBytes(), 0).status, VMXDECK_BL_ERR_BAD_STATE
+        client.begin(package.headerBytes(), 0).status, EMBR_BOOT_ERR_BAD_STATE
     ) << "busy erasing";
     transport.sleep(std::chrono::milliseconds(500));
     EXPECT_EQ(
         client.write(package.header().bodySize, data).status,
-        VMXDECK_BL_ERR_OUT_OF_RANGE
+        EMBR_BOOT_ERR_OUT_OF_RANGE
     );
-    EXPECT_EQ(client.write(2, data).status, VMXDECK_BL_ERR_OUT_OF_RANGE);
-    EXPECT_EQ(client.finish().status, VMXDECK_BL_ERR_HASH_MISMATCH)
+    EXPECT_EQ(client.write(2, data).status, EMBR_BOOT_ERR_OUT_OF_RANGE);
+    EXPECT_EQ(client.finish().status, EMBR_BOOT_ERR_HASH_MISMATCH)
         << "nothing written yet";
-    EXPECT_EQ(client.status().value.lastError, VMXDECK_BL_ERR_HASH_MISMATCH)
+    EXPECT_EQ(client.status().value.lastError, EMBR_BOOT_ERR_HASH_MISMATCH)
         << "the screen says why";
 
     for (uint32_t offset  = 0; offset < package.header().bodySize;
@@ -460,10 +460,10 @@ TEST(
     );
     ASSERT_EQ(info.value.keyIds.size(), 1U);
 
-    EXPECT_EQ(client.reboot(VMXDECK_BL_REBOOT_STAY), VMXDECK_BL_OK);
+    EXPECT_EQ(client.reboot(EMBR_BOOT_REBOOT_STAY), EMBR_BOOT_OK);
     device.run(10);
     EXPECT_EQ(device.mode(), SimDevice::Mode::Bootloader);
-    EXPECT_EQ(device.lastBoot().reason, VMXDECK_BL_REASON_REQUESTED);
+    EXPECT_EQ(device.lastBoot().reason, EMBR_BOOT_REASON_REQUESTED);
 }
 
 TEST(
@@ -475,7 +475,7 @@ TEST(
     startWithV1(device);
     ASSERT_TRUE(runUpdate(device, makePackage(AppKind::Hang, kV2)).ok());
     device.run(10000);
-    ASSERT_EQ(device.lastBoot().reason, VMXDECK_BL_REASON_FAILED_TRIALS);
+    ASSERT_EQ(device.lastBoot().reason, EMBR_BOOT_REASON_FAILED_TRIALS);
     const auto result = runUpdate(device, makePackage(AppKind::Good, kV2 + 1));
     ASSERT_TRUE(result.ok()) << result.message;
     expectRunning(device, kV2 + 1);

@@ -1,23 +1,23 @@
 # USB Bootloader
 
-**Container group** (C11 firmware, C++20 host). The USB bootloader, its test
-apps and the host-side updater, built and tested apart from the deck's own
-firmware and apps until its test results are accepted
+**Container group** (C11 firmware). The VMX Deck's USB bootloader, built on
+[Embr](../embr/README.md) Boot, and its test apps, built and tested apart from
+the deck's own firmware and apps until its test results are accepted
 ([plan](../../docs/future_work/usb_bootloader_plan.md)). Nothing outside
-`src/bootloader/` and `tests/bootloader/` links these targets.
+`src/bootloader/`, `src/embr/` and `tests/bootloader/` links these targets.
 
-Shared C11 libraries (host and firmware):
+Embr Boot's C11 libraries (host and firmware), and this deck's board:
 
-- [Firmware Image](firmware_image/README.md): the image header, CRC, body hash, signatures
-- [Bootloader Protocol](bootloader_protocol/README.md): the frozen wire protocol
-- [Boot Contract](boot_contract/README.md): the slot words, mailbox and info block
-- [Bootloader Core](bootloader_core/README.md): the boot decision and the update session
+- [Embr Boot Image](../embr/boot/image/README.md): the image header, CRC, body hash, signatures
+- [Embr Boot Protocol](../embr/boot/protocol/README.md): the frozen wire protocol
+- [Embr Boot Contract](../embr/boot/contract/README.md): the slot words, mailbox and info block
+- [Embr Boot Core](../embr/boot/core/README.md): the boot decision and the update session
 - [Bootloader Board](boards/stm32f411ce_blackpill/README.md): the Black Pill's flash map
 
-Host (C++20):
+Embr Boot's host side (C++20):
 
-- [Firmware Update](firmware_update/README.md): packages, the protocol client, the updater
-- [fwtool](fwtool/README.md): the test host CLI
+- [Embr Boot Update](../embr/boot/update/README.md): packages, the protocol client, the updater
+- [Embr Boot Tool](../embr/boot/tool/README.md): the test host CLI
 
 Firmware (STM32F411):
 

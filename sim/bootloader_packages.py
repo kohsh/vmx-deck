@@ -2,7 +2,7 @@
 """
 Builds the firmware packages the front panel's host controls offer
 (client_front_panel_sim --packages): the bootloader's test apps
-(src/bootloader/firmware/test_app), packed and signed with vmxdeck_fwtool,
+(src/bootloader/firmware/test_app), packed and signed with embr_boot_tool,
 and the bad images an updater has to cope with.
 
   python3 sim/bootloader_packages.py [--out DIR]
@@ -58,7 +58,7 @@ def build(fwtool: Path, firmware: Path, out: Path) -> list[Path]:
     made = []
     for name, app, version, key, extra in PACKAGES:
         binary = too_large if app == "too-large" else firmware / f"test_app/vmxdeck_test_app_{app}.bin"
-        target = out / f"{name}.vxfw"
+        target = out / f"{name}.embr"
         cmd = [str(fwtool), "pack", "--in", str(binary), "--out", str(target), "--version", version]
         if key is not None:
             cmd += ["--key", str(TEST_KEY if key == "test" else stranger), "--key-id", "0"]
@@ -83,7 +83,7 @@ def default_firmware() -> Path:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--fwtool", type=Path, default=REPO / "build/host-debug/src/bootloader/fwtool/vmxdeck_fwtool")
+    parser.add_argument("--fwtool", type=Path, default=REPO / "build/host-debug/src/embr/boot/tool/embr_boot_tool")
     parser.add_argument("--firmware", type=Path, default=default_firmware(),
                         help="the firmware build's src/bootloader/firmware")
     parser.add_argument("--out", type=Path, default=REPO / "build/bootloader-packages")

@@ -9,8 +9,8 @@
 #include "sim/SimHelpers.h"
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/boot_contract/slot_layout.h>
-#include <vmxdeck/firmware_image/crc32.h>
+#include <embr/boot/contract/slot_layout.h>
+#include <embr/boot/image/crc32.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <gtest/gtest.h>

@@ -11,7 +11,7 @@ enumerates it and opens its serial port. The panel's host sidebar is that comput
 it sleeps and wakes (or H), opens and closes the port, sends the 1200-baud touch,
 resets or power-cycles the board, and updates firmware with faults on the way,
 from the packages sim/bootloader_packages.py builds (when the bootloader's test
-apps and vmxdeck_fwtool are built). --uart runs the deck on USART1 instead.
+apps and embr_boot_tool are built). --uart runs the deck on USART1 instead.
 
 Examples:
   python3 sim/run_emulator.py --mock-mixer
@@ -152,7 +152,7 @@ def main() -> int:
     parser.add_argument("--uart", action="store_true", help="Run the deck on USART1 instead of USB-C")
     parser.add_argument("--usb-data-port", type=int, default=9011)
     parser.add_argument("--usb-cmd-port", type=int, default=9012)
-    parser.add_argument("--fwtool", default=str(repo_root / "build/host-debug/src/bootloader/fwtool/vmxdeck_fwtool"),
+    parser.add_argument("--fwtool", default=str(repo_root / "build/host-debug/src/embr/boot/tool/embr_boot_tool"),
                         help="packs the sidebar's firmware packages")
     parser.add_argument("--panel-arg", action="append", default=[], metavar="ARG",
                         help="Pass ARG on to the panel (repeat), e.g. --panel-arg=--press --panel-arg=touch@5000")

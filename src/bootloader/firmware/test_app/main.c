@@ -24,13 +24,13 @@
  */
 
 /* ==== Library Includes ==================================================== */
+#include <embr/boot/contract/mailbox.h>
+#include <embr/boot/contract/slot_layout.h>
+#include <embr/boot/image/image_header.h>
 #include <vmxdeck/bl_platform/bl_chip.h>
 #include <vmxdeck/bl_platform/bl_flash.h>
 #include <vmxdeck/bl_platform/bl_usb.h>
-#include <vmxdeck/boot_contract/mailbox.h>
-#include <vmxdeck/boot_contract/slot_layout.h>
 #include <vmxdeck/bootloader_board/bl_board.h>
-#include <vmxdeck/firmware_image/image_header.h>
 
 /* ==== System Includes ===================================================== */
 #include <stm32f4xx.h>
@@ -83,7 +83,7 @@
 __attribute__((
     section(".vmxdeck_mailbox"),
     used
-)) static vmxDeckMailbox_t s_mailbox;
+)) static embrBootMailbox_t s_mailbox;
 
 /** @brief The startup file's vector table, linked at 0x08010200. */
 extern const uint32_t g_pfnVectors[];
@@ -106,8 +106,8 @@ appConfirmed
     void
 )
 {
-    return appSlotWord(VMXDECK_SLOT_OFF_CONFIRMED) ==
-           VMXDECK_SLOT_SET_CONFIRMED;
+    return appSlotWord(EMBR_BOOT_SLOT_OFF_CONFIRMED) ==
+           EMBR_BOOT_SLOT_SET_CONFIRMED;
 }
 #endif
 
@@ -115,29 +115,29 @@ appConfirmed
 static void
 appMailboxUpdate
 (
-    void (*pChange)(vmxDeckMailbox_t *pMailbox)
+    void (*pChange)(embrBootMailbox_t *pMailbox)
 )
 {
-    if (!vmxDeckMailboxIsValid(&s_mailbox))
+    if (!embrBootMailboxIsValid(&s_mailbox))
     {
-        vmxDeckMailboxReset(&s_mailbox);
+        embrBootMailboxReset(&s_mailbox);
     }
     pChange(&s_mailbox);
-    vmxDeckMailboxSeal(&s_mailbox);
+    embrBootMailboxSeal(&s_mailbox);
 }
 
 #ifdef TEST_APP_CONFIRM_MS
 static void
 appMailboxOnConfirm
 (
-    vmxDeckMailbox_t *pMailbox
+    embrBootMailbox_t *pMailbox
 )
 {
     if (TEST_APP_CLEARS != 0)
     {
         pMailbox->crashCount = 0U;
     }
-    pMailbox->requests &= ~VMXDECK_MAILBOX_REQ_FIRST_BOOT_AFTER_UPDATE;
+    pMailbox->requests &= ~EMBR_BOOT_MAILBOX_REQ_FIRST_BOOT_AFTER_UPDATE;
 }
 
 /** @brief Marks the running image good (its one flash write, plan K-10). */
@@ -150,8 +150,8 @@ appConfirm
     if (!appConfirmed())
     {
         (void)vmxDeckBlFlashProgramWord(
-            VMXDECK_BL_SLOT_ADDRESS + VMXDECK_SLOT_OFF_CONFIRMED,
-            VMXDECK_SLOT_SET_CONFIRMED
+            VMXDECK_BL_SLOT_ADDRESS + EMBR_BOOT_SLOT_OFF_CONFIRMED,
+            EMBR_BOOT_SLOT_SET_CONFIRMED
         );
     }
     appMailboxUpdate(appMailboxOnConfirm);
@@ -162,10 +162,10 @@ appConfirm
 static void
 appMailboxRequestBootloader
 (
-    vmxDeckMailbox_t *pMailbox
+    embrBootMailbox_t *pMailbox
 )
 {
-    pMailbox->requests |= VMXDECK_MAILBOX_REQ_ENTER_BOOTLOADER;
+    pMailbox->requests |= EMBR_BOOT_MAILBOX_REQ_ENTER_BOOTLOADER;
 }
 
 /** @brief Appends @p pText at @p pos; returns the new end. */
@@ -232,12 +232,13 @@ appReport
 {
     char   line[80];
     size_t pos = appPutText(line, 0U, "kind=" TEST_APP_NAME " version=");
-    pos        = appPutHex(line, pos, appSlotWord(VMXDECK_FW_OFF_VERSION));
+    pos        = appPutHex(line, pos, appSlotWord(EMBR_BOOT_IMAGE_OFF_VERSION));
     pos =
         appPutText(line, pos, appConfirmed() ? " confirmed=1" : " confirmed=0");
     pos = appPutText(line, pos, " crashes=");
     pos = appPutDecimal(
-        line, pos, vmxDeckMailboxIsValid(&s_mailbox) ? s_mailbox.crashCount : 0U
+        line, pos,
+        embrBootMailboxIsValid(&s_mailbox) ? s_mailbox.crashCount : 0U
     );
     pos = appPutText(line, pos, "\n");
     (void)vmxDeckBlUsbWrite((const uint8_t *)line, pos);
@@ -269,7 +270,7 @@ void HardFault_Handler(void);
 static void
 appMailboxRecordFault
 (
-    vmxDeckMailbox_t *pMailbox
+    embrBootMailbox_t *pMailbox
 )
 {
     pMailbox->faultRecorded = 1U;

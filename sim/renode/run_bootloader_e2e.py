@@ -4,7 +4,7 @@ Bootloader end-to-end test in Renode (docs/future_work/usb_bootloader_plan.md).
 
 Boots vmxdeck_bootloader.elf on the emulated STM32F411 (vmxdeck_client_usb.resc,
 with the stricter VmxDeckFlashController and the USB OTG_FS model) and drives it
-with the test host, vmxdeck_fwtool, over the emulated USB cable. The test apps
+with the test host, embr_boot_tool, over the emulated USB cable. The test apps
 (vmxdeck_test_app_<kind>.bin) are packed and signed with the test key first.
 
 The scenarios run in order on one machine, each starting from the state the
@@ -142,7 +142,7 @@ class Bench:
         return fields
 
     def pack(self, kind: str, version: str, key: Path | None = None) -> Path:
-        out = self.work / f"{kind}-{version}.vxfw"
+        out = self.work / f"{kind}-{version}.embr"
         result = self.run(
             "pack", "--in", str(self.firmware / f"test_app/vmxdeck_test_app_{kind}.bin"),
             "--out", str(out), "--version", version, "--key", str(key or self.key),
@@ -312,7 +312,7 @@ def main() -> int:
     parser.add_argument("--firmware-dir",
                         default=str(repo / "build/firmware-release/src/bootloader/firmware"))
     parser.add_argument("--fwtool",
-                        default=str(repo / "build/host-debug/src/bootloader/fwtool/vmxdeck_fwtool"))
+                        default=str(repo / "build/host-debug/src/embr/boot/tool/embr_boot_tool"))
     args = parser.parse_args()
 
     firmware = Path(args.firmware_dir)

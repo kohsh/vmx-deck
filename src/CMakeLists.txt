@@ -21,9 +21,11 @@ add_subdirectory(client_hal)
 add_subdirectory(client_os)
 add_subdirectory(client_drivers)
 
-# The USB bootloader, its test apps and its host updater, built but not yet
-# linked by the deck's own firmware or apps (src/bootloader/CMakeLists.txt).
+# The USB bootloader (Embr Boot in src/embr/, the deck's in src/bootloader/),
+# its test apps and its host updater, built but not yet linked by the deck's
+# own firmware or apps.
 if(VMXDECK_BUILD_BOOTLOADER)
+  add_subdirectory(embr)
   add_subdirectory(bootloader)
 endif()
 
