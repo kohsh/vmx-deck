@@ -41,6 +41,7 @@ PACKAGES = [
     ("10-wrong-board-good-1.5.0", "good", "1.5.0", "test", ["--board-id", "0x0BADB0A2"]),
     ("11-wrong-address-good-1.6.0", "good", "1.6.0", "test", ["--load-address", "0x08020200"]),
     ("12-too-large-9.0.0", "too-large", "9.0.0", "test", []),
+    ("13-needs-newer-bootloader-1.7.0", "good", "1.7.0", "test", ["--min-protocol-minor", "99"]),
 ]
 
 

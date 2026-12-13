@@ -86,21 +86,32 @@ computer and the bench, and shows what the bootloader reports:
 | COMPUTER | SLEEP (WAKE), OPEN PORT, CLOSE PORT | Suspend and resume the bus; open and close the serial port |
 | BOARD | RESET, RESET+VOL, POWER CYCLE | Press the reset pin, alone or with the VOL knob held (the bootloader's update button); cut the power |
 | BOOTLOADER | 1200 TOUCH, READ INFO, START APP, STAY IN BOOTLOADER | Ask the app to restart into the bootloader; read the bootloader's `INFO` and `STATUS`; restart it into the app, or into itself |
-| UPDATE | IMAGE, FAULT, AT, START UPDATE | Send a package, with a fault part way through |
+| UPDATE | IMAGE, FAULT, AT, CHECKS, START UPDATE | Send a package, with a fault part way through |
 
 The faults are what goes wrong on a bench: **RESET** and **POWER CYCLE**
 of the board, the computer's **DROP LINK** (the updater's connection
-closes) and **HOST SLEEP**, and **CORRUPT FRAME** (one bit of one frame
-flipped on the way). **AT** sets how much of the image is written when it
-strikes. A second START UPDATE with no fault resumes an interrupted one.
-Unsigned images ask for the knob on the deck's screen.
+closes) and **HOST SLEEP**, **CORRUPT FRAME** (one bit of one frame
+flipped on the way, which the frame's CRC catches) and **CORRUPT DATA** (one
+byte of one write changed inside a well-formed frame, which only the deck's
+check of the whole image catches). **AT** sets how much of the image is
+written when it strikes. A second START UPDATE with no fault resumes an
+interrupted one. Unsigned images ask for the knob on the deck's screen.
+**CHECKS** set to DECK ONLY skips the computer's own checks of the image
+(board, address, size, bootloader version), so the deck's refuse it and its
+screen says why; every reason the deck refuses an image shows there in red.
 
 `run_emulator.py` builds the packages to pick from
 (`sim/bootloader_packages.py`, into `build/bootloader-packages`): good
 images of three versions; apps that drop USB, hang, crash, or crash later;
 and images that are unsigned, signed by an unknown key, for another board,
-for another address, or too large. The panel can also be scripted:
-`--press ACTION@MS` (`touch`, `reset`, `update`, ...), `--snapshot FILE@MS`
-(a BMP of the window) and `--quit-after MS`.
+for another address, too large, or for a newer bootloader. The panel can
+also be scripted: `--press ACTION@MS` (`touch`, `reset`, `update`,
+`vol-knob`, ...), `--caption TEXT@MS`, `--snapshot FILE@MS` (a BMP of the
+window) and `--quit-after MS`; `run_emulator.py --panel-arg` passes them on.
+
+`sim/bootloader_tour.py` uses that for a narrated tour of every flow above,
+captioned in the window, with a snapshot of each step in
+`build/bootloader-tour/` (`--list` prints the steps; `--headless` runs it
+without a window). Add a scenario there when a new one needs showing.
 
 The end-to-end tests are Tier 5 of the [Testing Strategy](testing_strategy.md).

@@ -154,6 +154,8 @@ def main() -> int:
     parser.add_argument("--usb-cmd-port", type=int, default=9012)
     parser.add_argument("--fwtool", default=str(repo_root / "build/host-debug/src/bootloader/fwtool/vmxdeck_fwtool"),
                         help="packs the sidebar's firmware packages")
+    parser.add_argument("--panel-arg", action="append", default=[], metavar="ARG",
+                        help="Pass ARG on to the panel (repeat), e.g. --panel-arg=--press --panel-arg=touch@5000")
     parser.add_argument("--packages", default=str(repo_root / "build/bootloader-packages"),
                         help="where the sidebar's firmware packages go")
     args = parser.parse_args()
@@ -232,6 +234,7 @@ def main() -> int:
                 ),
                 daemon=True,
             ).start()
+        panel_cmd += args.panel_arg
         print(f"[emu] Launching SDL2 Virtual Front Panel (127.0.0.1:{args.panel_port})")
         panel_proc = subprocess.Popen(panel_cmd, cwd=repo_root)
         procs.append(panel_proc)
