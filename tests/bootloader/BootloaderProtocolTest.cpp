@@ -11,8 +11,10 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <initializer_list>
 #include <random>
 #include <string>
 #include <vector>
@@ -95,8 +97,18 @@ TEST(
     // Fixed seed: a failure reproduces.
     // NOLINTNEXTLINE(bugprone-random-generator-seed)
     std::mt19937 rng(5);
-    for (uint8_t const type :
-         {0x01, 0x02, 0x03, 0x04, 0x06, 0x07, 0x08, 0x81, 0x83, 0x86})
+    for (uint8_t const type : std::initializer_list<uint8_t>{
+             0x01,
+             0x02,
+             0x03,
+             0x04,
+             0x06,
+             0x07,
+             0x08,
+             0x81,
+             0x83,
+             0x86,
+         })
     {
         for (size_t const size : {
                  size_t{0},

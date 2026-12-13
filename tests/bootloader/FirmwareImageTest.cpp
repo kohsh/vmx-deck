@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <initializer_list>
 #include <random>
 #include <string>
 #include <vector>
@@ -390,7 +391,7 @@ TEST(
     MinProtocolMinorAgainstBootloader
 )
 {
-    for (uint16_t const need : {0, 1, 2})
+    for (uint16_t const need : std::initializer_list<uint16_t>{0, 1, 2})
     {
         embrBootImageHeader_t header =
             describeBody(makeBody(64), kBoard, kLoad);
