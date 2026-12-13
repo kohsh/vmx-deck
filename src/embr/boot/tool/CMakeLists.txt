@@ -16,7 +16,6 @@ add_executable(embr_boot_tool ${embr_boot_tool_sources})
 # ==== Link Libraries ==========================================================
 
 target_link_libraries(embr_boot_tool
-  PRIVATE vmxdeck::bootloader_board
   PRIVATE embr::boot_update
   PRIVATE CLI11::CLI11
 )

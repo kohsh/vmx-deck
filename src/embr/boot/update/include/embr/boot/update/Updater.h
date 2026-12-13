@@ -1,11 +1,11 @@
 /**
  * @file Updater.h
  * @ingroup embr_boot_update
- * @brief The update procedure for a deck already in update mode: check,
+ * @brief The update procedure for a device already in update mode: check,
  *        `BEGIN` (consent, erase), `WRITE` every chunk, `FINISH`, `REBOOT`.
  *
  * Running it again after any interruption resumes or restarts the upload, so
- * it converges (plan invariant I-6). Getting the deck into update mode and
+ * it converges (plan invariant I-6). Getting the device into update mode and
  * finding its port are the caller's job.
  */
 #pragma once
@@ -57,7 +57,7 @@ enum class UpdateError
     NeedsNewerBootloader,
     /** @brief The bootloader refused the image's signature. */
     BadSignature,
-    /** @brief Nobody pressed the knob for an unsigned image. */
+    /** @brief Nobody pressed the update button for an unsigned image. */
     ConsentDenied,
     /** @brief The bootloader won't write: BOR is not set. */
     UnsafePower,

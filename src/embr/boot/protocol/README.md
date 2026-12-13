@@ -3,8 +3,7 @@
 **Component** (C11, host and firmware). The wire protocol between a host and
 the bootloader, frozen at major version 1: COBS frames with a CRC-16
 (`embrBootFrameEncode()`, `embrBootDecoder_t`), the commands (INFO,
-BEGIN, WRITE, FINISH, STATUS, ABORT, REBOOT), status codes, the INFO record
-and the bootloader's USB identity (`bl_usb_identity.h`).
+BEGIN, WRITE, FINISH, STATUS, ABORT, REBOOT), status codes, the INFO record.
 
 Used by the [Embr Boot Core](../core/README.md) and
 [Embr Boot Update](../update/README.md).

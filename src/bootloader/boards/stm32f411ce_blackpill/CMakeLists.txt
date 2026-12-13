@@ -8,6 +8,7 @@
 set(vmxdeck_bootloader_board_sources
   bl_board.c
   include/vmxdeck/bootloader_board/bl_board.h
+  include/vmxdeck/bootloader_board/bl_usb_identity.h
 )
 
 # ==== Target Definition =======================================================

@@ -7,7 +7,7 @@
 #include <embr/boot/protocol/bl_frame.h>
 #include <embr/boot/protocol/bl_info.h>
 #include <embr/boot/protocol/bl_protocol.h>
-#include <embr/boot/protocol/bl_usb_identity.h>
+#include <vmxdeck/bootloader_board/bl_usb_identity.h>
 
 #include <gtest/gtest.h>
 
@@ -461,9 +461,9 @@ TEST(
     StringsAvoidReleasedHostMatches
 )
 {
-    const std::string manufacturer = EMBR_BOOT_USB_MANUFACTURER_STR;
-    const std::string product      = EMBR_BOOT_USB_PRODUCT_STR;
-    const std::string serial       = EMBR_BOOT_USB_SERIAL_PREFIX_STR;
+    const std::string manufacturer = VMXDECK_BL_USB_MANUFACTURER_STR;
+    const std::string product      = VMXDECK_BL_USB_PRODUCT_STR;
+    const std::string serial       = VMXDECK_BL_USB_SERIAL_PREFIX_STR;
     EXPECT_EQ(manufacturer.find("VMX Deck"), std::string::npos);
     EXPECT_EQ(product.find("VMX Deck"), std::string::npos);
     EXPECT_EQ(product.find("VMX Deck Audio Controller"), std::string::npos);

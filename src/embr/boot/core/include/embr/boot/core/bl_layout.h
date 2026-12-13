@@ -2,7 +2,7 @@
  * @file bl_layout.h
  * @ingroup embr_boot_core
  * @brief The memory map the bootloader core works with; each board package
- *        provides one (for example vmxDeckBlBoardLayout()).
+ *        provides one.
  */
 #pragma once
 

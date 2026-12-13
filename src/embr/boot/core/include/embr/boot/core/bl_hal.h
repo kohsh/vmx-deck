@@ -98,7 +98,7 @@ typedef struct embrBootHal
     uint32_t (*nowMs)(void *pCtx);
     /** @brief Refreshes the watchdog. */
     void (*watchdogKick)(void *pCtx);
-    /** @brief True while the update button (the volume knob or KEY) is down. */
+    /** @brief True while the board's update button is down. */
     bool (*buttonDown)(void *pCtx);
     /** @brief Sends bytes to the host. */
     void (*transportWrite)(void *pCtx, const uint8_t *pData, size_t len);

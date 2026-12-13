@@ -30,7 +30,7 @@ class StreamTransport : public ByteTransport
 
     /**
      * @brief The "1200-baud touch": opens @p port at 1200 baud and closes it,
-     *        which asks a running VMX Deck app to restart into its bootloader.
+     *        which asks a running app to restart into its bootloader.
      * @throws TransportClosed when the port can't be opened.
      */
     static void touch1200(const std::string &port);

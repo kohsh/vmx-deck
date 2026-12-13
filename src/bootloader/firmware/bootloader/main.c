@@ -21,12 +21,12 @@
 #include <embr/boot/core/bl_boot.h>
 #include <embr/boot/core/bl_session.h>
 #include <embr/boot/protocol/bl_protocol.h>
-#include <embr/boot/protocol/bl_usb_identity.h>
 #include <vmxdeck/bl_platform/bl_chip.h>
 #include <vmxdeck/bl_platform/bl_display.h>
 #include <vmxdeck/bl_platform/bl_flash.h>
 #include <vmxdeck/bl_platform/bl_usb.h>
 #include <vmxdeck/bootloader_board/bl_board.h>
+#include <vmxdeck/bootloader_board/bl_usb_identity.h>
 
 /* ==== System Includes ===================================================== */
 #include <stm32f4xx.h>
@@ -419,12 +419,12 @@ blUpdateMode
 )
 {
     static const vmxDeckBlUsbIdentity_t kIdentity = {
-        .vid           = EMBR_BOOT_USB_VID,
-        .pid           = EMBR_BOOT_USB_PID,
-        .bcdDevice     = EMBR_BOOT_USB_BCD_DEVICE,
-        .pManufacturer = EMBR_BOOT_USB_MANUFACTURER_STR,
-        .pProduct      = EMBR_BOOT_USB_PRODUCT_STR,
-        .pSerialPrefix = EMBR_BOOT_USB_SERIAL_PREFIX_STR,
+        .vid           = VMXDECK_BL_USB_VID,
+        .pid           = VMXDECK_BL_USB_PID,
+        .bcdDevice     = VMXDECK_BL_USB_BCD_DEVICE,
+        .pManufacturer = VMXDECK_BL_USB_MANUFACTURER_STR,
+        .pProduct      = VMXDECK_BL_USB_PRODUCT_STR,
+        .pSerialPrefix = VMXDECK_BL_USB_SERIAL_PREFIX_STR,
     };
     SysTick->CTRL    = 0U;
     s_bClocksRunning = vmxDeckBlClockInit();

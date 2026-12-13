@@ -11,7 +11,6 @@ set(embr_boot_protocol_sources
   include/embr/boot/protocol/bl_frame.h
   include/embr/boot/protocol/bl_info.h
   include/embr/boot/protocol/bl_protocol.h
-  include/embr/boot/protocol/bl_usb_identity.h
 )
 
 # ==== Target Definition =======================================================

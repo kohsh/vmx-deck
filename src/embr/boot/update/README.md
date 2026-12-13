@@ -1,6 +1,6 @@
 # Embr Boot Update
 
-**Component** (C++20, host). What a host app needs to update a deck:
+**Component** (C++20, host). What a host app needs to update a device:
 `Package` and `PackageBuilder` (`.embr` files, signing),
 `BootloaderClient` (the protocol over any `ByteTransport`, with retries),
 `Updater` (the whole flow: compatibility, consent, erase, resumable

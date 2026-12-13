@@ -821,7 +821,7 @@ sessionHandleAbort
     }
     else if (pSession->state == EMBR_BOOT_STATE_CONSENT)
     {
-        /* The computer stopped waiting for the knob: not accepted. */
+        /* The computer stopped waiting for the update button: not accepted. */
         sessionFail(pSession, EMBR_BOOT_ERR_CONSENT_DENIED);
     }
     else

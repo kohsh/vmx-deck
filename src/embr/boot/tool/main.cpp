@@ -1,7 +1,7 @@
 /**
  * @file main.cpp
  * @brief `embr_boot_tool`: makes signing keys and firmware packages, and talks
- *        to the VMX Deck bootloader (info, update, reboot) over a serial port
+ *        to an Embr Boot bootloader (info, update, reboot) over a serial port
  *        or a TCP socket. The test host for the bootloader's update flows.
  */
 
@@ -10,7 +10,6 @@
 #include <embr/boot/update/PackageBuilder.h>
 #include <embr/boot/update/StreamTransport.h>
 #include <embr/boot/update/Updater.h>
-#include <vmxdeck/bootloader_board/bl_board.h>
 
 #include <CLI/CLI.hpp>
 
@@ -183,8 +182,8 @@ struct PackArgs
     std::string version = "0.0.1";
     std::string keyPath;
     unsigned    keyId            = 0;
-    uint32_t    boardId          = VMXDECK_BL_BOARD_ID;
-    uint32_t    loadAddress      = VMXDECK_BL_APP_LOAD_ADDRESS;
+    uint32_t    boardId          = 0U;
+    uint32_t    loadAddress      = 0U;
     unsigned    minProtocolMinor = 0;
     std::string gitSha;
 };
@@ -329,8 +328,7 @@ run
     const char *const *ppArgv
 )
 {
-    CLI::App cli{
-        "VMX Deck firmware tool: keys, packages and bootloader updates"};
+    CLI::App cli{"Embr Boot tool: keys, packages and bootloader updates"};
     cli.require_subcommand(1);
 
     std::string keyOut;
@@ -361,12 +359,13 @@ run
         "--key", pack.keyPath, "Seed file to sign with (unsigned without)"
     );
     pPack->add_option("--key-id", pack.keyId, "The bootloader key slot's id");
-    pPack->add_option(
-        "--board-id", pack.boardId, "Board id (default: the Black Pill)"
-    );
-    pPack->add_option(
-        "--load-address", pack.loadAddress, "Where the body runs"
-    );
+    pPack
+        ->add_option(
+            "--board-id", pack.boardId, "The board id the bootloader checks"
+        )
+        ->required();
+    pPack->add_option("--load-address", pack.loadAddress, "Where the body runs")
+        ->required();
     pPack->add_option(
         "--min-protocol-minor", pack.minProtocolMinor,
         "The oldest bootloader protocol minor it needs"
@@ -405,7 +404,7 @@ run
     bool               bNoReboot      = false;
     int                consentSeconds = 70;
     auto              *pUpdate =
-        cli.add_subcommand("update", "Update a deck in update mode");
+        cli.add_subcommand("update", "Update a device in update mode");
     addPort(pUpdate);
     pUpdate->add_option("package", updatePath)->required();
     pUpdate->add_flag(
@@ -417,16 +416,16 @@ run
     );
     pUpdate->add_flag(
         "--no-host-checks", updateOptions.bSkipHostChecks,
-        "Send even what this computer would refuse, to test the deck's checks"
+        "Send even what this computer would refuse, to test the device's checks"
     );
     pUpdate->add_option(
         "--consent-seconds", consentSeconds,
-        "How long to wait for the knob press"
+        "How long to wait for the update button"
     );
 
     bool  bStay   = false;
     auto *pReboot = cli.add_subcommand(
-        "reboot", "Restart the deck (into the app, or --stay)"
+        "reboot", "Restart the device (into the app, or --stay)"
     );
     addPort(pReboot);
     pReboot->add_flag("--stay", bStay, "Restart into the bootloader");
