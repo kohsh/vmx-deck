@@ -611,14 +611,29 @@ def interactive_build_checklist(ws: WorkspaceState) -> bool:
 # Recipes
 # ==============================================================================
 
+def deck_firmware_args(host_preset: str, fw_preset: str) -> Optional[list[str]]:
+    """The emulated deck's inputs for run_emulator.py and run_e2e.py: the
+    client and the bootloader from @p fw_preset, and embr_boot_tool from
+    @p host_preset to pack the client into the bootloader's slot."""
+    client_bin = find_built_binary(fw_preset, "src/client", "client.bin")
+    bootloader = find_built_binary(fw_preset, "src/bootloader/firmware/bootloader", "vmxdeck_bootloader.elf")
+    fwtool = find_built_binary(host_preset, "_embr/src/boot/tool", "embr_boot_tool")
+    if not client_bin or not bootloader or not fwtool:
+        print(c_red(f"  The emulated deck needs client.bin and the bootloader from `{fw_preset}`, "
+                    f"and embr_boot_tool from `{host_preset}`."))
+        return None
+    return ["--client-bin", str(client_bin), "--bootloader-elf", str(bootloader), "--fwtool", str(fwtool)]
+
+
 def recipe_renode_gui(host_preset: str, fw_preset: str, mode: str, server_port: str = "9000") -> int:
-    elf = find_built_binary(fw_preset, "src/client", "client.elf")
+    deck = deck_firmware_args(host_preset, fw_preset)
     panel = find_built_binary(host_preset, "src/client_front_panel_sim", "client_front_panel_sim")
-    if not elf or not panel:
-        print(c_red("  Missing client.elf or client_front_panel_sim."))
+    if not deck or not panel:
+        if not panel:
+            print(c_red("  Missing client_front_panel_sim."))
         return 1
 
-    cmd = [sys.executable, str(REPO_ROOT / "sim/run_emulator.py"), "--elf", str(elf), "--panel", str(panel)]
+    cmd = [sys.executable, str(REPO_ROOT / "sim/run_emulator.py"), *deck, "--panel", str(panel)]
     if mode == "attach":
         cmd += ["--no-server", "--server-port", server_port]
     else:
@@ -640,12 +655,13 @@ def recipe_renode_gui(host_preset: str, fw_preset: str, mode: str, server_port: 
 
 
 def recipe_renode_e2e(host_preset: str, fw_preset: str, capture_dir: str = "") -> int:
-    elf = find_built_binary(fw_preset, "src/client", "client.elf")
+    deck = deck_firmware_args(host_preset, fw_preset)
     srv = find_built_binary(host_preset, "src/server", "server")
-    if not elf or not srv:
-        print(c_red("  Missing client.elf or server binary."))
+    if not deck or not srv:
+        if not srv:
+            print(c_red("  Missing the server binary."))
         return 1
-    cmd = [sys.executable, str(REPO_ROOT / "sim/renode/run_e2e.py"), "--elf", str(elf), "--server", str(srv)]
+    cmd = [sys.executable, str(REPO_ROOT / "sim/renode/run_e2e.py"), *deck, "--server", str(srv)]
     if capture_dir:
         cmd += ["--capture-dir", capture_dir]
     return run_cmd_live(cmd, env=build_child_env())
@@ -859,169 +875,14 @@ def recipe_macos_test() -> int:
     return run_cmd_live(["ctest", "--preset", "macos-app"], env=build_child_env())
 
 
-def recipe_flash_firmware(
-    fw_preset: str,
-    probe: str = "weact-openocd",
-    speed_khz: str = "1000",
-    verify_mode: str = "verify-reset",
-) -> int:
-    """Flash STM32F411CE client.elf onto physical Black Pill hardware."""
-    elf = find_built_binary(fw_preset, "src/client", "client.elf")
-    if not elf:
-        print(c_red(f"  Firmware ELF not found for preset `{fw_preset}`. Build `{fw_preset}` first."))
-        return 1
-
-    env = build_child_env()
-    tools = find_flash_tools(env.get("PATH"))
-
-    print(c_cyan("\n  STM32F411CE Black Pill Two-Cable Development & Flashing Guide:"))
-    if probe in ("auto-openocd", "weact-openocd", "probe-rs", "pyocd"):
-        print("    Cable 1 (Prod)  : Black Pill USB-C -> Host (5V power + production VMX Deck CDC link)")
-        print("    Cable 2 (Debug) : WeAct Mini Debugger -> SWDIO(PA13), SWCLK(PA14), GND(GND)")
-        print("                      *** LEAVE 3V3 UNPLUGGED when Black Pill USB-C is connected! ***")
-        print("    Debug Console   : Debugger TX -> PA10 (USART1_RX), RX -> PA9 (USART1_TX) @ 115200 8N1")
-        print("                      (USART1 is debug-log only; view via `python3 vmxdeck.py --run debug-uart`)")
-    elif probe == "stlink-openocd":
-        print("    Probe  : ST-Link V2/V3 SWD")
-        print("    SWD    : SWDIO -> PA13  |  SWCLK -> PA14  |  GND -> GND  (leave 3V3 unplugged if USB-C powered)")
-    elif probe == "dfu-util":
-        print("    Mode   : STM32 Built-in USB-C DFU Bootloader")
-        print("    Steps  : Hold BOOT0 -> Tap NRST -> Release BOOT0 (board enumerates as STM32 BOOTLOADER)")
-    print(f"    Image  : {elf} ({elf.stat().st_size / 1024.0:.1f} KB)\n")
-
-    if probe in ("auto-openocd", "weact-openocd", "stlink-openocd"):
-        openocd = tools.get("openocd")
-        if not openocd and IS_WINDOWS:
-            print(c_yellow("  `openocd` not found; installing portable xPack OpenOCD for Windows..."))
-            if install_openocd_portable_windows():
-                env = build_child_env()
-                tools = find_flash_tools(env.get("PATH"))
-                openocd = tools.get("openocd")
-        if not openocd:
-            if probe == "auto-openocd" and tools.get("probe-rs"):
-                print(c_yellow("  `openocd` not found; falling back to `probe-rs`."))
-                return recipe_flash_firmware(fw_preset, probe="probe-rs", speed_khz=speed_khz, verify_mode=verify_mode)
-            print(c_red("  `openocd` not found. Install via Prerequisites [p] (macOS: `brew install open-ocd`, Linux: `sudo apt install openocd`)."))
-            return 1
-
-        # Resolve ST-Link (swd / hla_swd) vs CMSIS-DAP (swd)
-        # Note: OpenOCD 0.12+ dev (e.g. xPack 0.12.0-7) uses `swd` (dapdirect) for interface/stlink.cfg,
-        # while older OpenOCD 0.12 builds require `hla_swd`. Probe both cleanly.
-        resolved = probe
-        resolved_transport: Optional[str] = None
-        if probe == "auto-openocd":
-            resolved = "weact-openocd"
-            resolved_transport = "swd"
-            for cand, cfg, tr, label in (
-                ("stlink-openocd", "interface/stlink.cfg", "swd", "ST-Link V2/V2-1/V3 (swd)"),
-                ("stlink-openocd", "interface/stlink.cfg", "hla_swd", "ST-Link V2/V2-1/V3 (hla_swd)"),
-                ("weact-openocd", "interface/cmsis-dap.cfg", "swd", "CMSIS-DAP / DAPLink (swd)"),
-            ):
-                try:
-                    chk = subprocess.run(
-                        [openocd, "-f", cfg, "-c", f"transport select {tr}", "-f", "target/stm32f4x.cfg", "-c", "init; exit"],
-                        capture_output=True, text=True, timeout=8, env=env,
-                    )
-                except subprocess.TimeoutExpired:
-                    continue
-                if chk.returncode == 0:
-                    resolved = cand
-                    resolved_transport = tr
-                    print(c_green(f"  Auto-detected SWD probe: {label}\n"))
-                    break
-        elif probe == "stlink-openocd":
-            resolved_transport = "swd"
-            for tr in ("swd", "hla_swd"):
-                try:
-                    chk = subprocess.run(
-                        [openocd, "-f", "interface/stlink.cfg", "-c", f"transport select {tr}", "-c", "exit"],
-                        capture_output=True, text=True, timeout=5, env=env,
-                    )
-                except subprocess.TimeoutExpired:
-                    continue
-                if chk.returncode == 0:
-                    resolved_transport = tr
-                    break
-        else:
-            resolved_transport = "swd"
-
-        iface_cfg = "interface/cmsis-dap.cfg" if resolved == "weact-openocd" else "interface/stlink.cfg"
-        transport = resolved_transport or "swd"
-        elf_posix = elf.as_posix()  # OpenOCD prefers forward slashes even on Windows
-        if verify_mode == "erase-flash-reset":
-            prog_cmd = f"init; reset halt; stm32f2x mass_erase 0; program {{{elf_posix}}} verify reset exit"
-        elif verify_mode == "verify-only":
-            prog_cmd = f"program {{{elf_posix}}} verify exit"
-        else:
-            prog_cmd = f"program {{{elf_posix}}} verify reset exit"
-
-        cmd = [
-            openocd,
-            "-f", iface_cfg,
-            "-c", f"transport select {transport}",
-            "-c", f"adapter speed {speed_khz}",
-            "-f", "target/stm32f4x.cfg",
-            "-c", prog_cmd,
-        ]
-        rc = run_cmd_live(cmd, env=env)
-        if rc == 0:
-            print(c_green("\n  Flash + verify succeeded! STM32F411CE has been reset and is running client.elf."))
-        else:
-            print(c_yellow("\n  Flashing failed. Common checks:"))
-            print("    - Verify SWDIO (PA13), SWCLK (PA14), and GND wiring to the debug probe")
-            print("    - WeAct Mini Debugger ships in ST-Link V2-1 (hla_swd) or CMSIS-DAP (swd) variants")
-            print("    - If firmware is in sleep/WFI or SWD pins locked, hold NRST while starting flash or try SWD speed 480 kHz")
-            if IS_LINUX:
-                print("    - On Linux, ensure ST-Link / CMSIS-DAP udev rules are installed (see README.md)")
-        return rc
-
-    if probe == "probe-rs":
-        prs = tools.get("probe-rs")
-        if not prs:
-            print(c_red("  `probe-rs` not found. Install via `cargo install probe-rs-tools` or choose OpenOCD."))
-            return 1
-        rc = run_cmd_live([prs, "download", "--chip", "STM32F411CEUx", "--speed", speed_khz, str(elf)], env=env)
-        if rc == 0 and verify_mode != "verify-only":
-            rc = run_cmd_live([prs, "reset", "--chip", "STM32F411CEUx"], env=env)
-        return rc
-
-    if probe == "pyocd":
-        pyocd = tools.get("pyocd")
-        if not pyocd:
-            print(c_red("  `pyocd` not found. Install via `pip install pyocd` or choose OpenOCD."))
-            return 1
-        cmd = [pyocd, "flash", "-t", "stm32f411ceux", "-f", f"{speed_khz}k"]
-        if verify_mode == "erase-flash-reset":
-            cmd += ["-e", "chip"]
-        cmd.append(str(elf))
-        return run_cmd_live(cmd, env=env)
-
-    if probe == "dfu-util":
-        dfu = tools.get("dfu-util")
-        objcopy = find_arm_objcopy()
-        if not dfu:
-            print(c_red("  `dfu-util` not found (macOS: `brew install dfu-util`, Linux: `sudo apt install dfu-util`)."))
-            return 1
-        if not objcopy:
-            print(c_red("  `arm-none-eabi-objcopy` not found; required to convert client.elf -> client.bin for DFU."))
-            return 1
-        bin_path = elf.with_suffix(".bin")
-        if run_cmd_live([objcopy, "-O", "binary", str(elf), str(bin_path)], env=env) != 0:
-            return 1
-        return run_cmd_live([dfu, "-a", "0", "-s", "0x08000000:leave", "-D", str(bin_path)], env=env)
-
-    print(c_red(f"  Unknown probe backend: {probe}"))
-    return 1
-
-
 def _pack_client(host_preset: str, fw_preset: str, out: Path) -> Optional[Path]:
-    """Packs the firmware preset's client_slot.bin as this checkout's version,
+    """Packs the firmware preset's client.bin as this checkout's version,
     signed with the test key, into @p out; None (with a message) if a build is
     missing."""
-    slot_bin = find_built_binary(fw_preset, "src/client", "client_slot.bin")
+    slot_bin = find_built_binary(fw_preset, "src/client", "client.bin")
     fwtool = find_built_binary(host_preset, "_embr/src/boot/tool", "embr_boot_tool")
     if not slot_bin or not fwtool:
-        print(c_red(f"  Needs client_slot.bin from `{fw_preset}` and embr_boot_tool from `{host_preset}`: "
+        print(c_red(f"  Needs client.bin from `{fw_preset}` and embr_boot_tool from `{host_preset}`: "
                     "build both first."))
         return None
     version = re.search(r"project\([^)]*VERSION\s+([0-9.]+)", (REPO_ROOT / "CMakeLists.txt").read_text())
@@ -1035,9 +896,23 @@ def _pack_client(host_preset: str, fw_preset: str, out: Path) -> Optional[Path]:
     return out if rc == 0 else None
 
 
-def recipe_flash_bootloader(host_preset: str, fw_preset: str, dry_run: bool = False) -> int:
-    """The one-time install: the bootloader and client over SWD, then the
-    option bytes (tools/firmware/install_bootloader.py)."""
+def recipe_flash_bootloader(host_preset: str, fw_preset: str, probe: str = "cmsis-dap",
+                            speed_khz: str = "1000", dry_run: bool = False) -> int:
+    """Puts the deck's firmware on over SWD: the bootloader with the client in
+    its slot, then the option bytes (tools/firmware/install_bootloader.py). The
+    one-time install, and the recovery path for a deck whose bootloader can't
+    run; later updates go over USB (recipe_update_usb)."""
+    env = build_child_env()
+    openocd = find_flash_tools(env.get("PATH")).get("openocd")
+    if not openocd and IS_WINDOWS and not dry_run:
+        print(c_yellow("  `openocd` not found; installing portable xPack OpenOCD for Windows..."))
+        if install_openocd_portable_windows():
+            env = build_child_env()
+            openocd = find_flash_tools(env.get("PATH")).get("openocd")
+    if not openocd and not dry_run:
+        print(c_red("  `openocd` not found. Install via Prerequisites [p] (macOS: `brew install open-ocd`, "
+                    "Linux: `sudo apt install openocd`)."))
+        return 1
     bootloader = find_built_binary(fw_preset, "src/bootloader/firmware/bootloader", "vmxdeck_bootloader.bin")
     if not bootloader:
         print(c_red(f"  vmxdeck_bootloader.bin not found for preset `{fw_preset}`. Build `{fw_preset}` first."))
@@ -1051,12 +926,15 @@ def recipe_flash_bootloader(host_preset: str, fw_preset: str, dry_run: bool = Fa
                            "--bootloader", str(bootloader), "--package", str(package), "--out", str(full_hex)])
         if rc != 0:
             return rc
-        print(c_cyan("\n  One-time bootloader install over SWD (WeAct Mini Debugger / CMSIS-DAP):"))
+        print(c_cyan(f"\n  Bootloader + client over SWD ({probe} probe):"))
         print("    SWDIO(PA13), SWCLK(PA14), GND; the deck powered over USB-C.")
-        cmd = [sys.executable, "-B", str(REPO_ROOT / "tools/firmware/install_bootloader.py"), "--image", str(full_hex)]
+        cmd = [sys.executable, "-B", str(REPO_ROOT / "tools/firmware/install_bootloader.py"), "--image", str(full_hex),
+               "--probe", probe, "--speed", str(speed_khz)]
+        if openocd:
+            cmd += ["--openocd", str(openocd)]
         if dry_run:
             cmd.append("--dry-run")
-        return run_cmd_live(cmd, env=build_child_env())
+        return run_cmd_live(cmd, env=env)
 
 
 def recipe_update_usb(host_preset: str, fw_preset: str) -> int:
@@ -1486,7 +1364,7 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
         key="emu_mock",
         section="STM32F411CE EMULATION (RENODE) & HARDWARE FLASHING",
         label="Renode Emulator + SDL2 Front Panel  (Mock Mixer)",
-        description="Runs exact ARM Cortex-M4F client.elf + FreeRTOS in Renode bridged to server --mock-mixer + virtual knobs.",
+        description="Runs the exact ARM Cortex-M4F client + FreeRTOS, started by the USB bootloader, in Renode bridged to server --mock-mixer + virtual knobs.",
         enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
     ))
     items.append(WorkbenchItem(
@@ -1509,14 +1387,14 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
         key="renode_e2e",
         section="STM32F411CE EMULATION (RENODE) & HARDWARE FLASHING",
         label="Headless 7-Check Full-ELF Renode E2E Suite",
-        description="Boots client.elf against server --mock-mixer and verifies all 7 HIL checks (no SDL2 required).",
+        description="Boots the deck (bootloader + client) against server --mock-mixer and verifies all 10 HIL checks (no SDL2 required).",
         enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
     ))
-    ok, mp, mt, bdg = gate(need_elf=True, need_flash_tool=True)
+    ok, mp, mt, bdg = gate(need_elf=True)
     items.append(WorkbenchItem(
         key="flash_hw",
         section="STM32F411CE EMULATION (RENODE) & HARDWARE FLASHING",
-        label="Flash Firmware to Hardware...  (WeAct Mini Debugger / SWD / DFU)",
+        label="Put Firmware on Hardware...  (SWD install / USB update)",
         description="Two-cable dev setup: Black Pill USB-C (power + production link) + Mini Debugger SWD (leave 3V3 unplugged).",
         enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
     ))
@@ -1751,7 +1629,7 @@ def execute_workbench_action(item: WorkbenchItem, ws: WorkspaceState, statuses: 
     elif k == "renode_e2e":
         form = tui_form(
             "Headless Full-ELF Renode E2E",
-            "Runs all 7 automated hardware-in-the-loop assertions against client.elf.",
+            "Runs all 10 automated hardware-in-the-loop checks against the deck (bootloader + client).",
             [FormField("capture_dir", "Optional PPM Capture Dir", "", help_text="Leave empty to skip dumping 5-mode PPM frames.")],
             submit_label="Run E2E Suite",
         )
@@ -1759,55 +1637,37 @@ def execute_workbench_action(item: WorkbenchItem, ws: WorkspaceState, statuses: 
             recipe_renode_e2e(hp, fp, capture_dir=form["capture_dir"])
             pause_after_command()
     elif k == "flash_hw":
+        action_choices = [
+            "Bootloader + client over SWD (one-time install / recovery)",
+            "Update the client over USB (no probe)",
+        ]
         probe_choices = [
-            "Auto-Detect Probe (ST-Link / CMSIS-DAP OpenOCD)",
-            "ST-Link V2/V2-1/V3 (OpenOCD hla_swd)",
-            "WeAct Mini Debugger (CMSIS-DAP / OpenOCD)",
-            "CMSIS-DAP / SWD (probe-rs)",
-            "CMSIS-DAP / SWD (pyocd)",
-            "USB-C DFU Bootloader (dfu-util)",
+            "WeAct Mini Debugger / CMSIS-DAP (OpenOCD)",
+            "ST-Link V2/V2-1/V3 (OpenOCD)",
         ]
-        probe_map = {
-            probe_choices[0]: "auto-openocd",
-            probe_choices[1]: "stlink-openocd",
-            probe_choices[2]: "weact-openocd",
-            probe_choices[3]: "probe-rs",
-            probe_choices[4]: "pyocd",
-            probe_choices[5]: "dfu-util",
-        }
-        verify_choices = [
-            "Verify + Reset (Recommended)",
-            "Full Chip Erase + Flash + Reset",
-            "Verify Only (Leave Halted)",
-        ]
-        verify_map = {
-            verify_choices[0]: "verify-reset",
-            verify_choices[1]: "erase-flash-reset",
-            verify_choices[2]: "verify-only",
-        }
+        probe_map = {probe_choices[0]: "cmsis-dap", probe_choices[1]: "stlink"}
         form = tui_form(
-            "Flash STM32F411CE Firmware to Physical Hardware",
-            "WeAct Studio Mini Debugger: connect SWDIO->PA13, SWCLK->PA14, GND->GND, 3V3->3V3 (if not USB-powered).",
+            "Put Firmware on the STM32F411CE Deck",
+            "SWD: SWDIO->PA13, SWCLK->PA14, GND->GND (3V3 only if not USB-powered). USB: the deck's USB-C port; quit the VMX Deck app first.",
             [
-                FormField("preset", "Firmware Preset", fp, choices=FIRMWARE_PRESETS, help_text="Select firmware-debug or size-optimized firmware-release ELF."),
-                FormField("probe", "Debug Probe / Method", probe_choices[0], choices=probe_choices, help_text="WeAct Studio Mini Debugger uses standard ARM CMSIS-DAP over USB."),
+                FormField("preset", "Firmware Preset", fp, choices=FIRMWARE_PRESETS, help_text="firmware-debug, or the size-optimized firmware-release."),
+                FormField("action", "Action", action_choices[0], choices=action_choices,
+                          help_text="A deck gets the bootloader once over SWD; after that, updates go over USB."),
+                FormField("probe", "Debug Probe (SWD)", probe_choices[0], choices=probe_choices, help_text="The WeAct Mini Debugger is CMSIS-DAP."),
                 FormField("speed", "SWD Clock (kHz)", "1000", choices=["1000", "2000", "4000", "480"], help_text="1000 kHz is safe for jumper wires; drop to 480 kHz if unreliable."),
-                FormField("verify", "Flash Action", verify_choices[0], choices=verify_choices, help_text="Program, verify flash contents, and reset MCU into FreeRTOS."),
             ],
-            submit_label="Flash STM32F411CE",
+            submit_label="Go",
         )
         if form:
             sel_fp = form["preset"]
-            if not find_built_binary(sel_fp, "src/client", "client.elf"):
+            if not find_built_binary(sel_fp, "src/client", "client.bin"):
                 if not configure_and_build_preset(sel_fp):
                     pause_after_command()
                     return statuses, True
-            recipe_flash_firmware(
-                sel_fp,
-                probe=probe_map[form["probe"]],
-                speed_khz=form["speed"],
-                verify_mode=verify_map[form["verify"]],
-            )
+            if form["action"] == action_choices[0]:
+                recipe_flash_bootloader(hp, sel_fp, probe=probe_map[form["probe"]], speed_khz=form["speed"])
+            else:
+                recipe_update_usb(hp, sel_fp)
             pause_after_command()
     elif k == "debug_uart":
         detected = find_debug_uart_port(hp) or ""
@@ -2214,13 +2074,9 @@ def deck_recipes() -> RecipeBook:
              lambda a: recipe_renode_gui(a.host_preset, a.firmware_preset, "mock"))
     book.add("emu-live", "Full-ELF Renode Emulator + SDL2 Front Panel (Live OS Audio)",
              lambda a: recipe_renode_gui(a.host_preset, a.firmware_preset, "live"))
-    book.add("e2e", "Headless 7-Check Full-ELF Renode E2E Test Suite",
+    book.add("e2e", "Headless 10-Check Renode E2E Suite (the deck: bootloader + client)",
              lambda a: recipe_renode_e2e(a.host_preset, a.firmware_preset))
-    book.add("flash", "Flash client.elf via SWD (Auto-Detect ST-Link / CMSIS-DAP)",
-             lambda a: recipe_flash_firmware(a.firmware_preset, probe="auto-openocd"))
-    book.add("flash-dfu", "Flash client.elf via STM32 USB-C DFU Bootloader (dfu-util)",
-             lambda a: recipe_flash_firmware(a.firmware_preset, probe="dfu-util"))
-    book.add("flash-full", "One-time install: bootloader + client over SWD, then option bytes (OpenOCD)",
+    book.add("flash", "Bootloader + client over SWD, then the option bytes (one-time install / recovery)",
              lambda a: recipe_flash_bootloader(a.host_preset, a.firmware_preset))
     book.add("flash-usb", "Update the deck's client over USB through its bootloader (no probe)",
              lambda a: recipe_update_usb(a.host_preset, a.firmware_preset))
