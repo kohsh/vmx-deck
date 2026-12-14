@@ -86,6 +86,33 @@ arm-none-eabi-objcopy -O binary build/firmware-debug/src/client/client.elf build
 dfu-util -a 0 -s 0x08000000:leave -D build/firmware-debug/src/client/client.bin
 ```
 
+### With the USB Bootloader
+
+A deck with the bootloader (sectors 0-2) runs its app from the slot, and
+takes new firmware over USB with no probe. It goes on once, over SWD:
+
+```console
+python3 vmxdeck.py --run flash-full   # bootloader + client, then the option bytes (OpenOCD)
+python3 vmxdeck.py --run flash-usb    # later: update the client over USB (quit the app first)
+```
+
+Or, with a release's assets:
+
+```console
+python3 tools/firmware/install_bootloader.py --image vmxdeck-firmware-<v>-blackpill-f411-full.hex
+python3 tools/firmware/install_bootloader.py --image ... --probe stlink    # an ST-Link instead of CMSIS-DAP
+./server --update-firmware vmxdeck-firmware-<v>-blackpill-f411.embr        # later updates, or the apps' Update Firmware
+```
+
+`install_bootloader.py` removes any write protection, erases the chip, writes
+the full image, then sets the option bytes the bootloader needs: write
+protection on sectors 0-2, brown-out reset at level 3, no read protection,
+and the software watchdog. It refuses a chip with read protection, and checks
+the option bytes it wrote. A deck that ends up stuck can always be installed
+again the same way. Once a deck has the bootloader, the plain `flash` recipe
+(`client.elf` from the start of flash) fails on the write protection: use
+`flash-full` or `flash-usb`.
+
 On Linux, if OpenOCD reports `unable to open CMSIS-DAP device`, add a udev
 rule in `/etc/udev/rules.d/60-cmsis-dap.rules`
 (`SUBSYSTEM=="usb", ATTR{idVendor}=="0d28", ATTR{idProduct}=="0204", MODE="0666", TAG+="uaccess"`),
