@@ -30,6 +30,13 @@ set(vmxdeck_client_app_sources
 # - client_slot: in the bootloader's app slot (the bootloader board's
 #   flash_map.cmake), and packed
 #   into client.embr when EMBR_BOOT_TOOL names a host build's embr_boot_tool.
+# The firmware's version as packages carry it (major << 24 | minor << 16 |
+# patch), reported to hosts in CLIENT_INFO.
+math(EXPR vmxdeck_client_firmware_version
+  "(${PROJECT_VERSION_MAJOR} << 24) | (${PROJECT_VERSION_MINOR} << 16) | ${PROJECT_VERSION_PATCH}"
+  OUTPUT_FORMAT HEXADECIMAL
+)
+
 function(vmxdeck_add_client_image target)
   add_executable(${target}
     ${vmxdeck_client_app_sources}
@@ -64,6 +71,10 @@ function(vmxdeck_add_client_image target)
   )
 
   target_compile_features(${target} PRIVATE c_std_11)
+  target_compile_definitions(${target}
+    PRIVATE
+      VMXDECK_FIRMWARE_VERSION=${vmxdeck_client_firmware_version}U
+  )
   vmxdeck_enable_fatal_link_warnings(${target})
 
   if(COMMAND stm32_print_size_of_target)

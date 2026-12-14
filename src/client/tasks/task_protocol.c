@@ -91,6 +91,19 @@ vmxDeckTaskProtocol
         embrDrvSerialUartSetRxTask(&pSys->devices.serialUart, pSelfTask);
     }
 
+    /* What CLIENT_INFO reports, for hosts that ask. */
+    const embrBootInfoBlock_t *pBootInfo = embrBootAppInfo(&pSys->boot);
+    if (embrOsMutexLock(
+            &pSys->os.api, pSys->os.pStateMutex, EMBR_OS_WAIT_FOREVER
+        ))
+    {
+        vmxDeckClientProtoSetVersions(
+            &pSys->core.proto, VMXDECK_FIRMWARE_VERSION,
+            (pBootInfo != NULL) ? pBootInfo->bootloaderVersion : 0U
+        );
+        (void)embrOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
+    }
+
     for (;;)
     {
         /*
