@@ -27,6 +27,11 @@ extern "C"
 {
 #endif
 
+/* ==== Defines ============================================================= */
+
+/** @brief Diagnostics pages: link, system, boot. */
+#define VMXDECK_UI_DIAG_PAGES (3U)
+
 /* ==== Types =============================================================== */
 
 /** @brief Active UI screen / operating mode cycled by Encoder 1 pushbutton. */
@@ -105,7 +110,7 @@ typedef struct vmxDeckClientApp
     uint8_t listScrollTop;
     /** @brief Leftmost strip in Fader Bank. */
     uint8_t faderScrollLeft;
-    /** @brief Page/scroll offset in Diagnostics. */
+    /** @brief Diagnostics page (below `VMXDECK_UI_DIAG_PAGES`). */
     uint8_t diagScroll;
     /** @brief Mixer List rows on screen; see `vmxDeckClientAppSetViewport()`. */
     uint8_t listVisibleRows;

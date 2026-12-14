@@ -366,6 +366,19 @@ vmxDeckClientProtoSendPeakPeriod
     return s_sendMessage(pProto, &msg);
 }
 
+void
+vmxDeckClientProtoSetCapabilities
+(
+    vmxDeckClientProto_t *pProto,
+    uint32_t              capabilities
+)
+{
+    if (pProto != NULL)
+    {
+        pProto->capabilities = capabilities;
+    }
+}
+
 bool
 vmxDeckClientProtoSendSnapshotRequest
 (
@@ -542,7 +555,7 @@ s_sendClientHello
     msg.body.clientHello.maxFrameSize =
         (uint16_t)VMXDECK_MAX_ENCODED_FRAME_SIZE;
     msg.body.clientHello.requestedPeakPeriodMs = pProto->requestedPeakPeriodMs;
-    msg.body.clientHello.capabilities          = 0U;
+    msg.body.clientHello.capabilities          = pProto->capabilities;
 
     pProto->lastHelloTxMs = nowMs;
     if (pProto->linkState == VMXDECK_LINK_DISCONNECTED)

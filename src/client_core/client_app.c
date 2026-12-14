@@ -565,7 +565,9 @@ s_handleDiagModeInput
 {
     if (pEvent->kind == VMXDECK_INPUT_NAV_DELTA)
     {
-        uint8_t next = s_clampU8Add(pApp->diagScroll, pEvent->delta, 0U, 1U);
+        uint8_t next = s_clampU8Add(
+            pApp->diagScroll, pEvent->delta, 0U, VMXDECK_UI_DIAG_PAGES - 1U
+        );
         if (next != pApp->diagScroll)
         {
             pApp->diagScroll   = next;

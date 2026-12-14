@@ -117,7 +117,19 @@ typedef struct vmxDeckClientDiag
     uint16_t    rtosProtoStackHwm;
     uint16_t    rtosInputStackHwm;
     uint16_t    rtosDisplayStackHwm;
+    uint16_t    rtosHealthStackHwm;
     const char *pBoardName;
+
+    /*
+     * The bootloader contract, from the firmware (0 / false / NULL under the
+     * standalone image and in host tests).
+     */
+    /** @brief Bootloader version (major << 24 | minor << 16 | patch). */
+    uint32_t bootloaderVersion;
+    /** @brief True once the running image is confirmed (off trial). */
+    bool bImageConfirmed;
+    /** @brief The last reset's cause, as text. */
+    const char *pResetCause;
 } vmxDeckClientDiag_t;
 
 /** @brief Embedded client protocol session engine (zero dynamic allocation). */
@@ -131,6 +143,8 @@ typedef struct vmxDeckClientProto
     vmxDeckClientLinkState_t linkState;
     uint8_t                  txSeq;
     uint16_t                 requestedPeakPeriodMs;
+    /** @brief `VMXDECK_CLIENT_CAP_*` bits sent in `CLIENT_HELLO`. */
+    uint32_t capabilities;
 
     uint32_t lastHelloTxMs;
     uint32_t lastPingTxMs;
@@ -258,6 +272,15 @@ bool vmxDeckClientProtoSendMute(
 bool vmxDeckClientProtoSendPeakPeriod(
     vmxDeckClientProto_t *pProto,
     uint16_t              periodMs
+);
+
+/**
+ * @brief Sets the `VMXDECK_CLIENT_CAP_*` bits the next `CLIENT_HELLO`
+ *        carries (0 after init).
+ */
+void vmxDeckClientProtoSetCapabilities(
+    vmxDeckClientProto_t *pProto,
+    uint32_t              capabilities
 );
 
 /** @brief Sends `VMXDECK_MSG_REQUEST_SNAPSHOT` to force a full host resync. */
