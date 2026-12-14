@@ -1,5 +1,5 @@
 # The Black Pill's flash map, for the apps the bootloader starts (the deck's
-# client_slot and the test apps): the app slot is sectors 4-7, the
+# client and the test apps): the app slot is sectors 4-7, the
 # bootloader's info block is in sector 0, and its mailbox is the top 64 bytes
 # of RAM. bl_board.h holds the same
 # values for C (VMXDECK_BL_*), and bl_board.c checks they agree.

@@ -21,21 +21,19 @@ K1 pushes to the next screen; K2 turns the volume and pushes to mute.
 Holding K1 puts the deck to sleep and wakes it. With no host it shows
 **Waiting for Host**.
 
-## Two Images
+## The Image
 
-The build links the same sources twice:
-
-- `client.elf` runs from the start of flash, on a board without the
-  bootloader. It is what releases ship and what the Renode e2e suite runs,
-  until the deck moves onto the bootloader
-  ([Bootloader Adoption Plan](../../docs/future_work/bootloader_adoption_plan.md)).
-- `client_slot.elf` runs from the bootloader's app slot, linked by Embr's
-  `embr_boot_app_link()` from the board's flash map
-  (`src/bootloader/boards/<board>/flash_map.cmake`). With `EMBR_BOOT_TOOL`
-  set to a host build's `embr_boot_tool`, the build also packs it into
-  `client.embr`, signed with the test key (`VMXDECK_FIRMWARE_SIGNING_KEY` and
-  `_KEY_ID` name another, as the release workflow does with the release key;
-  see [Releasing](../../docs/topics/releasing.md#deck-firmware-the-release-key)).
+`client.elf` runs from the bootloader's app slot ([Bootloader](../bootloader/README.md)),
+linked by Embr's `embr_boot_app_link()` from the board's flash map
+(`src/bootloader/boards/<board>/flash_map.cmake`); the bootloader starts it,
+and it confirms itself once healthy. With `EMBR_BOOT_TOOL` set to a host
+build's `embr_boot_tool`, the build also packs `client.bin` into
+`client.embr`, the update package, signed with the test key
+(`VMXDECK_FIRMWARE_SIGNING_KEY` and `_KEY_ID` name another, as the release
+workflow does with the release key; see
+[Releasing](../../docs/topics/releasing.md#deck-firmware-the-release-key)).
+A deck gets the bootloader once, over SWD, then takes updates over USB
+([Hardware](../../docs/topics/hardware.md)).
 
 ## Inside
 
