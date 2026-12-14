@@ -170,7 +170,7 @@ DeckFirmwareUpdate::run
 
     DeckUpdateResult result;
     {
-        embr::boot::BootloaderClient client(*pTransport);
+        embr::boot::BootloaderClient client(*pTransport, m_config.client);
         embr::boot::Updater          updater(client, m_config.updater);
         result.update = updater.run(
             package,

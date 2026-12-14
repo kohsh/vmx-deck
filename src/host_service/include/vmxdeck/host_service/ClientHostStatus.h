@@ -108,6 +108,10 @@ struct ClientStatus
     uint32_t firmwareVersion = 0U;
     /** @brief Its bootloader's version, the same way; 0 without one. */
     uint32_t bootloaderVersion = 0U;
+    /** @brief A deck that runs under its bootloader
+     *         (`VMXDECK_CLIENT_CAP_BOOTLOADER`), so
+     *         `ClientHost::updateFirmware()` can update it. */
+    bool bHasBootloader = false;
     /** @brief Frame and command counters (filled in by `snapshot()`). */
     vmxdeck::server::ServerSessionStats stats;
 };

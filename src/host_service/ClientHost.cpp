@@ -21,6 +21,7 @@
 #include <vmxdeck/server_transport/TcpListener.h>
 #include <vmxdeck/web_service/WebListener.h>
 #include <vmxdeck/wire_protocol/usb_identity.h>
+#include <vmxdeck/wire_protocol/vmx_serial_if.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -942,6 +943,8 @@ ClientHost::Impl::onSessionStatus
                 client.clientCapabilities = status.clientCapabilities;
                 client.firmwareVersion    = status.firmwareVersion;
                 client.bootloaderVersion  = status.bootloaderVersion;
+                client.bHasBootloader = (status.clientCapabilities &
+                                         VMXDECK_CLIENT_CAP_BOOTLOADER) != 0U;
             }
         );
         return;
@@ -968,6 +971,9 @@ ClientHost::Impl::onSessionStatus
                     client.state              = ClientState::Connected;
                     client.epoch              = status.epoch;
                     client.clientCapabilities = status.clientCapabilities;
+                    client.bHasBootloader =
+                        (status.clientCapabilities &
+                         VMXDECK_CLIENT_CAP_BOOTLOADER) != 0U;
                     break;
                 case SessionStatusKind::SessionClosed:
                     client.state      = ClientState::LinkUp;

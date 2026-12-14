@@ -7,6 +7,7 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
+#include <embr/boot/update/BootloaderClient.h>
 #include <embr/boot/update/ByteTransport.h>
 #include <embr/boot/update/Package.h>
 #include <embr/boot/update/Updater.h>
@@ -84,6 +85,9 @@ struct DeckFirmwareUpdateConfig
     std::chrono::milliseconds appTimeout{std::chrono::seconds(60)};
     /** @brief How often ports are listed while waiting. */
     std::chrono::milliseconds pollInterval{std::chrono::milliseconds(100)};
+    /** @brief Passed to `embr::boot::BootloaderClient` (an emulated deck
+     *         needs longer response timeouts). */
+    embr::boot::ClientOptions client;
     /** @brief Passed to `embr::boot::Updater`. */
     embr::boot::UpdaterOptions updater;
 };
