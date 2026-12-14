@@ -1,11 +1,10 @@
 # Bootloader Adoption Plan: Moving the Deck onto Embr Boot
 
-**Status:** in progress (phase 2 of the [Embr plan](embr_framework_plan.md)).
-Step 1 is done: the firmware build makes a slot image, `client_slot.elf`, and
-`client.embr` from it, and the bootloader e2e suite installs and starts it.
-The standalone `client.elf` is still what ships and what the deck's e2e
-suite runs; no host app can update a deck yet. This plan covers what's left,
-in the order to do it.
+**Status:** done (phase 2 of the [Embr plan](embr_framework_plan.md)). The
+deck runs from the bootloader's slot: the firmware build makes only the slot
+image, `client.elf` (and `client.embr` from it), every flashing path and the
+deck's e2e suite go through the bootloader, and the host apps update a deck
+over USB. The steps below record how it got there.
 
 Background: [USB Bootloader Plan](usb_bootloader_plan.md), mainly §4.10
 (the app's contract), §4.14 (the host side) and §4.16 (moving existing decks).
@@ -155,17 +154,22 @@ in Renode; A06/A11 and Embr's E7/E8 test apps cover those paths.
   (WRP 0-2, BOR 3, RDP 0, software watchdog); it refuses a read-protected
   chip. Tools.FirmwareTools tests the image layout and the install's script;
   the install itself is HW-02.
-- `vmxdeck.py --run flash-full` (the one-time install from a build) and
+- `vmxdeck.py --run flash-full` (the one-time install from a build; `flash` since step 6) and
   `--run flash-usb` (an update over USB through `server --update-firmware`).
 - The release attaches `vmxdeck-firmware-<v>-blackpill-f411-full.hex`, and
   both apps carry the release's `client.embr` (decision 3).
 
-### 6. Make it the default
+### 6. Make it the default (done)
 
-- The firmware build produces the slot image by default; `VMXDECK_APP_STANDALONE`
-  is removed once every flashing path and CI job uses the bootloader.
-- The deck e2e suite runs through the bootloader only.
-- Release notes explain the one-time install for v0.4.0 decks.
+- The firmware build makes one image, `client`, linked for the slot (the
+  standalone image and `client_slot` are gone); `client.elf` is kept for its
+  symbols, `client.bin` is the slot body packed into `client.embr`.
+- `vmxdeck.py --run flash` installs the bootloader and the client over SWD
+  (`flash-dfu` and the plain SWD flash are removed); `flash-usb` updates it.
+- The deck e2e suite, the emulator and the demo recording run through the
+  bootloader only, from the full image (`sim/renode/deck_firmware.py`).
+- Release assets: the `.embr`, the `-full.hex` and the `.elf` (no plain
+  `.bin`/`.hex`); release notes explain the one-time install for v0.4.0 decks.
 
 ## Open decisions
 
@@ -179,9 +183,10 @@ Ask one at a time, as each step reaches it:
 3. ~~Step 3: does the menu bar / tray app check for new firmware itself, or only
    take a package the user picks?~~ Decided: neither. Each app release bundles
    the matching firmware and offers to update a deck running an older one.
-4. Step 4: does a release bootloader still trust the test key?
-5. Step 5: which probe paths the one-time install supports (SWD, USB DFU,
-   USART).
+4. ~~Step 4: does a release bootloader still trust the test key?~~ Decided:
+   yes; it trusts the test key (key ID 0) and the release key (key ID 1).
+5. ~~Step 5: which probe paths the one-time install supports (SWD, USB DFU,
+   USART).~~ Decided: SWD only (`tools/firmware/install_bootloader.py`).
 
 ## Relation to the Embr split
 

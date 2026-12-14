@@ -73,7 +73,8 @@ python3 vmxdeck.py --check                   # check prerequisites only
 python3 vmxdeck.py --build standard          # host-debug and firmware-debug
 python3 vmxdeck.py --run e2e                 # the Renode end-to-end tests
 python3 vmxdeck.py --run emu-mock            # the emulator on the mock mixer
-python3 vmxdeck.py --run flash               # flash client.elf over SWD
+python3 vmxdeck.py --run flash               # bootloader + client over SWD (once)
+python3 vmxdeck.py --run flash-usb           # update the client over USB
 python3 vmxdeck.py --run paired-tcp-mock     # server and test client over TCP
 python3 vmxdeck.py --run web-mixer           # serve the web mixer on port 8080
 python3 vmxdeck.py --run macos-app-open      # build and open the macOS app

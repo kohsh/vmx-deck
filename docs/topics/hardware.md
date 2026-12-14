@@ -41,7 +41,7 @@ On real hardware the deck's traffic and debugging use separate cables:
   unplugged so the board is powered only from its own USB-C port; always
   connect `GND`.
 
-In the emulator, where there is no USB peripheral, the same `client.elf`
+In the emulator, where there is no USB peripheral, the same firmware
 notices and speaks the protocol over the emulated `USART1` instead.
 
 | Mini Debugger | Black Pill | Notes |
@@ -56,44 +56,18 @@ notices and speaks the protocol over the emulated `USART1` instead.
 
 ## Flashing
 
-With `vmxdeck.py` (it finds an ST-Link or CMSIS-DAP Mini Debugger; install
-OpenOCD from its prerequisites with `p` first):
+The deck runs the [USB bootloader](../../src/bootloader/README.md) in flash
+sectors 0-2, which starts the app from its slot and takes new firmware over
+USB, with no probe. The bootloader goes on once, over SWD, with an ST-Link or
+CMSIS-DAP Mini Debugger (install OpenOCD from `vmxdeck.py`'s prerequisites
+with `p` first):
 
 ```console
 python3 vmxdeck.py --build firmware
-python3 vmxdeck.py --run flash                                       # firmware-debug
+python3 vmxdeck.py --run flash                                       # bootloader + client (firmware-debug), then the option bytes
 python3 vmxdeck.py --firmware-preset firmware-release --run flash    # the smaller release build
+python3 vmxdeck.py --run flash-usb                                   # later: update the client over USB (quit the app first)
 python3 vmxdeck.py --run debug-uart                                  # the debug console
-```
-
-Or by hand:
-
-```console
-# OpenOCD, ST-Link Mini Debugger (use interface/cmsis-dap.cfg and "transport select swd" for CMSIS-DAP)
-openocd -f interface/stlink.cfg -c "transport select hla_swd" -c "adapter speed 1000" \
-        -f target/stm32f4x.cfg \
-        -c "program build/firmware-debug/src/client/client.elf verify reset exit"
-
-# probe-rs
-probe-rs download --chip STM32F411CEUx build/firmware-debug/src/client/client.elf
-probe-rs reset --chip STM32F411CEUx
-
-# pyocd
-pyocd flash -t stm32f411ceux -f 1000k build/firmware-debug/src/client/client.elf
-
-# USB DFU, with no debugger: hold BOOT0, tap NRST, release BOOT0
-arm-none-eabi-objcopy -O binary build/firmware-debug/src/client/client.elf build/firmware-debug/src/client/client.bin
-dfu-util -a 0 -s 0x08000000:leave -D build/firmware-debug/src/client/client.bin
-```
-
-### With the USB Bootloader
-
-A deck with the bootloader (sectors 0-2) runs its app from the slot, and
-takes new firmware over USB with no probe. It goes on once, over SWD:
-
-```console
-python3 vmxdeck.py --run flash-full   # bootloader + client, then the option bytes (OpenOCD)
-python3 vmxdeck.py --run flash-usb    # later: update the client over USB (quit the app first)
 ```
 
 Or, with a release's assets:
@@ -101,17 +75,21 @@ Or, with a release's assets:
 ```console
 python3 tools/firmware/install_bootloader.py --image vmxdeck-firmware-<v>-blackpill-f411-full.hex
 python3 tools/firmware/install_bootloader.py --image ... --probe stlink    # an ST-Link instead of CMSIS-DAP
+python3 tools/firmware/install_bootloader.py --image ... --dry-run         # print the OpenOCD script
 ./server --update-firmware vmxdeck-firmware-<v>-blackpill-f411.embr        # later updates, or the apps' Update Firmware
 ```
 
 `install_bootloader.py` removes any write protection, erases the chip, writes
-the full image, then sets the option bytes the bootloader needs: write
-protection on sectors 0-2, brown-out reset at level 3, no read protection,
-and the software watchdog. It refuses a chip with read protection, and checks
-the option bytes it wrote. A deck that ends up stuck can always be installed
-again the same way. Once a deck has the bootloader, the plain `flash` recipe
-(`client.elf` from the start of flash) fails on the write protection: use
-`flash-full` or `flash-usb`.
+the full image (the bootloader, and the app installed in its slot), then sets
+the option bytes the bootloader needs: write protection on sectors 0-2,
+brown-out reset at level 3, no read protection, and the software watchdog. It
+refuses a chip with read protection, and checks the option bytes it wrote. A
+deck that ends up stuck can always be installed again the same way. Decks
+from v0.4.0 and earlier, whose app ran from the start of flash, move over
+with this once.
+
+`client.elf` links into the slot, so it is for symbols (a debugger attached
+to a running deck, crash addresses), not for flashing on its own.
 
 On Linux, if OpenOCD reports `unable to open CMSIS-DAP device`, add a udev
 rule in `/etc/udev/rules.d/60-cmsis-dap.rules`

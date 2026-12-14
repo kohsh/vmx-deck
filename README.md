@@ -106,12 +106,13 @@ for the presets and the command-line recipes.
 
 The firmware runs unmodified in [Renode](https://renode.io/), an emulator of
 the STM32 chip, with a virtual front panel showing the screen and the knobs.
-It is the same `client.elf` you would flash, with no simulator-only code.
+It is the same firmware a deck runs, started by the same USB bootloader, with
+no simulator-only code.
 
 | Simulator | Actual hardware |
 | :---: | :---: |
 | <img src="docs/emulator_demo.gif" alt="The firmware running in Renode" width="340"> | <img src="docs/hardware_deck.jpg" alt="The deck on a breadboard: a Black Pill, the screen and two knobs" width="340"> |
-| The same `client.elf`, unmodified, in the emulator | On a breadboard, plugged in over USB-C |
+| The same firmware, unmodified, in the emulator | On a breadboard, plugged in over USB-C |
 
 ```console
 python3 sim/run_emulator.py --mock-mixer
