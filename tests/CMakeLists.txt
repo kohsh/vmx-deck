@@ -115,7 +115,6 @@ set(vmxdeck_unit_test_libraries
   vmxdeck::client_core
   vmxdeck::web_assets
   vmxdeck::web_service
-  embr::drv
 )
 if (VMXDECK_BUILD_SERVER_TEST_CLIENT)
   list(APPEND vmxdeck_unit_test_libraries

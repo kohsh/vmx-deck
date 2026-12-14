@@ -42,3 +42,14 @@ def embr_source_dir() -> Path:
 def renode_path_add() -> str:
     """The monitor command that lets `include @renode/...` find Embr's files."""
     return f"path add @{embr_source_dir().as_posix()}"
+
+
+def import_embr() -> Path:
+    """Puts Embr's Python (python/embr) on sys.path; Embr's source directory."""
+    import sys
+
+    src = embr_source_dir()
+    python = str(src / "python")
+    if python not in sys.path:
+        sys.path.insert(0, python)
+    return src

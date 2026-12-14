@@ -2314,7 +2314,9 @@ def recipe_doxygen(open_browser: bool = False) -> int:
         shutil.rmtree(docs_dir)
     docs_dir.mkdir(parents=True, exist_ok=True)
 
-    rc = run_cmd_live([dox, "Doxyfile"], env=env)
+    rc = run_cmd_live([sys.executable, str(REPO_ROOT / "tools/docs/embr_tag.py")], env=env)
+    if rc == 0:
+        rc = run_cmd_live([dox, "Doxyfile"], env=env)
     if rc == 0:
         index_html = docs_dir / "html/index.html"
         print(c_green(f"  Doxygen HTML built cleanly (0 warnings): {index_html}"))

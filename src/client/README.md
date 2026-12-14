@@ -29,8 +29,8 @@ Holding K1 puts the deck to sleep and wakes it. With no host it shows
 - `board.h` and `boards/stm32f411ce_blackpill/`: the board package
   (`vmxdeck::board`), the only place pins and peripherals are named.
 - Built from [Client Core](../client_core/README.md),
-  [Client Drivers](../client_drivers/README.md),
-  [Client HAL](../client_hal/README.md), [Client OS](../client_os/README.md)
+  [Client Drivers](https://github.com/kohsh/embr/blob/main/src/drv/README.md),
+  [Client HAL](https://github.com/kohsh/embr/blob/main/src/hal/README.md), [Client OS](https://github.com/kohsh/embr/blob/main/src/os/README.md)
   and the [Wire Protocol](../wire_protocol/README.md).
 
 The UI renders into 320×24 strips sent to the screen by DMA.

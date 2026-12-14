@@ -1,6 +1,6 @@
 /**
  * @file PanelProtocol.cpp
- * @brief Implementation of `VmxDeckFrontPanel` wire framing and streaming RGB565
+ * @brief Implementation of `EmbrPanelBridge` wire framing and streaming RGB565
  * parser.
  * @ingroup vmxdeck_client_front_panel_sim
  */

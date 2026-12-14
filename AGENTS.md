@@ -24,7 +24,7 @@ this file to match.
 ## Architecture Rules
 
 - **Strict layering.** Firmware: HAL ⟂ OS ⟂ drivers ⟂ app. No STM32CubeF4 or
-  FreeRTOS types or headers above the `client_hal` / `client_os` interfaces,
+  FreeRTOS types or headers above Embr's `embr::hal` / `embr::os` interfaces,
   and no headers leaking across layers. Drivers hold no global state;
   board-specific values live in the board package's config.
 - **Shared contracts have one source of truth.** Wire format and USB identity

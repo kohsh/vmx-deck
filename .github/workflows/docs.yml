@@ -41,6 +41,7 @@ jobs:
         run: |
           mkdir -p build/docs
           doxygen --version
+          python3 tools/docs/embr_tag.py
           doxygen Doxyfile
 
       - name: Verify generated site layout

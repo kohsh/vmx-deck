@@ -20,7 +20,7 @@ from Renode's front-panel model, `FrontPanelInputController` turns input into
 knob events, `RenodeBridgeClient` is the threaded connection to Renode, and
 `UsbHostLink` drives the emulated computer's command port (sleep, wake,
 the serial port, touch, reset and power), `FirmwareBench` runs the
-[firmware updater](../embr/boot/update/README.md) and its faults
+[firmware updater](https://github.com/kohsh/embr/blob/main/src/boot/update/README.md) and its faults
 on a worker thread, `FaultyTransport` injects the faults on the wire, and
 `HostSidebar` lays out the sidebar and turns clicks into actions.
 The window sizes itself from the [Board Spec](../board_spec/README.md). API:

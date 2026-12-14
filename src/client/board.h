@@ -11,7 +11,7 @@
  * @defgroup vmxdeck_client_firmware Embedded Client Firmware
  * @brief Board-agnostic embedded application built around a single global
  *        object tree (`vmxDeckSystem_t gVmxDeckSystem`), factory-backed
- *        @ref vmxdeck_client_hal and @ref vmxdeck_client_os libraries, standalone C11
+ *        @ref embr_hal and @ref embr_os libraries, standalone C11
  *        drivers, pluggable BSPs (`src/client/boards/<VMXDECK_BOARD>/`), and
  *        dedicated per-task translation units (`task_*.c`).
  * @{

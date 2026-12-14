@@ -1,7 +1,7 @@
 /**
  * @file RenodeBridgeClient.h
  * @brief Thread-safe TCP bridge client connecting the virtual front panel to
- * Renode's `VmxDeckFrontPanel.cs`.
+ * Renode's `EmbrPanelBridge.cs`.
  * @ingroup vmxdeck_client_front_panel_sim
  */
 #pragma once
@@ -34,7 +34,7 @@ namespace vmxdeck::client_front_panel_sim
 struct PanelSnapshot
 {
     bool bConnected =
-        false; ///< `true` when TCP link to `VmxDeckFrontPanel.cs` is live.
+        false; ///< `true` when TCP link to `EmbrPanelBridge.cs` is live.
     bool    bLedOn = false; ///< Latest PC13 LED state.
     uint8_t backlightPct =
         100U; ///< Latest TIM2_CH2 PWM backlight duty `[0..100]`.
@@ -47,7 +47,7 @@ struct PanelSnapshot
 };
 
 /**
- * @brief Background auto-reconnecting TCP client for `VmxDeckFrontPanel.cs`.
+ * @brief Background auto-reconnecting TCP client for `EmbrPanelBridge.cs`.
  *
  * Continuously reads `VF` RGB565 frames via @ref FrameStreamParser on a
  * dedicated receiver thread while allowing the UI (or unit test) thread to send
@@ -61,7 +61,7 @@ class RenodeBridgeClient
      *
      * @param host IPv4 address of the Renode front-panel server (typically
      *             `"127.0.0.1"`).
-     * @param port TCP port exposed by `VmxDeckFrontPanel.cs` (default `9100`).
+     * @param port TCP port exposed by `EmbrPanelBridge.cs` (default `9100`).
      */
     RenodeBridgeClient(std::string host, uint16_t port);
 
@@ -122,7 +122,7 @@ class RenodeBridgeClient
     /// clearing the dirty flag.
     [[nodiscard]] PanelSnapshot snapshot() const;
 
-    /// Return `true` when currently connected to `VmxDeckFrontPanel.cs`.
+    /// Return `true` when currently connected to `EmbrPanelBridge.cs`.
     [[nodiscard]] bool isConnected() const;
 
     /// Return cumulative count of decoded RGB565 frames received on this client.

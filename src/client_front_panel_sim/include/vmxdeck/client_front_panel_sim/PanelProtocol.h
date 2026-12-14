@@ -1,7 +1,7 @@
 /**
  * @file PanelProtocol.h
  * @brief Wire framing, command encoders, and chunk-resilient RGB565 frame
- * parser for the Renode @c VmxDeckFrontPanel TCP bridge.
+ * parser for the Renode @c EmbrPanelBridge TCP bridge.
  * @ingroup vmxdeck_client_front_panel_sim
  */
 #pragma once
@@ -27,7 +27,7 @@ namespace vmxdeck::client_front_panel_sim
  *
  * Splits the virtual hardware enclosure into a portable, unit-tested C++20 core
  * library (`vmxdeck::client_front_panel_sim`) and a thin optional SDL2 desktop
- * application (`client_front_panel_sim`). The core handles `VmxDeckFrontPanel.cs`
+ * application (`client_front_panel_sim`). The core handles `EmbrPanelBridge.cs`
  * TCP framing, interactive rotary-knob geometry/drag/long-press mechanics, and
  * threaded loopback communication with Renode.
  * @{
@@ -44,7 +44,7 @@ inline constexpr uint16_t kLcdHeight = VMXDECK_BOARD_DISPLAY_HEIGHT;
 inline constexpr size_t kFramePixelCount =
     static_cast<size_t>(kLcdWidth) * static_cast<size_t>(kLcdHeight);
 
-/// Size in bytes of the `VF` frame header sent by `VmxDeckFrontPanel.cs`.
+/// Size in bytes of the `VF` frame header sent by `EmbrPanelBridge.cs`.
 inline constexpr size_t kFrameHeaderSize = 8U;
 
 /// Size in bytes of the little-endian RGB565 pixel payload.
@@ -57,7 +57,7 @@ inline constexpr size_t kFrameTotalSize = kFrameHeaderSize + kFramePayloadSize;
 inline constexpr size_t kCommandPacketSize = 4U;
 
 /**
- * @brief Parsed metadata header from a Renode `VmxDeckFrontPanel` frame packet.
+ * @brief Parsed metadata header from a Renode `EmbrPanelBridge` frame packet.
  */
 struct FrameHeader
 {
@@ -86,7 +86,7 @@ struct PanelFrame
  * @param encId   Encoder channel (`1` = K1 NAV on TIM4, `2` = K2 VOL on TIM3).
  * @param detents Signed mechanical detents (`>0` clockwise, `<0`
  *                counter-clockwise).
- * @return Fixed 4-byte wire packet for `VmxDeckFrontPanel.cs`.
+ * @return Fixed 4-byte wire packet for `EmbrPanelBridge.cs`.
  */
 std::array<uint8_t, kCommandPacketSize>
 encodeEncoderCmd(uint8_t encId, int8_t detents);
@@ -98,13 +98,13 @@ encodeEncoderCmd(uint8_t encId, int8_t detents);
  * @param btnId    Button channel (`1` = K1 SW on PB8, `2` = K2 SW on PB3).
  * @param bPressed `true` to assert the button (active-low in STM32 GPIO),
  *                 `false` to release.
- * @return Fixed 4-byte wire packet for `VmxDeckFrontPanel.cs`.
+ * @return Fixed 4-byte wire packet for `EmbrPanelBridge.cs`.
  */
 std::array<uint8_t, kCommandPacketSize>
 encodeButtonCmd(uint8_t btnId, bool bPressed);
 
 /**
- * @brief Validate and parse an 8-byte `VmxDeckFrontPanel` frame header.
+ * @brief Validate and parse an 8-byte `EmbrPanelBridge` frame header.
  *
  * Verifies the `'V'`, `'F'` magic bytes and that the advertised dimensions
  * are exactly @p expectedWidth x @p expectedHeight. Backlight percentages
@@ -139,7 +139,7 @@ std::optional<FrameHeader> parseFrameHeader(
 uint8_t backlightOverlayAlpha(uint8_t backlightPct);
 
 /**
- * @brief Chunk-resilient streaming parser for `VmxDeckFrontPanel` TCP frame
+ * @brief Chunk-resilient streaming parser for `EmbrPanelBridge` TCP frame
  * packets.
  *
  * Accepts arbitrary chunk sizes (including 1-byte reads or coalesced

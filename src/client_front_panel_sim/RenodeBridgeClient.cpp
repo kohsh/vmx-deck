@@ -1,7 +1,7 @@
 /**
  * @file RenodeBridgeClient.cpp
  * @brief Cross-platform loopback TCP bridge client implementation for Renode
- * `VmxDeckFrontPanel`.
+ * `EmbrPanelBridge`.
  * @ingroup vmxdeck_client_front_panel_sim
  */
 

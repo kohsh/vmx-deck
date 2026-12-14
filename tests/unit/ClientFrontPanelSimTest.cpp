@@ -488,7 +488,7 @@ TEST(
     RenodeBridgeClientLoopbackRoundTrip
 )
 {
-    // Bind an ephemeral loopback TCP server mimicking VmxDeckFrontPanel.cs.
+    // Bind an ephemeral loopback TCP server mimicking EmbrPanelBridge.cs.
     uint16_t         port     = 0U;
     const TestSocket listener = TestSocket::listenLoopback(port);
     ASSERT_TRUE(listener.isValid());

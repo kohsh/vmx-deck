@@ -19,14 +19,14 @@ tour() below: choose an image and a fault by name, press, wait, snap.
 from __future__ import annotations
 
 import argparse
-import os
-import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bootloader_packages  # noqa: E402
+from embr.tour import Tour as _Tour  # noqa: E402  (bootloader_packages puts Embr on the path)
+from embr.tour import run  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 BOOTLOADER_ELF = "build/firmware-release/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf"
@@ -42,50 +42,19 @@ WAIT_REFUSED = 8000
 
 
 @dataclass
-class Tour:
-    """Builds the panel's script: presses, captions and snapshots at times."""
+class Tour(_Tour):
+    """Embr's tour engine with the panel's update controls."""
 
-    snapshot_dir: Path
-    t: int = 4000
     image: int = 0
     fault: int = 0
     deck_only: bool = False
-    args: list[str] = field(default_factory=list)
-    steps: list[tuple[int, str]] = field(default_factory=list)
-    shot: int = 0
-
-    def _at(self, flag: str, value: str, t: int | None = None) -> None:
-        self.args += [f"--panel-arg={flag}", f"--panel-arg={value}@{self.t if t is None else t}"]
-
-    def press(self, action: str, wait: int = 0) -> None:
-        self._at("--press", action)
-        self.t += 20 + wait
-
-    def wait(self, ms: int) -> None:
-        self.t += ms
-
-    def say(self, text: str) -> None:
-        """A caption, shown from now on; also listed by --list."""
-        self._at("--caption", text)
-        self.steps.append((self.t, text))
-        self.t += 1500  # time to read it before anything moves
-
-    def snap(self, name: str) -> None:
-        self.shot += 1
-        self._at("--snapshot", str(self.snapshot_dir / f"{self.shot:02d}_{name}.bmp"))
 
     def choose_image(self, name: str) -> None:
         target = IMAGES.index(next(n for n in IMAGES if n.startswith(name)))
-        steps = (target - self.image) % len(IMAGES)
-        for _ in range(steps):
-            self.press("next-image")
-        self.image = target
+        self.image = self.cycle("next-image", self.image, target, len(IMAGES))
 
     def choose_fault(self, name: str) -> None:
-        target = FAULTS.index(name)
-        for _ in range((target - self.fault) % len(FAULTS)):
-            self.press("next-fault")
-        self.fault = target
+        self.fault = self.cycle("next-fault", self.fault, FAULTS.index(name), len(FAULTS))
 
     def checks(self, deck_only: bool) -> None:
         if deck_only != self.deck_only:
@@ -186,26 +155,13 @@ def main() -> int:
     parser.add_argument("--headless", action="store_true", help="no window (SDL's dummy driver); quit at the end")
     args = parser.parse_args()
 
-    snapshot_dir = Path(args.snapshots)
-    t = Tour(snapshot_dir)
+    t = Tour(Path(args.snapshots))
     tour(t)
     if args.list:
-        for at, text in t.steps:
-            print(f"{at // 60000}:{at // 1000 % 60:02d}  {text}")
-        print(f"{t.t // 60000}:{t.t // 1000 % 60:02d}  (end)")
+        print("\n".join(t.listing()))
         return 0
-
-    snapshot_dir.mkdir(parents=True, exist_ok=True)
-    for old in snapshot_dir.glob("*.bmp"):
-        old.unlink()
-    env = dict(os.environ)
-    command = [sys.executable, str(REPO / "sim/run_emulator.py"), "--mock-mixer", "--elf", args.elf, *t.args]
-    if args.headless:
-        env["SDL_VIDEODRIVER"] = "dummy"
-        command += ["--panel-arg=--quit-after", f"--panel-arg={t.t + 2000}"]
-    print(f"[tour] {len(t.steps)} steps, about {t.t // 60000} min {t.t // 1000 % 60} s; snapshots in {snapshot_dir}")
-    return subprocess.run(command, cwd=REPO, env=env).returncode
-
+    emulator = [sys.executable, str(REPO / "sim/run_emulator.py"), "--mock-mixer", "--elf", args.elf]
+    return run(t, emulator, REPO, args.headless)
 
 if __name__ == "__main__":
     raise SystemExit(main())

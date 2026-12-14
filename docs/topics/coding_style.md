@@ -14,11 +14,11 @@ This document defines the canonical formatting, linting, naming, and file layout
 
 ## 2. Naming Conventions
 
-### C11 (`wire_protocol`, `client_hal`, `client_os`, `client_core`, `client_drivers`, `client`)
+### C11 (`wire_protocol`, `client_core`, `client`, and Embr's modules)
 - **Variables, parameters, struct/union fields, tags:** `camelCase`
-- **Typedefs:** `camelCase` with `_t` suffix (e.g., `vmxDeckLedDev_t`, `vmxDeckHalGpioConfig_t`)
-- **Public functions & public `static inline` header helpers:** `camelCase` (e.g., `vmxDeckLedInit`, `vmxDeckHalGpioRead`)
-- **Internal file-scope `static` functions:** `s_camelCase` (e.g., `s_sampleDetents`, `s_pollButton`)
+- **Typedefs:** `camelCase` with `_t` suffix (e.g., `vmxDeckFrameDecoder_t`, Embr's `embrHalGpioConfig_t`)
+- **Public functions & public `static inline` header helpers:** `camelCase` (e.g., `vmxDeckFrameEncode`, Embr's `embrHalGpioRead`)
+- **Internal file-scope `static` functions:** `s_camelCase` (e.g., `s_adjustSelectedVolume`, `s_toggleSelectedMute`)
 - **Macros & enum constants:** `UPPER_SNAKE_CASE`
 
 ### C++20 (`server_transport`, `server`, `server_test_client`, `client_front_panel_sim`, `tests`)

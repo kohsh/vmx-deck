@@ -13,7 +13,9 @@
 
 mach create "vmxdeck_stm32f411"
 
-include @sim/renode/VmxDeckFrontPanel.cs
+include @renode/models/EmbrSt7789.cs
+include @renode/models/EmbrQuadEncoder.cs
+include @renode/models/EmbrPanelBridge.cs
 include @renode/models/EmbrStm32F4Flash.cs
 
 machine LoadPlatformDescription @sim/renode/stm32f411ce_vmxdeck.repl

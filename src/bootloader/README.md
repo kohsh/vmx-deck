@@ -1,27 +1,27 @@
 # USB Bootloader
 
 **Container group** (C11 firmware). The VMX Deck's USB bootloader, built on
-[Embr](../embr/README.md) Boot, and its test apps, built and tested apart from
+[Embr](https://github.com/kohsh/embr#readme) Boot, and its test apps, built and tested apart from
 the deck's own firmware and apps until its test results are accepted
 ([plan](../../docs/future_work/usb_bootloader_plan.md)). Nothing outside
 `src/bootloader/`, `src/embr/` and `tests/bootloader/` links these targets.
 
 Embr Boot's C11 libraries (host and firmware), and this deck's board:
 
-- [Embr Boot Image](../embr/boot/image/README.md): the image header, CRC, body hash, signatures
-- [Embr Boot Protocol](../embr/boot/protocol/README.md): the frozen wire protocol
-- [Embr Boot Contract](../embr/boot/contract/README.md): the slot words, mailbox and info block
-- [Embr Boot Core](../embr/boot/core/README.md): the boot decision and the update session
+- [Embr Boot Image](https://github.com/kohsh/embr/blob/main/src/boot/image/README.md): the image header, CRC, body hash, signatures
+- [Embr Boot Protocol](https://github.com/kohsh/embr/blob/main/src/boot/protocol/README.md): the frozen wire protocol
+- [Embr Boot Contract](https://github.com/kohsh/embr/blob/main/src/boot/contract/README.md): the slot words, mailbox and info block
+- [Embr Boot Core](https://github.com/kohsh/embr/blob/main/src/boot/core/README.md): the boot decision and the update session
 - [Bootloader Board](boards/stm32f411ce_blackpill/README.md): the Black Pill's flash map, and (firmware) its BSP for the port
 
 Embr Boot's host side (C++20):
 
-- [Embr Boot Update](../embr/boot/update/README.md): packages, the protocol client, the updater
-- [Embr Boot Tool](../embr/boot/tool/README.md): the test host CLI
+- [Embr Boot Update](https://github.com/kohsh/embr/blob/main/src/boot/update/README.md): packages, the protocol client, the updater
+- [Embr Boot Tool](https://github.com/kohsh/embr/blob/main/src/boot/tool/README.md): the test host CLI
 
 Firmware (STM32F411):
 
-- [Embr Boot Port: STM32F4](../embr/boot/port/stm32f4/README.md): the lite HAL the firmware runs on
+- [Embr Boot Port: STM32F4](https://github.com/kohsh/embr/blob/main/src/boot/port/stm32f4/README.md): the lite HAL the firmware runs on
 - [Bootloader Firmware](firmware/bootloader/README.md): the bootloader image
 - [Bootloader Test Apps](firmware/test_app/README.md): five apps that exercise the boot contract
 

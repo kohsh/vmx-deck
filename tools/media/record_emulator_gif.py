@@ -273,7 +273,7 @@ class PanelRecorder:
         self.sock.sendall(struct.pack("<BBbB", ord("E"), enc_id, detents, 0))
 
     def pulse_button(self, btn_id: int, virtual_ms: int = 80) -> None:
-        """Send a deterministic virtual-time button pulse ('P') to Renode VmxDeckFrontPanel."""
+        """Send a deterministic virtual-time button pulse ('P') to Renode EmbrPanelBridge."""
         units_10ms = max(1, min(255, (virtual_ms + 9) // 10))
         self.sock.sendall(struct.pack("<BBBB", ord("P"), btn_id, units_10ms, 0))
 
@@ -471,7 +471,7 @@ def main() -> int:
         )
         procs.append(renode)
         if not wait_tcp("127.0.0.1", panel_port, 30.0):
-            raise RuntimeError("Renode VmxDeckFrontPanel bridge failed to bind port 9100")
+            raise RuntimeError("Renode EmbrPanelBridge bridge failed to bind port 9100")
 
         rec = PanelRecorder("127.0.0.1", panel_port)
         if not rec.wait_for(

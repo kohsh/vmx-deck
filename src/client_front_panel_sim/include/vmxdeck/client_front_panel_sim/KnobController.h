@@ -41,7 +41,7 @@ inline constexpr uint32_t kDefaultLongPressMs = 850U;
 struct PanelCommand
 {
     /**
-     * @brief Command discriminant matching `VmxDeckFrontPanel.cs` wire tags (`'E'`
+     * @brief Command discriminant matching `EmbrPanelBridge.cs` wire tags (`'E'`
      * / `'B'`).
      */
     enum class Kind : uint8_t
