@@ -7,6 +7,7 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
+#include <embr/sim/panel/PanelProtocol.h>
 #include <vmxdeck/client_front_panel_sim/PanelLayout.h>
 
 /* ==== Standard Library Includes =========================================== */
@@ -34,30 +35,8 @@ inline constexpr int kKnobHitPadding = 8;
 /// (`L` / right-click K2).
 inline constexpr uint32_t kDefaultLongPressMs = 850U;
 
-/**
- * @brief Abstract host-to-Renode hardware input command produced by @ref
- * FrontPanelInputController.
- */
-struct PanelCommand
-{
-    /**
-     * @brief Command discriminant matching `VmxDeckFrontPanel.cs` wire tags (`'E'`
-     * / `'B'`).
-     */
-    enum class Kind : uint8_t
-    {
-        Encoder, ///< Relative mechanical detent injection (`value` = signed
-                 ///< detents).
-        Button,  ///< Pushbutton assertion/release (`value` = `1` pressed, `0`
-                 ///< released).
-    };
-
-    Kind    kind  = Kind::Encoder; ///< Target peripheral type.
-    uint8_t id    = 0U;            ///< Knob index (`1` = K1 NAV, `2` = K2 VOL).
-    int8_t  value = 0; ///< Signed detents (Encoder) or `1`/`0` (Button).
-
-    bool operator==(const PanelCommand &other) const = default;
-};
+/// A knob turn or press for the board (`id` `1` = K1 NAV, `2` = K2 VOL).
+using embr::sim::PanelCommand;
 
 /**
  * @brief Geometry and transient interaction state of a single virtual rotary
@@ -95,7 +74,7 @@ bool hitKnob(const KnobWidget &knob, int mx, int my);
  *
  * Translates keyboard, mouse wheel, click-and-drag, and timed long-press
  * interactions into ordered lists of @ref PanelCommand events ready to forward
- * to @ref RenodeBridgeClient.
+ * to embr::sim::RenodeBridgeClient.
  */
 class FrontPanelInputController
 {

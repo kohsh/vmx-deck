@@ -5,7 +5,7 @@
  *        headers).
  *
  * Instantiates the single global object tree (`gVmxDeckSystem`), initializes
- * hardware and OS primitives through `vmxdeck::client_hal` and `vmxdeck::client_os`
+ * hardware and OS primitives through `embr::hal_backend` and `embr::os_freertos`
  * factories, spawns the three decoupled tasks (`task_protocol`, `task_input`,
  * `task_display`), and starts the OS scheduler.
  */
@@ -37,11 +37,11 @@ main
         .pSerialUsb  = &gVmxDeckSystem.devices.serialUsb,
     };
     vmxDeckBoardBindIrqTargets(&irqTargets);
-    vmxDeckHalTimebaseBind(&gVmxDeckSystem.timebase, &pBoard->timebase);
+    embrHalTimebaseBind(&gVmxDeckSystem.timebase, &pBoard->timebase);
 
-    if (!vmxDeckHalSystemInit())
+    if (!embrHalSystemInit())
     {
-        vmxDeckHalSystemHalt();
+        embrHalSystemHalt();
     }
 
     if (!vmxDeckSystemInitPreScheduler(&gVmxDeckSystem))
@@ -52,20 +52,20 @@ main
         );
     }
 
-    gVmxDeckSystem.os.pProtocolTask = vmxDeckOsTaskCreate(
+    gVmxDeckSystem.os.pProtocolTask = embrOsTaskCreate(
         &gVmxDeckSystem.os.api, vmxDeckTaskProtocol, "proto",
         VMXDECK_PROTO_TASK_STACK_WORDS, &gVmxDeckSystem,
         VMXDECK_PROTO_TASK_PRIORITY
     );
-    gVmxDeckSystem.os.pInputTask = vmxDeckOsTaskCreate(
+    gVmxDeckSystem.os.pInputTask = embrOsTaskCreate(
         &gVmxDeckSystem.os.api, vmxDeckTaskInput, "input",
         VMXDECK_INPUT_TASK_STACK_WORDS, &gVmxDeckSystem,
         VMXDECK_INPUT_TASK_PRIORITY
     );
-    gVmxDeckSystem.os.pDisplayTask = vmxDeckOsTaskCreate(
+    gVmxDeckSystem.os.pDisplayTask = embrOsTaskCreate(
         &gVmxDeckSystem.os.api, vmxDeckTaskDisplay, "display",
-        VMXDECK_DISPLAY_TASK_STACK_WORDS, &gVmxDeckSystem,
-        VMXDECK_DISPLAY_TASK_PRIORITY
+        EMBR_DRV_DISPLAY_TASK_STACK_WORDS, &gVmxDeckSystem,
+        EMBR_DRV_DISPLAY_TASK_PRIORITY
     );
 
     if (gVmxDeckSystem.os.pProtocolTask == NULL ||
@@ -77,7 +77,7 @@ main
         );
     }
 
-    vmxDeckOsStartScheduler(&gVmxDeckSystem.os.api);
+    embrOsStartScheduler(&gVmxDeckSystem.os.api);
 
     vmxDeckSystemFatalHalt(
         &gVmxDeckSystem, "\r\n[VMX Deck][FATAL] Scheduler returned"

@@ -110,6 +110,8 @@ if (vmxdeck_web_client_inner_toolchain)
       -DVMXDECK_TARGET=web
       -DCMAKE_BUILD_TYPE=Release
       -DVMXDECK_BUILD_TESTS=OFF
+      # The same Embr as this build, already fetched.
+      "-DFETCHCONTENT_SOURCE_DIR_EMBR=${embr_SOURCE_DIR}"
       # Nothing is installed, but naming the prefix keeps CMP0225 quiet.
       "-DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>"
       # As in the presets: CMake's own warnings are errors.

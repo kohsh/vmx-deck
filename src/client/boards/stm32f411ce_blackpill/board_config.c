@@ -27,7 +27,7 @@
 #include "board.h"
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/drivers/display_types.h>
+#include <embr/drv/st7789/display_types.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <stddef.h>
@@ -60,33 +60,33 @@ static const vmxDeckBoardConfig_t kStm32F411BlackPillConfig = {
 
     .ledGpio =
         {
-            .port         = VMXDECK_GPIO_PORT_C,
+            .port         = EMBR_HAL_GPIO_PORT_C,
             .pin          = 13U, /* PC13 onboard LED */
-            .mode         = VMXDECK_GPIO_MODE_OUTPUT_PP,
-            .pull         = VMXDECK_GPIO_PULL_NONE,
-            .speed        = VMXDECK_GPIO_SPEED_LOW,
+            .mode         = EMBR_HAL_GPIO_MODE_OUTPUT_PP,
+            .pull         = EMBR_HAL_GPIO_PULL_NONE,
+            .speed        = EMBR_HAL_GPIO_SPEED_LOW,
             .bInitialHigh = true,
         },
     .bLedActiveLow = true,
 
     .uart =
         {
-            .uart     = VMXDECK_UART_1,
+            .uart     = EMBR_HAL_UART_1,
             .baudrate = 115200U,
             .pinTx =
                 {
-                    .port      = VMXDECK_GPIO_PORT_A,
+                    .port      = EMBR_HAL_GPIO_PORT_A,
                     .pin       = 9U, /* PA9: USART1_TX */
-                    .pull      = VMXDECK_GPIO_PULL_UP,
-                    .speed     = VMXDECK_GPIO_SPEED_VERY_HIGH,
+                    .pull      = EMBR_HAL_GPIO_PULL_UP,
+                    .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
                     .alternate = 7U,
                 },
             .pinRx =
                 {
-                    .port      = VMXDECK_GPIO_PORT_A,
+                    .port      = EMBR_HAL_GPIO_PORT_A,
                     .pin       = 10U, /* PA10: USART1_RX */
-                    .pull      = VMXDECK_GPIO_PULL_UP,
-                    .speed     = VMXDECK_GPIO_SPEED_VERY_HIGH,
+                    .pull      = EMBR_HAL_GPIO_PULL_UP,
+                    .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
                     .alternate = 7U,
                 },
             .irqPrio   = 6U, /* >= OS max syscall priority (5) */
@@ -101,28 +101,28 @@ static const vmxDeckBoardConfig_t kStm32F411BlackPillConfig = {
             .icFilter = 6U,
             .pinA =
                 {
-                    .port      = VMXDECK_GPIO_PORT_B,
+                    .port      = EMBR_HAL_GPIO_PORT_B,
                     .pin       = 6U, /* PB6: TIM4_CH1 */
-                    .pull      = VMXDECK_GPIO_PULL_UP,
-                    .speed     = VMXDECK_GPIO_SPEED_LOW,
+                    .pull      = EMBR_HAL_GPIO_PULL_UP,
+                    .speed     = EMBR_HAL_GPIO_SPEED_LOW,
                     .alternate = 2U,
                 },
             .pinB =
                 {
-                    .port      = VMXDECK_GPIO_PORT_B,
+                    .port      = EMBR_HAL_GPIO_PORT_B,
                     .pin       = 7U, /* PB7: TIM4_CH2 */
-                    .pull      = VMXDECK_GPIO_PULL_UP,
-                    .speed     = VMXDECK_GPIO_SPEED_LOW,
+                    .pull      = EMBR_HAL_GPIO_PULL_UP,
+                    .speed     = EMBR_HAL_GPIO_SPEED_LOW,
                     .alternate = 2U,
                 },
         },
     .encNavButton =
         {
-            .port         = VMXDECK_GPIO_PORT_B,
+            .port         = EMBR_HAL_GPIO_PORT_B,
             .pin          = 8U, /* PB8: Encoder 1 switch, internal pull-up */
-            .mode         = VMXDECK_GPIO_MODE_INPUT,
-            .pull         = VMXDECK_GPIO_PULL_UP,
-            .speed        = VMXDECK_GPIO_SPEED_LOW,
+            .mode         = EMBR_HAL_GPIO_MODE_INPUT,
+            .pull         = EMBR_HAL_GPIO_PULL_UP,
+            .speed        = EMBR_HAL_GPIO_SPEED_LOW,
             .bInitialHigh = true,
         },
     .bEncNavActiveLow = true,
@@ -133,49 +133,49 @@ static const vmxDeckBoardConfig_t kStm32F411BlackPillConfig = {
             .icFilter = 6U,
             .pinA =
                 {
-                    .port      = VMXDECK_GPIO_PORT_B,
+                    .port      = EMBR_HAL_GPIO_PORT_B,
                     .pin       = 4U, /* PB4: TIM3_CH1 */
-                    .pull      = VMXDECK_GPIO_PULL_UP,
-                    .speed     = VMXDECK_GPIO_SPEED_LOW,
+                    .pull      = EMBR_HAL_GPIO_PULL_UP,
+                    .speed     = EMBR_HAL_GPIO_SPEED_LOW,
                     .alternate = 2U,
                 },
             .pinB =
                 {
-                    .port      = VMXDECK_GPIO_PORT_B,
+                    .port      = EMBR_HAL_GPIO_PORT_B,
                     .pin       = 5U, /* PB5: TIM3_CH2 */
-                    .pull      = VMXDECK_GPIO_PULL_UP,
-                    .speed     = VMXDECK_GPIO_SPEED_LOW,
+                    .pull      = EMBR_HAL_GPIO_PULL_UP,
+                    .speed     = EMBR_HAL_GPIO_SPEED_LOW,
                     .alternate = 2U,
                 },
         },
     .encVolButton =
         {
-            .port         = VMXDECK_GPIO_PORT_B,
+            .port         = EMBR_HAL_GPIO_PORT_B,
             .pin          = 3U, /* PB3: Encoder 2 switch, internal pull-up */
-            .mode         = VMXDECK_GPIO_MODE_INPUT,
-            .pull         = VMXDECK_GPIO_PULL_UP,
-            .speed        = VMXDECK_GPIO_SPEED_LOW,
+            .mode         = EMBR_HAL_GPIO_MODE_INPUT,
+            .pull         = EMBR_HAL_GPIO_PULL_UP,
+            .speed        = EMBR_HAL_GPIO_SPEED_LOW,
             .bInitialHigh = true,
         },
     .bEncVolActiveLow = true,
 
     .usbPcd =
         {
-            .usb = VMXDECK_USB_OTG_FS,
+            .usb = EMBR_HAL_USB_OTG_FS,
             .pinDm =
                 {
-                    .port      = VMXDECK_GPIO_PORT_A,
+                    .port      = EMBR_HAL_GPIO_PORT_A,
                     .pin       = 11U, /* PA11: OTG_FS_DM */
-                    .pull      = VMXDECK_GPIO_PULL_NONE,
-                    .speed     = VMXDECK_GPIO_SPEED_VERY_HIGH,
+                    .pull      = EMBR_HAL_GPIO_PULL_NONE,
+                    .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
                     .alternate = 10U,
                 },
             .pinDp =
                 {
-                    .port      = VMXDECK_GPIO_PORT_A,
+                    .port      = EMBR_HAL_GPIO_PORT_A,
                     .pin       = 12U, /* PA12: OTG_FS_DP */
-                    .pull      = VMXDECK_GPIO_PULL_NONE,
-                    .speed     = VMXDECK_GPIO_SPEED_VERY_HIGH,
+                    .pull      = EMBR_HAL_GPIO_PULL_NONE,
+                    .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
                     .alternate = 10U,
                 },
             .irqPrio    = 6U,
@@ -188,15 +188,15 @@ static const vmxDeckBoardConfig_t kStm32F411BlackPillConfig = {
     .backlightPwm =
         {
             .timerId   = 2U, /* TIM2_CH2: LCD backlight */
-            .channel   = VMXDECK_PWM_CH_2,
+            .channel   = EMBR_HAL_PWM_CH_2,
             .prescaler = 47U, /* 96 MHz / (47 + 1) = 2 MHz */
             .period    = 99U, /* 2 MHz / (99 + 1) = 20 kHz PWM */
             .pin =
                 {
-                    .port      = VMXDECK_GPIO_PORT_A,
+                    .port      = EMBR_HAL_GPIO_PORT_A,
                     .pin       = 1U, /* PA1: TIM2_CH2 */
-                    .pull      = VMXDECK_GPIO_PULL_NONE,
-                    .speed     = VMXDECK_GPIO_SPEED_LOW,
+                    .pull      = EMBR_HAL_GPIO_PULL_NONE,
+                    .speed     = EMBR_HAL_GPIO_SPEED_LOW,
                     .alternate = 1U,
                 },
         },
@@ -205,49 +205,49 @@ static const vmxDeckBoardConfig_t kStm32F411BlackPillConfig = {
 
     .lcdCs =
         {
-            .port         = VMXDECK_GPIO_PORT_A,
+            .port         = EMBR_HAL_GPIO_PORT_A,
             .pin          = 2U, /* PA2: LCD CS */
-            .mode         = VMXDECK_GPIO_MODE_OUTPUT_PP,
-            .pull         = VMXDECK_GPIO_PULL_NONE,
-            .speed        = VMXDECK_GPIO_SPEED_HIGH,
+            .mode         = EMBR_HAL_GPIO_MODE_OUTPUT_PP,
+            .pull         = EMBR_HAL_GPIO_PULL_NONE,
+            .speed        = EMBR_HAL_GPIO_SPEED_HIGH,
             .bInitialHigh = true,
         },
     .lcdDc =
         {
-            .port         = VMXDECK_GPIO_PORT_A,
+            .port         = EMBR_HAL_GPIO_PORT_A,
             .pin          = 3U, /* PA3: LCD DC */
-            .mode         = VMXDECK_GPIO_MODE_OUTPUT_PP,
-            .pull         = VMXDECK_GPIO_PULL_NONE,
-            .speed        = VMXDECK_GPIO_SPEED_HIGH,
+            .mode         = EMBR_HAL_GPIO_MODE_OUTPUT_PP,
+            .pull         = EMBR_HAL_GPIO_PULL_NONE,
+            .speed        = EMBR_HAL_GPIO_SPEED_HIGH,
             .bInitialHigh = true,
         },
     .lcdRst =
         {
-            .port         = VMXDECK_GPIO_PORT_A,
+            .port         = EMBR_HAL_GPIO_PORT_A,
             .pin          = 4U, /* PA4: LCD RST */
-            .mode         = VMXDECK_GPIO_MODE_OUTPUT_PP,
-            .pull         = VMXDECK_GPIO_PULL_NONE,
-            .speed        = VMXDECK_GPIO_SPEED_HIGH,
+            .mode         = EMBR_HAL_GPIO_MODE_OUTPUT_PP,
+            .pull         = EMBR_HAL_GPIO_PULL_NONE,
+            .speed        = EMBR_HAL_GPIO_SPEED_HIGH,
             .bInitialHigh = true,
         },
     .lcdSpi =
         {
-            .spi       = VMXDECK_SPI_1,
-            .prescaler = VMXDECK_SPI_PRESCALER_4,
+            .spi       = EMBR_HAL_SPI_1,
+            .prescaler = EMBR_HAL_SPI_PRESCALER_4,
             .pinSck =
                 {
-                    .port      = VMXDECK_GPIO_PORT_A,
+                    .port      = EMBR_HAL_GPIO_PORT_A,
                     .pin       = 5U, /* PA5: SPI1_SCK */
-                    .pull      = VMXDECK_GPIO_PULL_NONE,
-                    .speed     = VMXDECK_GPIO_SPEED_VERY_HIGH,
+                    .pull      = EMBR_HAL_GPIO_PULL_NONE,
+                    .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
                     .alternate = 5U,
                 },
             .pinMosi =
                 {
-                    .port      = VMXDECK_GPIO_PORT_A,
+                    .port      = EMBR_HAL_GPIO_PORT_A,
                     .pin       = 7U, /* PA7: SPI1_MOSI */
-                    .pull      = VMXDECK_GPIO_PULL_NONE,
-                    .speed     = VMXDECK_GPIO_SPEED_VERY_HIGH,
+                    .pull      = EMBR_HAL_GPIO_PULL_NONE,
+                    .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
                     .alternate = 5U,
                 },
             .dmaTx =
@@ -262,8 +262,8 @@ static const vmxDeckBoardConfig_t kStm32F411BlackPillConfig = {
             .pTxCpltCtx = NULL,
         },
     /* GMT020-02 is mounted rotated 180 degrees from its natural landscape. */
-    .lcdOrientation = VMXDECK_DISPLAY_ORIENTATION_LANDSCAPE_INVERTED,
-    .lcdPixelFormat = VMXDECK_DISPLAY_PIXEL_FORMAT_RGB565,
+    .lcdOrientation = EMBR_DRV_DISPLAY_ORIENTATION_LANDSCAPE_INVERTED,
+    .lcdPixelFormat = EMBR_DRV_DISPLAY_PIXEL_FORMAT_RGB565,
 };
 
 /* ==== Public Function Implementations ===================================== */

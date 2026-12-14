@@ -11,7 +11,7 @@
 
 /* ==== Library Includes ==================================================== */
 #include <embr/boot/core/bl_session.h>
-#include <embr/boot/port/stm32f4/display.h>
+#include <embr/boot/port/stm32f4_display/display.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <stddef.h>
@@ -141,7 +141,7 @@ vmxDeckBlScreenShow
             (bBusy && (pError == NULL)) ? (int8_t)pView->percent : (int8_t)-1,
         .pFooter = s_footer,
     };
-    embrBootPortDisplayDraw(&screen);
+    embrBootDisplayDraw(&screen);
 }
 
 void
@@ -152,7 +152,7 @@ vmxDeckBlScreenStart
 )
 {
     blFormatFooter();
-    if (embrBootPortDisplayInit(pBsp->pLcd))
+    if (embrBootDisplayInit(pBsp->pLcd))
     {
         const embrBootView_t first = {
             .state  = (uint8_t)EMBR_BOOT_STATE_IDLE,
@@ -168,5 +168,5 @@ vmxDeckBlScreenStop
     void
 )
 {
-    embrBootPortDisplayStop();
+    embrBootDisplayStop();
 }

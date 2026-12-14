@@ -5,16 +5,16 @@
  *        IRQs to bound HAL/driver targets via `vmxDeckBoardBindIrqTargets()`.
  *
  * Contains zero STM32 headers, zero FreeRTOS headers, and zero dependencies on
- * `vmxdeck::client_core` or `vmxdeck::client_os_if`.
+ * `vmxdeck::client_core` or `embr::os`.
  */
 
 /* ==== Application Includes ================================================ */
 #include "board.h"
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/drivers/serial_uart.h>
-#include <vmxdeck/drivers/serial_usb.h>
-#include <vmxdeck/drivers/st7789.h>
+#include <embr/drv/serial_uart/serial_uart.h>
+#include <embr/drv/serial_usb/serial_usb.h>
+#include <embr/drv/st7789/st7789.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <stddef.h>
@@ -30,12 +30,6 @@ static vmxDeckBoardIrqTargets_t s_irqTargets = {0};
  * startup vector table.
  */
 // NOLINTBEGIN(readability-identifier-naming,misc-use-internal-linkage)
-void NMI_Handler(void);
-void HardFault_Handler(void);
-void MemManage_Handler(void);
-void BusFault_Handler(void);
-void UsageFault_Handler(void);
-void DebugMon_Handler(void);
 void TIM1_TRG_COM_TIM11_IRQHandler(void);
 void USART1_IRQHandler(void);
 void DMA2_Stream3_IRQHandler(void);
@@ -62,69 +56,6 @@ vmxDeckBoardBindIrqTargets
 // NOLINTBEGIN(readability-identifier-naming)
 
 void
-NMI_Handler
-(
-    void
-)
-{
-    for (;;)
-    {
-    }
-}
-
-void
-HardFault_Handler
-(
-    void
-)
-{
-    for (;;)
-    {
-    }
-}
-
-void
-MemManage_Handler
-(
-    void
-)
-{
-    for (;;)
-    {
-    }
-}
-
-void
-BusFault_Handler
-(
-    void
-)
-{
-    for (;;)
-    {
-    }
-}
-
-void
-UsageFault_Handler
-(
-    void
-)
-{
-    for (;;)
-    {
-    }
-}
-
-void
-DebugMon_Handler
-(
-    void
-)
-{
-}
-
-void
 TIM1_TRG_COM_TIM11_IRQHandler
 (
     void
@@ -132,7 +63,7 @@ TIM1_TRG_COM_TIM11_IRQHandler
 {
     if (s_irqTargets.pTimebase != NULL)
     {
-        vmxDeckHalTimebaseIrqHandler(s_irqTargets.pTimebase);
+        embrHalTimebaseIrqHandler(s_irqTargets.pTimebase);
     }
 }
 
@@ -144,7 +75,7 @@ USART1_IRQHandler
 {
     if (s_irqTargets.pSerialUart != NULL)
     {
-        vmxDeckSerialUartIrqHandler(s_irqTargets.pSerialUart);
+        embrDrvSerialUartIrqHandler(s_irqTargets.pSerialUart);
     }
 }
 
@@ -156,7 +87,7 @@ DMA2_Stream3_IRQHandler
 {
     if (s_irqTargets.pDisplay != NULL)
     {
-        vmxDeckSt7789DmaTxIrqHandler(s_irqTargets.pDisplay);
+        embrDrvSt7789DmaTxIrqHandler(s_irqTargets.pDisplay);
     }
 }
 
@@ -168,7 +99,7 @@ SPI1_IRQHandler
 {
     if (s_irqTargets.pDisplay != NULL)
     {
-        vmxDeckSt7789SpiIrqHandler(s_irqTargets.pDisplay);
+        embrDrvSt7789SpiIrqHandler(s_irqTargets.pDisplay);
     }
 }
 
@@ -180,7 +111,7 @@ OTG_FS_IRQHandler
 {
     if (s_irqTargets.pSerialUsb != NULL)
     {
-        vmxDeckSerialUsbIrqHandler(s_irqTargets.pSerialUsb);
+        embrDrvSerialUsbIrqHandler(s_irqTargets.pSerialUsb);
     }
 }
 

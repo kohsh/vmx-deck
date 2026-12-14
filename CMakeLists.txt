@@ -17,10 +17,7 @@ set(VMXDECK_BOARD "stm32f411ce_blackpill" CACHE STRING "Board package (src/clien
 # host updater and their tests. Not linked by the deck's firmware or apps.
 option(VMXDECK_BUILD_BOOTLOADER "Build the USB bootloader, its test apps and its host updater" ON)
 
-if(VMXDECK_TARGET STREQUAL "firmware")
-  set(VMXDECK_HAL_BACKEND "stm32f4"               CACHE STRING "Firmware HAL backend implementation (stm32f4)")
-  set(VMXDECK_OS_BACKEND  "freertos"              CACHE STRING "Firmware OS backend implementation (freertos)")
-elseif(VMXDECK_TARGET STREQUAL "web")
+if(VMXDECK_TARGET STREQUAL "web")
   option(VMXDECK_BUILD_TESTS       "Build the WebAssembly unit tests (run under Node)" ON)
 else()
   option(VMXDECK_BUILD_SERVER_TEST_CLIENT "Build host server_test_client application" ON)
@@ -35,18 +32,43 @@ endif()
 
 # ==== Toolchain (must precede project()) ======================================
 
-# Firmware builds fetch stm32-cmake and set the toolchain file before the
-# project is declared. Visual Studio generators hand off to an inner Ninja
-# build instead (see cmake/VmxDeckFirmwareVsBridge.cmake).
+# Embr first: its recipes set the firmware toolchain (stm32-cmake, the Arm
+# GCC) before the project is declared. Visual Studio generators hand off to
+# an inner Ninja build instead (Embr's EmbrFirmwareVsBridge.cmake).
+include("${CMAKE_CURRENT_LIST_DIR}/cmake/VmxDeckEmbr.cmake")
+
+# Embr's options, from the deck's. The deck builds Embr Boot for its
+# bootloader product and for the host updater the front panel uses.
+if(VMXDECK_TARGET STREQUAL "firmware")
+  set(EMBR_TARGET "firmware" CACHE STRING "" FORCE)
+  set(EMBR_HAL_BACKEND "stm32f4" CACHE STRING "HAL backend (host or stm32f4)")
+  set(EMBR_OS_BACKEND "freertos" CACHE STRING "OS backend (none or freertos)")
+else()
+  set(EMBR_TARGET "host" CACHE STRING "" FORCE)
+endif()
+if(VMXDECK_TARGET STREQUAL "web")
+  set(EMBR_WITH_BOOT OFF CACHE BOOL "" FORCE)
+else()
+  set(EMBR_WITH_BOOT ${VMXDECK_BUILD_BOOTLOADER} CACHE BOOL "" FORCE)
+endif()
+set(EMBR_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(EMBR_FREERTOS_CONFIG_DIR "${CMAKE_CURRENT_LIST_DIR}/src/client/config" CACHE PATH "")
+set(EMBR_STM32_HAL_CONF_DIR "${CMAKE_CURRENT_LIST_DIR}/src/client/config" CACHE PATH "")
+
 if(VMXDECK_TARGET STREQUAL "firmware")
   if(CMAKE_GENERATOR MATCHES "Visual Studio")
-    include("${CMAKE_CURRENT_LIST_DIR}/cmake/VmxDeckFirmwareVsBridge.cmake")
-    vmxdeck_configure_firmware_vs_bridge()
+    include(EmbrFirmwareVsBridge)
+    embr_configure_firmware_vs_bridge(vmx-deck
+      STAGE src/client/client.elf
+      SOURCES "${CMAKE_SOURCE_DIR}/src/*.c" "${CMAKE_SOURCE_DIR}/src/*.h"
+      FORWARD VMXDECK_
+    )
     return()
   endif()
 
-  include("${CMAKE_CURRENT_LIST_DIR}/cmake/VmxDeckFirmwareTarget.cmake")
-  vmxdeck_configure_firmware_toolchain()
+  include(EmbrFirmwareTarget)
+  embr_configure_firmware_toolchain()
+  set(_vmxdeck_languages ${_embr_languages_fw})
 
   # On Windows hosts the Arm binutils' ar/ranlib give their temporary files
   # names that parallel runs in one directory can share ("could not create
@@ -72,7 +94,7 @@ project(
 )
 
 if(VMXDECK_TARGET STREQUAL "firmware")
-  vmxdeck_configure_firmware_target_abi()
+  embr_configure_firmware_target_abi()
 elseif(APPLE)
   # Objective-C++ sources (the macOS mixer backend) take the C++ flags, so
   # the sanitizer presets instrument them too.

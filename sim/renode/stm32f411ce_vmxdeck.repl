@@ -1,55 +1,47 @@
 //
-// stm32f411ce_vmxdeck.repl — STM32F411CEU6 Black Pill + GMT020-02 ST7789VW LCD
-//                        + Dual Rotary Encoders platform for Renode.
+// stm32f411ce_vmxdeck.repl - The VMX Deck for Renode: Embr's bare Black Pill
+// (renode/boards/stm32f411ce_blackpill.repl) with the deck's front panel,
+// made of Embr's models:
+//  - the GMT020-02 LCD (EmbrSt7789.cs) on SPI1, CS/DC/RST on PA2/PA3/PA4;
+//  - the two knobs (EmbrQuadEncoder.cs): VOL on TIM4, its switch on PB8;
+//    SEL on TIM3, its switch on PB3;
+//  - the bridge to the panel window (EmbrPanelBridge.cs): TCP port 9100, the
+//    PC13 LED, and the backlight from TIM2_CH2's duty (CCR2, 0..100 %).
 //
-using "platforms/cpus/stm32f4.repl"
+// Load it with Embr on Renode's path (`path add @<embr>`, sim/embr_paths.py).
+//
+using "renode/boards/stm32f411ce_blackpill.repl"
 
-cpu:
-    cpuType: "cortex-m4f"
-
-nvic:
-    systickFrequency: 96000000
-
-// Match STM32F411CE actual Flash (512 KB) and SRAM (128 KB)
-flash:
-    size: 0x00080000
-
-sram:
-    size: 0x00020000
-
-// APB2 timers run at 96 MHz, APB1 timers run at 96 MHz (2x 48 MHz PCLK1)
-timer2:
-    frequency: 96000000
-
-timer3:
-    frequency: 96000000
-
-timer4:
-    frequency: 96000000
-
-timer11:
-    frequency: 96000000
-
-// Wire SPI1 TX DMA request to DMA2 Stream 3 (matching board_config.c)
 spi1:
     DMASend -> dma2@3
 
-// Attach our custom ST7789VW + Front-Panel Bridge onto SPI1
-panel: Miscellaneous.VmxDeckFrontPanel @ spi1
-    port: 9100
+panel: Miscellaneous.EmbrSt7789 @ spi1
     // Must match VMXDECK_BOARD_DISPLAY_WIDTH / _HEIGHT in
     // src/client/boards/stm32f411ce_blackpill/include/vmxdeck/board/spec.h
     // (run_e2e.py checks the frames Renode sends against that header).
     width: 320
     height: 240
-    2 -> gpioPortB@8   // Encoder 1 SW -> PB8 (active-low)
-    5 -> gpioPortB@3   // Encoder 2 SW -> PB3 (active-low)
 
-// Wire LCD control pins and status LED into VmxDeckFrontPanel
+knob_vol: Miscellaneous.EmbrQuadEncoder @ none
+    counterAddress: 0x40000824  // TIM4->CNT
+    2 -> gpioPortB@8
+
+knob_sel: Miscellaneous.EmbrQuadEncoder @ none
+    counterAddress: 0x40000424  // TIM3->CNT
+    2 -> gpioPortB@3
+
+panel_bridge: Miscellaneous.EmbrPanelBridge @ none
+    display: panel
+    port: 9100
+    encoder1: knob_vol
+    encoder2: knob_sel
+    backlightAddress: 0x40000038  // TIM2->CCR2
+    backlightMax: 100
+
 gpioPortA:
-    2 -> panel@0       // PA2 -> LCD CS
-    3 -> panel@1       // PA3 -> LCD DC
-    4 -> panel@2       // PA4 -> LCD RST
+    2 -> panel@0
+    3 -> panel@1
+    4 -> panel@2
 
 gpioPortC:
-    13 -> panel@3      // PC13 -> Onboard Status LED
+    13 -> panel_bridge@0

@@ -16,8 +16,6 @@ set(vmxdeck_board_strict_sources
 
 add_library(vmxdeck_board OBJECT
   ${vmxdeck_board_strict_sources}
-  syscalls.c
-  sysmem.c
 )
 add_library(vmxdeck::board ALIAS vmxdeck_board)
 
@@ -33,8 +31,8 @@ target_include_directories(vmxdeck_board
 
 target_link_libraries(vmxdeck_board
   PRIVATE
-    vmxdeck::client_hal
-    vmxdeck::client_drivers
+    embr::hal_backend
+    embr::drv
 )
 
 # ==== Compile Features & Options ==============================================

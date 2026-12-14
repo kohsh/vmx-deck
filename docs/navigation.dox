@@ -34,20 +34,22 @@ What the build produces, by C4 level. Each library's API is under the
 - @subpage target_src_server_test_client
 - @subpage target_src_client_front_panel_sim
 - @subpage target_tests
-- @subpage target_src_embr
 - @subpage target_src_bootloader
-- @subpage target_src_embr_boot_tool
 - @subpage target_src_bootloader_firmware_bootloader
 - @subpage target_src_bootloader_firmware_test_app
 - @subpage target_tests_bootloader
+
+@section targets_embr From Embr
+
+The deck builds on [Embr](https://kohsh.github.io/embr/) (cmake/VmxDeckEmbr.cmake):
+its OS, HAL and driver modules, the bare Black Pill, the frame codec, and
+Embr Boot (its image, protocol, contract, core, STM32F4 port, updater and
+embr_boot_tool) are documented there.
 
 @section targets_libraries Libraries (components)
 
 - @subpage target_src_wire_protocol
 - @subpage target_src_client_core
-- @subpage target_src_client_hal
-- @subpage target_src_client_os
-- @subpage target_src_client_drivers
 - @subpage target_src_board_spec
 - @subpage target_src_server_transport
 - @subpage target_src_mixer_host
@@ -60,11 +62,5 @@ What the build produces, by C4 level. Each library's API is under the
 - @subpage target_src_app_core
 - @subpage target_src_web_service
 - @subpage target_src_web_assets
-- @subpage target_src_embr_boot_image
-- @subpage target_src_embr_boot_protocol
-- @subpage target_src_embr_boot_contract
-- @subpage target_src_embr_boot_core
 - @subpage target_src_bootloader_boards_stm32f411ce_blackpill
-- @subpage target_src_embr_boot_update
-- @subpage target_src_embr_boot_port_stm32f4
 */

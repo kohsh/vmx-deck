@@ -19,7 +19,7 @@ Checks: >
   -readability-implicit-bool-conversion,
   -readability-magic-numbers
 
-HeaderFilterRegex: '[\\/]src[\\/](wire_protocol|client_hal|client_os|client_core|client_drivers|client|web_client)[\\/]'
+HeaderFilterRegex: '[\\/]src[\\/](wire_protocol|client_core|client|web_client)[\\/]'
 FormatStyle: file
 WarningsAsErrors: '*'
 

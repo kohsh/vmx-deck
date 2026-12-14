@@ -7,9 +7,9 @@
 # ==== Dependencies (FetchContent / find_package) ==============================
 
 # Monocypher (BSD-2-Clause or CC0): X25519, XChaCha20-Poly1305 and BLAKE2b in
-# one C file (cmake/VmxDeckMonocypher.cmake).
-include("${PROJECT_SOURCE_DIR}/cmake/VmxDeckMonocypher.cmake")
-vmxdeck_fetch_monocypher()
+# one C file (Embr's EmbrMonocypher.cmake).
+include(EmbrMonocypher)
+embr_fetch_monocypher()
 
 # ==== Sources =================================================================
 

@@ -20,10 +20,7 @@ INPUT                  = docs/index.md \
                          src/board_spec/README.md \
                          src/client/README.md \
                          src/wire_protocol \
-                         src/client_hal \
-                         src/client_os \
                          src/client_core \
-                         src/client_drivers \
                          src/client_front_panel_sim \
                          src/server_transport \
                          src/server \
@@ -39,7 +36,6 @@ INPUT                  = docs/index.md \
                          src/web_service \
                          src/web_assets \
                          src/web_client \
-                         src/embr \
                          src/bootloader \
                          src/client/main.c \
                          src/client/board.h \
@@ -56,6 +52,9 @@ IMPLICIT_DIR_DOCS      = NO
 RECURSIVE              = YES
 EXCLUDE_PATTERNS       = */_deps/* */config/* */syscalls.c */sysmem.c
 USE_MDFILE_AS_MAINPAGE = docs/index.md
+# Embr's groups, types and functions link to Embr's site
+# (tools/docs/embr_tag.py writes the tag file first).
+TAGFILES               = build/docs/embr.tag=https://kohsh.github.io/embr
 IMAGE_PATH             = docs
 # Renames Doxygen's "Topics" (the @defgroup index) to "API Reference", since
 # the site's own Topics are guide pages.

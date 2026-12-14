@@ -35,13 +35,16 @@ and opens, and drives firmware updates.
   a Cortex-M4F with FPU, 512 KB flash, 128 KB SRAM, the NVIC and SysTick at
   96 MHz, the `TIM11` HAL timebase, `USART1`, `SPI1` with `DMA2_Stream3`, the
   `TIM3`/`TIM4` encoder timers, `TIM2_CH2` PWM and `GPIOA`/`B`/`C`.
-- **The front panel** ([`sim/renode/VmxDeckFrontPanel.cs`](../../sim/renode/VmxDeckFrontPanel.cs)):
+- **The front panel** (Embr's [`EmbrSt7789.cs`](https://github.com/kohsh/embr/blob/main/renode/models/EmbrSt7789.cs),
+  [`EmbrQuadEncoder.cs`](https://github.com/kohsh/embr/blob/main/renode/models/EmbrQuadEncoder.cs) and
+  [`EmbrPanelBridge.cs`](https://github.com/kohsh/embr/blob/main/renode/models/EmbrPanelBridge.cs),
+  composed in [`stm32f411ce_vmxdeck.repl`](../../sim/renode/stm32f411ce_vmxdeck.repl)):
   decodes the ST7789VW's SPI commands into a framebuffer (sized by the
   panel's `width:` and `height:` in the `.repl`), reads the backlight's PWM
   duty and the `PC13` LED, streams them to
   [`client_front_panel_sim`](../../src/client_front_panel_sim/README.md) over
   localhost TCP, and feeds knob turns and presses back into the chip.
-- **USB-C and the computer** ([`sim/renode/VmxDeckUsbOtgFs.cs`](../../sim/renode/VmxDeckUsbOtgFs.cs),
+- **USB-C and the computer** (Embr's [`EmbrUsbOtgFs.cs`](https://github.com/kohsh/embr/blob/main/renode/models/EmbrUsbOtgFs.cs),
   loaded by [`vmxdeck_client_usb.resc`](../../sim/renode/vmxdeck_client_usb.resc)):
   enough of the `OTG_FS` controller at `0x50000000` (IRQ 67) for the STM32
   HAL's PCD driver: core reset, the RX and TX FIFOs, EP0 control transfers,

@@ -1,7 +1,8 @@
 # Targets:
 # - vmxdeck_client_front_panel_sim_core (`vmxdeck::client_front_panel_sim`): SDL2-free
-#   core library, always built on host so protocol, knob logic, and the
-#   loopback Renode bridge client are unit-tested on every OS/sanitizer preset.
+#   core library (layout, knobs, the computer's sidebar) on Embr's
+#   embr::sim_panel and embr::boot_bench, always built on host so it is
+#   unit-tested on every OS/sanitizer preset.
 # - client_front_panel_sim: interactive SDL2 desktop application wrapping it.
 
 # ==== Dependencies (FetchContent / find_package) ==============================
@@ -90,31 +91,13 @@ endif()
 # ==== Sources =================================================================
 
 set(vmxdeck_client_front_panel_sim_core_sources
-  PanelProtocol.cpp
   PanelLayout.cpp
   KnobController.cpp
-  RenodeBridgeClient.cpp
-  UsbHostLink.cpp
-  FaultyTransport.cpp
-  FirmwareBench.cpp
   HostSidebar.cpp
-  include/vmxdeck/client_front_panel_sim/FaultyTransport.h
-  include/vmxdeck/client_front_panel_sim/FirmwareBench.h
   include/vmxdeck/client_front_panel_sim/HostSidebar.h
-  include/vmxdeck/client_front_panel_sim/PanelProtocol.h
   include/vmxdeck/client_front_panel_sim/KnobController.h
   include/vmxdeck/client_front_panel_sim/PanelLayout.h
-  include/vmxdeck/client_front_panel_sim/RenodeBridgeClient.h
-  include/vmxdeck/client_front_panel_sim/UsbHostLink.h
-  BridgeSocket.h
 )
-
-# Platform socket operations for RenodeBridgeClient (no #ifdefs in shared code).
-if(WIN32)
-  list(APPEND vmxdeck_client_front_panel_sim_core_sources BridgeSocket_windows.cpp)
-else()
-  list(APPEND vmxdeck_client_front_panel_sim_core_sources BridgeSocket_posix.cpp)
-endif()
 
 # ==== Target Definition =======================================================
 
@@ -139,14 +122,12 @@ target_include_directories(vmxdeck_client_front_panel_sim_core
 target_link_libraries(vmxdeck_client_front_panel_sim_core
   PUBLIC
     vmxdeck::board_spec
-    embr::boot_update
+    embr::sim_panel
+    embr::boot_bench
   PRIVATE
     Threads::Threads
 )
 
-if(WIN32)
-  target_link_libraries(vmxdeck_client_front_panel_sim_core PRIVATE ws2_32)
-endif()
 
 target_link_libraries(client_front_panel_sim
   PRIVATE

@@ -27,10 +27,10 @@
 #include <embr/boot/contract/mailbox.h>
 #include <embr/boot/contract/slot_layout.h>
 #include <embr/boot/image/image_header.h>
-#include <embr/boot/port/stm32f4/chip.h>
-#include <embr/boot/port/stm32f4/clock.h>
-#include <embr/boot/port/stm32f4/flash.h>
-#include <embr/boot/port/stm32f4/usb_cdc.h>
+#include <embr/boot/port/stm32f4/hal.h>
+#include <embr/lite/stm32f4/chip.h>
+#include <embr/lite/stm32f4/clock.h>
+#include <embr/lite/stm32f4/usb_cdc.h>
 #include <vmxdeck/bootloader_board/bl_board.h>
 #include <vmxdeck/bootloader_board/bl_bsp.h>
 
@@ -244,7 +244,7 @@ appReport
         embrBootMailboxIsValid(&s_mailbox) ? s_mailbox.crashCount : 0U
     );
     pos = appPutText(line, pos, "\n");
-    (void)embrBootPortUsbWrite((const uint8_t *)line, pos);
+    (void)embrLiteUsbWrite((const uint8_t *)line, pos);
 }
 #endif
 
@@ -257,10 +257,10 @@ appWaitMs
     uint32_t ms
 )
 {
-    const uint32_t start = embrBootPortClockNowMs();
-    while ((uint32_t)(embrBootPortClockNowMs() - start) < ms)
+    const uint32_t start = embrLiteClockNowMs();
+    while ((uint32_t)(embrLiteClockNowMs() - start) < ms)
     {
-        embrBootPortChipWatchdogKick();
+        embrLiteChipWatchdogKick();
     }
 }
 
@@ -288,7 +288,7 @@ HardFault_Handler
 )
 {
     appMailboxUpdate(appMailboxRecordFault);
-    embrBootPortChipReset();
+    embrLiteChipReset();
 }
 
 /* ==== Entry Point ========================================================= */
@@ -303,10 +303,10 @@ main
 {
     SCB->VTOR = (uint32_t)g_pfnVectors;
     __DSB();
-    embrBootPortChipWatchdogKick();
+    embrLiteChipWatchdogKick();
 
 #if TEST_APP_USB
-    static const embrBootUsbIdentity_t kIdentity = {
+    static const embrLiteUsbIdentity_t kIdentity = {
         .vid           = 0x0483U,
         .pid           = 0x5740U,
         .bcdDevice     = 0x0200U,
@@ -315,36 +315,36 @@ main
         .pSerialPrefix = "VXT-",
     };
     const embrBootBsp_t *pBsp = vmxDeckBlBsp();
-    if (!embrBootPortClockInit(&pBsp->clock) ||
-        !embrBootPortUsbStart(&pBsp->usb, &kIdentity))
+    if (!embrLiteClockInit(&pBsp->clock) ||
+        !embrLiteUsbStart(&pBsp->usb, &kIdentity))
     {
-        embrBootPortChipReset();
+        embrLiteChipReset();
     }
-    const uint32_t start = embrBootPortClockNowMs();
+    const uint32_t start = embrLiteClockNowMs();
     bool           bDone = false;
     for (;;)
     {
-        embrBootPortChipWatchdogKick();
-        if (!bDone && ((uint32_t)(embrBootPortClockNowMs() - start) >=
-                       TEST_APP_CONFIRM_MS))
+        embrLiteChipWatchdogKick();
+        if (!bDone &&
+            ((uint32_t)(embrLiteClockNowMs() - start) >= TEST_APP_CONFIRM_MS))
         {
             appConfirm();
             bDone = true;
         }
         uint8_t rx[16];
-        if (embrBootPortUsbRead(rx, sizeof(rx)) > 0U)
+        if (embrLiteUsbRead(rx, sizeof(rx)) > 0U)
         {
             appReport();
         }
-        if (embrBootPortUsbTakeTouch())
+        if (embrLiteUsbTakeTouch())
         {
             appMailboxUpdate(appMailboxRequestBootloader);
-            embrBootPortUsbStop();
-            embrBootPortChipReset();
+            embrLiteUsbStop();
+            embrLiteChipReset();
         }
     }
 #else
-    embrBootPortClockStartAtReset();
+    embrLiteClockStartAtReset();
 #ifdef TEST_APP_CONFIRM_MS
     appWaitMs(TEST_APP_CONFIRM_MS);
     appConfirm();
@@ -358,7 +358,7 @@ main
     for (;;)
     {
 #if VMXDECK_TEST_APP_KIND != TEST_APP_HANG
-        embrBootPortChipWatchdogKick();
+        embrLiteChipWatchdogKick();
 #endif
     }
 #endif

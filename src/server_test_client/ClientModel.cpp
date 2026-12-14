@@ -292,9 +292,9 @@ ClientModel::snapshot() const
 
     {
         const std::scoped_lock lock(m_rxMutex);
-        snap.stats.framesRx   = m_decoder.framesOk;
-        snap.stats.crcErrors  = m_decoder.crcErrors;
-        snap.stats.cobsErrors = m_decoder.cobsErrors;
+        snap.stats.framesRx   = m_decoder.frame.framesOk;
+        snap.stats.crcErrors  = m_decoder.frame.crcErrors;
+        snap.stats.cobsErrors = m_decoder.frame.cobsErrors;
     }
 
     return snap;

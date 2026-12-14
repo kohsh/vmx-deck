@@ -47,7 +47,10 @@ vmxdeck_enable_strict_cxx_warnings(vmxdeck_bootloader_tests BASIC)
 
 # ==== Tests / Install / Custom Commands =======================================
 
+# A sanitizer build on a loaded CI runner can take longer than the default
+# 5 s to list its tests.
 gtest_discover_tests(vmxdeck_bootloader_tests
+  DISCOVERY_TIMEOUT 60
   PROPERTIES
     LABELS "bootloader"
     TIMEOUT 600

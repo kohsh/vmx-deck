@@ -1,0 +1,55 @@
+"""Where the deck's Embr is, for the Python tools: Renode includes Embr's
+models from it (renode_path_add()).
+
+EMBR_SOURCE_DIR names a local checkout; otherwise it is .embr/src, the
+directory the CMake builds fetch the pinned tag into (cmake/VmxDeckEmbr.cmake),
+cloned here first if no build has made it yet.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+EMBR_URL = "https://github.com/kohsh/embr.git"
+
+
+def pinned_tag() -> str:
+    text = (REPO / "cmake" / "VmxDeckEmbr.cmake").read_text(encoding="utf-8")
+    match = re.search(r'set\(VMXDECK_EMBR_TAG "([^"]+)"', text)
+    if not match:
+        raise RuntimeError("VMXDECK_EMBR_TAG not found in cmake/VmxDeckEmbr.cmake")
+    return match.group(1)
+
+
+def embr_source_dir() -> Path:
+    env = os.environ.get("EMBR_SOURCE_DIR")
+    if env:
+        return Path(env).resolve()
+    src = REPO / ".embr" / "src"
+    if not (src / "renode").is_dir():
+        src.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(
+            ["git", "clone", "--quiet", "--depth", "1", "--branch", pinned_tag(), EMBR_URL, str(src)],
+            check=True,
+        )
+    return src
+
+
+def renode_path_add() -> str:
+    """The monitor command that lets `include @renode/...` find Embr's files."""
+    return f"path add @{embr_source_dir().as_posix()}"
+
+
+def import_embr() -> Path:
+    """Puts Embr's Python (python/embr) on sys.path; Embr's source directory."""
+    import sys
+
+    src = embr_source_dir()
+    python = str(src / "python")
+    if python not in sys.path:
+        sys.path.insert(0, python)
+    return src

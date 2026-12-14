@@ -20,7 +20,6 @@ Zero third-party Python dependencies (pure Python 3.9+ standard library).
 from __future__ import annotations
 
 import argparse
-import glob
 import os
 import platform
 import re
@@ -29,16 +28,34 @@ import signal
 import socket
 import subprocess
 import sys
-import tarfile
 import tempfile
-import threading
 import time
-import urllib.request
 import webbrowser
-import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Optional
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent / "sim"))
+from embr_paths import import_embr  # noqa: E402
+
+import_embr()
+from embr.workbench import tools as _embr_tools  # noqa: E402
+from embr.workbench.recipes import RecipeBook  # noqa: E402
+from embr.workbench.tools import (  # noqa: E402
+    ARCH, IS_LINUX, IS_MACOS, IS_WINDOWS, PosixPtyBridge, PrereqStatus, build_child_env,
+    cmd_version, configure_and_build_preset, detect_linux_pkg_manager,
+    find_arm_objcopy, find_arm_toolchain, find_brew_prefix, find_built_binary, find_cxx_compiler,
+    find_doxygen, find_emscripten, find_flash_tools, find_free_tcp_port, find_graphviz_dot,
+    find_llvm_tool, find_renode, install_emsdk_portable,
+    install_openocd_portable_windows, install_renode_portable, list_serial_ports,
+    print_prereq_table, run_cmd_live, wait_tcp,
+)
+from embr.workbench.tui import (  # noqa: E402
+    CheckItem, FormField, Style, TuiScreen, c_bold, c_cyan, c_dim, c_gray, c_green,
+    c_purple, c_red, c_yellow, clip_plain, pause_after_command, read_key, term_size,
+    tui_confirm, tui_form, tui_multiselect,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent
 RENODE_VERSION = "1.17.1"
@@ -48,11 +65,8 @@ OPENOCD_PORTABLE_DIR = REPO_ROOT / ".openocd-portable"
 EMSDK_VERSION = "7.0.5"  # keep in step with EMSDK_VERSION in .github/workflows/
 EMSDK_PORTABLE_DIR = REPO_ROOT / ".emsdk"
 WINDOWS_SDK_WINGET_ID = "Microsoft.WindowsSDK.10.0.22621"
+_embr_tools.configure(REPO_ROOT, RENODE_VERSION, OPENOCD_VERSION, EMSDK_VERSION)
 
-IS_MACOS = sys.platform == "darwin"
-IS_LINUX = sys.platform.startswith("linux")
-IS_WINDOWS = os.name == "nt"
-ARCH = platform.machine().lower()
 
 HOST_PRESETS = ["host-debug", "host-release", "host-asan", "host-tsan"]
 FIRMWARE_PRESETS = ["firmware-debug", "firmware-release"]
@@ -67,864 +81,8 @@ WINDOWS_APP_EXE = WINDOWS_APP_DIR / "VmxDeckMixer.exe"
 
 
 # ==============================================================================
-# Terminal Styling, Raw Keyboard Input & TUI Primitives
-# ==============================================================================
-
-class Style:
-    enabled: bool = True
-    tui_enabled: bool = True
-
-    RESET   = "\033[0m"
-    BOLD    = "\033[1m"
-    DIM     = "\033[2m"
-    REVERSE = "\033[7m"
-    RED     = "\033[31m"
-    GREEN   = "\033[32m"
-    YELLOW  = "\033[33m"
-    BLUE    = "\033[34m"
-    PURPLE  = "\033[35m"
-    CYAN    = "\033[36m"
-    GRAY    = "\033[90m"
-    BG_SEL  = "\033[48;5;24m"
-    BG_DIM  = "\033[48;5;236m"
-    FG_WHT  = "\033[97m"
-
-    @classmethod
-    def init(cls, no_color: bool = False, plain: bool = False) -> None:
-        is_tty = sys.stdin.isatty() and sys.stdout.isatty()
-        cls.tui_enabled = is_tty and not plain
-        if no_color or not sys.stdout.isatty() or os.environ.get("NO_COLOR"):
-            cls.enabled = False
-            return
-        if IS_WINDOWS:
-            try:
-                import ctypes
-                kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
-                handle = kernel32.GetStdHandle(-11)
-                mode = ctypes.c_uint32()
-                if kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
-                    kernel32.SetConsoleMode(handle, mode.value | 0x0004)
-            except Exception:
-                cls.enabled = False
-
-    @classmethod
-    def wrap(cls, code: str, text: str) -> str:
-        if not cls.enabled:
-            return text
-        return f"{code}{text}{cls.RESET}"
-
-
-ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[a-zA-Z]")
-
-
-def visible_len(text: str) -> int:
-    return len(ANSI_RE.sub("", text))
-
-
-def clip_plain(text: str, max_w: int) -> str:
-    if max_w <= 0:
-        return ""
-    if len(text) <= max_w:
-        return text
-    if max_w <= 1:
-        return text[:max_w]
-    return text[: max_w - 1] + "…"
-
-
-def c_bold(t: str) -> str:   return Style.wrap(Style.BOLD, t)
-def c_dim(t: str) -> str:    return Style.wrap(Style.DIM, t)
-def c_gray(t: str) -> str:   return Style.wrap(Style.GRAY, t)
-def c_red(t: str) -> str:    return Style.wrap(Style.RED + Style.BOLD, t)
-def c_green(t: str) -> str:  return Style.wrap(Style.GREEN + Style.BOLD, t)
-def c_yellow(t: str) -> str: return Style.wrap(Style.YELLOW + Style.BOLD, t)
-def c_cyan(t: str) -> str:   return Style.wrap(Style.CYAN + Style.BOLD, t)
-def c_purple(t: str) -> str: return Style.wrap(Style.PURPLE + Style.BOLD, t)
-
-
-def term_size() -> tuple[int, int]:
-    sz = shutil.get_terminal_size((100, 32))
-    return max(60, sz.columns), max(18, sz.lines)
-
-
-class TuiScreen:
-    """Context manager for clean alternate-screen + raw-keyboard mode with guaranteed restore."""
-
-    def __init__(self) -> None:
-        self._active = False
-        self._old_termios = None
-
-    def __enter__(self) -> "TuiScreen":
-        if Style.tui_enabled:
-            if not IS_WINDOWS:
-                import termios
-                import tty
-                fd = sys.stdin.fileno()
-                self._old_termios = termios.tcgetattr(fd)
-                tty.setraw(fd)
-            sys.stdout.write("\033[?1049h\033[?25l\033[2J\033[H")
-            sys.stdout.flush()
-            self._active = True
-        return self
-
-    def suspend_raw(self) -> None:
-        """Temporarily restore cooked terminal mode for inline line editing."""
-        if not IS_WINDOWS and self._old_termios is not None:
-            import termios
-            termios.tcsetattr(sys.stdin.fileno(), termios.TCSADRAIN, self._old_termios)
-
-    def resume_raw(self) -> None:
-        """Re-enter raw keyboard mode after inline line editing."""
-        if not IS_WINDOWS and self._old_termios is not None:
-            import tty
-            tty.setraw(sys.stdin.fileno())
-
-    def clear_home(self) -> None:
-        if self._active:
-            sys.stdout.write("\033[H\033[2J")
-            sys.stdout.flush()
-
-    def render(self, lines: list[str]) -> None:
-        if self._active:
-            buf = ["\033[H"]
-            for line in lines:
-                buf.append(line + "\033[K\r\n")
-            buf.append("\033[J")
-            sys.stdout.write("".join(buf))
-            sys.stdout.flush()
-        else:
-            print("\n".join(lines))
-
-    def __exit__(self, *_: object) -> None:
-        if self._active:
-            sys.stdout.write("\033[?25h\033[?1049l")
-            sys.stdout.flush()
-            self._active = False
-        if not IS_WINDOWS and self._old_termios is not None:
-            import termios
-            termios.tcsetattr(sys.stdin.fileno(), termios.TCSADRAIN, self._old_termios)
-            self._old_termios = None
-
-
-def _parse_escape_seq(seq: bytes) -> str:
-    """Decode CSI (\x1b[...) and SS3 (\x1bO...) terminal key sequences."""
-    if not seq:
-        return "ESC"
-    # Application cursor mode (SS3): \x1bOA..D, \x1bOH, \x1bOF
-    if seq.startswith(b"O") and len(seq) >= 2:
-        code = seq[1:2]
-        return {b"A": "UP", b"B": "DOWN", b"C": "RIGHT", b"D": "LEFT", b"H": "HOME", b"F": "END"}.get(code, "")
-    # Standard CSI: \x1b[A..D, \x1b[1;...A..D, \x1b[5~, \x1b[6~
-    if seq.startswith(b"[") and len(seq) >= 2:
-        last = seq[-1:]
-        if last == b"A":
-            return "UP"
-        if last == b"B":
-            return "DOWN"
-        if last == b"C":
-            return "RIGHT"
-        if last == b"D":
-            return "LEFT"
-        if last == b"H":
-            return "HOME"
-        if last == b"F":
-            return "END"
-        if seq == b"[5~":
-            return "PGUP"
-        if seq == b"[6~":
-            return "PGDN"
-    return ""
-
-
-def read_key(already_raw: bool = True) -> str:
-    """Cross-platform single keypress reader supporting CSI and SS3 arrow sequences."""
-    if IS_WINDOWS:
-        import msvcrt
-        ch = msvcrt.getwch()
-        if ch in ("\x00", "\xe0"):
-            code = msvcrt.getwch()
-            return {"H": "UP", "P": "DOWN", "K": "LEFT", "M": "RIGHT", "I": "PGUP", "Q": "PGDN"}.get(code, "")
-        if ch == "\x03":
-            return "CTRL_C"
-        if ch in ("\r", "\n"):
-            return "ENTER"
-        if ch == "\x1b":
-            return "ESC"
-        if ch == "\t":
-            return "TAB"
-        if ch == " ":
-            return "SPACE"
-        return ch
-
-    import select
-    import termios
-    import tty
-
-    fd = sys.stdin.fileno()
-    old = None
-    if not already_raw:
-        old = termios.tcgetattr(fd)
-        tty.setraw(fd)
-    try:
-        b = os.read(fd, 1)
-        if not b:
-            return "ESC"
-        if b == b"\x03":
-            return "CTRL_C"
-        if b in (b"\r", b"\n"):
-            return "ENTER"
-        if b == b"\t":
-            return "TAB"
-        if b == b" ":
-            return "SPACE"
-        if b == b"\x1b":
-            # Wait up to 80 ms for the start of an escape sequence (CSI '[' or SS3 'O')
-            if not select.select([fd], [], [], 0.08)[0]:
-                return "ESC"
-            first = os.read(fd, 1)
-            seq = bytearray(first)
-            if first in (b"[", b"O"):
-                # Read parameter/final bytes until an ASCII letter or '~' (0x40..0x7E)
-                deadline = time.monotonic() + 0.08
-                while len(seq) < 12:
-                    rem = deadline - time.monotonic()
-                    if rem <= 0 or not select.select([fd], [], [], rem)[0]:
-                        break
-                    nxt = os.read(fd, 1)
-                    if not nxt:
-                        break
-                    seq.extend(nxt)
-                    if 0x40 <= nxt[0] <= 0x7E:
-                        break
-            return _parse_escape_seq(bytes(seq))
-        return b.decode("utf-8", errors="ignore")
-    finally:
-        if old is not None:
-            termios.tcsetattr(fd, termios.TCSADRAIN, old)
-
-
-def pause_after_command() -> None:
-    """Wait for a single key press (or Enter in plain mode) after running a command."""
-    if not sys.stdin.isatty():
-        return
-    if Style.tui_enabled:
-        print()
-        sys.stdout.write(c_cyan("  Press any key to return to the workbench..."))
-        sys.stdout.flush()
-        try:
-            read_key(already_raw=False)
-        except Exception:
-            pass
-        print()
-    else:
-        try:
-            input(c_dim("\nPress Enter to return to the menu..."))
-        except (EOFError, KeyboardInterrupt):
-            print()
-
-
-def tui_confirm(
-    title: str,
-    body_lines: list[str],
-    yes_label: str = "Yes",
-    no_label: str = "Cancel",
-    default_yes: bool = True,
-    auto_yes: bool = False,
-) -> bool:
-    if auto_yes:
-        return True
-    if not Style.tui_enabled:
-        print(f"\n=== {title} ===")
-        for line in body_lines:
-            print(f"  {line}")
-        hint = "Y/n" if default_yes else "y/N"
-        try:
-            ans = input(f"? {yes_label}? [{hint}]: ").strip().lower()
-        except (EOFError, KeyboardInterrupt):
-            return False
-        if not ans:
-            return default_yes
-        return ans in ("y", "yes")
-
-    selected_yes = default_yes
-    with TuiScreen() as scr:
-        while True:
-            w, _ = term_size()
-            box_w = min(w - 4, 76)
-            yes_btn = (
-                Style.wrap(Style.BG_SEL + Style.FG_WHT + Style.BOLD, f"  {yes_label}  ")
-                if selected_yes
-                else Style.wrap(Style.DIM, f"[ {yes_label} ]")
-            )
-            no_btn = (
-                Style.wrap(Style.BG_SEL + Style.FG_WHT + Style.BOLD, f"  {no_label}  ")
-                if not selected_yes
-                else Style.wrap(Style.DIM, f"[ {no_label} ]")
-            )
-            lines = [
-                "",
-                "  " + c_cyan("=" * box_w),
-                "  " + c_bold(f"  {title}"),
-                "  " + c_cyan("=" * box_w),
-                "",
-            ]
-            for bl in body_lines:
-                lines.append("    " + clip_plain(bl, box_w - 4))
-            lines += [
-                "",
-                f"    {yes_btn}      {no_btn}",
-                "",
-                "  " + c_dim("  ←/→ or Tab: switch  |  Enter: confirm  |  y/n  |  Esc: cancel"),
-            ]
-            scr.render(lines)
-            k = read_key()
-            if k in ("LEFT", "RIGHT", "TAB", "h", "l"):
-                selected_yes = not selected_yes
-            elif k in ("y", "Y"):
-                return True
-            elif k in ("n", "N", "ESC", "CTRL_C", "q"):
-                return False
-            elif k == "ENTER":
-                return selected_yes
-
-
-@dataclass
-class CheckItem:
-    key: str
-    label: str
-    detail: str
-    checked: bool = False
-    disabled: bool = False
-    locked_ok: bool = False
-    status_badge: str = ""
-
-
-def tui_multiselect(
-    title: str,
-    subtitle: str,
-    items: list[CheckItem],
-    confirm_label: str = "Run Selected",
-) -> Optional[list[str]]:
-    """Interactive checkbox checklist with arrow keys, Space toggle, 'a' toggle all, Enter confirm."""
-    if not Style.tui_enabled:
-        print(f"\n=== {title} ===")
-        print(f"  {subtitle}")
-        for idx, it in enumerate(items, 1):
-            mark = "✓" if it.locked_ok else ("x" if it.checked else " ")
-            tag = f" {it.status_badge}" if it.status_badge else ""
-            print(f"  [{idx}] [{mark}] {it.label}{tag} — {it.detail}")
-        try:
-            raw = input("Enter numbers to select (comma-separated), Enter for defaults, or 'c' to cancel: ").strip()
-        except (EOFError, KeyboardInterrupt):
-            return None
-        if raw.lower() in ("c", "q"):
-            return None
-        if not raw:
-            return [it.key for it in items if it.checked and not it.disabled and not it.locked_ok]
-        chosen: list[str] = []
-        for tok in raw.split(","):
-            if tok.strip().isdigit():
-                i = int(tok.strip()) - 1
-                if 0 <= i < len(items) and not items[i].disabled and not items[i].locked_ok:
-                    chosen.append(items[i].key)
-        return chosen
-
-    cur = 0
-    for i, it in enumerate(items):
-        if not it.disabled and not it.locked_ok:
-            cur = i
-            break
-
-    with TuiScreen() as scr:
-        while True:
-            w, h = term_size()
-            box_w = min(w - 2, 108)
-            selected_count = sum(1 for it in items if it.checked and not it.disabled and not it.locked_ok)
-            lines = [
-                " " + c_cyan("=" * box_w),
-                "  " + c_bold(title),
-                "  " + c_dim(clip_plain(subtitle, box_w - 2)),
-                " " + c_cyan("=" * box_w),
-                "",
-            ]
-            label_col_w = min(44, max((len(it.label) for it in items), default=24) + 2)
-            badge_col_w = min(15, max((len(it.status_badge) for it in items), default=8) + 1)
-
-            for idx, it in enumerate(items):
-                is_cur = idx == cur
-                if it.locked_ok:
-                    box = " ✓ "
-                elif it.disabled:
-                    box = " - "
-                else:
-                    box = "[x]" if it.checked else "[ ]"
-
-                lbl_pad = clip_plain(it.label, label_col_w).ljust(label_col_w)
-                bdg_pad = it.status_badge.ljust(badge_col_w)
-                prefix_plain = f"  {box} {bdg_pad} {lbl_pad} "
-                max_detail = max(12, box_w - len(prefix_plain) - 1)
-                det = clip_plain(it.detail, max_detail)
-                plain_row = f"{prefix_plain}{det}"
-                padded = plain_row + " " * max(0, box_w - len(plain_row))
-
-                if is_cur:
-                    if it.disabled:
-                        row = Style.wrap(Style.BG_DIM + Style.GRAY, padded)
-                    else:
-                        row = Style.wrap(Style.BG_SEL + Style.FG_WHT + Style.BOLD, padded)
-                elif it.locked_ok:
-                    row = f"  {c_green(box)} {c_green(bdg_pad)} {lbl_pad} {c_dim(det)}"
-                elif it.disabled:
-                    row = c_gray(plain_row)
-                else:
-                    box_col = c_green(box) if it.checked else c_dim(box)
-                    if "MISS" in it.status_badge:
-                        bdg_col = c_red(bdg_pad)
-                    elif "OPT" in it.status_badge:
-                        bdg_col = c_yellow(bdg_pad)
-                    elif "built" in it.status_badge and "not" not in it.status_badge:
-                        bdg_col = c_green(bdg_pad)
-                    else:
-                        bdg_col = c_dim(bdg_pad)
-                    row = f"  {box_col} {bdg_col} {c_bold(lbl_pad)} {c_dim(det)}"
-                lines.append(" " + row)
-
-            lines += [
-                "",
-                " " + c_cyan("-" * box_w),
-                f"  Selected: {c_green(str(selected_count))}  "
-                + c_dim(f"↑/↓ (k↑ j↓): move | Space: toggle | a: all | Enter: {confirm_label} | Esc: back"),
-            ]
-            scr.render(lines[:h])
-
-            k = read_key()
-            if k in ("UP", "k"):
-                cur = (cur - 1) % len(items)
-            elif k in ("DOWN", "j"):
-                cur = (cur + 1) % len(items)
-            elif k == "SPACE":
-                if not items[cur].disabled and not items[cur].locked_ok:
-                    items[cur].checked = not items[cur].checked
-            elif k in ("a", "A"):
-                toggleable = [it for it in items if not it.disabled and not it.locked_ok]
-                if toggleable:
-                    all_on = all(it.checked for it in toggleable)
-                    for it in toggleable:
-                        it.checked = not all_on
-            elif k == "ENTER":
-                return [it.key for it in items if it.checked and not it.disabled and not it.locked_ok]
-            elif k in ("ESC", "q", "CTRL_C"):
-                return None
-
-
-@dataclass
-class FormField:
-    key: str
-    label: str
-    value: str
-    choices: list[str] = field(default_factory=list)  # non-empty => cycle with Left/Right/Space; empty => text edit
-    help_text: str = ""
-
-
-def tui_form(
-    title: str,
-    subtitle: str,
-    fields: list[FormField],
-    submit_label: str = "Launch",
-) -> Optional[dict[str, str]]:
-    """Interactive keyboard form with toggleable choice pills, inline text edit, and Launch button."""
-    if not Style.tui_enabled:
-        print(f"\n=== {title} ===")
-        result: dict[str, str] = {}
-        for f in fields:
-            hint = f" ({'/'.join(f.choices)})" if f.choices else ""
-            try:
-                ans = input(f"? {f.label}{hint} [{f.value}]: ").strip()
-            except (EOFError, KeyboardInterrupt):
-                return None
-            result[f.key] = ans if ans else f.value
-        return result
-
-    cur = 0
-    submit_idx = len(fields)
-
-    with TuiScreen() as scr:
-        while True:
-            w, h = term_size()
-            box_w = min(w - 2, 92)
-            lines = [
-                " " + c_cyan("=" * box_w),
-                "  " + c_bold(title),
-                "  " + c_dim(clip_plain(subtitle, box_w - 2)),
-                " " + c_cyan("=" * box_w),
-                "",
-            ]
-            for idx, f in enumerate(fields):
-                is_cur = idx == cur
-                if f.choices:
-                    val_disp = f"< {f.value} >"
-                else:
-                    val_disp = f"[ {f.value or '(empty)'} ]  (Enter to edit)"
-                plain_row = f"  {f.label:<30} {val_disp}"
-                padded = plain_row + " " * max(0, box_w - len(plain_row))
-                if is_cur:
-                    lines.append(" " + Style.wrap(Style.BG_SEL + Style.FG_WHT + Style.BOLD, padded))
-                else:
-                    lines.append(f"   {f.label:<30} {c_cyan(val_disp) if f.choices else c_bold(val_disp)}")
-
-            lines.append("")
-            submit_txt = f"  ▶ {submit_label}  "
-            if cur == submit_idx:
-                lines.append("   " + Style.wrap(Style.BG_SEL + Style.FG_WHT + Style.BOLD, submit_txt))
-            else:
-                lines.append("   " + c_green(f"[ ▶ {submit_label} ]"))
-
-            active_help = fields[cur].help_text if cur < len(fields) else f"Press Enter to {submit_label.lower()} with the settings above."
-            lines += [
-                "",
-                " " + c_cyan("-" * box_w),
-                "  " + c_dim(clip_plain(active_help, box_w - 2)),
-                "  " + c_dim("↑/↓ (k↑ j↓): field  |  ←/→/Space: toggle option  |  Enter: edit / launch  |  Esc: back"),
-            ]
-            scr.render(lines[:h])
-
-            k = read_key()
-            if k in ("UP", "k"):
-                cur = (cur - 1) % (len(fields) + 1)
-            elif k in ("DOWN", "j", "TAB"):
-                cur = (cur + 1) % (len(fields) + 1)
-            elif k in ("LEFT", "RIGHT", "SPACE", "h", "l") and cur < len(fields) and fields[cur].choices:
-                ch = fields[cur].choices
-                pos = ch.index(fields[cur].value) if fields[cur].value in ch else 0
-                delta = -1 if k in ("LEFT", "h") else 1
-                fields[cur].value = ch[(pos + delta) % len(ch)]
-            elif k == "ENTER":
-                if cur == submit_idx:
-                    return {f.key: f.value for f in fields}
-                f = fields[cur]
-                if f.choices:
-                    pos = f.choices.index(f.value) if f.value in f.choices else 0
-                    f.value = f.choices[(pos + 1) % len(f.choices)]
-                else:
-                    # Temporarily restore cooked mode + visible cursor for clean native line editing
-                    scr.suspend_raw()
-                    sys.stdout.write("\033[?25h\r\n")
-                    sys.stdout.flush()
-                    try:
-                        new_val = input(f"  Edit {f.label} [{f.value}] (type '-' to clear): ").strip()
-                        if new_val == "-":
-                            f.value = ""
-                        elif new_val:
-                            f.value = new_val
-                    except (EOFError, KeyboardInterrupt):
-                        pass
-                    sys.stdout.write("\033[?25l")
-                    sys.stdout.flush()
-                    scr.resume_raw()
-            elif k in ("ESC", "q", "CTRL_C"):
-                return None
-
-
-# ==============================================================================
 # Environment & Prerequisite Discovery
 # ==============================================================================
-
-@dataclass
-class PrereqStatus:
-    key: str
-    name: str
-    category: str  # "core", "firmware", "emulation", "optional"
-    found: bool
-    path: str = ""
-    version: str = ""
-    note: str = ""
-
-
-def cmd_version(cmd: list[str], env: Optional[dict[str, str]] = None) -> str:
-    try:
-        res = subprocess.run(
-            cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            timeout=5,
-            env=env,
-        )
-        for line in res.stdout.splitlines():
-            line = line.strip()
-            if line:
-                return line[:72]
-    except Exception:
-        pass
-    return ""
-
-
-def find_brew_prefix() -> Optional[str]:
-    if not IS_MACOS:
-        return None
-    for candidate in ("/opt/homebrew", "/usr/local"):
-        if (Path(candidate) / "bin" / "brew").exists():
-            return candidate
-    brew = shutil.which("brew")
-    if brew:
-        try:
-            return subprocess.check_output([brew, "--prefix"], text=True, timeout=5).strip()
-        except Exception:
-            pass
-    return None
-
-
-def find_arm_toolchain() -> tuple[Optional[str], Optional[str]]:
-    gcc = shutil.which("arm-none-eabi-gcc")
-    if gcc:
-        p = Path(gcc).resolve()
-        root = str(p.parent.parent) if p.parent.name == "bin" else None
-        return str(p), root
-
-    search_globs: list[str] = []
-    if IS_MACOS:
-        search_globs += [
-            "/Applications/ArmGNUToolchain/*/arm-none-eabi/bin/arm-none-eabi-gcc",
-            "/opt/homebrew/bin/arm-none-eabi-gcc",
-            "/usr/local/bin/arm-none-eabi-gcc",
-        ]
-    elif IS_WINDOWS:
-        search_globs += [
-            r"C:\Program Files (x86)\Arm GNU Toolchain *\*\bin\arm-none-eabi-gcc.exe",
-            r"C:\Program Files\Arm GNU Toolchain *\*\bin\arm-none-eabi-gcc.exe",
-            r"C:\Program Files (x86)\Arm GNU Toolchain *\bin\arm-none-eabi-gcc.exe",
-            r"C:\Program Files\Arm GNU Toolchain *\bin\arm-none-eabi-gcc.exe",
-            r"C:\Program Files (x86)\GNU Arm Embedded Toolchain\*\bin\arm-none-eabi-gcc.exe",
-        ]
-    else:
-        search_globs += [
-            "/usr/bin/arm-none-eabi-gcc",
-            "/opt/arm-gnu-toolchain*/bin/arm-none-eabi-gcc",
-        ]
-
-    for pattern in search_globs:
-        matches = sorted(glob.glob(pattern), reverse=True)
-        if matches:
-            p = Path(matches[0])
-            root = str(p.parent.parent) if p.parent.name == "bin" else None
-            return str(p), root
-
-    # Also check toolchains already fetched by CMake FetchContent under build/.
-    exe_name = "arm-none-eabi-gcc.exe" if IS_WINDOWS else "arm-none-eabi-gcc"
-    for fetched in sorted(
-        glob.glob(str(REPO_ROOT / "build" / "firmware-*" / "_deps" / "arm_gnu_toolchain-src" / "bin" / exe_name)),
-        reverse=True,
-    ):
-        p = Path(fetched)
-        return str(p), str(p.parent.parent)
-    return None, None
-
-
-def find_renode() -> Optional[str]:
-    candidates: list[Optional[str]] = [
-        shutil.which("renode"),
-        str(RENODE_PORTABLE_DIR / ("Renode.exe" if IS_WINDOWS else "renode")),
-        str(RENODE_PORTABLE_DIR / "bin" / "Renode.exe") if IS_WINDOWS else None,
-    ]
-    if IS_MACOS:
-        candidates += [
-            "/opt/homebrew/bin/renode",
-            "/usr/local/bin/renode",
-            "/Applications/Renode.app/Contents/MacOS/renode",
-        ]
-    elif IS_WINDOWS:
-        candidates += [r"C:\Program Files\Renode\bin\Renode.exe"]
-    for c in candidates:
-        if c and Path(c).is_file():
-            return c
-    return None
-
-
-def find_llvm_tool(tool_name: str, search_path: Optional[str] = None) -> Optional[str]:
-    """Locate a modern LLVM tool (clang-format / clang-tidy), preferring Homebrew LLVM on macOS."""
-    exe = f"{tool_name}.exe" if IS_WINDOWS else tool_name
-    if IS_MACOS:
-        for cand in (
-            f"/opt/homebrew/opt/llvm/bin/{exe}",
-            f"/usr/local/opt/llvm/bin/{exe}",
-            f"/opt/homebrew/bin/{exe}",
-            f"/usr/local/bin/{exe}",
-        ):
-            if Path(cand).is_file():
-                return cand
-    p = shutil.which(tool_name, path=search_path)
-    if p:
-        return p
-    if IS_WINDOWS:
-        local = os.environ.get("LOCALAPPDATA", "")
-        prog_data = os.environ.get("ProgramData", "")
-        candidates = [
-            rf"C:\Program Files\LLVM\bin\{exe}",
-            rf"C:\Program Files (x86)\LLVM\bin\{exe}",
-        ]
-        if local:
-            candidates.append(str(Path(local) / "Programs/LLVM/bin" / exe))
-        if prog_data:
-            candidates.append(str(Path(prog_data) / "chocolatey/bin" / exe))
-        for cand in candidates:
-            if Path(cand).is_file():
-                return cand
-    return None
-
-
-def find_doxygen(search_path: Optional[str] = None) -> Optional[str]:
-    p = shutil.which("doxygen", path=search_path)
-    if p:
-        return p
-    if IS_MACOS:
-        for cand in ("/opt/homebrew/bin/doxygen", "/usr/local/bin/doxygen"):
-            if Path(cand).is_file():
-                return cand
-    elif IS_WINDOWS:
-        local = os.environ.get("LOCALAPPDATA", "")
-        prog_data = os.environ.get("ProgramData", "")
-        candidates = [
-            r"C:\Program Files\doxygen\bin\doxygen.exe",
-            r"C:\Program Files (x86)\doxygen\bin\doxygen.exe",
-        ]
-        if local:
-            candidates.append(str(Path(local) / "Programs/doxygen/bin/doxygen.exe"))
-        if prog_data:
-            candidates.append(str(Path(prog_data) / "chocolatey/bin/doxygen.exe"))
-        for cand in candidates:
-            if Path(cand).is_file():
-                return cand
-    return None
-
-
-def find_graphviz_dot(search_path: Optional[str] = None) -> Optional[str]:
-    p = shutil.which("dot", path=search_path)
-    if p:
-        return p
-    if IS_MACOS:
-        for cand in ("/opt/homebrew/bin/dot", "/usr/local/bin/dot"):
-            if Path(cand).is_file():
-                return cand
-    elif IS_WINDOWS:
-        local = os.environ.get("LOCALAPPDATA", "")
-        prog_data = os.environ.get("ProgramData", "")
-        candidates = [
-            r"C:\Program Files\Graphviz\bin\dot.exe",
-            r"C:\Program Files (x86)\Graphviz\bin\dot.exe",
-        ]
-        if local:
-            candidates.append(str(Path(local) / "Programs/Graphviz/bin/dot.exe"))
-        if prog_data:
-            candidates.append(str(Path(prog_data) / "chocolatey/bin/dot.exe"))
-        for cand in candidates:
-            if Path(cand).is_file():
-                return cand
-        for pattern in (
-            r"C:\Program Files\Graphviz*\bin\dot.exe",
-            r"C:\Program Files (x86)\Graphviz*\bin\dot.exe",
-        ):
-            matches = sorted(glob.glob(pattern), reverse=True)
-            if matches:
-                return matches[0]
-    return None
-
-
-def get_windows_registry_path() -> list[str]:
-    """Read Machine + User PATH entries from the Windows Registry (picks up freshly installed tools)."""
-    if not IS_WINDOWS:
-        return []
-    import winreg
-    dirs: list[str] = []
-    seen: set[str] = set()
-    reg_locations = (
-        (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
-        (winreg.HKEY_CURRENT_USER, r"Environment"),
-    )
-    for hive, subkey in reg_locations:
-        try:
-            with winreg.OpenKey(hive, subkey) as key:
-                val, _ = winreg.QueryValueEx(key, "Path")
-                for raw in str(val).split(os.pathsep):
-                    expanded = os.path.expandvars(raw.strip())
-                    if expanded and expanded.lower() not in seen and Path(expanded).is_dir():
-                        seen.add(expanded.lower())
-                        dirs.append(expanded)
-        except OSError:
-            pass
-    return dirs
-
-
-def find_flash_tools(search_path: Optional[str] = None) -> dict[str, str]:
-    """Discover installed STM32 flashing backends (OpenOCD, probe-rs, pyocd, dfu-util)."""
-    env_path = search_path if search_path is not None else os.environ.get("PATH", "")
-    if IS_MACOS:
-        prefix = find_brew_prefix()
-        if prefix:
-            env_path = f"{prefix}/bin{os.pathsep}{env_path}"
-    elif IS_WINDOWS:
-        extra: list[str] = [
-            str(OPENOCD_PORTABLE_DIR / "bin"),
-            r"C:\Program Files\OpenOCD\bin",
-            r"C:\Program Files (x86)\OpenOCD\bin",
-        ]
-        local = os.environ.get("LOCALAPPDATA")
-        if local:
-            extra.append(str(Path(local) / "Microsoft/WinGet/Links"))
-        env_path = os.pathsep.join([*[d for d in extra if Path(d).is_dir()], env_path])
-    found: dict[str, str] = {}
-    for tool in ("openocd", "probe-rs", "pyocd", "dfu-util"):
-        p = shutil.which(tool, path=env_path)
-        if p:
-            found[tool] = p
-    return found
-
-
-def find_arm_objcopy() -> Optional[str]:
-    objcopy = shutil.which("arm-none-eabi-objcopy")
-    if objcopy:
-        return objcopy
-    arm_gcc, _ = find_arm_toolchain()
-    if arm_gcc:
-        cand = Path(arm_gcc).parent / ("arm-none-eabi-objcopy.exe" if IS_WINDOWS else "arm-none-eabi-objcopy")
-        if cand.is_file():
-            return str(cand)
-    return None
-
-
-def find_cxx_compiler() -> tuple[Optional[str], str]:
-    for cand in ("clang++", "g++", "c++", "cl"):
-        p = shutil.which(cand)
-        if p:
-            ver = cmd_version([p, "--version"]) if cand != "cl" else "MSVC cl.exe"
-            return p, ver
-    if IS_WINDOWS:
-        vswhere = Path(r"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe")
-        if vswhere.exists():
-            try:
-                out = subprocess.check_output(
-                    [str(vswhere), "-latest", "-property", "displayName"], text=True, timeout=5
-                ).strip()
-                if out:
-                    return str(vswhere), out
-            except Exception:
-                pass
-    return None, ""
-
-
-def find_emscripten(search_path: Optional[str] = None) -> Optional[str]:
-    """Locate emcc: on PATH (Homebrew, distro packages), in an emsdk install ($EMSDK),
-    or in the repo-local emsdk that install_emsdk_portable() puts in .emsdk/."""
-    emcc = shutil.which("emcc", path=search_path)
-    if emcc:
-        return emcc
-    roots = [Path(e) for e in [os.environ.get("EMSDK")] if e] + [EMSDK_PORTABLE_DIR]
-    # Windows emsdk ships emcc.exe (Emscripten 4+) or emcc.bat (older releases).
-    names = ("emcc.exe", "emcc.bat") if IS_WINDOWS else ("emcc",)
-    for root in roots:
-        for name in names:
-            cand = root / "upstream" / "emscripten" / name
-            if cand.is_file():
-                return str(cand)
-    return None
 
 
 def find_windows_sdk_lib() -> Optional[Path]:
@@ -989,15 +147,6 @@ def windows_app_toolchain_problem(dotnet_p: Optional[str]) -> str:
         if not m or (int(m.group(1)), int(m.group(2))) < CMAKE_MIN_FOR_VS18:
             return f"needs CMake >= {CMAKE_MIN_FOR_VS18[0]}.{CMAKE_MIN_FOR_VS18[1]} for the {vs_name} generator"
     return ""
-
-
-def detect_linux_pkg_manager() -> Optional[str]:
-    if not IS_LINUX:
-        return None
-    for mgr in ("apt-get", "dnf", "pacman"):
-        if shutil.which(mgr):
-            return mgr
-    return None
 
 
 def check_all_prereqs() -> list[PrereqStatus]:
@@ -1113,244 +262,9 @@ def check_all_prereqs() -> list[PrereqStatus]:
     return results
 
 
-def print_prereq_table(statuses: list[PrereqStatus]) -> None:
-    print()
-    print(f"  {'STATUS':<8} {'PREREQUISITE':<40} {'DETAILS'}")
-    print(f"  {'-'*6:<8} {'-'*38:<40} {'-'*36}")
-    for s in statuses:
-        if s.found:
-            badge = c_green("[OK]  ")
-        elif s.category == "optional":
-            badge = c_yellow("[OPT] ")
-        else:
-            badge = c_red("[MISS]")
-        detail = s.version or s.path or s.note or "not installed"
-        if s.note and detail != s.note:
-            # Something was found but is not enough (or is worth a remark): say why.
-            detail = f"{detail} ({s.note})"
-        print(f"  {badge}   {s.name:<40} {c_dim(detail)}")
-
-
-def build_child_env() -> dict[str, str]:
-    env = os.environ.copy()
-    extra_paths: list[str] = []
-    if RENODE_PORTABLE_DIR.exists():
-        extra_paths.append(str(RENODE_PORTABLE_DIR))
-        if (RENODE_PORTABLE_DIR / "bin").exists():
-            extra_paths.append(str(RENODE_PORTABLE_DIR / "bin"))
-    if IS_MACOS:
-        prefix = find_brew_prefix()
-        if prefix:
-            extra_paths.append(str(Path(prefix) / "bin"))
-    if IS_WINDOWS:
-        openocd_bin = OPENOCD_PORTABLE_DIR / "bin"
-        if openocd_bin.is_dir():
-            extra_paths.append(str(openocd_bin))
-        local = os.environ.get("LOCALAPPDATA")
-        if local:
-            wg_links = Path(local) / "Microsoft/WinGet/Links"
-            if wg_links.is_dir():
-                extra_paths.append(str(wg_links))
-        for reg_dir in get_windows_registry_path():
-            extra_paths.append(reg_dir)
-    arm_gcc, _ = find_arm_toolchain()
-    if arm_gcc:
-        extra_paths.append(str(Path(arm_gcc).parent))
-    dox_p = find_doxygen()
-    if dox_p:
-        extra_paths.append(str(Path(dox_p).parent))
-    dot_p = find_graphviz_dot()
-    if dot_p:
-        extra_paths.append(str(Path(dot_p).parent))
-    for llvm_tool in ("clang-tidy", "clang-format"):
-        lt_p = find_llvm_tool(llvm_tool)
-        if lt_p:
-            extra_paths.append(str(Path(lt_p).parent))
-    if extra_paths:
-        sep = os.pathsep
-        existing = env.get("PATH", "")
-        existing_lower = {p.lower() for p in existing.split(sep) if p}
-        deduped: list[str] = []
-        for p in extra_paths:
-            if p and p.lower() not in existing_lower:
-                existing_lower.add(p.lower())
-                deduped.append(p)
-        if deduped:
-            env["PATH"] = sep.join(deduped) + (sep + existing if existing else "")
-    return env
-
-
-def run_cmd_live(cmd: list[str], cwd: Path = REPO_ROOT, env: Optional[dict[str, str]] = None) -> int:
-    print(c_dim(f"  $ {' '.join(cmd)}"))
-    return subprocess.run(cmd, cwd=cwd, env=env).returncode
-
-
 # ==============================================================================
 # Platform Prerequisite Installer
 # ==============================================================================
-
-def download_file(url: str, dst: Path, label: str) -> None:
-    print(f"  Downloading {c_bold(label)}...")
-    print(f"  {c_dim(url)}")
-
-    def reporthook(blocks: int, block_size: int, total_size: int) -> None:
-        if total_size > 0:
-            done = min(blocks * block_size, total_size)
-            pct = int(done * 100 / total_size)
-            sys.stdout.write(f"\r  Progress: {pct:3d}% ({done / (1024*1024):.1f} / {total_size / (1024*1024):.1f} MB)")
-            sys.stdout.flush()
-
-    urllib.request.urlretrieve(url, dst, reporthook=reporthook)
-    print()
-
-
-def install_renode_portable() -> bool:
-    if IS_LINUX:
-        asset = (
-            f"renode-{RENODE_VERSION}.linux-arm64-portable.tar.gz"
-            if ARCH in ("aarch64", "arm64")
-            else f"renode-{RENODE_VERSION}.linux-portable.tar.gz"
-        )
-        url = f"https://github.com/renode/renode/releases/download/v{RENODE_VERSION}/{asset}"
-        with tempfile.TemporaryDirectory() as tmp:
-            archive = Path(tmp) / asset
-            download_file(url, archive, asset)
-            if RENODE_PORTABLE_DIR.exists():
-                shutil.rmtree(RENODE_PORTABLE_DIR)
-            RENODE_PORTABLE_DIR.mkdir(parents=True, exist_ok=True)
-            print(f"  Extracting into {RENODE_PORTABLE_DIR}...")
-            with tarfile.open(archive, "r:gz") as tf:
-                for m in tf.getmembers():
-                    parts = Path(m.name).parts
-                    if len(parts) <= 1:
-                        continue
-                    m.name = str(Path(*parts[1:]))
-                    tf.extract(m, RENODE_PORTABLE_DIR)
-        renode_bin = RENODE_PORTABLE_DIR / "renode"
-        if renode_bin.exists():
-            renode_bin.chmod(renode_bin.stat().st_mode | 0o111)
-            print(c_green(f"  Installed portable Renode to {renode_bin}"))
-            return True
-        return False
-
-    if IS_WINDOWS:
-        asset = f"renode-{RENODE_VERSION}.windows-portable.zip"
-        url = f"https://github.com/renode/renode/releases/download/v{RENODE_VERSION}/{asset}"
-        with tempfile.TemporaryDirectory() as tmp:
-            archive = Path(tmp) / asset
-            download_file(url, archive, asset)
-            if RENODE_PORTABLE_DIR.exists():
-                shutil.rmtree(RENODE_PORTABLE_DIR)
-            RENODE_PORTABLE_DIR.mkdir(parents=True, exist_ok=True)
-            print(f"  Extracting into {RENODE_PORTABLE_DIR}...")
-            with zipfile.ZipFile(archive, "r") as zf:
-                zf.extractall(RENODE_PORTABLE_DIR)
-            children = list(RENODE_PORTABLE_DIR.iterdir())
-            if len(children) == 1 and children[0].is_dir():
-                nested = children[0]
-                for item in nested.iterdir():
-                    shutil.move(str(item), str(RENODE_PORTABLE_DIR / item.name))
-                nested.rmdir()
-        print(c_green(f"  Installed portable Renode to {RENODE_PORTABLE_DIR}"))
-        return True
-
-    if IS_MACOS:
-        if ARCH in ("arm64", "aarch64"):
-            asset = f"renode-{RENODE_VERSION}.osx-arm64-portable.dmg"
-            url = f"https://github.com/renode/renode/releases/download/v{RENODE_VERSION}/{asset}"
-            with tempfile.TemporaryDirectory() as tmp:
-                dmg = Path(tmp) / asset
-                mount_pt = Path(tmp) / "mnt"
-                mount_pt.mkdir()
-                download_file(url, dmg, asset)
-                print("  Mounting DMG and copying Renode.app to /Applications...")
-                subprocess.run(["hdiutil", "attach", str(dmg), "-mountpoint", str(mount_pt), "-nobrowse", "-quiet"], check=True)
-                try:
-                    src_app = mount_pt / "Renode.app"
-                    dst_app = Path("/Applications/Renode.app")
-                    if src_app.exists():
-                        if dst_app.exists():
-                            shutil.rmtree(dst_app)
-                        shutil.copytree(src_app, dst_app, symlinks=True)
-                        print(c_green("  Installed /Applications/Renode.app"))
-                        return True
-                finally:
-                    subprocess.run(["hdiutil", "detach", str(mount_pt), "-quiet"], check=False)
-        brew = shutil.which("brew")
-        if brew:
-            subprocess.run([brew, "install", "--cask", "renode"], check=False)
-            return find_renode() is not None
-    return False
-
-
-def install_openocd_portable_windows() -> bool:
-    """Download and extract xPack OpenOCD into .openocd-portable/ on Windows."""
-    if not IS_WINDOWS:
-        return False
-    asset = f"xpack-openocd-{OPENOCD_VERSION}-win32-x64.zip"
-    url = f"https://github.com/xpack-dev-tools/openocd-xpack/releases/download/v{OPENOCD_VERSION}/{asset}"
-    with tempfile.TemporaryDirectory() as tmp:
-        archive = Path(tmp) / asset
-        try:
-            download_file(url, archive, asset)
-        except Exception as exc:
-            print(c_red(f"  Failed to download {asset}: {exc}"))
-            return False
-        if OPENOCD_PORTABLE_DIR.exists():
-            shutil.rmtree(OPENOCD_PORTABLE_DIR)
-        OPENOCD_PORTABLE_DIR.mkdir(parents=True, exist_ok=True)
-        print(f"  Extracting into {OPENOCD_PORTABLE_DIR}...")
-        with zipfile.ZipFile(archive, "r") as zf:
-            zf.extractall(OPENOCD_PORTABLE_DIR)
-        children = list(OPENOCD_PORTABLE_DIR.iterdir())
-        if len(children) == 1 and children[0].is_dir():
-            nested = children[0]
-            for item in nested.iterdir():
-                shutil.move(str(item), str(OPENOCD_PORTABLE_DIR / item.name))
-            nested.rmdir()
-    exe = OPENOCD_PORTABLE_DIR / "bin/openocd.exe"
-    if exe.is_file():
-        print(c_green(f"  Installed portable OpenOCD {OPENOCD_VERSION} to {exe}"))
-        return True
-    print(c_red(f"  Extracted {asset}, but bin/openocd.exe was not found under {OPENOCD_PORTABLE_DIR}"))
-    return False
-
-
-def install_emsdk_portable() -> bool:
-    """Install Emscripten (EMSDK_VERSION) with emsdk into .emsdk/, as CI does.
-
-    CMake (cmake/VmxDeckWebTarget.cmake) and find_emscripten() both look there,
-    so no EMSDK variable or `emsdk_env` is needed afterwards.
-    """
-    git = shutil.which("git")
-    if not git:
-        print(c_red("  Emscripten: git is needed to fetch emsdk; install Git and run again."))
-        return False
-    if (EMSDK_PORTABLE_DIR / ".git").is_dir():
-        run_cmd_live([git, "pull", "--ff-only"], cwd=EMSDK_PORTABLE_DIR)
-    else:
-        if EMSDK_PORTABLE_DIR.exists():
-            shutil.rmtree(EMSDK_PORTABLE_DIR)
-        rc = run_cmd_live([git, "clone", "--depth", "1",
-                           "https://github.com/emscripten-core/emsdk.git", str(EMSDK_PORTABLE_DIR)])
-        if rc != 0:
-            print(c_red("  Emscripten: cloning emsdk failed."))
-            return False
-    if IS_WINDOWS:
-        emsdk = [os.environ.get("COMSPEC", "cmd.exe"), "/c", str(EMSDK_PORTABLE_DIR / "emsdk.bat")]
-    else:
-        emsdk = [str(EMSDK_PORTABLE_DIR / "emsdk")]
-    for step in ("install", "activate"):
-        rc = run_cmd_live([*emsdk, step, EMSDK_VERSION], cwd=EMSDK_PORTABLE_DIR)
-        if rc != 0:
-            print(c_red(f"  Emscripten: `emsdk {step} {EMSDK_VERSION}` failed (exit {rc})."))
-            return False
-    emcc = find_emscripten()
-    if emcc:
-        print(c_green(f"  Installed Emscripten {EMSDK_VERSION} to {EMSDK_PORTABLE_DIR}"))
-        return True
-    print(c_red(f"  emsdk finished, but emcc was not found under {EMSDK_PORTABLE_DIR}"))
-    return False
 
 
 def install_windows_app_toolchain(winget: str) -> None:
@@ -1554,16 +468,6 @@ def interactive_prereq_manager(statuses: list[PrereqStatus], auto_yes: bool = Fa
 # CMake Build Engine & Live Artifact State
 # ==============================================================================
 
-def find_built_binary(preset: str, rel_dir: str, name: str) -> Optional[Path]:
-    base = REPO_ROOT / "build" / preset / rel_dir
-    exe_names = [f"{name}.exe", name] if IS_WINDOWS else [name]
-    for d in (base, base / "Debug", base / "Release", base / "RelWithDebInfo"):
-        for en in exe_names:
-            cand = d / en
-            if cand.is_file():
-                return cand
-    return None
-
 
 @dataclass
 class WorkspaceState:
@@ -1623,40 +527,6 @@ def inspect_workspace(host_preset: str, fw_preset: str, statuses: list[PrereqSta
         ctest_ready=bool(unit_bin and ctest_file.is_file()),
         docs_html=docs_idx if docs_idx.is_file() else None,
     )
-
-
-def configure_and_build_preset(preset: str) -> bool:
-    print(f"\n{c_cyan('--- Building CMake Preset: ' + preset + ' ---')}")
-    env = build_child_env()
-    cfg_cmd = ["cmake", "--preset", preset]
-
-    if preset.startswith("host-") and IS_MACOS:
-        prefix = find_brew_prefix()
-        if prefix:
-            cfg_cmd.append(f"-DCMAKE_PREFIX_PATH={prefix}")
-
-    if preset == "web" and IS_WINDOWS:
-        # CMake defaults to Visual Studio on Windows, which ignores the
-        # Emscripten toolchain and compiles with cl; Emscripten needs Ninja.
-        ninja = shutil.which("ninja", path=env.get("PATH"))
-        if not ninja:
-            print(c_red("  The web preset needs Ninja on Windows (winget install Ninja-build.Ninja)."))
-            return False
-        cache = REPO_ROOT / "build" / "web" / "CMakeCache.txt"
-        if cache.is_file() and "CMAKE_GENERATOR:INTERNAL=Ninja\n" not in cache.read_text(errors="replace"):
-            shutil.rmtree(cache.parent)  # configured earlier with another generator
-        cfg_cmd += ["-G", "Ninja", f"-DCMAKE_MAKE_PROGRAM={ninja}"]
-
-    if run_cmd_live(cfg_cmd, env=env) != 0:
-        print(c_red(f"  Configure failed for {preset}"))
-        return False
-
-    if run_cmd_live(["cmake", "--build", "--preset", preset, "--parallel"], env=env) != 0:
-        print(c_red(f"  Build failed for {preset}"))
-        return False
-
-    print(c_green(f"  Successfully built {preset}!"))
-    return True
 
 
 def resolve_build_bundle(bundle: str) -> list[str]:
@@ -1735,85 +605,6 @@ def interactive_build_checklist(ws: WorkspaceState) -> bool:
 # ==============================================================================
 # Runtime Helpers (TCP, Serial Port Discovery, Pure-Python POSIX PTY Bridge)
 # ==============================================================================
-
-def find_free_tcp_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
-
-
-def wait_tcp(host: str, port: int, timeout_s: float = 10.0) -> bool:
-    deadline = time.monotonic() + timeout_s
-    while time.monotonic() < deadline:
-        try:
-            with socket.create_connection((host, port), timeout=0.25):
-                return True
-        except OSError:
-            time.sleep(0.08)
-    return False
-
-
-def list_serial_ports() -> list[str]:
-    if IS_MACOS:
-        return sorted(glob.glob("/dev/cu.usb*") + glob.glob("/dev/cu.SLAB*") + glob.glob("/dev/cu.wch*"))
-    if IS_LINUX:
-        return sorted(glob.glob("/dev/ttyUSB*") + glob.glob("/dev/ttyACM*"))
-    if IS_WINDOWS:
-        return [f"COM{i}" for i in range(1, 13)]
-    return []
-
-
-class PosixPtyBridge:
-    """Pure-Python bidirectional POSIX PTY pair (no external `socat` required)."""
-
-    def __init__(self) -> None:
-        if IS_WINDOWS:
-            raise RuntimeError("POSIX PTY bridge is only supported on macOS and Linux.")
-        import pty
-        import termios
-        import tty
-
-        self.master_a, self.slave_a = pty.openpty()
-        self.master_b, self.slave_b = pty.openpty()
-        for fd in (self.slave_a, self.slave_b):
-            tty.setraw(fd, termios.TCSANOW)
-        self.path_a = os.ttyname(self.slave_a)
-        self.path_b = os.ttyname(self.slave_b)
-        self._stop = threading.Event()
-        self._thread = threading.Thread(target=self._pump, daemon=True)
-
-    def start(self) -> None:
-        self._thread.start()
-
-    def _pump(self) -> None:
-        import select
-        while not self._stop.is_set():
-            try:
-                r, _, _ = select.select([self.master_a, self.master_b], [], [], 0.05)
-            except OSError:
-                break
-            for fd in r:
-                try:
-                    data = os.read(fd, 4096)
-                except OSError:
-                    continue
-                if not data:
-                    continue
-                dst = self.master_b if fd == self.master_a else self.master_a
-                try:
-                    os.write(dst, data)
-                except OSError:
-                    pass
-
-    def close(self) -> None:
-        self._stop.set()
-        if self._thread.is_alive():
-            self._thread.join(timeout=1.0)
-        for fd in (self.master_a, self.slave_a, self.master_b, self.slave_b):
-            try:
-                os.close(fd)
-            except OSError:
-                pass
 
 
 # ==============================================================================
@@ -2314,7 +1105,9 @@ def recipe_doxygen(open_browser: bool = False) -> int:
         shutil.rmtree(docs_dir)
     docs_dir.mkdir(parents=True, exist_ok=True)
 
-    rc = run_cmd_live([dox, "Doxyfile"], env=env)
+    rc = run_cmd_live([sys.executable, str(REPO_ROOT / "tools/docs/embr_tag.py")], env=env)
+    if rc == 0:
+        rc = run_cmd_live([dox, "Doxyfile"], env=env)
     if rc == 0:
         index_html = docs_dir / "html/index.html"
         print(c_green(f"  Doxygen HTML built cleanly (0 warnings): {index_html}"))
@@ -3354,35 +2147,65 @@ def run_tui_workbench(host_preset: str, fw_preset: str, statuses: list[PrereqSta
 # Direct CLI Named Recipes & Entry Point
 # ==============================================================================
 
-NAMED_RECIPES: dict[str, tuple[str, Callable[[str, str], int]]] = {
-    "emu-mock":           ("Full-ELF Renode Emulator + SDL2 Front Panel (Mock Mixer)",      lambda hp, fp: recipe_renode_gui(hp, fp, "mock")),
-    "emu-live":           ("Full-ELF Renode Emulator + SDL2 Front Panel (Live OS Audio)",   lambda hp, fp: recipe_renode_gui(hp, fp, "live")),
-    "e2e":                ("Headless 7-Check Full-ELF Renode E2E Test Suite",               lambda hp, fp: recipe_renode_e2e(hp, fp)),
-    "flash":              ("Flash client.elf via SWD (Auto-Detect ST-Link / CMSIS-DAP)",   lambda hp, fp: recipe_flash_firmware(fp, probe="auto-openocd")),
-    "flash-dfu":          ("Flash client.elf via STM32 USB-C DFU Bootloader (dfu-util)",    lambda hp, fp: recipe_flash_firmware(fp, probe="dfu-util")),
-    "debug-uart":         ("Stream STM32F411CE debug logs from Mini Debugger USART1",       lambda hp, fp: recipe_debug_uart(hp)),
-    "paired-tcp-mock":    ("Paired Server (Mock Mixer) + Interactive TUI over TCP",         lambda hp, fp: recipe_paired_tcp(hp, mock_mixer=True, headless=False)),
-    "paired-tcp-live":    ("Paired Server (Live OS Audio) + Interactive TUI over TCP",      lambda hp, fp: recipe_paired_tcp(hp, mock_mixer=False, headless=False)),
-    "paired-serial-mock": ("Paired Server (Mock Mixer) + Interactive TUI over Serial PTY",  lambda hp, fp: recipe_paired_serial_pty(hp, mock_mixer=True, headless=False)),
-    "paired-serial-live": ("Paired Server (Live OS Audio) + Interactive TUI over Serial PTY", lambda hp, fp: recipe_paired_serial_pty(hp, mock_mixer=False, headless=False)),
-    "ctest":              ("Run Host CTest Suite (all unit & integration tests)",           lambda hp, fp: recipe_ctest(hp)),
-    "docs":               ("Build Strict Doxygen HTML Documentation (no C++ build needed)", lambda hp, fp: recipe_doxygen(open_browser=False)),
-    "format-check":       ("Check C/C++ formatting against .clang-format (dry-run)",        lambda hp, fp: recipe_format(check_only=True)),
-    "format":             ("Auto-format all C/C++ sources & headers in-place",              lambda hp, fp: recipe_format(check_only=False)),
-    "lint":               ("Run strict clang-tidy linter on C++20 and portable C11 libs",   lambda hp, fp: recipe_lint(hp)),
-    "web-test":           ("Build the C libraries to WebAssembly and run their tests in Node", lambda hp, fp: recipe_web_test()),
-    "web-mixer":          ("Serve the web mixer page on the local network, port 8080 (Mock Mixer)", lambda hp, fp: recipe_web_mixer(hp, mock_mixer=True)),
-    "web-mixer-live":     ("Serve the web mixer page on the local network, port 8080 (Live OS Audio)", lambda hp, fp: recipe_web_mixer(hp, mock_mixer=False)),
-    "macos-app":          ("Build, bundle and sign the macOS menu bar app (VMX Deck.app)", lambda hp, fp: recipe_macos_app()),
-    "macos-app-open":     ("Build, bundle and sign VMX Deck.app, then open it",            lambda hp, fp: recipe_macos_app(open_app=True)),
-    "macos-test":         ("Build the app SDK and run the macOS app's Swift tests",         lambda hp, fp: recipe_macos_test()),
-    "windows-app":        ("Build the C++/CLI bridge and publish the Windows tray app (VmxDeckMixer.exe)", lambda hp, fp: recipe_windows_app()),
-    "windows-app-open":   ("Build the Windows tray app if needed, then start it",           lambda hp, fp: recipe_windows_app(open_app=True)),
-    "windows-app-mock":   ("Build the Windows tray app if needed, then start it on the mock mixer", lambda hp, fp: recipe_windows_app(open_app=True, mock_mixer=True)),
-    "windows-test":       ("Build the bridge and run the Windows app's C# tests (xUnit)",   lambda hp, fp: recipe_windows_test()),
-    "check-media":        ("Check README demo GIF freshness against docs/.media-manifest.json", lambda hp, fp: recipe_media_check()),
-    "refresh-media":      ("Re-capture all README demo GIFs from live top-of-tree binaries",    lambda hp, fp: recipe_media_refresh()),
-}
+def deck_recipes() -> RecipeBook:
+    """The deck's recipes for `--run` (Embr's RecipeBook)."""
+    book = RecipeBook("python3 vmxdeck.py")
+    book.add("emu-mock", "Full-ELF Renode Emulator + SDL2 Front Panel (Mock Mixer)",
+             lambda a: recipe_renode_gui(a.host_preset, a.firmware_preset, "mock"))
+    book.add("emu-live", "Full-ELF Renode Emulator + SDL2 Front Panel (Live OS Audio)",
+             lambda a: recipe_renode_gui(a.host_preset, a.firmware_preset, "live"))
+    book.add("e2e", "Headless 7-Check Full-ELF Renode E2E Test Suite",
+             lambda a: recipe_renode_e2e(a.host_preset, a.firmware_preset))
+    book.add("flash", "Flash client.elf via SWD (Auto-Detect ST-Link / CMSIS-DAP)",
+             lambda a: recipe_flash_firmware(a.firmware_preset, probe="auto-openocd"))
+    book.add("flash-dfu", "Flash client.elf via STM32 USB-C DFU Bootloader (dfu-util)",
+             lambda a: recipe_flash_firmware(a.firmware_preset, probe="dfu-util"))
+    book.add("debug-uart", "Stream STM32F411CE debug logs from Mini Debugger USART1",
+             lambda a: recipe_debug_uart(a.host_preset))
+    book.add("paired-tcp-mock", "Paired Server (Mock Mixer) + Interactive TUI over TCP",
+             lambda a: recipe_paired_tcp(a.host_preset, mock_mixer=True, headless=False))
+    book.add("paired-tcp-live", "Paired Server (Live OS Audio) + Interactive TUI over TCP",
+             lambda a: recipe_paired_tcp(a.host_preset, mock_mixer=False, headless=False))
+    book.add("paired-serial-mock", "Paired Server (Mock Mixer) + Interactive TUI over Serial PTY",
+             lambda a: recipe_paired_serial_pty(a.host_preset, mock_mixer=True, headless=False))
+    book.add("paired-serial-live", "Paired Server (Live OS Audio) + Interactive TUI over Serial PTY",
+             lambda a: recipe_paired_serial_pty(a.host_preset, mock_mixer=False, headless=False))
+    book.add("ctest", "Run Host CTest Suite (all unit & integration tests)",
+             lambda a: recipe_ctest(a.host_preset))
+    book.add("docs", "Build Strict Doxygen HTML Documentation (no C++ build needed)",
+             lambda a: recipe_doxygen(open_browser=False))
+    book.add("format-check", "Check C/C++ formatting against .clang-format (dry-run)",
+             lambda a: recipe_format(check_only=True))
+    book.add("format", "Auto-format all C/C++ sources & headers in-place",
+             lambda a: recipe_format(check_only=False))
+    book.add("lint", "Run strict clang-tidy linter on C++20 and portable C11 libs",
+             lambda a: recipe_lint(a.host_preset))
+    book.add("web-test", "Build the C libraries to WebAssembly and run their tests in Node",
+             lambda a: recipe_web_test())
+    book.add("web-mixer", "Serve the web mixer page on the local network, port 8080 (Mock Mixer)",
+             lambda a: recipe_web_mixer(a.host_preset, mock_mixer=True))
+    book.add("web-mixer-live", "Serve the web mixer page on the local network, port 8080 (Live OS Audio)",
+             lambda a: recipe_web_mixer(a.host_preset, mock_mixer=False))
+    book.add("macos-app", "Build, bundle and sign the macOS menu bar app (VMX Deck.app)",
+             lambda a: recipe_macos_app())
+    book.add("macos-app-open", "Build, bundle and sign VMX Deck.app, then open it",
+             lambda a: recipe_macos_app(open_app=True))
+    book.add("macos-test", "Build the app SDK and run the macOS app's Swift tests",
+             lambda a: recipe_macos_test())
+    book.add("windows-app", "Build the C++/CLI bridge and publish the Windows tray app (VmxDeckMixer.exe)",
+             lambda a: recipe_windows_app())
+    book.add("windows-app-open", "Build the Windows tray app if needed, then start it",
+             lambda a: recipe_windows_app(open_app=True))
+    book.add("windows-app-mock", "Build the Windows tray app if needed, then start it on the mock mixer",
+             lambda a: recipe_windows_app(open_app=True, mock_mixer=True))
+    book.add("windows-test", "Build the bridge and run the Windows app's C# tests (xUnit)",
+             lambda a: recipe_windows_test())
+    book.add("check-media", "Check README demo GIF freshness against docs/.media-manifest.json",
+             lambda a: recipe_media_check())
+    book.add("refresh-media", "Re-capture all README demo GIFs from live top-of-tree binaries",
+             lambda a: recipe_media_refresh())
+    return book
+
 
 
 def parse_args() -> argparse.Namespace:
@@ -3423,18 +2246,13 @@ def main() -> int:
     args = parse_args()
     Style.init(no_color=args.no_color, plain=args.plain)
 
+    book = deck_recipes()
     if args.list_recipes:
-        print("Available named recipes for `python3 vmxdeck.py --run <recipe>`:\n")
-        for key, (desc, _) in NAMED_RECIPES.items():
-            print(f"  {key:<20} {desc}")
+        print(book.listing())
         return 0
 
     if args.run:
-        if args.run not in NAMED_RECIPES:
-            print(c_red(f"Unknown recipe `{args.run}`. Use --list-recipes to see valid names."))
-            return 2
-        _, fn = NAMED_RECIPES[args.run]
-        return fn(args.host_preset, args.firmware_preset)
+        return book.run(args.run, args)
 
     statuses = check_all_prereqs()
 

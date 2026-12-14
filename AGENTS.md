@@ -24,7 +24,7 @@ this file to match.
 ## Architecture Rules
 
 - **Strict layering.** Firmware: HAL ⟂ OS ⟂ drivers ⟂ app. No STM32CubeF4 or
-  FreeRTOS types or headers above the `client_hal` / `client_os` interfaces,
+  FreeRTOS types or headers above Embr's `embr::hal` / `embr::os` interfaces,
   and no headers leaking across layers. Drivers hold no global state;
   board-specific values live in the board package's config.
 - **Shared contracts have one source of truth.** Wire format and USB identity
@@ -56,8 +56,8 @@ In short:
   platform SDKs) in as few `.cpp` files as possible.
 - **No platform `#if`s in shared sources.** Put platform code behind a small
   header with `_windows.cpp`, `_macos.cpp`, `_linux.cpp` or `_posix.cpp`
-  implementations, and let CMake pick the file. This applies to `tests/` too.
-  See `tests/support/`.
+  implementations, and let CMake pick the file. This applies to `tests/` too:
+  see Embr's `embr::sim_test_support`.
 
 ## CMake
 

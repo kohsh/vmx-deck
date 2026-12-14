@@ -57,7 +57,7 @@ roundTripViaFrame
         &rx
     );
 
-    EXPECT_EQ(dec.framesOk, 1U);
+    EXPECT_EQ(dec.frame.framesOk, 1U);
     EXPECT_EQ(rx.count, 1U);
     EXPECT_EQ(rx.status, VMXDECK_STATUS_OK);
     return rx.msg;

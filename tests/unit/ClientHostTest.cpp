@@ -6,10 +6,10 @@
 /* ==== Application Includes ================================================ */
 #include "FakeVmx.h"
 #include "MockWireClient.h"
-#include "PseudoTerminal.h"
 #include "WebSocketTestClient.h"
 
 /* ==== Library Includes ==================================================== */
+#include <embr/sim/test_support/PseudoTerminal.h>
 #include <gtest/gtest.h>
 #include <vmxdeck/client_auth/HostKey.h>
 #include <vmxdeck/client_auth/PairingStore.h>
@@ -47,6 +47,7 @@ namespace
 {
 
 using namespace std::chrono_literals;
+using embr::test_support::PseudoTerminal;
 using vmxdeck::host_service::ClientHost;
 using vmxdeck::host_service::ClientHostConfig;
 using vmxdeck::host_service::ClientHostEvent;
@@ -65,7 +66,6 @@ using vmxdeck::server_transport::SecureClientTransport;
 using vmxdeck::server_transport::SerialPortInfo;
 using vmxdeck::server_transport::TcpClientTransport;
 using vmxdeck::server_transport::TransportCallbacks;
-using vmxdeck::test_support::PseudoTerminal;
 using vmxdeck::testing::FakeAudioDevice;
 using vmxdeck::testing::FakeVolumeMixer;
 using vmxdeck::testing::httpGet;

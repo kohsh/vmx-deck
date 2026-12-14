@@ -8,9 +8,9 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/client_front_panel_sim/FirmwareBench.h>
+#include <embr/boot/bench/FirmwareBench.h>
+#include <embr/sim/panel/UsbHostLink.h>
 #include <vmxdeck/client_front_panel_sim/PanelLayout.h>
-#include <vmxdeck/client_front_panel_sim/UsbHostLink.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <cstdint>
@@ -25,6 +25,15 @@ namespace vmxdeck::client_front_panel_sim
  * @addtogroup vmxdeck_client_front_panel_sim
  * @{
  */
+
+// The sidebar drives Embr's firmware bench and USB host link.
+using embr::boot::BenchState;
+using embr::boot::FaultPlan;
+using embr::boot::kUpdateFaultCount;
+using embr::boot::UpdateFault;
+using embr::boot::updateFaultLabel;
+using embr::sim::UsbHostCommand;
+using embr::sim::UsbHostState;
 
 /** @brief What a sidebar button does. */
 enum class SidebarAction : uint8_t

@@ -63,10 +63,10 @@ expectNoErrors
     const vmxDeckFrameDecoder_t &dec
 )
 {
-    EXPECT_EQ(dec.crcErrors, 0U);
-    EXPECT_EQ(dec.cobsErrors, 0U);
-    EXPECT_EQ(dec.lengthErrors, 0U);
-    EXPECT_EQ(dec.overflowErrors, 0U);
+    EXPECT_EQ(dec.frame.crcErrors, 0U);
+    EXPECT_EQ(dec.frame.cobsErrors, 0U);
+    EXPECT_EQ(dec.frame.lengthErrors, 0U);
+    EXPECT_EQ(dec.frame.overflowErrors, 0U);
 }
 
 void
@@ -117,7 +117,7 @@ TEST(
         vmxDeckFrameDecoderFeed(&dec, &frame[i], 1U, &onFrame, &ctx);
     }
 
-    EXPECT_EQ(dec.framesOk, 1U);
+    EXPECT_EQ(dec.frame.framesOk, 1U);
     expectNoErrors(dec);
     ASSERT_EQ(ctx.packets.size(), 1U);
     EXPECT_EQ(ctx.packets[0], packet);
@@ -142,8 +142,8 @@ TEST(
     CaptureContext ctx;
     vmxDeckFrameDecoderFeed(&dec, stream.data(), stream.size(), &onFrame, &ctx);
 
-    EXPECT_EQ(dec.framesOk, 2U);
-    EXPECT_EQ(dec.crcErrors, 0U);
+    EXPECT_EQ(dec.frame.framesOk, 2U);
+    EXPECT_EQ(dec.frame.crcErrors, 0U);
     ASSERT_EQ(ctx.packets.size(), 2U);
     EXPECT_EQ(ctx.packets[0], pkt1);
     EXPECT_EQ(ctx.packets[1], pkt2);
@@ -177,8 +177,8 @@ TEST(
     vmxDeckFrameDecoderFeed(&dec, badFrame.data(), frameLen, &onFrame, &ctx);
     vmxDeckFrameDecoderFeed(&dec, goodFrame.data(), frameLen, &onFrame, &ctx);
 
-    EXPECT_EQ(dec.crcErrors + dec.cobsErrors, 1U);
-    EXPECT_EQ(dec.framesOk, 1U);
+    EXPECT_EQ(dec.frame.crcErrors + dec.frame.cobsErrors, 1U);
+    EXPECT_EQ(dec.frame.framesOk, 1U);
     ASSERT_EQ(ctx.packets.size(), 1U);
     EXPECT_EQ(ctx.packets[0], pkt);
 }
@@ -201,8 +201,8 @@ TEST(
     CaptureContext ctx;
     vmxDeckFrameDecoderFeed(&dec, stream.data(), stream.size(), &onFrame, &ctx);
 
-    EXPECT_EQ(dec.overflowErrors, 1U);
-    EXPECT_EQ(dec.framesOk, 1U);
+    EXPECT_EQ(dec.frame.overflowErrors, 1U);
+    EXPECT_EQ(dec.frame.framesOk, 1U);
     ASSERT_EQ(ctx.packets.size(), 1U);
     EXPECT_EQ(ctx.packets[0], pkt);
 }
@@ -224,7 +224,7 @@ TEST(
         &dec, shortFrame.data(), shortFrame.size(), &onFrame, &ctx
     );
 
-    EXPECT_EQ(dec.lengthErrors, 1U);
-    EXPECT_EQ(dec.framesOk, 0U);
+    EXPECT_EQ(dec.frame.lengthErrors, 1U);
+    EXPECT_EQ(dec.frame.framesOk, 0U);
     EXPECT_TRUE(ctx.packets.empty());
 }

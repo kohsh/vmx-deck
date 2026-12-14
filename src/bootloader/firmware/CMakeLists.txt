@@ -17,15 +17,9 @@ option(VMXDECK_BL_REQUIRE_BOR
 # ==== Size Optimisation =======================================================
 
 # The bootloader must fit its 44 KB gate in every build type (plan §5.1), so
-# everything it links is compiled with -Os (debug info kept). In firmware
-# builds these libraries serve only the bootloader and its test apps (the
-# port and the BSP set -Os themselves):
-foreach(_target
-    monocypher monocypher_ed25519 embr_boot_image
-    embr_boot_protocol embr_boot_contract embr_boot_core
-    vmxdeck_bootloader_board)
-  target_compile_options(${_target} PRIVATE -Os)
-endforeach()
+# everything it links is compiled with -Os (debug info kept). Embr builds its
+# boot libraries that way itself; the board's flash map is the deck's:
+target_compile_options(vmxdeck_bootloader_board PRIVATE -Os)
 
 add_subdirectory(bootloader)
 add_subdirectory(test_app)

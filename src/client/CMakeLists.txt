@@ -41,18 +41,18 @@ target_include_directories(client
 # ==== Link Libraries ==========================================================
 
 # Application links ONLY against portable interfaces, the active board package
-# (`vmxdeck::board`), and factory-selected backends (`vmxdeck::client_hal`,
-# `vmxdeck::client_os`) — zero MCU vendor or RTOS headers leak in.
+# (`vmxdeck::board`), and factory-selected backends (`embr::hal_backend`,
+# `embr::os_freertos`) — zero MCU vendor or RTOS headers leak in.
 target_link_libraries(client
   PRIVATE
     vmxdeck::board
     vmxdeck::board_spec
     vmxdeck::wire_protocol
     vmxdeck::client_core
-    vmxdeck::client_drivers
-    vmxdeck::client_hal
-    vmxdeck::client_os
-    vmxdeck::client_hal_startup
+    embr::drv
+    embr::hal_backend
+    embr::os_freertos
+    embr::board_stm32f411ce_blackpill
 )
 
 # ==== Compile Features & Options ==============================================
