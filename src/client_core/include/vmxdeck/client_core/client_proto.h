@@ -149,6 +149,10 @@ typedef struct vmxDeckClientProto
     uint32_t firmwareVersion;
     /** @brief Bootloader version sent in `CLIENT_INFO` (0 = none). */
     uint32_t bootloaderVersion;
+    /** @brief Board ID sent in `CLIENT_INFO`'s long form (0 = unknown). */
+    uint32_t boardId;
+    /** @brief `VMXDECK_SERVER_CAP_*` bits of the last `SERVER_HELLO`. */
+    uint32_t serverCapabilities;
 
     uint32_t lastHelloTxMs;
     uint32_t lastPingTxMs;
@@ -297,6 +301,12 @@ void vmxDeckClientProtoSetVersions(
     uint32_t              firmwareVersion,
     uint32_t              bootloaderVersion
 );
+
+/**
+ * @brief Sets the board ID `CLIENT_INFO` reports to a server with
+ *        `VMXDECK_SERVER_CAP_CLIENT_BOARD` (from the bootloader's info block).
+ */
+void vmxDeckClientProtoSetBoard(vmxDeckClientProto_t *pProto, uint32_t boardId);
 
 /** @brief Sends `VMXDECK_MSG_REQUEST_SNAPSHOT` to force a full host resync. */
 bool vmxDeckClientProtoSendSnapshotRequest(vmxDeckClientProto_t *pProto);

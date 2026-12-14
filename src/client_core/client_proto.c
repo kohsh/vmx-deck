@@ -172,8 +172,9 @@ vmxDeckClientProtoNotifyLinkDown
                       (pProto->linkState == VMXDECK_LINK_READY);
     bool bChanged   = (pProto->linkState != VMXDECK_LINK_DISCONNECTED);
 
-    pProto->linkState      = VMXDECK_LINK_DISCONNECTED;
-    pProto->diag.linkState = VMXDECK_LINK_DISCONNECTED;
+    pProto->linkState          = VMXDECK_LINK_DISCONNECTED;
+    pProto->diag.linkState     = VMXDECK_LINK_DISCONNECTED;
+    pProto->serverCapabilities = 0U;
     if (bWasActive)
     {
         pProto->diag.reconnects++;
@@ -383,15 +384,37 @@ vmxDeckClientProtoSetVersions
 }
 
 void
+vmxDeckClientProtoSetBoard
+(
+    vmxDeckClientProto_t *pProto,
+    uint32_t              boardId
+)
+{
+    if (pProto != NULL)
+    {
+        pProto->boardId = boardId;
+    }
+}
+
+void
 vmxDeckClientProtoSetCapabilities
 (
     vmxDeckClientProto_t *pProto,
     uint32_t              capabilities
 )
 {
-    if (pProto != NULL)
+    if ((pProto == NULL) || (pProto->capabilities == capabilities))
     {
-        pProto->capabilities = capabilities;
+        return;
+    }
+    pProto->capabilities = capabilities;
+    /* A server that keeps CLIENT_INFO current hears of the change (the
+     * image confirming itself on trial). */
+    if (((pProto->linkState == VMXDECK_LINK_SYNCING) ||
+         (pProto->linkState == VMXDECK_LINK_READY)) &&
+        ((pProto->serverCapabilities & VMXDECK_SERVER_CAP_CLIENT_BOARD) != 0U))
+    {
+        (void)s_sendClientInfo(pProto);
     }
 }
 
@@ -596,6 +619,11 @@ s_sendClientInfo
     msg.body.clientInfo.firmwareVersion   = pProto->firmwareVersion;
     msg.body.clientInfo.bootloaderVersion = pProto->bootloaderVersion;
     msg.body.clientInfo.capabilities      = pProto->capabilities;
+    if ((pProto->serverCapabilities & VMXDECK_SERVER_CAP_CLIENT_BOARD) != 0U)
+    {
+        msg.body.clientInfo.bHasBoardInfo = true;
+        msg.body.clientInfo.boardId       = pProto->boardId;
+    }
     return s_sendMessage(pProto, &msg);
 }
 
@@ -656,10 +684,11 @@ s_onDecodedFrame
             pProto->diag.sessionEpoch = msg.body.serverHello.sessionEpoch;
             pProto->diag.activePeakPeriodMs =
                 msg.body.serverHello.activePeakPeriodMs;
-            pProto->linkState      = VMXDECK_LINK_SYNCING;
-            pProto->diag.linkState = VMXDECK_LINK_SYNCING;
-            pProto->lastPingTxMs   = pCtx->nowMs;
-            pProto->bStateDirty    = true;
+            pProto->linkState          = VMXDECK_LINK_SYNCING;
+            pProto->diag.linkState     = VMXDECK_LINK_SYNCING;
+            pProto->lastPingTxMs       = pCtx->nowMs;
+            pProto->bStateDirty        = true;
+            pProto->serverCapabilities = msg.body.serverHello.capabilities;
             if ((msg.body.serverHello.capabilities &
                  VMXDECK_SERVER_CAP_CLIENT_INFO) != 0U)
             {

@@ -100,6 +100,9 @@ struct ServerSessionStatus
     uint32_t firmwareVersion = 0U;
     /** @brief Its bootloader's version from `CLIENT_INFO`; 0 without one. */
     uint32_t bootloaderVersion = 0U;
+    /** @brief Its board ID from `CLIENT_INFO`'s long form; 0 until (or
+     *         unless) it says. */
+    uint32_t boardId = 0U;
 };
 
 /** @brief Tuning and diagnostic callback options for ServerSession. */
@@ -274,6 +277,7 @@ class ServerSession
     uint32_t                              m_clientCapabilities      = 0U;
     uint32_t                              m_clientFirmwareVersion   = 0U;
     uint32_t                              m_clientBootloaderVersion = 0U;
+    uint32_t                              m_clientBoardId           = 0U;
 
     mutable std::mutex    m_rxMutex;
     vmxDeckFrameDecoder_t m_decoder{};

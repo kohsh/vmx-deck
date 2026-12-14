@@ -904,12 +904,18 @@ TEST(
         msgs[0].body.serverHello.capabilities & VMXDECK_SERVER_CAP_CLIENT_INFO,
         0U
     );
+    EXPECT_NE(
+        msgs[0].body.serverHello.capabilities & VMXDECK_SERVER_CAP_CLIENT_BOARD,
+        0U
+    );
 
     vmxDeckMessage_t info{};
     info.header.msgType                    = VMXDECK_MSG_CLIENT_INFO;
     info.body.clientInfo.firmwareVersion   = 0x00050002U;
     info.body.clientInfo.bootloaderVersion = 0x01000000U;
     info.body.clientInfo.capabilities      = VMXDECK_CLIENT_CAP_BOOTLOADER;
+    info.body.clientInfo.bHasBoardInfo     = true;
+    info.body.clientInfo.boardId           = 0x0F411B01U;
     (void)client.send(info);
 
     const auto statuses = statusLog.waitFor(3U);
@@ -918,6 +924,7 @@ TEST(
     EXPECT_EQ(statuses[2].firmwareVersion, 0x00050002U);
     EXPECT_EQ(statuses[2].bootloaderVersion, 0x01000000U);
     EXPECT_EQ(statuses[2].clientCapabilities, VMXDECK_CLIENT_CAP_BOOTLOADER);
+    EXPECT_EQ(statuses[2].boardId, 0x0F411B01U);
 
     session.stop();
     client.stop();
