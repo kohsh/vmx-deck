@@ -7,7 +7,7 @@
         "src/server/main.cpp": "0fab67aa629e41d2f3b0e9abb910a118a6df4219b03c681f955de47af66ceac4",
         "src/server_test_client/InteractiveRunner.cpp": "a4025e62ae2b7d202481c5aef1c8ed58a6b176b7711939a913b5d2d3d47578a8",
         "src/server_test_client/main.cpp": "6fa6823772e9eed9c345b05b94f6c19e49bf5fe5669ee1062f9126907439cb77",
-        "src/wire_protocol/include/vmxdeck/wire_protocol/vmx_serial_if.h": "db549e643c2eefe6e6544d5549d420f00e550b0acbf7d70b8181c9f507c3dcd7",
+        "src/wire_protocol/include/vmxdeck/wire_protocol/vmx_serial_if.h": "17f8be1d7c4f7187efb814dbc16672d9244c8deb8e93ea14f66708effa2c3fe6",
         "tools/media/record_demo_gif.py": "119a56c765125e7f8124ab4360c6837279c63db9575dd6250496edb3a1a99b86"
       },
       "output": "docs/demo.gif",

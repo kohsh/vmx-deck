@@ -20,6 +20,8 @@ python3 sim/run_emulator.py --mock-mixer \
                                            # the bootloader, to update and break by hand
 python3 sim/renode/run_e2e.py              # the 10 headless end-to-end checks
 python3 sim/renode/run_e2e.py --usb-only   # only the USB-C checks (8-10)
+python3 sim/renode/run_e2e.py --via-bootloader
+                                           # the same 10 on client_slot, started by the bootloader
 ```
 
 The deck runs on USB-C, as on the bench: an emulated computer enumerates it,

@@ -17,7 +17,7 @@ Background: [USB Bootloader Plan](usb_bootloader_plan.md), mainly §4.10
 | `client.elf` | Linked at `0x08000000` with stm32-cmake's default script; no watchdog | Linked at `0x08010200` behind a 512-byte image header, signed, feeding the IWDG |
 | The app's USB | `serial_usb` on ST's PCD driver; ignores the line coding | Answers the 1200-baud touch |
 | Confirm, mailbox, faults | None | Confirms after a healthy start, clears the crash count, records faults |
-| `CLIENT_HELLO` | App version only | Also the bootloader's version and capabilities, from the info block |
+| `CLIENT_HELLO` | App version only | Capability bits: under the bootloader, image confirmed |
 | Host apps (`server`, `VMX Deck.app`, the Windows tray app) | No update path | Update through `embr::boot_update`, sharing the port with the session |
 | Flashing (`vmxdeck.py --run flash`) | Writes `client.elf` with OpenOCD, probe-rs, pyOCD or dfu-util | Writes the bootloader once, then packages; the full `.hex` for first installs |
 | Releases | `client.elf` and `.bin` | `.embr` packages, plus a `-full.hex` (bootloader + app) for first installs |
@@ -50,32 +50,45 @@ both Renode suites; the deck keeps working at every step.
   bootloader moves to step 2: the bootloader starts an 8 s watchdog, which
   the app doesn't feed until then.
 
-### 2. The app's side of the contract
+### 2. The app's side of the contract (done)
 
-Embr Boot's `embr::boot_app` provides the mechanisms; the deck's firmware
-calls them and makes the choices (which tasks must check in, when it is
-healthy):
+Embr 1.2.0's `embr::boot_app` provides the mechanisms (and
+`embr::boot_app_stm32f4` the platform); the deck's firmware calls them and
+makes the choices:
 
-- **Watchdog:** feed the IWDG the bootloader started (8 s), only while every task
-  has checked in. This is a new behaviour for the deck and needs its own tests:
-  a stuck task must end in a reset.
-- **Confirm:** program the slot's `CONFIRMED` word once the deck has run
-  healthily, through a function that can write that one address and nothing
-  else. Clear the mailbox crash count after 60 s.
-- **Faults:** the HardFault handler records the fault in the mailbox, then
-  resets (the test app `CRSH` shows the pattern).
-- **Touch:** `serial_usb` reports a DTR drop at 1200 baud; the app then sets
-  the mailbox request and resets.
-- **Reset reason:** read from the mailbox, since the bootloader clears
-  `RCC_CSR`.
-- **`CLIENT_HELLO`:** add the bootloader's version and capabilities, read
-  from the info block at `0x08000200`, as a backward-compatible extension, so
-  the host knows whether the deck can be updated.
+- **Watchdog:** `task_health` (every 250 ms, lowest priority) feeds the IWDG
+  the bootloader started (8 s) only when the protocol, input and display
+  tasks have all checked in since the last feed. A stuck or starved task lets
+  the watchdog reset the chip.
+- **Confirm:** after 10 s healthy (fed within the last second) the health
+  task programs the slot's `CONFIRMED` word, the app's one flash write, and
+  clears the mailbox's first-boot request. It clears the crash count after
+  60 s (decided: 10 s and 60 s).
+- **Faults:** the board's fault handlers call a hook
+  (`embrBoardBlackPillSetFaultHook()`, Embr board 1.2.0), which the deck's
+  `board_boot.c` points at `embrBootAppFaultReset()`: the fault is recorded
+  in the mailbox, then the chip resets and the bootloader counts the crash.
+- **Touch:** on a DTR drop at 1200 baud (`embrDrvSerialUsbLineCodingBaud()`,
+  `drv_serial_usb` 1.1.0) the protocol task asks for update mode and resets.
+- **Reset reason:** read from the mailbox (the bootloader clears `RCC_CSR`)
+  and shown, with the bootloader's version and the image's state, on a third
+  Diagnostics page, BOOT.
+- **`CLIENT_HELLO`:** two bits in its reserved capabilities word,
+  `VMXDECK_CLIENT_CAP_BOOTLOADER` and `VMXDECK_CLIENT_CAP_CONFIRMED`. Not new
+  fields: the codec rejects a payload longer than it expects, so new fields
+  would break every host already shipped, while servers ignore capability
+  bits. The host reads the bootloader's version from the bootloader itself
+  (step 3).
+- Every call is a no-op when the standalone `client.elf` runs (its vector
+  table isn't the slot's), so one set of sources builds both images.
 
-Renode: a crash-loop and a stuck-task scenario on the real app, like E7 and E8
-in the bootloader suite; and the deck's ten e2e checks run on `client_slot`
-through the bootloader (moved here from step 1, as they need the watchdog
-fed).
+Tests: Embr's host tests A01-A14 (`boot_app` on a fake port, including the
+watchdog rounds and fault records). In Renode, `run_e2e.py --via-bootloader`
+runs the deck's ten e2e checks on `client_slot` started from the bootloader's
+slot, so the watchdog must stay fed throughout. The bootloader suite adds E11
+(the deck confirms itself, seen in `CLIENT_HELLO`) and E12 (the deck's own
+touch handler). A fault or a stuck task can't be injected into the real app
+in Renode; A06/A11 and Embr's E7/E8 test apps cover those paths.
 
 ### 3. Host apps update the deck
 
