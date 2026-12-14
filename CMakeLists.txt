@@ -60,7 +60,7 @@ if(VMXDECK_TARGET STREQUAL "firmware")
   if(CMAKE_GENERATOR MATCHES "Visual Studio")
     include(EmbrFirmwareVsBridge)
     embr_configure_firmware_vs_bridge(vmx-deck
-      STAGE src/client/client.elf src/client/client_slot.elf
+      STAGE src/client/client.elf src/client/client.bin
       SOURCES "${CMAKE_SOURCE_DIR}/src/*.c" "${CMAKE_SOURCE_DIR}/src/*.h"
       FORWARD VMXDECK_
     )

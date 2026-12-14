@@ -8,7 +8,7 @@ Reproducible capture scripts and a lightweight drift detector for all animated G
 | :--- | :--- | :--- | :--- |
 | `demo` | `docs/demo.gif` | [`record_demo_gif.py`](record_demo_gif.py) | Built `host-debug` (`server`, `server_test_client`), `tmux`, `agg` |
 | `workbench` | `docs/workbench_demo.gif` | [`record_workbench_gif.py`](record_workbench_gif.py) | `agg` (menu navigation computed dynamically from `vmxdeck.py`) |
-| `emulator` | `docs/emulator_demo.gif` | [`record_emulator_gif.py`](record_emulator_gif.py) | Built `host-debug` (`server`) + `firmware-debug` (`client.elf`), Renode, Pillow (auto-bootstrapped into `build/.media-venv`) |
+| `emulator` | `docs/emulator_demo.gif` | [`record_emulator_gif.py`](record_emulator_gif.py) | Built `host-debug` (`server`, `embr_boot_tool`) + `firmware-debug` (`client.bin`, the bootloader), Renode, Pillow (auto-bootstrapped into `build/.media-venv`) |
 
 ## Common Commands
 

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
 One-command launcher for full-ELF STM32F411CE emulation in Renode:
-  server (real OS audio or --mock-mixer) <-> USB CDC TCP bridge <-> Renode (client.elf) <-> client_front_panel_sim (SDL2)
+  server (real OS audio or --mock-mixer) <-> USB CDC TCP bridge <-> Renode (the deck) <-> client_front_panel_sim (SDL2)
 
-Any ELF built for the board runs (--elf): the deck's client.elf by default, or the
-USB bootloader (build/firmware-*/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf).
+The deck runs as it ships: the USB bootloader with the app (client.bin) installed
+in its slot (sim/renode/deck_firmware.py). Any other ELF built for the board runs
+alone with --elf, e.g. the bootloader with an empty slot.
 
 The deck runs on USB-C, as on the bench: an emulated computer (EmbrUsbOtgFs.cs)
 enumerates it and opens its serial port. The panel's host sidebar is that computer:
@@ -19,7 +20,7 @@ Examples:
   python3 sim/run_emulator.py --no-server         # attach to an already-running server on 127.0.0.1:9000
   python3 sim/run_emulator.py --mock-mixer --uart  # deck on USART1 (no USB controller)
   python3 sim/run_emulator.py --mock-mixer \
-      --elf build/firmware-release/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf
+      --elf build/firmware-release/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf  # an empty slot
 """
 
 import argparse
@@ -37,11 +38,16 @@ from embr.e2e import find_renode, wait_tcp  # noqa: E402
 from embr.emulator import SerialBridge, open_usb_port, start_renode  # noqa: E402
 import bootloader_packages  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "renode"))
+import deck_firmware  # noqa: E402
+
 
 def main() -> int:
     repo_root = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(description="Launch STM32F411CE full-ELF Renode emulator + SDL2 front panel")
-    parser.add_argument("--elf", default=str(repo_root / "build/firmware-debug/src/client/client.elf"))
+    parser.add_argument("--elf", default="", help="Run this ELF alone instead of the deck")
+    parser.add_argument("--client-bin", default=str(deck_firmware.DEFAULT_CLIENT_BIN))
+    parser.add_argument("--bootloader-elf", default=str(deck_firmware.DEFAULT_BOOTLOADER_ELF))
     parser.add_argument("--server", default=str(repo_root / "build/host-debug/src/server/server"))
     parser.add_argument("--panel", default=str(repo_root / "build/host-debug/src/client_front_panel_sim/client_front_panel_sim"))
     parser.add_argument("--mock-mixer", action="store_true", help="Launch server with synthetic --mock-mixer")
@@ -91,17 +97,30 @@ def main() -> int:
                 print("[emu] ERROR: server did not start listening", file=sys.stderr)
                 return 1
 
+        if args.elf:
+            firmware = deck_firmware.plain_elf_vars(Path(args.elf))
+            print(f"[emu] Starting Renode with {args.elf}")
+        else:
+            fwtool, client_bin = Path(args.fwtool), Path(args.client_bin)
+            bootloader_elf = Path(args.bootloader_elf)
+            absent = deck_firmware.missing(fwtool, client_bin, bootloader_elf)
+            if absent:
+                print(f"[emu] ERROR: not found: {', '.join(map(str, absent))}", file=sys.stderr)
+                return 1
+            work = Path(args.packages)
+            work.mkdir(parents=True, exist_ok=True)
+            firmware = deck_firmware.renode_vars(fwtool, client_bin, bootloader_elf, work)
+            print(f"[emu] Starting Renode: the bootloader, with {client_bin.name} in its slot")
         if args.uart:
             resc_cmd = (
-                f'{renode_path_add()}; $elf=@{args.elf}; $uartPort={args.uart_port}; '
+                f'{renode_path_add()}; {firmware}; $uartPort={args.uart_port}; '
                 f'include @sim/renode/vmxdeck_client.resc'
             )
         else:
             resc_cmd = (
-                f'{renode_path_add()}; $elf=@{args.elf}; $usbDataPort={args.usb_data_port}; '
+                f'{renode_path_add()}; {firmware}; $usbDataPort={args.usb_data_port}; '
                 f'$usbCmdPort={args.usb_cmd_port}; include @sim/renode/vmxdeck_client_usb.resc'
             )
-        print(f"[emu] Starting Renode with {args.elf}")
         procs.append(start_renode(renode_bin, resc_cmd, repo_root))
 
         if not wait_tcp("127.0.0.1", args.panel_port, 20.0):

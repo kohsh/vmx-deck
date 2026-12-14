@@ -27,21 +27,21 @@
         "src/client_core/include/vmxdeck/client_core/client_app.h": "fdfade72da76b537a43be7623ea3c9352f505cd6cd74b099d1f027a429280018",
         "src/client_core/include/vmxdeck/client_core/client_ui.h": "fdf2a59a22608c9a980648cd95a8ff082e8d571b781fd4de4be7cbb5b50ec758",
         "src/client_front_panel_sim/KnobController.cpp": "700c50456e69eb327ef0d0bad27316167db241fef203358d0d39f45672adb2f1",
-        "tools/media/record_emulator_gif.py": "96e644ca165e6c877ca02dece81eacd0b593087b7d8f1966e22b1fd7d1226d22"
+        "tools/media/record_emulator_gif.py": "24b19063f3e0e20bbbe111fb23e10b3b80b4e597a64725a69d13445eb6aad6df"
       },
       "output": "docs/emulator_demo.gif",
-      "output_bytes": 343324,
-      "output_sha256": "9c1321a4ce78a9ccb1192665fa5f05fd51f36d69e00cec5a009d3244ea4aadc2",
+      "output_bytes": 331497,
+      "output_sha256": "ebefc7116b077b1d7504216f479022519723da53774dd217a85dc342a0b54a08",
       "script": "tools/media/record_emulator_gif.py"
     },
     "workbench": {
       "inputs": {
         "tools/media/record_workbench_gif.py": "2838efc0f2e02ea3a5b9668958638c62d0d99522bddb229585a9578cccc7133b",
-        "vmxdeck.py": "10f07cc3e3cd4fc64c4a676dc91252a0b5056b405f1902b73e7f7c5d8dfcf338"
+        "vmxdeck.py": "518fe8b2a237029e365e74ce5ac3ae49b209db1a132ab813d6a14afb8a5c3705"
       },
       "output": "docs/workbench_demo.gif",
-      "output_bytes": 1007569,
-      "output_sha256": "2461572fba0718bc43818081b1bff4ea093e823c8aaaad9cd6b8e691b61052ec",
+      "output_bytes": 1006505,
+      "output_sha256": "ca33f32a3657f5ba4c4dde4c88d8e6a987ada30296ddc975e1782a5fa8f30c5f",
       "script": "tools/media/record_workbench_gif.py"
     }
   }

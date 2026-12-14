@@ -23,13 +23,10 @@ set(vmxdeck_client_app_sources
 
 # ==== Target Definition =======================================================
 
-# Two images from the same sources, which differ only in where they link:
-# - client: from the start of flash, for boards without the bootloader (and
-#   the e2e suite); removed once every flashing path uses the bootloader
-#   (docs/future_work/bootloader_adoption_plan.md, step 6).
-# - client_slot: in the bootloader's app slot (the bootloader board's
-#   flash_map.cmake), and packed
-#   into client.embr when EMBR_BOOT_TOOL names a host build's embr_boot_tool.
+# The deck's app, client.elf, links into the bootloader's app slot (the
+# bootloader board's flash_map.cmake); the bootloader starts it. With
+# EMBR_BOOT_TOOL naming a host build's embr_boot_tool, it is also packed and
+# signed into client.embr, the package the bootloader installs.
 # The firmware's version as packages carry it (major << 24 | minor << 16 |
 # patch), reported to hosts in CLIENT_INFO.
 math(EXPR vmxdeck_client_firmware_version
@@ -81,21 +78,17 @@ function(vmxdeck_add_client_image target)
     stm32_print_size_of_target(${target})
   endif()
 
-  # .bin and .hex beside the ELF, for flashing without a debugger (dfu-util,
-  # STM32CubeProgrammer) and for releases.
+  # The raw .bin beside the ELF: what embr_boot_tool packs.
   if(COMMAND stm32_generate_binary_file)
     stm32_generate_binary_file(${target})
-    stm32_generate_hex_file(${target})
   endif()
 endfunction()
 
 vmxdeck_enable_strict_c_warnings_on_sources(${vmxdeck_client_app_sources})
 
-vmxdeck_add_client_image(client)
-
 include("${PROJECT_SOURCE_DIR}/src/bootloader/boards/${VMXDECK_BOARD}/flash_map.cmake")
-vmxdeck_add_client_image(client_slot)
-embr_boot_app_link(client_slot
+vmxdeck_add_client_image(client)
+embr_boot_app_link(client
   SLOT_ADDRESS ${VMXDECK_FLASH_SLOT_ADDRESS}
   SLOT_SIZE    ${VMXDECK_FLASH_SLOT_SIZE}
   RAM_ADDRESS  ${VMXDECK_FLASH_RAM_ADDRESS}
@@ -109,7 +102,7 @@ set(VMXDECK_FIRMWARE_SIGNING_KEY
   CACHE FILEPATH "Seed file client.embr is signed with")
 set(VMXDECK_FIRMWARE_SIGNING_KEY_ID 0 CACHE STRING
   "The bootloader key ID of VMXDECK_FIRMWARE_SIGNING_KEY (0 test, 1 release)")
-embr_boot_app_package(client_slot
+embr_boot_app_package(client
   BOARD_ID ${VMXDECK_FLASH_BOARD_ID}
   VERSION  ${PROJECT_VERSION}
   KEY      "${VMXDECK_FIRMWARE_SIGNING_KEY}"

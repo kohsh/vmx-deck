@@ -42,7 +42,7 @@ started by hand. Nothing is released on a push.
 | `VMX-Deck-<v>-windows-x64-setup.exe` | `windows-app` preset | [Inno Setup](../../apps/windows/installer/VmxDeck.iss), per-user, no admin rights |
 | `VMX-Deck-<v>-windows-x64.zip` | `windows-app` preset | The same app, portable |
 | `vmxdeck-server-<v>-<platform>.{zip,tar.gz}` | `host-release` preset | `server` and licenses (macOS arm64, Windows x64, Linux x64) |
-| `vmxdeck-firmware-<v>-blackpill-f411.{elf,bin,hex}` | `firmware-release` preset | As built, plus a licenses archive |
+| `vmxdeck-firmware-<v>-blackpill-f411.elf` | `firmware-release` preset | The app, linked in the bootloader's slot: for its symbols (debuggers, crash addresses), not for flashing; plus a licenses archive |
 | `vmxdeck-firmware-<v>-blackpill-f411.embr` | `firmware-release` preset, with `EMBR_BOOT_TOOL` | The deck's image as an update package, signed with the release key (see Signing, below); both apps carry it too, as `client.embr`, and offer it to older decks |
 | `vmxdeck-firmware-<v>-blackpill-f411-full.hex` | the same, and the bootloader | The bootloader with that package installed in its slot, for the one-time install over SWD (`tools/firmware/install_bootloader.py`; [Hardware](hardware.md)) |
 | `SHA256SUMS` | | Checksums of everything above |

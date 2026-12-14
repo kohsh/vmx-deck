@@ -1,10 +1,13 @@
 # Emulation
 
-Rather than a separate simulator build, the deck's exact firmware,
-`build/firmware-debug/src/client/client.elf`, runs in [Renode](https://renode.io/),
-an emulator of the STM32 chip, with no simulator-only code in it. Any other
-ELF built for the board runs the same way (`--elf`), the
-[bootloader](../../src/bootloader/README.md) and its test apps included.
+Rather than a separate simulator build, the deck's exact firmware runs in
+[Renode](https://renode.io/), an emulator of the STM32 chip, with no
+simulator-only code in it, and as a deck runs it: the
+[bootloader](../../src/bootloader/README.md) starts the app
+(`build/firmware-debug/src/client/client.bin`, packed with the test key and
+installed in its slot from the same full image a release ships;
+`sim/renode/deck_firmware.py`). Any other ELF built for the board runs alone
+with `--elf`, the bootloader with an empty slot and its test apps included.
 
 ![The firmware running in Renode](../emulator_demo.gif)
 
@@ -17,11 +20,9 @@ python3 sim/run_emulator.py --no-server    # attach to a server already on 127.0
 python3 sim/run_emulator.py --uart         # the deck on USART1 instead of USB-C
 python3 sim/run_emulator.py --mock-mixer \
     --elf build/firmware-release/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf
-                                           # the bootloader, to update and break by hand
+                                           # the bootloader alone, to update and break by hand
 python3 sim/renode/run_e2e.py              # the 10 headless end-to-end checks
 python3 sim/renode/run_e2e.py --usb-only   # only the USB-C checks (8-10)
-python3 sim/renode/run_e2e.py --via-bootloader
-                                           # the same 10 on client_slot, started by the bootloader
 ```
 
 The deck runs on USB-C, as on the bench: an emulated computer enumerates it,

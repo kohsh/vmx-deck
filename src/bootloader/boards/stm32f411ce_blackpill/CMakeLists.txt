@@ -2,7 +2,7 @@
 # - vmxdeck_bootloader_board (`vmxdeck::bootloader_board`): the STM32F411CE
 #   Black Pill's flash map, slot and RAM bounds for the bootloader. Pure data,
 #   shared by the firmware and the host simulator. flash_map.cmake holds the
-#   same map for the apps' link (client_slot, the test apps).
+#   same map for the apps' link (client, the test apps).
 # - vmxdeck_bootloader_bsp (`vmxdeck::bootloader_bsp`, firmware only): the
 #   board support package for Embr Boot's STM32F4 port: clocks, the update
 #   button, USB pins and the LCD.

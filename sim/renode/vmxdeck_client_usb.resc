@@ -4,20 +4,22 @@
 # Like vmxdeck_client.resc, but the board also has a USB OTG_FS controller
 # (Embr's EmbrUsbOtgFs.cs) with an emulated computer on the other end of the
 # cable, so the firmware picks the USB CDC transport instead of USART1.
-# Any ELF built for the board runs here: client.elf, or vmxdeck_bootloader.elf
-# (then the computer can update it, run_bootloader_e2e.py).
+# Any ELF built for the board runs here: the deck (the bootloader with its app
+# in the slot, load_bootloader_slot.resc), or the bootloader alone (then the
+# computer can update it, run_bootloader_e2e.py).
 #
 # Variables (set before `include`):
-#   $elf         - The ELF to run (default: build/firmware-debug/src/client/client.elf)
+#   $elf         - The ELF to run (default: the firmware-debug bootloader)
 #   $loader      - The script that loads $elf and starts (default:
-#                  load_elf.resc; load_bootloader_slot.resc puts an app in the
-#                  bootloader's slot)
+#                  load_elf.resc; load_bootloader_slot.resc also loads
+#                  $fullHex, the deck's app in the bootloader's slot, as
+#                  sim/renode/deck_firmware.py sets up)
 #   $usbDataPort - TCP port carrying the CDC serial bytes (default: 19011)
 #   $usbCmdPort  - TCP port taking the computer's commands (EmbrUsbOtgFs.cs;
 #                  default: 19012)
 #
 
-$elf?=@build/firmware-debug/src/client/client.elf
+$elf?=@build/firmware-debug/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf
 $usbDataPort?=19011
 $usbCmdPort?=19012
 

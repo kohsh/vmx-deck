@@ -26,7 +26,7 @@ Firmware (STM32F411):
 - [Bootloader Test Apps](firmware/test_app/README.md): five apps that exercise the boot contract
 
 The board's flash map for the apps it starts is in
-`boards/<board>/flash_map.cmake`: the deck's `client_slot` and the test apps
+`boards/<board>/flash_map.cmake`: the deck's `client` and the test apps
 link with it, and `bl_board.c` checks it against `bl_board.h`.
 
 Tested by the host simulator in [tests/bootloader](../../tests/bootloader/README.md)

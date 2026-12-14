@@ -104,7 +104,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     app_core = add(Box("app_core", 2820, 622, 300, 84, "vmxdeck::app_core", "AppCore · AppSettings (+ _sdk dylib on macOS)", "STATIC (C++20)", "host"))
 
     # ---- Tier 4: Runnable Executables (y = 392, h = 84) ---------------------
-    client_elf = add(Box("client_elf", 196, 392, 650, 84, "client (client.elf · client_slot.elf)", "main.c · system_context · tasks/*", "EXECUTABLE (FW)", "firmware"))
+    client_elf = add(Box("client_elf", 196, 392, 650, 84, "client (client.elf in the slot · client.embr)", "main.c · system_context · tasks/*", "EXECUTABLE (FW)", "firmware"))
     fp_exe = add(Box("fp_exe", 1168, 392, 268, 84, "client_front_panel_sim", "main.cpp (Virtual Hardware Panel GUI)", "EXECUTABLE", "host_exe"))
     server_exe = add(Box("server_exe", 1482, 392, 280, 84, "server", "server/main.cpp (WASAPI/CoreAudio/Mock)", "EXECUTABLE", "host_exe"))
     test_cli_exe = add(Box("test_cli_exe", 1824, 392, 305, 84, "server_test_client", "main · HeadlessRunner · InteractiveRunner", "EXECUTABLE", "host_exe"))
@@ -525,6 +525,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     bl_board = add(Box("bl_board", col_b, 622, 270, 84, "vmxdeck::bootloader_board", "F411 flash map · slot · mailbox", "STATIC (C11)", "shared"))
     bl_port = add(Box("bl_port", col_a, 854, 270, 84, "embr::boot_port_stm32f4", "lite HAL · flash · clocks · USB CDC", "STATIC (FW)", "firmware"))
     bl_disp = add(Box("bl_disp", col_a - 300, 622, 280, 84, "embr::boot_port_stm32f4_display", "status screen · ST7789 · DMA", "STATIC (FW)", "firmware"))
+    boot_app = add(Box("boot_app", col_a - 300, 1086, 280, 84, "embr::boot_app (+ _stm32f4)", "watchdog · confirm · touch · faults", "STATIC (FW)", "firmware"))
     bl_bsp = add(Box("bl_bsp", col_a, 622, 270, 84, "vmxdeck::bootloader_bsp", "Black Pill pins · clocks · LCD", "STATIC (FW)", "firmware"))
     fw_update = add(Box("fw_update", col_c, 622, 290, 84, "embr::boot_update · bench", "Updater · FirmwareBench · faults", "STATIC (C++20)", "host"))
     bl_elf = add(Box("bl_elf", col_a, 392, 270, 84, "vmxdeck_bootloader", "sectors 0-2 · runs from RAM", "EXECUTABLE (FW)", "firmware"))
@@ -591,6 +592,18 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_bp_pub.add_seg(4640, 980, 4540, 980)
     n_bp_pub.add_seg(4540, 980, 4540, bl_core.bottom)
     n_bp_pub.up_arrows.append((4540, bl_core.bottom))
+
+    # boot_contract -> embr::boot_app (PUBLIC), straight left
+    n_bc_app = new_net("boot_contract_to_boot_app", "public")
+    n_bc_app.add_seg(bl_contract.left, 1128, boot_app.right, 1128)
+    n_bc_app.left_arrows.append((boot_app.right, 1128))
+    # embr::boot_app -> client.elf (PRIVATE), along a track above the apps
+    n_app_elf = new_net("boot_app_to_client", "private")
+    n_app_elf.add_seg(boot_app.left, 1128, 3640, 1128)
+    n_app_elf.add_seg(3640, 1128, 3640, 490)
+    n_app_elf.add_seg(3640, 490, 838, 490)
+    n_app_elf.add_seg(838, 490, 838, client_elf.bottom)
+    n_app_elf.up_arrows.append((838, client_elf.bottom))
 
     # boot_contract -> bootloader_core -> bootloader_board & the port;
     # the board and the port -> the BSP (PUBLIC)
