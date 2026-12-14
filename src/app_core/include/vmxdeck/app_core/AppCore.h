@@ -160,6 +160,38 @@ class AppCore
      */
     [[nodiscard]] std::string hostKeyFingerprint() const noexcept;
 
+    // ---- Deck firmware ----
+
+    /**
+     * @brief Sets the firmware package (`.embr`) the app offers its decks:
+     *        the one it bundles, matching its own version.
+     * @return False if @p path can't be read as a package (then none is
+     *         offered).
+     */
+    bool setFirmwarePackage(const std::string &path) noexcept;
+    /** @brief That package's version (major << 24 | minor << 16 | patch);
+     *         0 with none. */
+    [[nodiscard]] uint32_t firmwarePackageVersion() const noexcept;
+    /**
+     * @brief Whether @p client is a deck the package would update: on
+     *        serial, under its bootloader, and running older firmware than
+     *        the package, with no update running.
+     */
+    [[nodiscard]] bool canUpdateFirmware(
+        const vmxdeck::host_service::ClientStatus &client
+    ) const noexcept;
+    /**
+     * @brief Installs the package on deck @p clientId in the background
+     *        (`vmxdeck::host_service::ClientHost::updateFirmware()`); watch
+     *        `clientSnapshot().firmwareUpdate` and
+     *        `ClientHostEventKind::FirmwareUpdateChanged`.
+     * @return False with no package, or if the host refused (not running,
+     *         an update already running, no such serial deck).
+     */
+    bool updateFirmware(uint64_t clientId) noexcept;
+    /** @brief "major.minor.patch" for a packed version (0 is "unknown"). */
+    static std::string formatFirmwareVersion(uint32_t version) noexcept;
+
   private:
     struct Impl;
     explicit AppCore(std::shared_ptr<Impl> pImpl);
