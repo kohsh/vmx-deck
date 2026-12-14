@@ -27,6 +27,7 @@ typedef struct rxCtx
 
 static bool s_sendMessage(vmxDeckClientProto_t *pProto, vmxDeckMessage_t *pMsg);
 static bool s_sendClientHello(vmxDeckClientProto_t *pProto, uint32_t nowMs);
+static bool s_sendClientInfo(vmxDeckClientProto_t *pProto);
 static void s_flushPendingVolume(vmxDeckClientProto_t *pProto, uint32_t nowMs);
 static void s_holdVolume(
     vmxDeckClientProto_t *pProto,
@@ -367,6 +368,21 @@ vmxDeckClientProtoSendPeakPeriod
 }
 
 void
+vmxDeckClientProtoSetVersions
+(
+    vmxDeckClientProto_t *pProto,
+    uint32_t              firmwareVersion,
+    uint32_t              bootloaderVersion
+)
+{
+    if (pProto != NULL)
+    {
+        pProto->firmwareVersion   = firmwareVersion;
+        pProto->bootloaderVersion = bootloaderVersion;
+    }
+}
+
+void
 vmxDeckClientProtoSetCapabilities
 (
     vmxDeckClientProto_t *pProto,
@@ -567,6 +583,22 @@ s_sendClientHello
     return s_sendMessage(pProto, &msg);
 }
 
+static bool
+s_sendClientInfo
+(
+    vmxDeckClientProto_t *pProto
+)
+{
+    vmxDeckMessage_t msg;
+    memset(&msg, 0, sizeof(msg));
+    msg.header.msgType                    = (uint8_t)VMXDECK_MSG_CLIENT_INFO;
+    msg.header.flags                      = VMXDECK_FLAG_NONE;
+    msg.body.clientInfo.firmwareVersion   = pProto->firmwareVersion;
+    msg.body.clientInfo.bootloaderVersion = pProto->bootloaderVersion;
+    msg.body.clientInfo.capabilities      = pProto->capabilities;
+    return s_sendMessage(pProto, &msg);
+}
+
 static void
 s_flushPendingVolume
 (
@@ -628,6 +660,11 @@ s_onDecodedFrame
             pProto->diag.linkState = VMXDECK_LINK_SYNCING;
             pProto->lastPingTxMs   = pCtx->nowMs;
             pProto->bStateDirty    = true;
+            if ((msg.body.serverHello.capabilities &
+                 VMXDECK_SERVER_CAP_CLIENT_INFO) != 0U)
+            {
+                (void)s_sendClientInfo(pProto);
+            }
             break;
 
         case VMXDECK_MSG_PING:

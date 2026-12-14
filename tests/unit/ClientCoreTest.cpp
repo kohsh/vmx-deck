@@ -19,6 +19,7 @@
 #include <vmxdeck/wire_protocol/codec.h>
 
 /* ==== Standard Library Includes =========================================== */
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <cstring>
@@ -250,6 +251,51 @@ TEST(
         tx.sent[1].body.clientHello.capabilities,
         VMXDECK_CLIENT_CAP_BOOTLOADER | VMXDECK_CLIENT_CAP_CONFIRMED
     );
+}
+
+TEST(
+    ClientCoreTest,
+    ClientInfoOnlyWhenTheServerTakesIt
+)
+{
+    for (const bool bServerTakesIt : {false, true})
+    {
+        vmxDeckClientState_t state{};
+        vmxDeckClientStateInit(&state);
+        CaptureTx            tx;
+        vmxDeckClientProto_t proto{};
+        vmxDeckClientProtoInit(&proto, &state, &CaptureTx::txFn, &tx);
+        vmxDeckClientProtoSetVersions(&proto, 0x00050002U, 0x01000000U);
+        vmxDeckClientProtoSetCapabilities(
+            &proto, VMXDECK_CLIENT_CAP_BOOTLOADER
+        );
+
+        vmxDeckClientProtoTick(&proto, 0U);
+        vmxDeckMessage_t hello{};
+        hello.header.version                = VMXDECK_PROTOCOL_VERSION;
+        hello.header.msgType                = VMXDECK_MSG_SERVER_HELLO;
+        hello.body.serverHello.maxFrameSize = VMXDECK_MAX_ENCODED_FRAME_SIZE;
+        hello.body.serverHello.capabilities =
+            bServerTakesIt ? VMXDECK_SERVER_CAP_CLIENT_INFO : 0U;
+        tx.sent.clear();
+        feedMessage(proto, hello, 5U);
+
+        const auto info = std::ranges::find_if(
+            tx.sent, [](const vmxDeckMessage_t &m)
+            { return m.header.msgType == VMXDECK_MSG_CLIENT_INFO; }
+        );
+        if (!bServerTakesIt)
+        {
+            EXPECT_EQ(info, tx.sent.end());
+            continue;
+        }
+        ASSERT_NE(info, tx.sent.end());
+        EXPECT_EQ(info->body.clientInfo.firmwareVersion, 0x00050002U);
+        EXPECT_EQ(info->body.clientInfo.bootloaderVersion, 0x01000000U);
+        EXPECT_EQ(
+            info->body.clientInfo.capabilities, VMXDECK_CLIENT_CAP_BOOTLOADER
+        );
+    }
 }
 
 TEST(

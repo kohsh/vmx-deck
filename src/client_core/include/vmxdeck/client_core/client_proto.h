@@ -145,6 +145,10 @@ typedef struct vmxDeckClientProto
     uint16_t                 requestedPeakPeriodMs;
     /** @brief `VMXDECK_CLIENT_CAP_*` bits sent in `CLIENT_HELLO`. */
     uint32_t capabilities;
+    /** @brief Firmware version sent in `CLIENT_INFO` (0 = unknown). */
+    uint32_t firmwareVersion;
+    /** @brief Bootloader version sent in `CLIENT_INFO` (0 = none). */
+    uint32_t bootloaderVersion;
 
     uint32_t lastHelloTxMs;
     uint32_t lastPingTxMs;
@@ -281,6 +285,17 @@ bool vmxDeckClientProtoSendPeakPeriod(
 void vmxDeckClientProtoSetCapabilities(
     vmxDeckClientProto_t *pProto,
     uint32_t              capabilities
+);
+
+/**
+ * @brief Sets the versions `CLIENT_INFO` reports (package format: major << 24
+ *        | minor << 16 | patch). It is sent, with the capabilities, after a
+ *        `SERVER_HELLO` that has `VMXDECK_SERVER_CAP_CLIENT_INFO`.
+ */
+void vmxDeckClientProtoSetVersions(
+    vmxDeckClientProto_t *pProto,
+    uint32_t              firmwareVersion,
+    uint32_t              bootloaderVersion
 );
 
 /** @brief Sends `VMXDECK_MSG_REQUEST_SNAPSHOT` to force a full host resync. */

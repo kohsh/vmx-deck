@@ -90,22 +90,38 @@ slot, so the watchdog must stay fed throughout. The bootloader suite adds E11
 touch handler). A fault or a stuck task can't be injected into the real app
 in Renode; A06/A11 and Embr's E7/E8 test apps cover those paths.
 
-### 3. Host apps update the deck
+### 3. Host apps update the deck (done)
 
-- `ClientHost` gains an update job: it pauses the deck's session, gives up the
-  port, runs `embr::boot::Updater` (the touch, the wait for the bootloader's
-  port, the upload), then reconnects and checks the new version.
-- `server --update-firmware <package>` for scripts and CI; it refuses if
-  another process owns the port.
-- `VMX Deck.app` and the Windows tray app: an "Update firmware…" item that
-  takes a package, shows progress, and explains refusals in plain words (the
-  bootloader's error codes map to messages).
-- Port discovery learns the bootloader's USB identity (`VMXD Bootloader`,
-  serial prefix `VXB-`) so the host follows the deck across the restart, and
-  so the deck's normal discovery keeps ignoring it.
-- Tests: the host simulator's device (`tests/bootloader/sim`) behind a pseudo
-  terminal, so `ClientHost`'s job is tested without Renode; then a Renode e2e
-  with the real server.
+- **Knowing what a deck runs.** A host sets `VMXDECK_SERVER_CAP_CLIENT_INFO`
+  in `SERVER_HELLO`; a deck that sees it answers with `VMXDECK_MSG_CLIENT_INFO`
+  (its firmware version, from `PROJECT_VERSION`, its bootloader's version and
+  its capability bits). Neither side sends anything the other's release
+  doesn't know. `ClientStatus` carries the versions and `bHasBootloader`.
+- **One owner per port.** `SerialTransport` claims its port (`flock`, and
+  `TIOCEXCL` on real devices; COM ports are already exclusive), so nothing
+  else can touch a deck mid-session. `touchSerialPort()` claims it the same
+  way before the 1200-baud touch, and reports `Busy` instead.
+- **`DeckFirmwareUpdate`** (`host_service`): touches the deck's port, waits
+  for its bootloader by the same chip ID (`VXD-<UID>` becomes `VXB-<UID>`,
+  the identity copied into `usb_identity.h`), runs `embr::boot::Updater`,
+  then waits for the app to come back. A port already in update mode skips
+  the touch; a `tcp:` port (an emulated deck) skips the search.
+- **`ClientHost::updateFirmware()`** pauses the serial source (every deck on
+  it disconnects), runs the job on its own thread, reports progress as
+  `FirmwareUpdateStatus` (snapshot and `FirmwareUpdateChanged` events), and
+  resumes the source.
+- **`server --update-firmware <package> [--serial PORT]`** for scripts and CI;
+  another program holding the port (a running app) is refused.
+- **The apps** (decision 3): `AppCore::setFirmwarePackage()` takes the
+  `client.embr` the app bundles; `canUpdateFirmware()` offers it to decks on
+  serial, under a bootloader, running older firmware. `VMX Deck.app` and the
+  Windows tray app show an **Update Firmware** button on such a deck and the
+  update's progress below the connections. The app bundles the package from
+  `$VMXDECK_FIRMWARE_PACKAGE` (`tools/macos/bundle_app.sh`) or finds it beside
+  the executable (Windows); the release workflow supplies it in step 5.
+- **Tests:** D01-D07 run `DeckFirmwareUpdate` against the simulated device
+  (`tests/bootloader/sim`), D08 `ClientHost`'s whole update; E13 runs the real
+  `server --update-firmware` on the emulated deck in Renode.
 
 ### 4. Release signing
 

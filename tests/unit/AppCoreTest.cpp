@@ -6,6 +6,7 @@
 /* ==== Library Includes ==================================================== */
 #include "WebSocketTestClient.h"
 
+#include <embr/boot/update/PackageBuilder.h>
 #include <gtest/gtest.h>
 #include <vmxdeck/app_core/AppCore.h>
 
@@ -13,9 +14,12 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace
 {
@@ -253,4 +257,61 @@ TEST(
     EXPECT_TRUE(core.pairedClients().empty());
     EXPECT_FALSE(core.revokePairedClient("nobody"));
     core.stop();
+}
+
+TEST(
+    AppCoreTest,
+    OffersItsFirmwareToOlderDecksUnderABootloader
+)
+{
+    using vmxdeck::host_service::ClientKind;
+    using vmxdeck::host_service::ClientStatus;
+
+    AppCore core = AppCore::create(true);
+    ASSERT_TRUE(core.isValid());
+    EXPECT_FALSE(core.setFirmwarePackage("/nonexistent/client.embr"));
+    EXPECT_EQ(core.firmwarePackageVersion(), 0U);
+
+    embr::boot::PackageInfo info;
+    info.boardId     = 0x0F411B01U;
+    info.loadAddress = 0x08010200U;
+    info.version     = 0x00050000U;
+    const std::vector<uint8_t> body(1024U, 0x5AU);
+    const auto package = embr::boot::PackageBuilder::build(body, info, {});
+    const auto path    = std::filesystem::temp_directory_path() /
+                         "vmxdeck-appcore-firmware-test.embr";
+    {
+        std::ofstream out(path, std::ios::binary);
+        const auto    bytes = package.bytes();
+        out.write(
+            reinterpret_cast<const char *>(bytes.data()),
+            static_cast<std::streamsize>(bytes.size())
+        );
+    }
+    ASSERT_TRUE(core.setFirmwarePackage(path.string()));
+    EXPECT_EQ(core.firmwarePackageVersion(), 0x00050000U);
+
+    ClientStatus deck;
+    deck.kind            = ClientKind::Serial;
+    deck.bHasBootloader  = true;
+    deck.firmwareVersion = 0x00040000U;
+    EXPECT_TRUE(core.canUpdateFirmware(deck));
+
+    auto same            = deck;
+    same.firmwareVersion = 0x00050000U;
+    EXPECT_FALSE(core.canUpdateFirmware(same)) << "not older";
+    auto unknown            = deck;
+    unknown.firmwareVersion = 0U;
+    EXPECT_FALSE(core.canUpdateFirmware(unknown)) << "didn't say";
+    auto standalone           = deck;
+    standalone.bHasBootloader = false;
+    EXPECT_FALSE(core.canUpdateFirmware(standalone)) << "no bootloader";
+    auto network = deck;
+    network.kind = ClientKind::Tcp;
+    EXPECT_FALSE(core.canUpdateFirmware(network)) << "not a deck on serial";
+
+    EXPECT_FALSE(core.updateFirmware(12345U)) << "the host isn't running";
+    EXPECT_EQ(AppCore::formatFirmwareVersion(0x00050002U), "0.5.2");
+    EXPECT_EQ(AppCore::formatFirmwareVersion(0U), "unknown");
+    std::filesystem::remove(path);
 }

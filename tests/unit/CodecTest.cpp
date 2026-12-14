@@ -144,6 +144,26 @@ verifyHelloMessagesRoundTrip()
         EXPECT_EQ(rx.body.serverHello.sessionEpoch, 42U);
         EXPECT_EQ(rx.body.serverHello.capabilities, 0x00000003U);
     }
+
+    {
+        vmxDeckMessage_t tx{};
+        tx.header.msgType                    = VMXDECK_MSG_CLIENT_INFO;
+        tx.header.seq                        = 3U;
+        tx.body.clientInfo.firmwareVersion   = 0x00050002U;
+        tx.body.clientInfo.bootloaderVersion = 0x01000000U;
+        tx.body.clientInfo.capabilities =
+            VMXDECK_CLIENT_CAP_BOOTLOADER | VMXDECK_CLIENT_CAP_CONFIRMED;
+
+        const auto rx = roundTripViaFrame(tx);
+        EXPECT_EQ(rx.header.msgType, VMXDECK_MSG_CLIENT_INFO);
+        EXPECT_EQ(rx.header.payloadLen, 12U);
+        EXPECT_EQ(rx.body.clientInfo.firmwareVersion, 0x00050002U);
+        EXPECT_EQ(rx.body.clientInfo.bootloaderVersion, 0x01000000U);
+        EXPECT_EQ(
+            rx.body.clientInfo.capabilities,
+            VMXDECK_CLIENT_CAP_BOOTLOADER | VMXDECK_CLIENT_CAP_CONFIRMED
+        );
+    }
 }
 
 void

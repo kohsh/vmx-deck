@@ -97,6 +97,13 @@ extern "C"
  *        longer on trial after an update).
  */
 #define VMXDECK_CLIENT_CAP_CONFIRMED ((uint32_t)(1U << 1U))
+
+/**
+ * @brief `SERVER_HELLO` capability: the server takes `VMXDECK_MSG_CLIENT_INFO`.
+ *        A client sends it only when this bit is set, so older servers never
+ *        see it.
+ */
+#define VMXDECK_SERVER_CAP_CLIENT_INFO ((uint32_t)(1U << 0U))
 /** @} */
 
 /** @name Device Update Field Mask Bits
@@ -195,6 +202,12 @@ typedef enum vmxDeckMsgType
      *        token) if someone approves it there; no reply otherwise.
      */
     VMXDECK_MSG_PAIR_REQUEST = 0x0EU,
+    /**
+     * @brief Client -> Host: what the client runs (`vmxDeckClientInfo_t`),
+     *        sent after a `VMXDECK_MSG_SERVER_HELLO` with
+     *        `VMXDECK_SERVER_CAP_CLIENT_INFO`. No reply.
+     */
+    VMXDECK_MSG_CLIENT_INFO = 0x0FU,
 
     /* Server -> Client VMX State Notifications (0x10 - 0x2F) */
     /** @brief Audio endpoint discovered or enumerated in snapshot. */
@@ -348,9 +361,24 @@ typedef struct vmxDeckServerHello
     uint16_t activePeakPeriodMs;
     /** @brief Monotonic server session counter incremented on handshake. */
     uint32_t sessionEpoch;
-    /** @brief Reserved capability bitmask (currently 0). */
+    /** @brief `VMXDECK_SERVER_CAP_*` bits; clients ignore bits they don't
+     *         know. */
     uint32_t capabilities;
 } vmxDeckServerHello_t;
+
+/** @brief Payload for `VMXDECK_MSG_CLIENT_INFO`. */
+typedef struct vmxDeckClientInfo
+{
+    /**
+     * @brief The client's firmware version (major << 24 | minor << 16 |
+     *        patch, as in firmware packages); 0 when unknown.
+     */
+    uint32_t firmwareVersion;
+    /** @brief Its bootloader's version, the same way; 0 without one. */
+    uint32_t bootloaderVersion;
+    /** @brief `VMXDECK_CLIENT_CAP_*` bits, as in `CLIENT_HELLO`. */
+    uint32_t capabilities;
+} vmxDeckClientInfo_t;
 
 /** @brief Payload for `VMXDECK_MSG_PING` and `VMXDECK_MSG_PONG`. */
 typedef struct vmxDeckPingPong
@@ -609,6 +637,7 @@ typedef struct vmxDeckMessage
     {
         vmxDeckClientHello_t    clientHello;
         vmxDeckServerHello_t    serverHello;
+        vmxDeckClientInfo_t     clientInfo;
         vmxDeckPingPong_t       pingPong;
         vmxDeckSnapshotBegin_t  snapshotBegin;
         vmxDeckSnapshotEnd_t    snapshotEnd;

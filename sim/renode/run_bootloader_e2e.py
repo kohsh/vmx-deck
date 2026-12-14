@@ -29,18 +29,22 @@ and then the deck's own:
       so a confirmed image proves the feeding)
   E12 the deck's own 1200-baud touch handler: update mode, reason requested,
       with the deck's image still installed and confirmed
+  E13 the host's own updater: `server --update-firmware` installs the deck's
+      image as 11.0.0 from update mode (DeckFirmwareUpdate over tcp:, the
+      deck's USB port in emulation), and the deck runs it
 
 A fault or a stuck task in the deck's app can't be injected here: the
 boot_app host tests (A06, A11) and Embr's E7/E8 cover those paths.
 
 Usage: python3 sim/renode/run_bootloader_e2e.py [--firmware-dir DIR]
-           [--client-bin PATH] [--fwtool PATH]
+           [--client-bin PATH] [--fwtool PATH] [--server PATH]
 """
 
 from __future__ import annotations
 
 import argparse
 import socket
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -128,7 +132,7 @@ def wait_caps(want: int, timeout_s: float) -> int:
     return caps
 
 
-def deck_scenarios(client_bin: Path) -> Callable[[Bench, Renode], None]:
+def deck_scenarios(client_bin: Path, server: Path) -> Callable[[Bench, Renode], None]:
     def e10(bench: Bench, renode: Renode) -> None:
         print("E10 the deck's own app")
         client = bench.pack("client", "10.0.0", body=client_bin)
@@ -161,6 +165,24 @@ def deck_scenarios(client_bin: Path) -> Callable[[Bench, Renode], None]:
                     info.get("app_status") == "1" and info.get("app_version") == "10.0.0",
                     info.get("_text", ""))
 
+        print("E13 server --update-firmware")
+        client11 = bench.pack("client", "11.0.0", body=client_bin)
+        out = subprocess.run(
+            [str(server), "--update-firmware", str(client11), "--serial", bench.port(),
+             "--response-timeout-ms", "5000"],
+            capture_output=True, text=True, timeout=600,
+        )
+        text = out.stdout + out.stderr
+        bench.check("E13 server --update-firmware succeeds",
+                    out.returncode == 0 and "Updated to 11.0.0" in text, text)
+        renode.open_port()
+        bench.check("E13 the new image runs: CLIENT_HELLO over USB", bool(read_hello()),
+                    "no CLIENT_HELLO frame")
+        renode.touch()
+        info = wait_info(bench, renode, "requested", 90)
+        bench.check("E13 the bootloader reports 11.0.0",
+                    info.get("app_version") == "11.0.0", info.get("_text", ""))
+
     return e10
 
 
@@ -173,6 +195,7 @@ def main() -> int:
                         default=str(repo / "build/firmware-release/src/client/client_slot.bin"))
     parser.add_argument("--fwtool",
                         default=str(repo / "build/host-debug/_embr/src/boot/tool/embr_boot_tool"))
+    parser.add_argument("--server", default=str(repo / "build/host-debug/src/server/server"))
     args = parser.parse_args()
 
     firmware = Path(args.firmware_dir)
@@ -187,7 +210,8 @@ def main() -> int:
         key=repo / "tests/bootloader/keys/test_signing_seed.hex",
         board_id="0x0F411B01",
     )
-    return run(repo, board, Path(args.fwtool), extra=deck_scenarios(client_bin))
+    return run(repo, board, Path(args.fwtool),
+               extra=deck_scenarios(client_bin, Path(args.server)))
 
 
 if __name__ == "__main__":

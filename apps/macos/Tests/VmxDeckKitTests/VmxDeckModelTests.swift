@@ -52,6 +52,15 @@ struct VmxDeckModelTests {
         #expect(!model.isRunning)
     }
 
+    @Test func offersNoFirmwareWithoutAPackage() async throws {
+        let model = VmxDeckModel(mockMixer: true, firmwarePackage: URL(fileURLWithPath: "/nonexistent/client.embr"))
+        #expect(model.bundledFirmwareVersion.isEmpty)
+        #expect(model.firmwareUpdate.step == .idle)
+        model.start(tcpOnly())
+        #expect(model.clients.allSatisfy { !$0.canUpdateFirmware })
+        model.stop()
+    }
+
     @Test func reportsUnknownTargets() async throws {
         let model = VmxDeckModel(mockMixer: true)
         model.start(tcpOnly())

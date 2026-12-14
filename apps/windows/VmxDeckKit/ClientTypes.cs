@@ -37,14 +37,51 @@ public sealed record ClientInfo(
     uint Epoch,
     string LastReason,
     string PairedName = "",
-    string PairingRequestName = "")
+    string PairingRequestName = "",
+    string FirmwareVersion = "",
+    bool CanUpdateFirmware = false)
 {
     /// <summary>Waiting for someone on this PC to approve it.</summary>
     public bool AwaitsApproval => PairingRequestName.Length > 0;
 
     internal static ClientInfo From(ClientStatus c) =>
         new(c.Id, c.Kind, c.State, c.Endpoint, c.DeviceDescription, c.Epoch, c.LastReason,
-            c.PairedName ?? "", c.PairingRequestName ?? "");
+            c.PairedName ?? "", c.PairingRequestName ?? "", c.FirmwareVersion ?? "", c.CanUpdateFirmware);
+}
+
+/// <summary>The last (or current) deck firmware update.</summary>
+/// <param name="Step">Where it is.</param>
+/// <param name="ClientId">The deck's client, when it started.</param>
+/// <param name="Version">The firmware being installed.</param>
+/// <param name="Percent">Of the whole update, 0-100.</param>
+/// <param name="Message">The outcome, for people.</param>
+public sealed record FirmwareUpdateInfo(FirmwareUpdateStep Step, ulong ClientId, string Version, int Percent, string Message)
+{
+    /// <summary>None yet.</summary>
+    public static FirmwareUpdateInfo Idle { get; } = new(FirmwareUpdateStep.Idle, 0, "", 0, "");
+
+    /// <summary>An update is in progress.</summary>
+    public bool IsRunning =>
+        Step is not (FirmwareUpdateStep.Idle or FirmwareUpdateStep.Succeeded or FirmwareUpdateStep.Failed);
+
+    /// <summary>What it is doing, for people.</summary>
+    public string StepText => Step switch
+    {
+        FirmwareUpdateStep.Idle => "",
+        FirmwareUpdateStep.Starting or FirmwareUpdateStep.Restarting => "Restarting the deck into update mode",
+        FirmwareUpdateStep.WaitingForBootloader => "Waiting for the deck",
+        FirmwareUpdateStep.Checking => "Checking",
+        FirmwareUpdateStep.WaitingForConsent => "Press the deck's button to allow the update",
+        FirmwareUpdateStep.Erasing => "Erasing",
+        FirmwareUpdateStep.Writing => "Writing",
+        FirmwareUpdateStep.Verifying => "Verifying",
+        FirmwareUpdateStep.WaitingForDeck => "Restarting the deck",
+        FirmwareUpdateStep.Succeeded => $"Updated to {Version}",
+        _ => Message.Length > 0 ? Message : "The update failed",
+    };
+
+    internal static FirmwareUpdateInfo From(FirmwareUpdateStatus? u) =>
+        u is null ? Idle : new(u.Step, u.ClientId, u.Version ?? "", u.Percent, u.Message ?? "");
 }
 
 /// <summary>A network client paired with this PC.</summary>

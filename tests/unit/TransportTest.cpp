@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 #include <vmxdeck/server_transport/InMemoryTransport.h>
 #include <vmxdeck/server_transport/SerialDiscovery.h>
+#include <vmxdeck/server_transport/SerialTouch.h>
 #include <vmxdeck/server_transport/SerialTransport.h>
 #include <vmxdeck/server_transport/TcpClientTransport.h>
 #include <vmxdeck/server_transport/TcpServerTransport.h>
@@ -263,6 +264,75 @@ TEST(
     EXPECT_FALSE(serial.isConnected());
 
     serial.stop();
+}
+
+TEST(
+    TransportTest,
+    SerialTransportKeepsItsPortToItself
+)
+{
+    if (!embr::test_support::PseudoTerminal::isSupported())
+    {
+        GTEST_SKIP() << "No pseudo-terminal support on this platform";
+    }
+    embr::test_support::PseudoTerminal pty;
+    ASSERT_TRUE(pty.open());
+
+    SerialConfig cfg;
+    cfg.port              = pty.slavePath();
+    cfg.bAutoReconnect    = true;
+    cfg.reconnectInterval = 50ms;
+
+    SerialTransport  first(cfg);
+    EndpointRecorder firstRec;
+    first.setCallbacks(firstRec.makeCallbacks());
+    ASSERT_TRUE(first.start());
+    ASSERT_TRUE(firstRec.waitConnects(1));
+    pty.closeSlave();
+
+    // A second opener (another process, say) can't have it while it's held...
+    SerialTransport  second(cfg);
+    EndpointRecorder secondRec;
+    second.setCallbacks(secondRec.makeCallbacks());
+    ASSERT_TRUE(second.start());
+    EXPECT_FALSE(secondRec.waitConnects(1, 300ms));
+
+    // ...and gets it once it's let go.
+    first.stop();
+    EXPECT_TRUE(secondRec.waitConnects(1));
+    second.stop();
+}
+
+TEST(
+    TransportTest,
+    SerialTouchLeavesAHeldPortAlone
+)
+{
+    using vmxdeck::server_transport::SerialTouchResult;
+    using vmxdeck::server_transport::touchSerialPort;
+    if (!embr::test_support::PseudoTerminal::isSupported())
+    {
+        GTEST_SKIP() << "No pseudo-terminal support on this platform";
+    }
+    embr::test_support::PseudoTerminal pty;
+    ASSERT_TRUE(pty.open());
+
+    EXPECT_EQ(touchSerialPort(pty.slavePath()), SerialTouchResult::Touched);
+
+    SerialConfig cfg;
+    cfg.port           = pty.slavePath();
+    cfg.bAutoReconnect = false;
+    SerialTransport  serial(cfg);
+    EndpointRecorder rec;
+    serial.setCallbacks(rec.makeCallbacks());
+    ASSERT_TRUE(serial.start());
+    ASSERT_TRUE(rec.waitConnects(1));
+    EXPECT_EQ(touchSerialPort(pty.slavePath()), SerialTouchResult::Busy);
+    serial.stop();
+
+    EXPECT_EQ(
+        touchSerialPort(pty.slavePath() + "-missing"), SerialTouchResult::Failed
+    );
 }
 
 TEST(

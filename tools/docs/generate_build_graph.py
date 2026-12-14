@@ -531,7 +531,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     bl_apps = add(Box("bl_apps", col_b, 392, 270, 84, "vmxdeck_test_app_*", "good · nusb · hang · crsh · late", "EXECUTABLE (FW)", "firmware"))
     fwtool = add(Box("fwtool", col_c, 392, 290, 84, "embr_boot_tool", "pack · info · update · 1200 touch", "EXECUTABLE", "host_exe"))
     bl_tests = add(Box("bl_tests", col_a, 130, 590, 86, "vmxdeck_bootloader_tests", "sim device · strict flash · every power cut · TCP", "UNIT SUITE", "test"))
-    bl_e2e = add(Box("bl_e2e", col_c, 130, 320, 86, "Renode bootloader e2e", "run_bootloader_e2e.py (E1-E12)", "END-TO-END", "test"))
+    bl_e2e = add(Box("bl_e2e", col_c, 130, 320, 86, "Renode bootloader e2e", "run_bootloader_e2e.py (E1-E13)", "END-TO-END", "test"))
 
     # External and shared inputs, along tracks under Tier 1
     n_wp_bp = new_net("wire_protocol_to_bootloader_protocol", "private")
@@ -560,6 +560,10 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_fu_fp.add_seg(4660, 828, 1420, 828)
     n_fu_fp.add_seg(1420, 828, 1420, fp_core.bottom)
     n_fu_fp.up_arrows.append((1420, fp_core.bottom))
+    # ... and -> vmxdeck::host_service (PUBLIC: DeckFirmwareUpdate runs them)
+    n_fu_fp.dots.append((1690, 828))
+    n_fu_fp.add_seg(1690, 828, 1690, host_service.bottom)
+    n_fu_fp.up_arrows.append((1690, host_service.bottom))
 
     # firmware_image -> bootloader_core & firmware_update (PUBLIC)
     n_img_pub = new_net("firmware_image_pub", "public")

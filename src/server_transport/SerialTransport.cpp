@@ -406,6 +406,11 @@ SerialTransport::Impl::handleDisconnect
 bool
 SerialTransport::Impl::configurePort()
 {
+    if (!claimSerialPort(serial))
+    {
+        return false; // another process has it; retried like a missing port
+    }
+
     asio::error_code ec;
 
     serial.set_option(asio::serial_port_base::character_size(8U), ec);

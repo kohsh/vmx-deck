@@ -53,6 +53,10 @@ class HostStatusModel
     updateClient(uint64_t id, const std::function<void(ClientStatus &)> &edit);
     /** @brief Removes client @p id (queued only if it existed). */
     void removeClient(uint64_t id);
+    /** @brief Sets the firmware update's status (queued only if changed). */
+    void setFirmwareUpdate(const FirmwareUpdateStatus &status);
+    /** @brief The firmware update's status. */
+    [[nodiscard]] FirmwareUpdateStatus firmwareUpdate() const;
     /** @brief Queues `ClientHostEventKind::PairingChanged`. */
     void notifyPairingChanged();
     /** @brief Client @p id, if present. */
@@ -78,6 +82,7 @@ class HostStatusModel
     SerialSourceStatus               m_serial;
     TcpSourceStatus                  m_tcp;
     WebSourceStatus                  m_web;
+    FirmwareUpdateStatus             m_firmwareUpdate;
     std::map<uint64_t, ClientStatus> m_clients;
     std::deque<ClientHostEvent>      m_events;
     bool                             m_bOverflowed = false;

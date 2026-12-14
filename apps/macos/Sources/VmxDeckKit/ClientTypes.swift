@@ -45,8 +45,50 @@ public struct ClientInfo: Identifiable, Equatable, Sendable {
     /// a code; empty unless it is waiting for approval.
     public var pairingRequestName: String = ""
 
+    /// The deck's firmware version ("0.5.0"); empty until it says.
+    public var firmwareVersion: String = ""
+    /// A deck the app's bundled firmware would update (set by the model).
+    public var canUpdateFirmware: Bool = false
+
     /// Waiting for someone on this Mac to approve it.
     public var awaitsApproval: Bool { !pairingRequestName.isEmpty }
+}
+
+/// The last (or current) deck firmware update.
+public struct FirmwareUpdateInfo: Equatable, Sendable {
+    public enum Step: Sendable {
+        case idle, starting, restarting, waitingForBootloader, checking, waitingForConsent
+        case erasing, writing, verifying, waitingForDeck, succeeded, failed
+    }
+    public var step: Step = .idle
+    /// The deck's client, when it started.
+    public var clientId: UInt64 = 0
+    /// The firmware being installed.
+    public var version: String = ""
+    /// Of the whole update, 0-100.
+    public var percent: Int = 0
+    /// The outcome, for people.
+    public var message: String = ""
+
+    /// An update is in progress.
+    public var isRunning: Bool { step != .idle && step != .succeeded && step != .failed }
+
+    /// What it is doing, for people.
+    public var stepText: String {
+        switch step {
+        case .idle: ""
+        case .starting, .restarting: "Restarting the deck into update mode"
+        case .waitingForBootloader: "Waiting for the deck"
+        case .checking: "Checking"
+        case .waitingForConsent: "Press the deck's button to allow the update"
+        case .erasing: "Erasing"
+        case .writing: "Writing"
+        case .verifying: "Verifying"
+        case .waitingForDeck: "Restarting the deck"
+        case .succeeded: "Updated to \(version)"
+        case .failed: message.isEmpty ? "The update failed" : message
+        }
+    }
 }
 
 /// A network client paired with this Mac.
@@ -117,7 +159,32 @@ extension ClientInfo {
             endpoint: swiftString(c.endpoint),
             deviceDescription: swiftString(c.deviceDescription), epoch: c.epoch,
             lastReason: swiftString(c.lastReason), pairedName: swiftString(c.pairedDeviceName),
-            pairingRequestName: swiftString(c.pairingRequestName))
+            pairingRequestName: swiftString(c.pairingRequestName),
+            firmwareVersion: c.firmwareVersion == 0
+                ? "" : swiftString(vmxdeck.app_core.AppCore.formatFirmwareVersion(c.firmwareVersion)))
+    }
+}
+
+extension FirmwareUpdateInfo {
+    init(_ u: vmxdeck.host_service.FirmwareUpdateStatus) {
+        let step: Step =
+            switch u.step {
+            case .Starting: .starting
+            case .Restarting: .restarting
+            case .WaitingForBootloader: .waitingForBootloader
+            case .Checking: .checking
+            case .WaitingForConsent: .waitingForConsent
+            case .Erasing: .erasing
+            case .Writing: .writing
+            case .Verifying: .verifying
+            case .WaitingForDeck: .waitingForDeck
+            case .Succeeded: .succeeded
+            case .Failed: .failed
+            default: .idle
+            }
+        self.init(
+            step: step, clientId: u.clientId, version: swiftString(u.version), percent: Int(u.percent),
+            message: swiftString(u.message))
     }
 }
 

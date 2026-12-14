@@ -5,6 +5,7 @@
  */
 
 /* ==== Application Includes ================================================ */
+#include <embr/boot/update/Package.h>
 #include <vmxdeck/app_core/AppCore.h>
 
 /* ==== Library Includes ==================================================== */
@@ -25,6 +26,7 @@
 #include <filesystem>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -80,6 +82,9 @@ struct AppCore::Impl
     /** @brief The host key, kept beside the pairing file (guarded by
      *         `mutex`). */
     std::shared_ptr<const vmxdeck::client_auth::HostKey> pHostKey;
+
+    /** @brief The firmware the app offers its decks (guarded by `mutex`). */
+    std::optional<embr::boot::Package> firmwarePackage;
 
     std::mutex wakeMutex; /**< Guards the wake handler. */
     WakeFn     pWake        = nullptr;
@@ -692,6 +697,110 @@ AppCore::hostKeyFingerprint() const noexcept
                                  : std::string{};
     }
     catch (...) // NOLINT(bugprone-empty-catch)
+    {
+        return {};
+    }
+}
+
+bool
+AppCore::setFirmwarePackage
+(
+    const std::string &path
+) noexcept
+{
+    if (!m_pImpl)
+    {
+        return false;
+    }
+    try
+    {
+        auto                   package = embr::boot::Package::load(path);
+        const std::scoped_lock lock(m_pImpl->mutex);
+        m_pImpl->firmwarePackage = std::move(package);
+        return true;
+    }
+    catch (...)
+    {
+        const std::scoped_lock lock(m_pImpl->mutex);
+        m_pImpl->firmwarePackage.reset();
+        return false;
+    }
+}
+
+uint32_t
+AppCore::firmwarePackageVersion() const noexcept
+{
+    if (!m_pImpl)
+    {
+        return 0U;
+    }
+    const std::scoped_lock lock(m_pImpl->mutex);
+    return m_pImpl->firmwarePackage ? m_pImpl->firmwarePackage->header().version
+                                    : 0U;
+}
+
+bool
+AppCore::canUpdateFirmware
+(
+    const vmxdeck::host_service::ClientStatus &client
+) const noexcept
+{
+    using vmxdeck::host_service::ClientKind;
+    try
+    {
+        const uint32_t packageVersion = firmwarePackageVersion();
+        return m_pImpl && (packageVersion != 0U) &&
+               (client.kind == ClientKind::Serial) && client.bHasBootloader &&
+               (client.firmwareVersion != 0U) &&
+               (client.firmwareVersion < packageVersion) &&
+               !vmxdeck::host_service::isFirmwareUpdateRunning(
+                   m_pImpl->clientHost.snapshot().firmwareUpdate.step
+               );
+    }
+    catch (...)
+    {
+        return false;
+    }
+}
+
+bool
+AppCore::updateFirmware
+(
+    uint64_t clientId
+) noexcept
+{
+    if (!m_pImpl)
+    {
+        return false;
+    }
+    try
+    {
+        std::optional<embr::boot::Package> package;
+        {
+            const std::scoped_lock lock(m_pImpl->mutex);
+            package = m_pImpl->firmwarePackage;
+        }
+        return package &&
+               m_pImpl->clientHost.updateFirmware(clientId, *package);
+    }
+    catch (...)
+    {
+        return false;
+    }
+}
+
+std::string
+AppCore::formatFirmwareVersion
+(
+    uint32_t version
+) noexcept
+{
+    try
+    {
+        return (version == 0U) ? std::string("unknown")
+                               : embr::boot::Package::formatVersion(version);
+    }
+    catch (...)
     {
         return {};
     }

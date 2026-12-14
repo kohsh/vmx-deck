@@ -3,11 +3,11 @@
   "targets": {
     "demo": {
       "inputs": {
-        "src/server/ServerSession.cpp": "b1967df23798f6df3441f56405e5d708deb3e9ca1c8e5b81c8141949a0bc2da4",
-        "src/server/main.cpp": "0fab67aa629e41d2f3b0e9abb910a118a6df4219b03c681f955de47af66ceac4",
+        "src/server/ServerSession.cpp": "e41c7cfbb1f01f5bdb2ff922c868682f42af4ca609b39c5c5f155fe2d652961c",
+        "src/server/main.cpp": "622133770903e11026bd8b18e69875bc3158095c0428738473a2b9b6785b13a3",
         "src/server_test_client/InteractiveRunner.cpp": "a4025e62ae2b7d202481c5aef1c8ed58a6b176b7711939a913b5d2d3d47578a8",
         "src/server_test_client/main.cpp": "6fa6823772e9eed9c345b05b94f6c19e49bf5fe5669ee1062f9126907439cb77",
-        "src/wire_protocol/include/vmxdeck/wire_protocol/vmx_serial_if.h": "17f8be1d7c4f7187efb814dbc16672d9244c8deb8e93ea14f66708effa2c3fe6",
+        "src/wire_protocol/include/vmxdeck/wire_protocol/vmx_serial_if.h": "e269cb15f0dc280253d6b2f86eec883e446aee4132a8fbc7aaf3efb6d6c270c1",
         "tools/media/record_demo_gif.py": "119a56c765125e7f8124ab4360c6837279c63db9575dd6250496edb3a1a99b86"
       },
       "output": "docs/demo.gif",

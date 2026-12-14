@@ -40,6 +40,20 @@ extern "C"
  */
 #define VMXDECK_USB_SERIAL_PREFIX_STR "VXD-"
 
+/**
+ * @brief The deck's bootloader's USB manufacturer, product and serial prefix,
+ *        for hosts that follow a deck into update mode. Its serial is the
+ *        prefix and the same chip ID as the app's. They score 0 in
+ *        `scoreSerialPort()` against the app's criteria, on purpose; the
+ *        bootloader's own copy is `bl_usb_identity.h` (a test keeps the two
+ *        the same).
+ */
+#define VMXDECK_USB_BOOTLOADER_MANUFACTURER_STR "VMXD"
+/** @brief See `VMXDECK_USB_BOOTLOADER_MANUFACTURER_STR`. */
+#define VMXDECK_USB_BOOTLOADER_PRODUCT_STR "VMXD Bootloader"
+/** @brief See `VMXDECK_USB_BOOTLOADER_MANUFACTURER_STR`. */
+#define VMXDECK_USB_BOOTLOADER_SERIAL_PREFIX_STR "VXB-"
+
 #ifdef __cplusplus
 }
 #endif

@@ -30,6 +30,7 @@ endif()
 
 set(vmxdeck_host_service_sources
   ClientHost.cpp
+  DeckFirmwareUpdate.cpp
   HostStatusModel.cpp
   HostStatusModel.h
   HostWorker.cpp
@@ -38,6 +39,7 @@ set(vmxdeck_host_service_sources
   include/vmxdeck/host_service/ClientHost.h
   include/vmxdeck/host_service/ClientHostStatus.h
   include/vmxdeck/host_service/ClientHostTypes.h
+  include/vmxdeck/host_service/DeckFirmwareUpdate.h
   include/vmxdeck/host_service/PairingLink.h
 )
 
@@ -61,6 +63,7 @@ target_link_libraries(vmxdeck_host_service
   PUBLIC vmxdeck::server_transport
   PUBLIC vmxdeck::web_service
   PUBLIC vmxdeck::mixer_host
+  PUBLIC embr::boot_update
   PRIVATE vmxdeck::wire_protocol
   PRIVATE qrcodegen_cpp
   PRIVATE asio_standalone

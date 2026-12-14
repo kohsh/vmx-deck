@@ -61,6 +61,10 @@ public final class VmxDeckModel {
     /// The web mixer source.
     public private(set) var web = WebSourceStatus()
     public private(set) var clients: [ClientInfo] = []
+    /// The last (or current) deck firmware update.
+    public private(set) var firmwareUpdate = FirmwareUpdateInfo()
+    /// The firmware the app bundles and offers its decks; empty without one.
+    public private(set) var bundledFirmwareVersion = ""
     /// Network clients paired with this Mac, most recently paired first.
     public private(set) var pairedClients: [PairedClient] = []
     public private(set) var settings = HostSettings()
@@ -78,8 +82,13 @@ public final class VmxDeckModel {
     /// A model on the system mixer, or the synthetic mock mixer for
     /// previews, demos and tests. Paired clients are kept in `pairingFile`,
     /// and each app's volume in `app-volumes.txt` beside it; without one they
-    /// last until the app quits, and app volumes aren't remembered.
-    public init(mockMixer: Bool = false, pairingFile: URL? = nil) {
+    /// last until the app quits, and app volumes aren't remembered. Decks
+    /// running older firmware are offered `firmwarePackage` (by default the
+    /// `client.embr` the app bundles).
+    public init(
+        mockMixer: Bool = false, pairingFile: URL? = nil,
+        firmwarePackage: URL? = Bundle.main.url(forResource: "client", withExtension: "embr")
+    ) {
         self.pairingFile = pairingFile?.path ?? ""
         self.appVolumesFile =
             pairingFile?.deletingLastPathComponent().appendingPathComponent("app-volumes.txt").path ?? ""
@@ -87,6 +96,10 @@ public final class VmxDeckModel {
         if core.isValid() {
             handle = CoreHandle(core)
             handle?.relay.model = self
+            if let firmwarePackage, let handle, handle.core.setFirmwarePackage(vmxDeckString(firmwarePackage.path)) {
+                bundledFirmwareVersion = swiftString(
+                    vmxdeck.app_core.AppCore.formatFirmwareVersion(handle.core.firmwarePackageVersion()))
+            }
         } else {
             handle = nil
             lastError = swiftString(vmxdeck.app_core.AppCore.lastCreateError())
@@ -150,7 +163,6 @@ public final class VmxDeckModel {
         handle?.core.cancelPairing()
     }
 
-    /// Forgets a paired client and disconnects it.
     /// Pairs `client`, which asked to be approved, under the name it gave.
     public func approve(_ client: ClientInfo) {
         guard let handle else { return }
@@ -158,6 +170,18 @@ public final class VmxDeckModel {
         refresh()
     }
 
+    /// Installs the bundled firmware on `client`, a deck that can take it
+    /// (`ClientInfo.canUpdateFirmware`); watch `firmwareUpdate`. False if it
+    /// couldn't start.
+    @discardableResult
+    public func updateFirmware(_ client: ClientInfo) -> Bool {
+        guard let handle else { return false }
+        let bStarted = handle.core.updateFirmware(client.id)
+        refresh()
+        return bStarted
+    }
+
+    /// Forgets a paired client and disconnects it.
     public func revoke(_ client: PairedClient) {
         guard let handle else { return }
         _ = handle.core.revokePairedClient(vmxDeckString(client.id))
@@ -265,7 +289,13 @@ public final class VmxDeckModel {
         let nextTcp = TcpSourceStatus(snapshot.tcp)
         let nextWeb = WebSourceStatus(snapshot.web)
         var nextClients: [ClientInfo] = []
-        for i in 0..<snapshot.clients.size() { nextClients.append(ClientInfo(snapshot.clients[i])) }
+        for i in 0..<snapshot.clients.size() {
+            var client = ClientInfo(snapshot.clients[i])
+            client.canUpdateFirmware = handle?.core.canUpdateFirmware(snapshot.clients[i]) ?? false
+            nextClients.append(client)
+        }
+        let nextUpdate = FirmwareUpdateInfo(snapshot.firmwareUpdate)
+        if nextUpdate != firmwareUpdate { firmwareUpdate = nextUpdate }
         if let handle {
             let paired = handle.core.pairedClients()
             var nextPaired: [PairedClient] = []

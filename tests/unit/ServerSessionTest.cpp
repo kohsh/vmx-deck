@@ -876,6 +876,55 @@ TEST(
 
 TEST(
     ServerSessionTest,
+    OffersAndReportsClientInfo
+)
+{
+    const auto pMixer = std::make_shared<FakeVolumeMixer>();
+    auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
+    const auto pBridge                        = std::make_shared<VmxBridge>(
+        std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
+    );
+
+    StatusLog           statusLog;
+    ServerSessionConfig cfg;
+    cfg.housekeepingTick = 5ms;
+    cfg.statusCallback   = statusLog.callback();
+
+    ServerSession  session(pServerTransport, pBridge, cfg);
+    MockWireClient client(pClientTransport);
+    ASSERT_TRUE(session.start());
+    ASSERT_TRUE(client.start());
+
+    client.sendHello();
+    ASSERT_TRUE(client.waitUntil([](const std::vector<vmxDeckMessage_t> &msgs)
+                                 { return !msgs.empty(); }));
+    const auto msgs = client.copyMessages();
+    ASSERT_EQ(msgs[0].header.msgType, VMXDECK_MSG_SERVER_HELLO);
+    EXPECT_NE(
+        msgs[0].body.serverHello.capabilities & VMXDECK_SERVER_CAP_CLIENT_INFO,
+        0U
+    );
+
+    vmxDeckMessage_t info{};
+    info.header.msgType                    = VMXDECK_MSG_CLIENT_INFO;
+    info.body.clientInfo.firmwareVersion   = 0x00050002U;
+    info.body.clientInfo.bootloaderVersion = 0x01000000U;
+    info.body.clientInfo.capabilities      = VMXDECK_CLIENT_CAP_BOOTLOADER;
+    (void)client.send(info);
+
+    const auto statuses = statusLog.waitFor(3U);
+    ASSERT_EQ(statuses.size(), 3U);
+    EXPECT_EQ(statuses[2].kind, SessionStatusKind::ClientInfoReceived);
+    EXPECT_EQ(statuses[2].firmwareVersion, 0x00050002U);
+    EXPECT_EQ(statuses[2].bootloaderVersion, 0x01000000U);
+    EXPECT_EQ(statuses[2].clientCapabilities, VMXDECK_CLIENT_CAP_BOOTLOADER);
+
+    session.stop();
+    client.stop();
+}
+
+TEST(
+    ServerSessionTest,
     ReportsLinkAndHandshakeStatus
 )
 {

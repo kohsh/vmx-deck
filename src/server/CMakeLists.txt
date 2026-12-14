@@ -29,6 +29,8 @@ set(vmxdeck_server_core_sources
 )
 
 set(vmxdeck_server_app_sources
+  FirmwareUpdateCommand.cpp
+  FirmwareUpdateCommand.h
   HostConfig.cpp
   HostConfig.h
   Logging.cpp

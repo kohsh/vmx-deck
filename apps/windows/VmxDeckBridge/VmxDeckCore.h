@@ -128,6 +128,21 @@ public ref class VmxDeckCore sealed
      *         a code, under the name it gave; false if it has not asked. */
     bool ApproveClient(unsigned long long clientId);
 
+    // ---- Deck firmware ----
+
+    /** @brief Sets the firmware package (.embr) offered to decks running
+     *         older firmware; false if it can't be read. */
+    bool SetFirmwarePackage(System::String ^path);
+
+    /** @brief That package's version ("0.5.0"); empty with none. */
+    property System::String ^BundledFirmwareVersion {
+        System::String ^get();
+    }
+
+    /** @brief Installs the package on deck @p clientId in the background;
+     *         false if it couldn't start. Watch `ClientSnapshot::FirmwareUpdate`. */
+    bool UpdateFirmware(unsigned long long clientId);
+
   internal:
     /** @brief Raises `Wake`; called by the native wake handler. */
     void RaiseWake();

@@ -13,8 +13,9 @@ endif()
 # toolchain-agnostic display spec (`vmxdeck::board_spec`).
 set(VMXDECK_BOARD "stm32f411ce_blackpill" CACHE STRING "Board package (src/client/boards/<VMXDECK_BOARD>)")
 
-# The USB bootloader set (src/bootloader/): its libraries, firmware, test apps,
-# host updater and their tests. Not linked by the deck's firmware or apps.
+# The USB bootloader set (src/bootloader/): its firmware, test apps and their
+# tests, and Embr Boot, which the deck's firmware (embr::boot_app) and host
+# apps (embr::boot_update, to update decks) link.
 option(VMXDECK_BUILD_BOOTLOADER "Build the USB bootloader, its test apps and its host updater" ON)
 
 if(VMXDECK_TARGET STREQUAL "web")
@@ -24,9 +25,9 @@ else()
   option(VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM "Build SDL2 virtual front-panel GUI for Renode emulation" ON)
   option(VMXDECK_BUILD_TESTS       "Build host unit and integration tests" ON)
   option(VMXDECK_BUILD_APP_SDK     "Build the app SDK the native apps link: libvmxdeck_app_core and its headers (macOS), VmxDeckBridge.dll (Windows)" OFF)
-  # The front panel's host controls update firmware through firmware_update.
-  if(VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM AND NOT VMXDECK_BUILD_BOOTLOADER)
-    message(FATAL_ERROR "VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM needs VMXDECK_BUILD_BOOTLOADER (its firmware updates use firmware_update)")
+  # The host apps and the front panel update decks through embr::boot_update.
+  if(NOT VMXDECK_BUILD_BOOTLOADER)
+    message(FATAL_ERROR "Host builds need VMXDECK_BUILD_BOOTLOADER: the host apps update decks through Embr Boot")
   endif()
 endif()
 
@@ -38,7 +39,7 @@ endif()
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/VmxDeckEmbr.cmake")
 
 # Embr's options, from the deck's. The deck builds Embr Boot for its
-# bootloader product and for the host updater the front panel uses.
+# bootloader product, its firmware and its hosts' updater.
 if(VMXDECK_TARGET STREQUAL "firmware")
   set(EMBR_TARGET "firmware" CACHE STRING "" FORCE)
   set(EMBR_HAL_BACKEND "stm32f4" CACHE STRING "HAL backend (host or stm32f4)")

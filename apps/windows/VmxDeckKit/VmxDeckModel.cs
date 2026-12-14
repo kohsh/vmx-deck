@@ -35,6 +35,7 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
     private NetworkSource _tcp = NetworkSource.Off;
     private NetworkSource _web = NetworkSource.Off;
     private IReadOnlyList<ClientInfo> _clients = [];
+    private FirmwareUpdateInfo _firmwareUpdate = FirmwareUpdateInfo.Idle;
     private IReadOnlyList<PairedClient> _pairedClients = [];
     private HostSettings _settings = new();
     private bool _isRunning;
@@ -44,8 +45,10 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
     /// demos, screenshots and tests. Paired clients are kept in
     /// <paramref name="pairingFile"/>, and each app's volume in
     /// <c>app-volumes.txt</c> beside it; without one they last until the app
-    /// quits, and app volumes aren't remembered.</summary>
-    public VmxDeckModel(bool mockMixer, Action<Action> post, string? pairingFile = null)
+    /// quits, and app volumes aren't remembered. Decks running older firmware
+    /// are offered <paramref name="firmwarePackage"/> (by default the
+    /// <c>client.embr</c> beside the app).</summary>
+    public VmxDeckModel(bool mockMixer, Action<Action> post, string? pairingFile = null, string? firmwarePackage = null)
     {
         _post = post;
         _pairingFile = pairingFile ?? "";
@@ -59,6 +62,31 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
             return;
         }
         _core.Wake += OnWake;
+        var package = firmwarePackage ?? Path.Combine(AppContext.BaseDirectory, "client.embr");
+        if (File.Exists(package) && _core.SetFirmwarePackage(package))
+        {
+            BundledFirmwareVersion = _core.BundledFirmwareVersion;
+        }
+    }
+
+    /// <summary>The firmware the app bundles and offers its decks; empty without one.</summary>
+    public string BundledFirmwareVersion { get; } = "";
+
+    /// <summary>The last (or current) deck firmware update.</summary>
+    public FirmwareUpdateInfo FirmwareUpdate { get => _firmwareUpdate; private set => Set(ref _firmwareUpdate, value); }
+
+    /// <summary>Installs the bundled firmware on a deck that can take it
+    /// (<see cref="ClientInfo.CanUpdateFirmware"/>); watch
+    /// <see cref="FirmwareUpdate"/>. False if it couldn't start.</summary>
+    public bool UpdateFirmware(ClientInfo client)
+    {
+        if (_core is null)
+        {
+            return false;
+        }
+        var started = _core.UpdateFirmware(client.Id);
+        RefreshCore(force: true);
+        return started;
     }
 
     /// <inheritdoc/>
@@ -314,6 +342,7 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
         Serial = SerialSource.From(snapshot.Serial);
         Tcp = NetworkSource.From(snapshot.Tcp);
         Web = NetworkSource.From(snapshot.Web);
+        FirmwareUpdate = FirmwareUpdateInfo.From(snapshot.FirmwareUpdate);
         var clients = snapshot.Clients.Select(ClientInfo.From).ToList();
         if (!clients.SequenceEqual(Clients))
         {

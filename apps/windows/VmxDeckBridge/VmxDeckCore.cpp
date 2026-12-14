@@ -274,8 +274,18 @@ ClientSnapshot ^VmxDeckCore::GetClientSnapshot()
     snapshot->Web    = toManaged(native.web);
     for (const auto &client : native.clients)
     {
-        snapshot->Clients->Add(toManaged(client));
+        auto managed = toManaged(client);
+        managed->CanUpdateFirmware =
+            (m_pCore != nullptr) && m_pCore->canUpdateFirmware(client);
+        snapshot->Clients->Add(managed);
     }
+    const auto &update                 = native.firmwareUpdate;
+    snapshot->FirmwareUpdate           = gcnew FirmwareUpdateStatus();
+    snapshot->FirmwareUpdate->Step     = static_cast<FirmwareUpdateStep>(update.step);
+    snapshot->FirmwareUpdate->ClientId = update.clientId;
+    snapshot->FirmwareUpdate->Version  = VmxDeck::Bridge::toManaged(update.version);
+    snapshot->FirmwareUpdate->Percent  = update.percent;
+    snapshot->FirmwareUpdate->Message  = VmxDeck::Bridge::toManaged(update.message);
     return snapshot;
 }
 
@@ -348,6 +358,31 @@ bool
 VmxDeckCore::ApproveClient(unsigned long long clientId)
 {
     return (m_pCore != nullptr) && m_pCore->approveClient(clientId);
+}
+
+bool
+VmxDeckCore::SetFirmwarePackage(System::String ^path)
+{
+    return (m_pCore != nullptr) &&
+           m_pCore->setFirmwarePackage(VmxDeck::Bridge::toNative(path));
+}
+
+System::String ^VmxDeckCore::BundledFirmwareVersion::get()
+{
+    const uint32_t version =
+        (m_pCore != nullptr) ? m_pCore->firmwarePackageVersion() : 0U;
+    return (version == 0U) ? System::String::Empty
+                           : VmxDeck::Bridge::toManaged(
+                                 vmxdeck::app_core::AppCore::formatFirmwareVersion(
+                                     version
+                                 )
+                             );
+}
+
+bool
+VmxDeckCore::UpdateFirmware(unsigned long long clientId)
+{
+    return (m_pCore != nullptr) && m_pCore->updateFirmware(clientId);
 }
 
 void
@@ -485,6 +520,14 @@ ClientStatus ^toManaged(const vmxdeck::host_service::ClientStatus &client)
     managed->FramesRx        = client.stats.framesRx;
     managed->FramesTx        = client.stats.framesTx;
     managed->CommandsHandled = client.stats.commandsHandled;
+    managed->FirmwareVersion =
+        (client.firmwareVersion == 0U)
+            ? System::String::Empty
+            : VmxDeck::Bridge::toManaged(
+                  vmxdeck::app_core::AppCore::formatFirmwareVersion(
+                      client.firmwareVersion
+                  )
+              );
     return managed;
 }
 

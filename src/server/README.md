@@ -16,6 +16,7 @@ is for Linux, scripting and development.
 ./build/host-debug/src/server/server --tcp 9000 --mock-mixer  # animated mock devices and apps, on any platform
 ./build/host-debug/src/server/server --web                    # also serve the web mixer on port 8080
 ./build/host-debug/src/server/server --web --pair             # and show a pairing code and QR code for phones
+./build/host-debug/src/server/server --update-firmware client.embr  # install firmware on the deck (or --serial PORT)
 ```
 
 `-v` adds vmx's debug logs and `-q` silences diagnostics. TCP serves up to

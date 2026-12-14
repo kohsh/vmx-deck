@@ -30,6 +30,7 @@ set(vmxdeck_server_transport_sources
   SerialPortWatcher.cpp
   SerialEnumerator.h
   SerialPortControl.h
+  SerialTouch.cpp
   SerialTransport.cpp
   include/vmxdeck/server_transport/ITransport.h
   include/vmxdeck/server_transport/InMemoryTransport.h
@@ -39,6 +40,7 @@ set(vmxdeck_server_transport_sources
   include/vmxdeck/server_transport/TcpServerTransport.h
   include/vmxdeck/server_transport/TcpClientTransport.h
   include/vmxdeck/server_transport/SerialDiscovery.h
+  include/vmxdeck/server_transport/SerialTouch.h
   include/vmxdeck/server_transport/SerialPortWatcher.h
   include/vmxdeck/server_transport/SerialTransport.h
 )

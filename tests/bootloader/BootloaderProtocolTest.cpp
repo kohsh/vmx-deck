@@ -8,6 +8,7 @@
 #include <embr/boot/protocol/bl_info.h>
 #include <embr/boot/protocol/bl_protocol.h>
 #include <vmxdeck/bootloader_board/bl_usb_identity.h>
+#include <vmxdeck/wire_protocol/usb_identity.h>
 
 #include <gtest/gtest.h>
 
@@ -480,4 +481,22 @@ TEST(
     EXPECT_EQ(product.find("VMX Deck"), std::string::npos);
     EXPECT_EQ(product.find("VMX Deck Audio Controller"), std::string::npos);
     EXPECT_NE(serial.rfind("VXD-", 0), 0U);
+}
+
+// Hosts follow a deck into its bootloader by the copy in usb_identity.h.
+TEST(
+    BootloaderUsbIdentity,
+    HostCopyMatchesTheBootloader
+)
+{
+    EXPECT_STREQ(
+        VMXDECK_USB_BOOTLOADER_MANUFACTURER_STR, VMXDECK_BL_USB_MANUFACTURER_STR
+    );
+    EXPECT_STREQ(
+        VMXDECK_USB_BOOTLOADER_PRODUCT_STR, VMXDECK_BL_USB_PRODUCT_STR
+    );
+    EXPECT_STREQ(
+        VMXDECK_USB_BOOTLOADER_SERIAL_PREFIX_STR,
+        VMXDECK_BL_USB_SERIAL_PREFIX_STR
+    );
 }
