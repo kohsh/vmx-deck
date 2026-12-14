@@ -17,7 +17,7 @@ jobs:
   e2e:
     name: Renode Full-ELF E2E (${{ inputs.os }})
     runs-on: ${{ inputs.os }}
-    timeout-minutes: 10
+    timeout-minutes: 25
 
     steps:
       - uses: actions/checkout@v7
@@ -28,7 +28,7 @@ jobs:
           name: ${{ inputs.server_artifact }}
           path: ci-artifacts/server
 
-      - name: Download STM32F411CE client.elf artifact
+      - name: Download the STM32F411CE firmware artifact
         uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.elf_artifact }}
@@ -91,3 +91,19 @@ jobs:
           ${py_cmd} sim/renode/run_e2e.py \
             --elf ci-artifacts/firmware/client.elf \
             --server "${server_bin}"
+
+      - name: Run the Renode bootloader e2e suite (E1-E10)
+        shell: bash
+        run: |
+          if [[ "${{ runner.os }}" == "Windows" ]]; then
+            tool="ci-artifacts/server/embr_boot_tool.exe"
+            py_cmd="python"
+          else
+            tool="ci-artifacts/server/embr_boot_tool"
+            chmod +x "${tool}"
+            py_cmd="python3"
+          fi
+          ${py_cmd} sim/renode/run_bootloader_e2e.py \
+            --firmware-dir ci-artifacts/firmware/boot \
+            --client-bin ci-artifacts/firmware/boot/client_slot.bin \
+            --fwtool "${tool}"

@@ -93,11 +93,36 @@ jobs:
             ls -lh "${elf}"
           done
 
-      - name: Upload STM32F411CE client.elf for Renode E2E
+      - name: Stage the firmware for the Renode suites
+        if: inputs.upload_elf_artifact != ''
+        shell: bash
+        run: |
+          # client.elf (debug) for the deck's e2e; the release bootloader, its
+          # test apps and client_slot.bin for the bootloader e2e. A Visual
+          # Studio build keeps them in its inner Ninja tree.
+          find_built() {
+            for root in "build/$1" "build/$1/ninja"; do
+              if [[ -f "$root/$2" ]]; then echo "$root/$2"; return; fi
+            done
+            echo "ERROR: $2 not found under build/$1" >&2
+            return 1
+          }
+          mkdir -p ci-fw/boot/bootloader ci-fw/boot/test_app
+          cp "$(find_built firmware-debug src/client/client.elf)" ci-fw/
+          cp "$(find_built firmware-release src/client/client_slot.bin)" ci-fw/boot/
+          cp "$(find_built firmware-release src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf)" \
+            ci-fw/boot/bootloader/
+          for kind in good nusb hang crsh late; do
+            cp "$(find_built firmware-release src/bootloader/firmware/test_app/vmxdeck_test_app_${kind}.bin)" \
+              ci-fw/boot/test_app/
+          done
+          ls -lR ci-fw
+
+      - name: Upload the firmware for the Renode suites
         if: inputs.upload_elf_artifact != ''
         uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.upload_elf_artifact }}
-          path: build/firmware-debug/src/client/client.elf
+          path: ci-fw/
           if-no-files-found: error
           retention-days: 1
