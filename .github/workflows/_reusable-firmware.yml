@@ -110,8 +110,10 @@ jobs:
           mkdir -p ci-fw/boot/bootloader ci-fw/boot/test_app
           cp "$(find_built firmware-debug src/client/client.elf)" ci-fw/
           cp "$(find_built firmware-release src/client/client_slot.bin)" ci-fw/boot/
-          cp "$(find_built firmware-release src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf)" \
-            ci-fw/boot/bootloader/
+          for ext in elf bin; do
+            cp "$(find_built firmware-release src/bootloader/firmware/bootloader/vmxdeck_bootloader.${ext})" \
+              ci-fw/boot/bootloader/
+          done
           for kind in good nusb hang crsh late; do
             cp "$(find_built firmware-release src/bootloader/firmware/test_app/vmxdeck_test_app_${kind}.bin)" \
               ci-fw/boot/test_app/
