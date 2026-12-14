@@ -14,6 +14,12 @@ asking to be approved on the host; an approval arrives as
 `VMXDECK_MSG_AUTH_RESULT` with a token. Until then it refuses other messages with
 `VMXDECK_STATUS_ERR_UNAUTHORIZED`. See [Security](../../docs/topics/security.md).
 
+A host that sets `VMXDECK_SERVER_CAP_CLIENT_INFO` in `VMXDECK_MSG_SERVER_HELLO`
+gets `VMXDECK_MSG_CLIENT_INFO` back: the client's firmware and bootloader
+versions and its capability bits, which the host apps use to offer a firmware
+update. A client never sends it to a host that didn't ask, so hosts and decks
+of either age still talk.
+
 Used by everything that talks: the firmware, the web client, the host session library and the test client.
 
 API: [`vmxdeck_wire_protocol`](https://kohsh.github.io/vmx-deck/group__vmxdeck__wire__protocol.html).

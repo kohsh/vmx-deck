@@ -174,6 +174,13 @@ vmxDeckEncodePacket
                   s_writeU32(&writer, pMsg->body.serverHello.capabilities);
             break;
 
+        case VMXDECK_MSG_CLIENT_INFO:
+            bOk =
+                s_writeU32(&writer, pMsg->body.clientInfo.firmwareVersion) &&
+                s_writeU32(&writer, pMsg->body.clientInfo.bootloaderVersion) &&
+                s_writeU32(&writer, pMsg->body.clientInfo.capabilities);
+            break;
+
         case VMXDECK_MSG_PING:
         case VMXDECK_MSG_PONG:
             bOk = s_writeU32(&writer, pMsg->body.pingPong.timestampMs);
@@ -358,6 +365,15 @@ vmxDeckDecodePacket
                   ) &&
                   s_readU32(&reader, &pOutMsg->body.serverHello.sessionEpoch) &&
                   s_readU32(&reader, &pOutMsg->body.serverHello.capabilities);
+            break;
+
+        case VMXDECK_MSG_CLIENT_INFO:
+            bOk =
+                s_readU32(&reader, &pOutMsg->body.clientInfo.firmwareVersion) &&
+                s_readU32(
+                    &reader, &pOutMsg->body.clientInfo.bootloaderVersion
+                ) &&
+                s_readU32(&reader, &pOutMsg->body.clientInfo.capabilities);
             break;
 
         case VMXDECK_MSG_PING:
