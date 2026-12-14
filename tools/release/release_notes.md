@@ -5,7 +5,7 @@
 | macOS 26 (Apple silicon) | `VMX-Deck-@VERSION@-macos.dmg` | Open it and drag VMX Deck to Applications. |
 | Windows 10 (2004) and 11, x64 | `VMX-Deck-@VERSION@-windows-x64-setup.exe` | Installs for the current user; no administrator rights. `VMX-Deck-@VERSION@-windows-x64.zip` is the same app, portable. |
 | Server (command line) | `vmxdeck-server-@VERSION@-{macos-arm64,windows-x64,linux-x64}` | The host without a desktop app; `server --help`. |
-| Hardware deck (Black Pill STM32F411) | `vmxdeck-firmware-@VERSION@-blackpill-f411.embr` | The deck's firmware update. The apps carry it and offer **Update Firmware** to a deck running older firmware; or `server --update-firmware <file>`. |
+| Hardware deck (Black Pill STM32F411) | `vmxdeck-firmware-@VERSION@-blackpill-f411.embr` | The deck's firmware update. The apps carry it and offer **Update Firmware** to a deck running older firmware; Settings > Devices installs it or any other release on any deck with the bootloader; or `server --update-firmware <file>`. |
 | | `vmxdeck-firmware-@VERSION@-blackpill-f411-full.hex` | The USB bootloader with this firmware installed, for the one-time install over SWD (below). `….elf` holds the symbols. |
 
 ### Decks on v0.4.0 or earlier: a one-time install
