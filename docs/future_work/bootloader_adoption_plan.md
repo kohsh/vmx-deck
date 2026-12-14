@@ -138,8 +138,9 @@ Ask one at a time, as each step reaches it:
 
 1. ~~Step 1: keep the standalone build for good (for boards fitted without the
    bootloader), or only until step 6?~~ Decided: only until step 6.
-2. Step 2: how long the deck must run healthily before it confirms
-   (the plan says 60 s for clearing crashes; confirming can be sooner).
+2. ~~Step 2: how long the deck must run healthily before it confirms
+   (the plan says 60 s for clearing crashes; confirming can be sooner).~~
+   Decided: 10 s healthy; crashes cleared at 60 s.
 3. Step 3: does the menu bar / tray app check for new firmware itself, or only
    take a package the user picks?
 4. Step 4: does a release bootloader still trust the test key?
