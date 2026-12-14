@@ -19,13 +19,13 @@ include(FetchContent)
 
 set(VMXDECK_EMBR_TAG "v1.0.0" CACHE STRING "The Embr release the deck builds on")
 
-if(DEFINED ENV{EMBR_SOURCE_DIR} AND NOT DEFINED FETCHCONTENT_SOURCE_DIR_EMBR)
+if(DEFINED ENV{EMBR_SOURCE_DIR} AND NOT FETCHCONTENT_SOURCE_DIR_EMBR)
   set(FETCHCONTENT_SOURCE_DIR_EMBR "$ENV{EMBR_SOURCE_DIR}")
 endif()
 # The Visual Studio firmware bridge's inner Ninja build shares this build's
 # _deps: it takes the checkout fetched here rather than re-running a fetch
 # whose sub-build was made with the other generator.
-if(DEFINED VMXDECK_EMBR_INNER_SOURCE_DIR AND NOT DEFINED FETCHCONTENT_SOURCE_DIR_EMBR
+if(DEFINED VMXDECK_EMBR_INNER_SOURCE_DIR AND NOT FETCHCONTENT_SOURCE_DIR_EMBR
    AND NOT CMAKE_GENERATOR MATCHES "^Visual Studio")
   set(FETCHCONTENT_SOURCE_DIR_EMBR "${VMXDECK_EMBR_INNER_SOURCE_DIR}")
 endif()
