@@ -11,7 +11,10 @@
 
 /* The apps' link map (flash_map.cmake, passed in as VMXDECK_FLASH_*) must
  * match the bootloader's. */
-_Static_assert(VMXDECK_FLASH_SLOT_ADDRESS == VMXDECK_BL_SLOT_ADDRESS, "slot address");
+_Static_assert(
+    VMXDECK_FLASH_SLOT_ADDRESS == VMXDECK_BL_SLOT_ADDRESS,
+    "slot address"
+);
 _Static_assert(VMXDECK_FLASH_SLOT_SIZE == VMXDECK_BL_SLOT_SIZE, "slot size");
 _Static_assert(VMXDECK_FLASH_RAM_ADDRESS == VMXDECK_BL_RAM_START, "RAM start");
 _Static_assert(VMXDECK_FLASH_RAM_SIZE == VMXDECK_BL_RAM_SIZE, "RAM size");
@@ -39,8 +42,7 @@ static const embrBootLayout_t kLayout = {
 /* ==== Public Function Implementations ===================================== */
 
 const embrBootLayout_t *
-vmxDeckBlBoardLayout
-(
+vmxDeckBlBoardLayout(
     void
 )
 {
