@@ -795,7 +795,7 @@ namespace
 {
 
 FirmwarePackageInfo
-s_packageInfo
+packageInfo
 (
     const embr::boot::Package &package
 )
@@ -833,7 +833,7 @@ AppCore::bundledFirmware() const noexcept
     {
         const std::scoped_lock lock(m_pImpl->mutex);
         return m_pImpl->firmwarePackage
-                   ? s_packageInfo(*m_pImpl->firmwarePackage)
+                   ? packageInfo(*m_pImpl->firmwarePackage)
                    : FirmwarePackageInfo{};
     }
     catch (...)
@@ -910,7 +910,7 @@ AppCore::installFirmware
             clients, [clientId](const auto &c) { return c.id == clientId; }
         );
         if ((client == clients.end()) ||
-            !firmwareFitsClient(s_packageInfo(package), *client))
+            !firmwareFitsClient(packageInfo(package), *client))
         {
             return false;
         }
@@ -930,7 +930,7 @@ AppCore::inspectFirmwarePackage
 {
     try
     {
-        return s_packageInfo(embr::boot::Package::load(path));
+        return packageInfo(embr::boot::Package::load(path));
     }
     catch (...)
     {
