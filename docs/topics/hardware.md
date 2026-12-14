@@ -76,7 +76,7 @@ Or, with a release's assets:
 python3 tools/firmware/install_bootloader.py --image vmxdeck-firmware-<v>-blackpill-f411-full.hex
 python3 tools/firmware/install_bootloader.py --image ... --probe stlink    # an ST-Link instead of CMSIS-DAP
 python3 tools/firmware/install_bootloader.py --image ... --dry-run         # print the OpenOCD script
-./server --update-firmware vmxdeck-firmware-<v>-blackpill-f411.embr        # later updates, or the apps' Update Firmware
+./server --update-firmware vmxdeck-firmware-<v>-blackpill-f411.embr        # later updates, or the apps' Settings > Devices
 ```
 
 `install_bootloader.py` removes any write protection, erases the chip, writes

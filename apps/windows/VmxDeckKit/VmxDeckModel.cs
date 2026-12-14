@@ -40,6 +40,12 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
     private HostSettings _settings = new();
     private bool _isRunning;
     private string _lastError = "";
+    private readonly FirmwareReleaseSource _releaseSource;
+    private IReadOnlyList<FirmwareRelease> _firmwareReleases = [];
+    private FirmwareReleasesState _firmwareReleasesState = FirmwareReleasesState.NotLoaded;
+    private string _firmwareReleasesError = "";
+
+    private static readonly Lazy<HttpClient> s_http = new(() => new HttpClient { Timeout = TimeSpan.FromSeconds(60) });
 
     /// <summary>A model on the system mixer, or the synthetic mock mixer for
     /// demos, screenshots and tests. Paired clients are kept in
@@ -47,10 +53,14 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
     /// <c>app-volumes.txt</c> beside it; without one they last until the app
     /// quits, and app volumes aren't remembered. Decks running older firmware
     /// are offered <paramref name="firmwarePackage"/> (by default the
-    /// <c>client.embr</c> beside the app).</summary>
-    public VmxDeckModel(bool mockMixer, Action<Action> post, string? pairingFile = null, string? firmwarePackage = null)
+    /// <c>client.embr</c> beside the app). Other versions are listed and
+    /// downloaded from GitHub releases by <paramref name="releaseSource"/>.</summary>
+    public VmxDeckModel(
+        bool mockMixer, Action<Action> post, string? pairingFile = null, string? firmwarePackage = null,
+        FirmwareReleaseSource? releaseSource = null)
     {
         _post = post;
+        _releaseSource = releaseSource ?? new FirmwareReleaseSource(s_http.Value);
         _pairingFile = pairingFile ?? "";
         _appVolumesFile = string.IsNullOrEmpty(pairingFile)
             ? ""
@@ -66,11 +76,109 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
         if (File.Exists(package) && _core.SetFirmwarePackage(package))
         {
             BundledFirmwareVersion = _core.BundledFirmwareVersion;
+            BundledFirmware = FirmwarePackage.From(_core.BundledFirmware);
         }
     }
 
     /// <summary>The firmware the app bundles and offers its decks; empty without one.</summary>
     public string BundledFirmwareVersion { get; } = "";
+
+    /// <summary>That package's details; null without one.</summary>
+    public FirmwarePackage? BundledFirmware { get; }
+
+    /// <summary>Deck firmware from the project's GitHub releases (every
+    /// board), newest first, once <see cref="LoadFirmwareReleasesAsync"/> has
+    /// listed them.</summary>
+    public IReadOnlyList<FirmwareRelease> FirmwareReleases
+    {
+        get => _firmwareReleases; private set => Set(ref _firmwareReleases, value);
+    }
+
+    /// <summary>Where listing <see cref="FirmwareReleases"/> is.</summary>
+    public FirmwareReleasesState FirmwareReleasesState
+    {
+        get => _firmwareReleasesState; private set => Set(ref _firmwareReleasesState, value);
+    }
+
+    /// <summary>Why listing failed; empty unless it did.</summary>
+    public string FirmwareReleasesError
+    {
+        get => _firmwareReleasesError; private set => Set(ref _firmwareReleasesError, value);
+    }
+
+    /// <summary>Lists the deck firmware in the project's GitHub releases.</summary>
+    public async Task LoadFirmwareReleasesAsync()
+    {
+        if (FirmwareReleasesState == FirmwareReleasesState.Loading)
+        {
+            return;
+        }
+        FirmwareReleasesState = FirmwareReleasesState.Loading;
+        try
+        {
+            FirmwareReleases = await _releaseSource.ListAsync();
+            FirmwareReleasesError = "";
+            FirmwareReleasesState = FirmwareReleasesState.Loaded;
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException
+                                      or InvalidOperationException or KeyNotFoundException or UriFormatException)
+        {
+            FirmwareReleasesError = e.Message;
+            FirmwareReleasesState = FirmwareReleasesState.Failed;
+        }
+    }
+
+    /// <summary>The releases with firmware for <paramref name="client"/>'s
+    /// board, other than the bundled version, newest first.</summary>
+    public IReadOnlyList<FirmwareRelease> FirmwareReleasesFor(ClientInfo client)
+    {
+        if (client.BoardReleaseTag.Length == 0)
+        {
+            return [];
+        }
+        return [.. FirmwareReleases.Where(r => r.BoardTag == client.BoardReleaseTag
+                                               && r.VersionCode != BundledFirmware?.VersionCode)];
+    }
+
+    /// <summary>Installs the bundled firmware on <paramref name="client"/>
+    /// whatever it runs: an update, a reinstall or a downgrade
+    /// (<see cref="ClientInfo.CanInstallFirmware"/>). False if it couldn't start.</summary>
+    public bool InstallBundledFirmware(ClientInfo client)
+    {
+        if (_core is null || !client.CanInstallFirmware)
+        {
+            return false;
+        }
+        var started = _core.UpdateFirmware(client.Id);
+        RefreshCore(force: true);
+        return started;
+    }
+
+    /// <summary>Downloads <paramref name="release"/>, checks it (its
+    /// SHA256SUMS, then that it is a package for the deck's board) and
+    /// installs it on <paramref name="client"/>; watch <see cref="FirmwareUpdate"/>.</summary>
+    /// <exception cref="InvalidDataException">The download or the check failed.</exception>
+    /// <exception cref="InvalidOperationException">The update couldn't start.</exception>
+    public async Task InstallReleaseAsync(FirmwareRelease release, ClientInfo client)
+    {
+        var file = await _releaseSource.DownloadAsync(release);
+        if (_core is null)
+        {
+            throw new InvalidOperationException("The app's core isn't running.");
+        }
+        var package = FirmwarePackage.From(VmxDeckCore.InspectFirmwarePackage(file))
+            ?? throw new InvalidDataException($"{release.AssetName} isn't a firmware package.");
+        if (!package.Fits(client))
+        {
+            throw new InvalidDataException($"{release.AssetName} is for another board.");
+        }
+        var started = _core.InstallFirmware(client.Id, file);
+        RefreshCore(force: true);
+        if (!started)
+        {
+            throw new InvalidOperationException("The deck couldn't start the update (another one may be running).");
+        }
+    }
 
     /// <summary>The last (or current) deck firmware update.</summary>
     public FirmwareUpdateInfo FirmwareUpdate { get => _firmwareUpdate; private set => Set(ref _firmwareUpdate, value); }

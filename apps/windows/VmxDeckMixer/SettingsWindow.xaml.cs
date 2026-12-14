@@ -1,5 +1,6 @@
-// The settings window: launch at login, the serial port, network clients,
-// the web mixer and paired devices. Every change is saved and applied at once.
+// The settings window: launch at login, the serial port, the decks on USB and
+// their firmware, network clients, the web mixer and paired devices. Every
+// change is saved and applied at once.
 
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
@@ -16,6 +17,7 @@ public sealed partial class SettingsWindow : Window
     private readonly VmxDeckModel _model;
     private readonly SettingsStore _store;
     private readonly LaunchAtLogin _launch;
+    private readonly DevicesPage _devices;
     // True until loaded: controls raise change events while being built.
     private bool _loading = true;
 
@@ -28,6 +30,7 @@ public sealed partial class SettingsWindow : Window
         _model = model;
         _store = store;
         _launch = launch;
+        _devices = new DevicesPage(model, DevicesPanel);
 
         WindowChrome.ApplyBackdrop(this, Root, BackdropKind.Window);
         var scale = WindowChrome.Scale(this);
@@ -38,13 +41,14 @@ public sealed partial class SettingsWindow : Window
         Closed += (_, _) => _model.PropertyChanged -= OnModelChanged;
         ShowWebStatus();
         ShowPairedClients();
+        _devices.Show();
     }
 
     /// <summary>The window's content, for snapshots.</summary>
     public FrameworkElement SnapshotRoot => Root;
 
     /// <summary>Shows the tab named <paramref name="tag"/> ("General",
-    /// "Network" or "Pairing").</summary>
+    /// "Devices", "Network" or "Pairing").</summary>
     public void ShowTab(string tag)
     {
         foreach (var item in Tabs.Items)
@@ -65,6 +69,11 @@ public sealed partial class SettingsWindow : Window
     private void ApplyTab(string tag)
     {
         GeneralPage.Visibility = tag == "General" ? Visibility.Visible : Visibility.Collapsed;
+        DevicesPanel.Visibility = tag == "Devices" ? Visibility.Visible : Visibility.Collapsed;
+        if (tag == "Devices" && _model.FirmwareReleasesState == FirmwareReleasesState.NotLoaded)
+        {
+            _ = _model.LoadFirmwareReleasesAsync();
+        }
         NetworkPage.Visibility = tag == "Network" ? Visibility.Visible : Visibility.Collapsed;
         PairingPage.Visibility = tag == "Pairing" ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -164,6 +173,11 @@ public sealed partial class SettingsWindow : Window
         if (e.PropertyName is nameof(VmxDeckModel.Web) or nameof(VmxDeckModel.Tcp) or nameof(VmxDeckModel.LastError))
         {
             ShowWebStatus();
+        }
+        if (e.PropertyName is nameof(VmxDeckModel.Clients) or nameof(VmxDeckModel.FirmwareUpdate)
+            or nameof(VmxDeckModel.FirmwareReleasesState))
+        {
+            _devices.Show();
         }
         if (e.PropertyName is nameof(VmxDeckModel.PairedClients))
         {

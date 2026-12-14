@@ -87,6 +87,7 @@ endforeach()
 foreach(shot
     "Flyout;--snapshot;flyout.png;"
     "Settings;--snapshot-settings;settings.png;General"
+    "SettingsDevices;--snapshot-settings;settings-devices.png;Devices"
     "SettingsNetwork;--snapshot-settings;settings-network.png;Network"
     "SettingsPairing;--snapshot-settings;settings-pairing.png;Pairing")
   list(GET shot 0 name)

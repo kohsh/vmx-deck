@@ -14,6 +14,9 @@
             <SelectorBarItem x:Name="GeneralTab" Text="General" IsSelected="True" Tag="General">
                 <SelectorBarItem.Icon><SymbolIcon Symbol="Setting" /></SelectorBarItem.Icon>
             </SelectorBarItem>
+            <SelectorBarItem x:Name="DevicesTab" Text="Devices" Tag="Devices">
+                <SelectorBarItem.Icon><FontIcon Glyph="&#xE950;" /></SelectorBarItem.Icon>
+            </SelectorBarItem>
             <SelectorBarItem x:Name="NetworkTab" Text="Network" Tag="Network">
                 <SelectorBarItem.Icon><FontIcon Glyph="&#xE968;" /></SelectorBarItem.Icon>
             </SelectorBarItem>
@@ -44,6 +47,9 @@
                 <TextBlock Style="{StaticResource Hint}"
                            Text="Leave the port empty to find VMX Deck devices as they are plugged in." />
                 </StackPanel>
+
+                <!-- Filled by DevicesPage. -->
+                <StackPanel x:Name="DevicesPanel" Spacing="6" Visibility="Collapsed" />
 
                 <StackPanel x:Name="NetworkPage" Spacing="6" Visibility="Collapsed">
                 <TextBlock Text="Network Clients" Style="{StaticResource SectionTitle}" />

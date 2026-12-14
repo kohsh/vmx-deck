@@ -143,6 +143,19 @@ public ref class VmxDeckCore sealed
      *         false if it couldn't start. Watch `ClientSnapshot::FirmwareUpdate`. */
     bool UpdateFirmware(unsigned long long clientId);
 
+    /** @brief The bundled package's details; null with none. */
+    property FirmwarePackageInfo ^BundledFirmware {
+        FirmwarePackageInfo ^get();
+    }
+
+    /** @brief Reads the package at @p path; null if it isn't one. */
+    static FirmwarePackageInfo ^InspectFirmwarePackage(System::String ^path);
+
+    /** @brief Installs the package at @p path (a downloaded release) on deck
+     *         @p clientId; false if it isn't for the deck's board or couldn't
+     *         start (`AppCore::installFirmware`). */
+    bool InstallFirmware(unsigned long long clientId, System::String ^path);
+
   internal:
     /** @brief Raises `Wake`; called by the native wake handler. */
     void RaiseWake();
