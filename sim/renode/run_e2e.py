@@ -24,7 +24,8 @@ enumerates the deck, opens its serial port and suspends and resumes the bus:
 
 With --via-bootloader the same ten checks run on the slot image instead:
 client_slot.bin, packed and signed with the test key by embr_boot_tool, sits
-in the bootloader's slot (load_bootloader_slot.resc), and the bootloader
+in the bootloader's slot, loaded from the full image a release ships
+(tools/firmware/full_image.py, load_bootloader_slot.resc), and the bootloader
 starts it on trial. The app must then feed the bootloader's 8 s watchdog
 throughout, and confirm itself.
 """
@@ -41,6 +42,8 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/board"))
 from board_spec import DEFAULT_BOARD, read_display_spec  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/firmware"))
+import full_image  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from embr_paths import import_embr, renode_path_add  # noqa: E402
@@ -73,17 +76,14 @@ def configure_geometry(repo: Path, board: str) -> None:
     HEADER_STRIP_BYTES = LCD_W * spec.strip_height * 2
 
 
-# The slot's layout (Embr's boot_contract/slot_layout.h): the package header,
-# then the state words (erased), then the body.
-PACKAGE_HEADER_SIZE = 256
-SLOT_BODY_OFFSET = 0x200
-SLOT_LOAD_ADDRESS = "0x08010200"
 DECK_BOARD_ID = "0x0F411B01"
+SLOT_LOAD_ADDRESS = "0x08010200"
 
 
-def make_slot_image(fwtool: Path, slot_bin: Path, key: Path, out: Path) -> None:
-    """Writes @p out: @p slot_bin packed and signed, laid out as the slot holds
-    an installed app that hasn't confirmed yet."""
+def make_full_image(fwtool: Path, slot_bin: Path, bootloader_bin: Path, key: Path, out: Path) -> None:
+    """Writes @p out: the release's full image (tools/firmware/full_image.py),
+    the bootloader with @p slot_bin packed, signed and installed in its slot,
+    not yet confirmed."""
     package = out.with_suffix(".embr")
     subprocess.run(
         [str(fwtool), "pack", "--in", str(slot_bin), "--out", str(package), "--version", "0.0.1",
@@ -91,9 +91,7 @@ def make_slot_image(fwtool: Path, slot_bin: Path, key: Path, out: Path) -> None:
          "--load-address", SLOT_LOAD_ADDRESS],
         check=True, stdout=subprocess.DEVNULL,
     )
-    data = package.read_bytes()
-    erased = b"\xff" * (SLOT_BODY_OFFSET - PACKAGE_HEADER_SIZE)
-    out.write_bytes(data[:PACKAGE_HEADER_SIZE] + erased + data[PACKAGE_HEADER_SIZE:])
+    full_image.make_full_hex(bootloader_bin, package, out)
 
 
 def header_hash(fb: bytes) -> str:
@@ -204,11 +202,11 @@ def main() -> int:
         if missing:
             print(f"[e2e] ERROR: not found: {', '.join(map(str, missing))}", file=sys.stderr)
             return 1
-        slot_image = Path(work.name) / "client_slot.img"
-        make_slot_image(Path(args.fwtool), Path(args.slot_bin),
-                        repo / "tests/bootloader/keys/test_signing_seed.hex", slot_image)
+        full_hex = Path(work.name) / "vmx-deck-full.hex"
         elf_path = Path(args.bootloader_elf).resolve()
-        firmware = (f"$elf=@{elf_path.as_posix()}; $slotImage=@{slot_image.as_posix()}; "
+        make_full_image(Path(args.fwtool), Path(args.slot_bin), elf_path.with_suffix(".bin"),
+                        repo / "tests/bootloader/keys/test_signing_seed.hex", full_hex)
+        firmware = (f"$elf=@{elf_path.as_posix()}; $fullHex=@{full_hex.as_posix()}; "
                     "$loader=@sim/renode/load_bootloader_slot.resc")
         print("[e2e] Running client_slot.bin from the bootloader's slot", flush=True)
     else:
