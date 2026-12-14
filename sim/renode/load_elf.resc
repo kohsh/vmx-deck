@@ -1,0 +1,6 @@
+#
+# load_elf.resc — The default loader for vmxdeck_client.resc and
+# vmxdeck_client_usb.resc: load $elf and start.
+#
+sysbus LoadELF $elf
+start

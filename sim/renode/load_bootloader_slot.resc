@@ -1,0 +1,14 @@
+#
+# load_bootloader_slot.resc — A loader for vmxdeck_client.resc and
+# vmxdeck_client_usb.resc: the bootloader ($elf) with an app already in its
+# slot, then start. The bootloader starts the app on trial.
+#
+# Variables (set before `include`):
+#   $elf       - The bootloader ELF
+#   $slotImage - The slot's contents: a package's 256-byte header, the
+#                erased state words, then the body (run_e2e.py --via-bootloader
+#                writes it)
+#
+sysbus LoadELF $elf
+sysbus LoadBinary $slotImage 0x08010000
+start
