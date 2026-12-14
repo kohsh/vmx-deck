@@ -111,18 +111,21 @@ jobs:
             --fwtool "${tool}" \
             --server "${server_bin}"
 
-      - name: Run the Renode bootloader e2e suite (E1-E12)
+      - name: Run the Renode bootloader e2e suite (E1-E13)
         shell: bash
         run: |
           if [[ "${{ runner.os }}" == "Windows" ]]; then
+            server_bin="ci-artifacts/server/server.exe"
             tool="ci-artifacts/server/embr_boot_tool.exe"
             py_cmd="python"
           else
+            server_bin="ci-artifacts/server/server"
             tool="ci-artifacts/server/embr_boot_tool"
-            chmod +x "${tool}"
+            chmod +x "${server_bin}" "${tool}"
             py_cmd="python3"
           fi
           ${py_cmd} sim/renode/run_bootloader_e2e.py \
             --firmware-dir ci-artifacts/firmware/boot \
             --client-bin ci-artifacts/firmware/boot/client_slot.bin \
-            --fwtool "${tool}"
+            --fwtool "${tool}" \
+            --server "${server_bin}"
