@@ -22,54 +22,76 @@ set(vmxdeck_client_app_sources
 
 # ==== Target Definition =======================================================
 
-add_executable(client
-  ${vmxdeck_client_app_sources}
-  board.h
-  system_context.h
-  tasks/task_protocol.h
-  tasks/task_input.h
-  tasks/task_display.h
-)
+# Two images from the same sources, which differ only in where they link:
+# - client: from the start of flash, for boards without the bootloader (and
+#   the e2e suite); removed once every flashing path uses the bootloader
+#   (docs/future_work/bootloader_adoption_plan.md, step 6).
+# - client_slot: in the bootloader's app slot (the bootloader board's
+#   flash_map.cmake), and packed
+#   into client.embr when EMBR_BOOT_TOOL names a host build's embr_boot_tool.
+function(vmxdeck_add_client_image target)
+  add_executable(${target}
+    ${vmxdeck_client_app_sources}
+    board.h
+    system_context.h
+    tasks/task_protocol.h
+    tasks/task_input.h
+    tasks/task_display.h
+  )
 
-# ==== Include Directories =====================================================
+  target_include_directories(${target}
+    PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}
+  )
 
-target_include_directories(client
-  PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}
-)
+  # Application links ONLY against portable interfaces, the active board
+  # package (`vmxdeck::board`), and factory-selected backends
+  # (`embr::hal_backend`, `embr::os_freertos`) — zero MCU vendor or RTOS
+  # headers leak in.
+  target_link_libraries(${target}
+    PRIVATE
+      vmxdeck::board
+      vmxdeck::board_spec
+      vmxdeck::wire_protocol
+      vmxdeck::client_core
+      embr::drv
+      embr::hal_backend
+      embr::os_freertos
+      embr::board_stm32f411ce_blackpill
+  )
 
-# ==== Link Libraries ==========================================================
+  target_compile_features(${target} PRIVATE c_std_11)
+  vmxdeck_enable_fatal_link_warnings(${target})
 
-# Application links ONLY against portable interfaces, the active board package
-# (`vmxdeck::board`), and factory-selected backends (`embr::hal_backend`,
-# `embr::os_freertos`) — zero MCU vendor or RTOS headers leak in.
-target_link_libraries(client
-  PRIVATE
-    vmxdeck::board
-    vmxdeck::board_spec
-    vmxdeck::wire_protocol
-    vmxdeck::client_core
-    embr::drv
-    embr::hal_backend
-    embr::os_freertos
-    embr::board_stm32f411ce_blackpill
-)
+  if(COMMAND stm32_print_size_of_target)
+    stm32_print_size_of_target(${target})
+  endif()
 
-# ==== Compile Features & Options ==============================================
+  # .bin and .hex beside the ELF, for flashing without a debugger (dfu-util,
+  # STM32CubeProgrammer) and for releases.
+  if(COMMAND stm32_generate_binary_file)
+    stm32_generate_binary_file(${target})
+    stm32_generate_hex_file(${target})
+  endif()
+endfunction()
 
-target_compile_features(client PRIVATE c_std_11)
 vmxdeck_enable_strict_c_warnings_on_sources(${vmxdeck_client_app_sources})
-vmxdeck_enable_fatal_link_warnings(client)
 
-# ==== Tests / Install / Custom Commands =======================================
+vmxdeck_add_client_image(client)
 
-if(COMMAND stm32_print_size_of_target)
-  stm32_print_size_of_target(client)
-endif()
-
-# client.bin and client.hex beside client.elf, for flashing without a debugger
-# (dfu-util, STM32CubeProgrammer) and for releases.
-if(COMMAND stm32_generate_binary_file)
-  stm32_generate_binary_file(client)
-  stm32_generate_hex_file(client)
-endif()
+include("${PROJECT_SOURCE_DIR}/src/bootloader/boards/${VMXDECK_BOARD}/flash_map.cmake")
+vmxdeck_add_client_image(client_slot)
+embr_boot_app_link(client_slot
+  SLOT_ADDRESS ${VMXDECK_FLASH_SLOT_ADDRESS}
+  SLOT_SIZE    ${VMXDECK_FLASH_SLOT_SIZE}
+  RAM_ADDRESS  ${VMXDECK_FLASH_RAM_ADDRESS}
+  RAM_SIZE     ${VMXDECK_FLASH_RAM_SIZE}
+)
+# Development builds sign with the bootloader's test key (key slot 0).
+embr_boot_app_package(client_slot
+  BOARD_ID ${VMXDECK_FLASH_BOARD_ID}
+  VERSION  ${PROJECT_VERSION}
+  KEY      "${PROJECT_SOURCE_DIR}/tests/bootloader/keys/test_signing_seed.hex"
+  KEY_ID   0
+  OUTPUT   "${CMAKE_CURRENT_BINARY_DIR}/client.embr"
+)

@@ -21,6 +21,20 @@ K1 pushes to the next screen; K2 turns the volume and pushes to mute.
 Holding K1 puts the deck to sleep and wakes it. With no host it shows
 **Waiting for Host**.
 
+## Two Images
+
+The build links the same sources twice:
+
+- `client.elf` runs from the start of flash, on a board without the
+  bootloader. It is what releases ship and what the Renode e2e suite runs,
+  until the deck moves onto the bootloader
+  ([Bootloader Adoption Plan](../../docs/future_work/bootloader_adoption_plan.md)).
+- `client_slot.elf` runs from the bootloader's app slot, linked by Embr's
+  `embr_boot_app_link()` from the board's flash map
+  (`src/bootloader/boards/<board>/flash_map.cmake`). With `EMBR_BOOT_TOOL`
+  set to a host build's `embr_boot_tool`, the build also packs it into
+  `client.embr`, signed with the test key.
+
 ## Inside
 
 - `main.c` and `system_context.c`: the one global object tree
