@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 Record a pixel-accurate, palette-optimized animated GIF (`docs/emulator_demo.gif`)
-directly from the live STM32F411CE `client.elf` running real FreeRTOS in Renode
+directly from the live STM32F411CE client running real FreeRTOS in Renode (started
+by the USB bootloader from its slot, as on a deck; sim/renode/deck_firmware.py),
 connected to `server --mock-mixer`.
 
 Hardware control mapping (matching `src/client/boards/stm32f411ce_blackpill/board_config.c` and `KnobController.cpp`):
@@ -20,12 +21,16 @@ import socket
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sim"))
 from embr_paths import renode_path_add  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sim/renode"))
+import deck_firmware  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 VENV_PYTHON = REPO_ROOT / "build/.media-venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python3")
@@ -417,19 +422,23 @@ class PanelRecorder:
 
 def main() -> int:
     exe_suffix = ".exe" if os.name == "nt" else ""
-    parser = argparse.ArgumentParser(description="Record docs/emulator_demo.gif from live Renode STM32F411CE client.elf.")
-    parser.add_argument("--elf", default=str(REPO_ROOT / "build/firmware-debug/src/client/client.elf"), help="Path to client.elf")
+    parser = argparse.ArgumentParser(description="Record docs/emulator_demo.gif from the live Renode STM32F411CE deck.")
+    parser.add_argument("--client-bin", default=str(deck_firmware.DEFAULT_CLIENT_BIN), help="The deck's app")
+    parser.add_argument("--bootloader-elf", default=str(deck_firmware.DEFAULT_BOOTLOADER_ELF))
+    parser.add_argument("--fwtool", default=str(deck_firmware.DEFAULT_FWTOOL))
     parser.add_argument("--server", default=str(REPO_ROOT / f"build/host-debug/src/server/server{exe_suffix}"), help="Path to host server binary")
     parser.add_argument("--output", default=str(REPO_ROOT / "docs/emulator_demo.gif"), help="Output GIF path")
     args = parser.parse_args()
 
-    elf = Path(args.elf).resolve()
+    fwtool, client_bin, bootloader_elf = Path(args.fwtool), Path(args.client_bin), Path(args.bootloader_elf)
     server_bin = Path(args.server).resolve()
     out_gif = Path(args.output).resolve()
 
-    if not elf.is_file():
-        print(f"[emulator] ERROR: Firmware ELF not found: {elf}", file=sys.stderr)
+    absent = deck_firmware.missing(fwtool, client_bin, bootloader_elf)
+    if absent:
+        print(f"[emulator] ERROR: not found: {', '.join(map(str, absent))}", file=sys.stderr)
         return 1
+    work = tempfile.TemporaryDirectory(prefix="vmxdeck-gif-")
     if not server_bin.is_file():
         print(f"[emulator] ERROR: Host server binary not found: {server_bin}", file=sys.stderr)
         return 1
@@ -461,7 +470,8 @@ def main() -> int:
         if not wait_tcp("127.0.0.1", srv_port, 10.0):
             raise RuntimeError("Host server failed to bind TCP port")
 
-        resc = f"{renode_path_add()}; $elf=@{elf.as_posix()}; $uartPort={uart_port}; include @sim/renode/vmxdeck_client.resc"
+        firmware = deck_firmware.renode_vars(fwtool, client_bin, bootloader_elf, Path(work.name))
+        resc = f"{renode_path_add()}; {firmware}; $uartPort={uart_port}; include @sim/renode/vmxdeck_client.resc"
         renode = subprocess.Popen(
             [renode_bin, "--disable-xwt", "--console", "-e", resc],
             cwd=REPO_ROOT,
@@ -476,7 +486,7 @@ def main() -> int:
         rec = PanelRecorder("127.0.0.1", panel_port)
         if not rec.wait_for(
             lambda n, led, bl, fb: n >= 1 and bl == 100 and any(b != 0 for b in fb),
-            timeout_s=20.0,
+            timeout_s=40.0,  # the bootloader checks the slot before it starts the app
         ):
             raise RuntimeError("Timed out waiting for initial non-blank ST7789VW Waiting screen")
         # Give DisplayTask one tick to finish flushing all strips of the Waiting screen.
