@@ -172,6 +172,7 @@ public sealed partial class FlyoutWindow : Window
             case nameof(VmxDeckModel.Tcp):
             case nameof(VmxDeckModel.Web):
             case nameof(VmxDeckModel.Clients):
+            case nameof(VmxDeckModel.FirmwareUpdate):
                 ShowConnections();
                 break;
             case nameof(VmxDeckModel.LastError):
@@ -287,7 +288,27 @@ public sealed partial class FlyoutWindow : Window
                 Grid.SetColumn(approve, 3);
                 row.Children.Add(approve);
             }
+            else if (client.CanUpdateFirmware)
+            {
+                // A deck running older firmware than the app bundles.
+                var update = new Button { Content = "Update Firmware", Padding = new Thickness(8, 2, 8, 2) };
+                ToolTipService.SetToolTip(
+                    update,
+                    $"Install firmware {_model.BundledFirmwareVersion} on this deck (it runs {client.FirmwareVersion}). "
+                        + "It restarts, and VMX Deck devices reconnect when it's done.");
+                update.Click += (_, _) => _model.UpdateFirmware(client);
+                foreach (var cell in row.Children.Where(c => Grid.GetColumn((FrameworkElement)c) >= 2))
+                {
+                    cell.Visibility = Visibility.Collapsed;
+                }
+                Grid.SetColumn(update, 3);
+                row.Children.Add(update);
+            }
             Connections.Children.Add(row);
+        }
+        if (_model.FirmwareUpdate.Step != FirmwareUpdateStep.Idle)
+        {
+            Connections.Children.Add(FirmwareUpdateRow(_model.FirmwareUpdate));
         }
         foreach (var source in new[] { _model.Tcp, _model.Web })
         {
@@ -306,6 +327,30 @@ public sealed partial class FlyoutWindow : Window
         {
             PlaceNearTray();
         }
+    }
+
+    private static StackPanel FirmwareUpdateRow(FirmwareUpdateInfo update)
+    {
+        var panel = new StackPanel { Spacing = 2, Margin = new Thickness(22, 0, 0, 0) };
+        var title = update.IsRunning ? $"Firmware {update.Version}: {update.Percent}%" : $"Firmware {update.Version}";
+        panel.Children.Add(new TextBlock { Text = title, Style = Style("CaptionTextBlockStyle") });
+        if (update.IsRunning)
+        {
+            panel.Children.Add(new ProgressBar { Minimum = 0, Maximum = 100, Value = update.Percent });
+        }
+        var text = new TextBlock
+        {
+            Text = update.StepText,
+            TextWrapping = TextWrapping.Wrap,
+            Style = Style("CaptionTextBlockStyle"),
+            Opacity = update.Step == FirmwareUpdateStep.Failed ? 1.0 : 0.7,
+        };
+        if (update.Step == FirmwareUpdateStep.Failed)
+        {
+            text.Foreground = Brush(StatusTone.Bad);
+        }
+        panel.Children.Add(text);
+        return panel;
     }
 
     private static Grid SourceRow(string glyph, string title, StatusText status)

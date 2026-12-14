@@ -175,6 +175,39 @@ public ref class ClientStatus sealed
     property unsigned int     FramesRx;
     property unsigned int     FramesTx;
     property unsigned int     CommandsHandled;
+    property System::String ^FirmwareVersion; /**< The deck's firmware
+                                                   ("0.5.0"); empty until it
+                                                   says. */
+    property bool CanUpdateFirmware; /**< A deck the bundled firmware would
+                                          update (`AppCore::canUpdateFirmware`). */
+};
+
+/** @brief `vmxdeck::host_service::FirmwareUpdateStep`. */
+public enum class FirmwareUpdateStep
+{
+    Idle,
+    Starting,
+    Restarting,
+    WaitingForBootloader,
+    Checking,
+    WaitingForConsent,
+    Erasing,
+    Writing,
+    Verifying,
+    WaitingForDeck,
+    Succeeded,
+    Failed,
+};
+
+/** @brief `vmxdeck::host_service::FirmwareUpdateStatus`. */
+public ref class FirmwareUpdateStatus sealed
+{
+  public:
+    property FirmwareUpdateStep Step;
+    property unsigned long long ClientId;
+    property System::String ^Version; /**< The firmware being installed. */
+    property int              Percent; /**< Of the whole update, 0-100. */
+    property System::String ^Message; /**< The outcome, for people. */
 };
 
 /** @brief `vmxdeck::host_service::ClientHostSnapshot`. */
@@ -185,6 +218,8 @@ public ref class ClientSnapshot sealed
     property NetworkSourceStatus ^Tcp;
     property NetworkSourceStatus ^Web;
     property System::Collections::Generic::List<ClientStatus ^> ^Clients;
+    property FirmwareUpdateStatus ^FirmwareUpdate; /**< The last firmware
+                                                        update. */
 };
 
 /* ==== Pairing ============================================================= */

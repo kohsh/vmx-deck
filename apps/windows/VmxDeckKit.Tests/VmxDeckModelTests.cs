@@ -46,6 +46,16 @@ public sealed class VmxDeckModelTests : IDisposable
     }
 
     [Fact]
+    public void OffersNoFirmwareWithoutAPackage()
+    {
+        using var model = new VmxDeckModel(mockMixer: true, post: _posted.Enqueue, firmwarePackage: "nonexistent-client.embr");
+        Assert.Equal("", model.BundledFirmwareVersion);
+        Assert.Equal(FirmwareUpdateStep.Idle, model.FirmwareUpdate.Step);
+        Assert.False(model.FirmwareUpdate.IsRunning);
+        Assert.Equal("Updated to 1.2.3", (FirmwareUpdateInfo.Idle with { Step = FirmwareUpdateStep.Succeeded, Version = "1.2.3" }).StepText);
+    }
+
+    [Fact]
     public void ReadsTheMockMixerSorted()
     {
         Assert.True(_model.Start(Quiet()), _model.LastError);
