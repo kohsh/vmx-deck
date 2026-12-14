@@ -10,6 +10,10 @@
 # else ad hoc. With $VMXDECK_SIGN_HARDENED=1 (the Release workflow, with a
 # Developer ID) it signs for notarization: hardened runtime, a secure
 # timestamp, and apps/macos/Resources/VmxDeck.entitlements.
+#
+# With $VMXDECK_FIRMWARE_PACKAGE (a client.embr from the matching firmware
+# build), the app bundles it as Contents/Resources/client.embr and offers it
+# to decks running older firmware.
 set -euo pipefail
 
 bin_dir="$1"
@@ -23,6 +27,10 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resourc
 sed "s/@VERSION@/${version:-0.0.0}/g" "$repo/apps/macos/Resources/Info.plist" >"$app/Contents/Info.plist"
 cp "$bin_dir/VmxDeckMenuBar" "$app/Contents/MacOS/VmxDeckMenuBar"
 cp "$repo/apps/macos/Resources/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
+rm -f "$app/Contents/Resources/client.embr"
+if [[ -n "${VMXDECK_FIRMWARE_PACKAGE:-}" ]]; then
+  cp "$VMXDECK_FIRMWARE_PACKAGE" "$app/Contents/Resources/client.embr"
+fi
 cp "$sdk_dir/lib/libvmxdeck_app_core.dylib" "$app/Contents/Frameworks/"
 
 # Load the dylib from the bundle, not from the build tree.
