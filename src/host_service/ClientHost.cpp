@@ -11,6 +11,7 @@
 #include <vmxdeck/host_service/ClientHost.h>
 
 /* ==== Library Includes ==================================================== */
+#include <vmxdeck/host_service/DeckFirmwareUpdate.h>
 #include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/server/ServerSession.h>
 #include <vmxdeck/server/VmxBridge.h>
@@ -28,6 +29,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -47,6 +49,9 @@ struct ClientEntry
     std::string                                     pairedDeviceId;
     std::unique_ptr<vmxdeck::server::ServerSession> pSession;
 };
+
+FirmwareUpdateStep firmwareUpdateStep(const DeckUpdateProgress &progress);
+uint8_t            firmwareUpdatePercent(const DeckUpdateProgress &progress);
 
 } // namespace
 
@@ -78,6 +83,11 @@ struct ClientHost::Impl
     // Declared last: destroyed first, so no task outlives the members above.
     HostWorker worker;
 
+    /** @brief The firmware update's thread; `bUpdating` while it runs (the
+     *         serial source stays paused). */
+    std::thread       updateThread;
+    std::atomic<bool> bUpdating{false};
+
     Impl(
         std::shared_ptr<vmxdeck::mixer_host::MixerHost> pHost,
         ClientHostConfig                                cfg
@@ -91,6 +101,13 @@ struct ClientHost::Impl
 
     // ---- On the worker ----
     void startSerial();
+    bool
+    startFirmwareUpdate(uint64_t clientId, const embr::boot::Package &package);
+    void runFirmwareUpdate(
+        DeckFirmwareUpdateConfig cfg,
+        embr::boot::Package      package,
+        FirmwareUpdateStatus     status
+    );
     /** @param bReportOff False when a restart follows (no passing `Off`). */
     void stopSerial(bool bReportOff = true);
     bool startTcp();
@@ -167,6 +184,10 @@ ClientHost::~ClientHost()
             m_pImpl->config.pPairing->setChangeCallback({});
         }
         stop();
+        if (m_pImpl->updateThread.joinable())
+        {
+            m_pImpl->updateThread.join();
+        }
         m_pImpl->worker.shutdown();
     }
     catch (...) // NOLINT(bugprone-empty-catch)
@@ -403,9 +424,131 @@ ClientHost::Impl::log
     }
 }
 
+bool
+ClientHost::updateFirmware
+(
+    uint64_t                   clientId,
+    const embr::boot::Package &package
+)
+{
+    bool bStarted = false;
+    m_pImpl->worker.run(
+        [this, clientId, &package, &bStarted]
+        { bStarted = m_pImpl->startFirmwareUpdate(clientId, package); }
+    );
+    return bStarted;
+}
+
+bool
+ClientHost::Impl::startFirmwareUpdate
+(
+    uint64_t                   clientId,
+    const embr::boot::Package &package
+)
+{
+    if (!bRunning.load() || bUpdating.load())
+    {
+        return false;
+    }
+    std::string port;
+    {
+        const std::scoped_lock lock(clientsMutex);
+        const auto             it = clients.find(clientId);
+        if ((it == clients.end()) || (it->second.kind != ClientKind::Serial))
+        {
+            return false;
+        }
+        port = it->second.portPath;
+    }
+    if (updateThread.joinable())
+    {
+        updateThread.join(); // the last one, already finished
+    }
+
+    FirmwareUpdateStatus status;
+    status.step     = FirmwareUpdateStep::Starting;
+    status.clientId = clientId;
+    status.port     = port;
+    status.version  = package.versionString();
+    model.setFirmwareUpdate(status);
+    log("Firmware update: installing " + status.version + " on " + port);
+
+    bUpdating.store(true);
+    stopSerial(false);
+    model.setSerial(
+        {.state    = SerialSourceState::WaitingForDevice,
+         .endpoint = serialEndpoint()}
+    );
+
+    DeckFirmwareUpdateConfig cfg = config.firmwareUpdate;
+    cfg.port                     = port;
+    if (!cfg.enumerator)
+    {
+        cfg.enumerator = config.serial.enumerator;
+    }
+    updateThread = std::thread(
+        [this, cfg = std::move(cfg), package, status]() mutable
+        { runFirmwareUpdate(std::move(cfg), std::move(package), status); }
+    );
+    return true;
+}
+
+void
+ClientHost::Impl::runFirmwareUpdate
+(
+    DeckFirmwareUpdateConfig cfg,
+    embr::boot::Package      package,
+    FirmwareUpdateStatus     status
+)
+{
+    DeckUpdateResult result;
+    try
+    {
+        DeckFirmwareUpdate job(std::move(cfg));
+        result = job.run(
+            package,
+            [this, &status](const DeckUpdateProgress &progress)
+            {
+                status.step    = firmwareUpdateStep(progress);
+                status.percent = firmwareUpdatePercent(progress);
+                model.setFirmwareUpdate(status);
+            }
+        );
+    }
+    catch (const std::exception &e)
+    {
+        result.bOk     = false;
+        result.message = e.what();
+    }
+    status.step =
+        result.bOk ? FirmwareUpdateStep::Succeeded : FirmwareUpdateStep::Failed;
+    if (result.bOk)
+    {
+        status.percent = 100U;
+    }
+    status.message = result.message;
+    log("Firmware update: " + result.message);
+    model.setFirmwareUpdate(status);
+
+    worker.post(
+        [this]
+        {
+            bUpdating.store(false);
+            if (bRunning.load())
+            {
+                startSerial();
+            }
+        }
+    );
+}
+
 void
 ClientHost::Impl::startSerial()
 {
+    if (bUpdating.load())
+    {
+        return; // paused for a firmware update; it restarts the source
+    }
     const auto &cfg = config.serial;
     if (!cfg.bEnabled)
     {
@@ -1014,5 +1157,80 @@ ClientHost::Impl::serialEndpoint() const
     return "serial://" + (cfg.port.empty() ? std::string("auto") : cfg.port) +
            "@" + std::to_string(cfg.baudRate);
 }
+
+/* ==== Private Function Implementations ==================================== */
+
+namespace
+{
+
+FirmwareUpdateStep
+firmwareUpdateStep
+(
+    const DeckUpdateProgress &progress
+)
+{
+    switch (progress.stage)
+    {
+        case DeckUpdateStage::Touching: return FirmwareUpdateStep::Restarting;
+        case DeckUpdateStage::WaitingForBootloader:
+            return FirmwareUpdateStep::WaitingForBootloader;
+        case DeckUpdateStage::WaitingForApp:
+            return FirmwareUpdateStep::WaitingForDeck;
+        case DeckUpdateStage::Done: return FirmwareUpdateStep::Succeeded;
+        case DeckUpdateStage::Updating:
+        default: break;
+    }
+    switch (progress.update.stage)
+    {
+        case embr::boot::UpdateStage::WaitingForConsent:
+            return FirmwareUpdateStep::WaitingForConsent;
+        case embr::boot::UpdateStage::Erasing:
+            return FirmwareUpdateStep::Erasing;
+        case embr::boot::UpdateStage::Writing:
+            return FirmwareUpdateStep::Writing;
+        case embr::boot::UpdateStage::Verifying:
+            return FirmwareUpdateStep::Verifying;
+        case embr::boot::UpdateStage::Rebooting:
+        case embr::boot::UpdateStage::Done:
+            return FirmwareUpdateStep::WaitingForDeck;
+        case embr::boot::UpdateStage::Checking:
+        default: return FirmwareUpdateStep::Checking;
+    }
+}
+
+uint8_t
+firmwareUpdatePercent
+(
+    const DeckUpdateProgress &progress
+)
+{
+    // Writing is most of an update: 10-90 %.
+    constexpr uint32_t kWriteStart = 10U;
+    constexpr uint32_t kWriteSpan  = 80U;
+    switch (firmwareUpdateStep(progress))
+    {
+        case FirmwareUpdateStep::Idle:
+        case FirmwareUpdateStep::Starting:
+        case FirmwareUpdateStep::Restarting: return 0U;
+        case FirmwareUpdateStep::WaitingForBootloader: return 2U;
+        case FirmwareUpdateStep::Checking:
+        case FirmwareUpdateStep::WaitingForConsent: return 5U;
+        case FirmwareUpdateStep::Erasing: return 8U;
+        case FirmwareUpdateStep::Writing:
+            return static_cast<uint8_t>(
+                kWriteStart + ((progress.update.total == 0U)
+                                   ? 0U
+                                   : (kWriteSpan * progress.update.done) /
+                                         progress.update.total)
+            );
+        case FirmwareUpdateStep::Verifying: return 92U;
+        case FirmwareUpdateStep::WaitingForDeck: return 96U;
+        case FirmwareUpdateStep::Succeeded:
+        case FirmwareUpdateStep::Failed:
+        default: return 100U;
+    }
+}
+
+} // namespace
 
 } // namespace vmxdeck::host_service

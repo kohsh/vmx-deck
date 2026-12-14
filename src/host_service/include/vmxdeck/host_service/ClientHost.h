@@ -155,6 +155,19 @@ class ClientHost
      */
     void setWakeCallback(std::function<void()> callback);
 
+    /**
+     * @brief Installs @p package on the deck that is serial client
+     *        @p clientId (`DeckFirmwareUpdate`), in the background.
+     *
+     * The serial source pauses (every deck on it disconnects) and resumes
+     * when the update ends. Progress and the outcome come as
+     * `ClientHostEventKind::FirmwareUpdateChanged` and in
+     * `ClientHostSnapshot::firmwareUpdate`.
+     * @return False if the host isn't running, an update is already running,
+     *         or @p clientId isn't a serial client.
+     */
+    bool updateFirmware(uint64_t clientId, const embr::boot::Package &package);
+
   private:
     struct Impl;
     std::unique_ptr<Impl> m_pImpl;

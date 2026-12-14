@@ -47,11 +47,12 @@ HostStatusModel::setSerial
         m_serial = status;
         bWake    = pushLocked(
             {
-                .kind   = ClientHostEventKind::SerialSourceChanged,
-                .serial = status,
-                .tcp    = {},
-                .web    = {},
-                .client = {},
+                .kind           = ClientHostEventKind::SerialSourceChanged,
+                .serial         = status,
+                .tcp            = {},
+                .web            = {},
+                .client         = {},
+                .firmwareUpdate = {},
             }
         );
     }
@@ -77,11 +78,12 @@ HostStatusModel::setTcp
         m_tcp = status;
         bWake = pushLocked(
             {
-                .kind   = ClientHostEventKind::TcpSourceChanged,
-                .serial = {},
-                .tcp    = status,
-                .web    = {},
-                .client = {},
+                .kind           = ClientHostEventKind::TcpSourceChanged,
+                .serial         = {},
+                .tcp            = status,
+                .web            = {},
+                .client         = {},
+                .firmwareUpdate = {},
             }
         );
     }
@@ -107,11 +109,12 @@ HostStatusModel::setWeb
         m_web = status;
         bWake = pushLocked(
             {
-                .kind   = ClientHostEventKind::WebSourceChanged,
-                .serial = {},
-                .tcp    = {},
-                .web    = status,
-                .client = {},
+                .kind           = ClientHostEventKind::WebSourceChanged,
+                .serial         = {},
+                .tcp            = {},
+                .web            = status,
+                .client         = {},
+                .firmwareUpdate = {},
             }
         );
     }
@@ -122,6 +125,47 @@ HostStatusModel::setWeb
 }
 
 void
+HostStatusModel::setFirmwareUpdate
+(
+    const FirmwareUpdateStatus &status
+)
+{
+    bool bWake = false;
+    {
+        const std::scoped_lock lock(m_mutex);
+        const auto            &old = m_firmwareUpdate;
+        if ((old.step == status.step) && (old.clientId == status.clientId) &&
+            (old.port == status.port) && (old.version == status.version) &&
+            (old.percent == status.percent) && (old.message == status.message))
+        {
+            return;
+        }
+        m_firmwareUpdate = status;
+        bWake            = pushLocked(
+            {
+                .kind           = ClientHostEventKind::FirmwareUpdateChanged,
+                .serial         = {},
+                .tcp            = {},
+                .web            = {},
+                .client         = {},
+                .firmwareUpdate = status,
+            }
+        );
+    }
+    if (bWake)
+    {
+        wake();
+    }
+}
+
+FirmwareUpdateStatus
+HostStatusModel::firmwareUpdate() const
+{
+    const std::scoped_lock lock(m_mutex);
+    return m_firmwareUpdate;
+}
+
+void
 HostStatusModel::notifyPairingChanged()
 {
     bool bWake = false;
@@ -129,11 +173,12 @@ HostStatusModel::notifyPairingChanged()
         const std::scoped_lock lock(m_mutex);
         bWake = pushLocked(
             {
-                .kind   = ClientHostEventKind::PairingChanged,
-                .serial = {},
-                .tcp    = {},
-                .web    = {},
-                .client = {},
+                .kind           = ClientHostEventKind::PairingChanged,
+                .serial         = {},
+                .tcp            = {},
+                .web            = {},
+                .client         = {},
+                .firmwareUpdate = {},
             }
         );
     }
@@ -162,11 +207,12 @@ HostStatusModel::addClient
         m_clients[client.id] = client;
         bWake                = pushLocked(
             {
-                .kind   = ClientHostEventKind::ClientAdded,
-                .serial = {},
-                .tcp    = {},
-                .web    = {},
-                .client = client,
+                .kind           = ClientHostEventKind::ClientAdded,
+                .serial         = {},
+                .tcp            = {},
+                .web            = {},
+                .client         = client,
+                .firmwareUpdate = {},
             }
         );
     }
@@ -194,11 +240,12 @@ HostStatusModel::updateClient
         edit(it->second);
         bWake = pushLocked(
             {
-                .kind   = ClientHostEventKind::ClientUpdated,
-                .serial = {},
-                .tcp    = {},
-                .web    = {},
-                .client = it->second,
+                .kind           = ClientHostEventKind::ClientUpdated,
+                .serial         = {},
+                .tcp            = {},
+                .web            = {},
+                .client         = it->second,
+                .firmwareUpdate = {},
             }
         );
     }
@@ -227,11 +274,12 @@ HostStatusModel::removeClient
         m_clients.erase(it);
         bWake = pushLocked(
             {
-                .kind   = ClientHostEventKind::ClientRemoved,
-                .serial = {},
-                .tcp    = {},
-                .web    = {},
-                .client = std::move(removed),
+                .kind           = ClientHostEventKind::ClientRemoved,
+                .serial         = {},
+                .tcp            = {},
+                .web            = {},
+                .client         = std::move(removed),
+                .firmwareUpdate = {},
             }
         );
     }
@@ -275,9 +323,10 @@ HostStatusModel::snapshot() const
     ClientHostSnapshot snap;
     snap.clients = clients();
     const std::scoped_lock lock(m_mutex);
-    snap.serial = m_serial;
-    snap.tcp    = m_tcp;
-    snap.web    = m_web;
+    snap.serial         = m_serial;
+    snap.tcp            = m_tcp;
+    snap.web            = m_web;
+    snap.firmwareUpdate = m_firmwareUpdate;
     return snap;
 }
 
@@ -317,11 +366,12 @@ HostStatusModel::pushLocked
             m_events.clear();
             m_events.push_back(
                 {
-                    .kind   = ClientHostEventKind::Resync,
-                    .serial = {},
-                    .tcp    = {},
-                    .web    = {},
-                    .client = {},
+                    .kind           = ClientHostEventKind::Resync,
+                    .serial         = {},
+                    .tcp            = {},
+                    .web            = {},
+                    .client         = {},
+                    .firmwareUpdate = {},
                 }
             );
             m_bOverflowed = true;

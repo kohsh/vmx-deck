@@ -10,13 +10,19 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
+#include <vmxdeck/host_service/ClientHost.h>
 #include <vmxdeck/host_service/DeckFirmwareUpdate.h>
+#include <vmxdeck/mixer_host/MixerHost.h>
+#include <vmxdeck/mixer_mock/MockVolumeMixer.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
 #include <chrono>
+#include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace vmxdeck::bltest;
@@ -249,4 +255,194 @@ TEST(
     EXPECT_TRUE(DeckFirmwareUpdate::isBootloaderPort(info));
     info.serialNumber = "VXD-1";
     EXPECT_FALSE(DeckFirmwareUpdate::isBootloaderPort(info));
+}
+
+namespace
+{
+
+/** @brief A transport to @p device that holds @p mutex for each call, so the
+ *         host's port watcher can list ports meanwhile. */
+class LockedSimTransport : public embr::boot::ByteTransport
+{
+  public:
+    LockedSimTransport(
+        SimDevice  &device,
+        std::mutex &mutex
+    )
+    : m_inner(device), m_mutex(mutex)
+    {
+    }
+
+    void write(
+        std::span<const uint8_t> data
+    ) override
+    {
+        const std::scoped_lock lock(m_mutex);
+        m_inner.write(data);
+    }
+
+    size_t read(
+        std::span<uint8_t>        buffer,
+        std::chrono::milliseconds timeout
+    ) override
+    {
+        const std::scoped_lock lock(m_mutex);
+        return m_inner.read(buffer, timeout);
+    }
+
+    void sleep(
+        std::chrono::milliseconds duration
+    ) override
+    {
+        const std::scoped_lock lock(m_mutex);
+        m_inner.sleep(duration);
+    }
+
+  private:
+    SimTransport m_inner;
+    std::mutex  &m_mutex;
+};
+
+bool
+waitForHost
+(
+    vmxdeck::host_service::ClientHost &host,
+    const std::function<bool(const vmxdeck::host_service::ClientHostSnapshot &)>
+        &pred
+)
+{
+    const auto deadline =
+        std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (std::chrono::steady_clock::now() < deadline)
+    {
+        if (pred(host.snapshot()))
+        {
+            return true;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    return false;
+}
+
+} // namespace
+
+TEST(
+    ClientHostFirmwareUpdate,
+    D08_PausesTheSerialSourceUpdatesAndResumes
+)
+{
+    using vmxdeck::host_service::ClientHost;
+    using vmxdeck::host_service::ClientHostConfig;
+    using vmxdeck::host_service::ClientHostEventKind;
+    using vmxdeck::host_service::ClientHostSnapshot;
+    using vmxdeck::host_service::FirmwareUpdateStep;
+
+    std::mutex mutex;
+    SimDevice  device{deviceOptions()};
+    device.install(makePackage(AppKind::Good, kV1).bytes());
+    device.powerOn();
+    device.run(1000);
+
+    // The app's port never opens (no such path), but it is still a client.
+    const auto ports = [&mutex, &device]
+    {
+        const std::scoped_lock      lock(mutex);
+        std::vector<SerialPortInfo> list;
+        device.run(10);
+        SerialPortInfo info;
+        info.vid          = 0x0483U;
+        info.pid          = 0x5740U;
+        info.manufacturer = "VMX Deck";
+        info.product      = "VMX Deck Audio Controller";
+        if (device.mode() == SimDevice::Mode::App)
+        {
+            info.port         = "/nonexistent/vmxdeck-app";
+            info.serialNumber = "VXD-" + kUid;
+            list.push_back(info);
+        }
+        else if (device.mode() == SimDevice::Mode::Bootloader)
+        {
+            info.port         = "/nonexistent/vmxdeck-bootloader";
+            info.serialNumber = "VXB-" + kUid;
+            list.push_back(info);
+        }
+        return list;
+    };
+
+    ClientHostConfig cfg;
+    cfg.serial.bEnabled             = true;
+    cfg.serial.pollInterval         = std::chrono::milliseconds(5);
+    cfg.serial.enumerator           = ports;
+    cfg.firmwareUpdate.pollInterval = std::chrono::milliseconds(5);
+    cfg.firmwareUpdate.touch        = [&mutex, &device](const std::string &)
+    {
+        const std::scoped_lock lock(mutex);
+        enterBootloader(device);
+        return SerialTouchResult::Touched;
+    };
+    cfg.firmwareUpdate.openTransport = [&mutex, &device](const std::string &)
+        -> std::unique_ptr<embr::boot::ByteTransport>
+    {
+        return std::make_unique<LockedSimTransport>(device, mutex);
+    };
+
+    ClientHost host(
+        std::make_shared<vmxdeck::mixer_host::MixerHost>(
+            std::make_shared<vmxdeck::mixer_mock::MockVolumeMixer>()
+        ),
+        cfg
+    );
+    ASSERT_TRUE(host.start());
+    ASSERT_TRUE(waitForHost(
+        host, [](const ClientHostSnapshot &s) { return s.clients.size() == 1U; }
+    ));
+    const uint64_t deckId = host.snapshot().clients[0].id;
+
+    EXPECT_FALSE(
+        host.updateFirmware(deckId + 100U, makePackage(AppKind::Good, kV2))
+    );
+    ASSERT_TRUE(host.updateFirmware(deckId, makePackage(AppKind::Good, kV2)));
+    EXPECT_FALSE(host.updateFirmware(deckId, makePackage(AppKind::Good, kV2)))
+        << "one update at a time";
+
+    ASSERT_TRUE(waitForHost(
+        host,
+        [](const ClientHostSnapshot &s)
+        {
+            return !vmxdeck::host_service::isFirmwareUpdateRunning(
+                s.firmwareUpdate.step
+            );
+        }
+    ));
+    const auto update = host.snapshot().firmwareUpdate;
+    EXPECT_EQ(update.step, FirmwareUpdateStep::Succeeded) << update.message;
+    EXPECT_EQ(update.percent, 100U);
+    EXPECT_EQ(update.version, "2.0.0");
+    {
+        const std::scoped_lock lock(mutex);
+        EXPECT_EQ(device.appVersion(), kV2);
+    }
+
+    // The serial source came back and found the deck again.
+    ASSERT_TRUE(waitForHost(
+        host, [](const ClientHostSnapshot &s) { return s.clients.size() == 1U; }
+    ));
+    EXPECT_NE(host.snapshot().clients[0].id, deckId);
+
+    std::vector<FirmwareUpdateStep> steps;
+    for (const auto &event : host.takeEvents())
+    {
+        if (event.kind == ClientHostEventKind::FirmwareUpdateChanged &&
+            (steps.empty() || (steps.back() != event.firmwareUpdate.step)))
+        {
+            steps.push_back(event.firmwareUpdate.step);
+        }
+    }
+    ASSERT_FALSE(steps.empty());
+    EXPECT_EQ(steps.front(), FirmwareUpdateStep::Starting);
+    EXPECT_NE(
+        std::ranges::find(steps, FirmwareUpdateStep::Writing), steps.end()
+    );
+    EXPECT_EQ(steps.back(), FirmwareUpdateStep::Succeeded);
+    host.stop();
 }

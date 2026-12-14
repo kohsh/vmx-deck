@@ -10,6 +10,7 @@
 #include <vmxdeck/client_auth/HostKey.h>
 #include <vmxdeck/client_auth/PairingStore.h>
 #include <vmxdeck/host_service/ClientHostStatus.h>
+#include <vmxdeck/host_service/DeckFirmwareUpdate.h>
 #include <vmxdeck/server_transport/SerialDiscovery.h>
 #include <vmxdeck/web_service/WebListener.h>
 
@@ -89,6 +90,11 @@ struct ClientHostConfig
     /** @brief Optional sink for the host's and every session's log lines.
      *         Called from several threads; must be thread-safe. */
     std::function<void(const std::string &)> logCallback;
+    /** @brief How `ClientHost::updateFirmware()` reaches a deck's bootloader
+     *         (its `port` is ignored). Empty hooks mean the real ones, and an
+     *         empty port lister means `SerialSourceConfig::enumerator`'s.
+     *         Tests replace them. */
+    DeckFirmwareUpdateConfig firmwareUpdate;
 };
 
 } // namespace vmxdeck::host_service

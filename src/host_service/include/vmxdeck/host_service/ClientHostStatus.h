@@ -112,13 +112,53 @@ struct ClientStatus
     vmxdeck::server::ServerSessionStats stats;
 };
 
+/** @brief Where a deck's firmware update is (`ClientHost::updateFirmware()`). */
+enum class FirmwareUpdateStep : uint8_t
+{
+    Idle,                 /**< None has run since the host started. */
+    Starting,             /**< Pausing the serial source. */
+    Restarting,           /**< Asking the deck to restart into update mode. */
+    WaitingForBootloader, /**< Waiting for the deck's bootloader. */
+    Checking,             /**< The bootloader checks the package. */
+    WaitingForConsent,    /**< Someone must press the deck's button. */
+    Erasing,              /**< Erasing the old firmware. */
+    Writing,              /**< Writing (see `FirmwareUpdateStatus::percent`). */
+    Verifying,            /**< Checking what was written. */
+    WaitingForDeck,       /**< The new firmware is starting. */
+    Succeeded,            /**< Done: the deck runs the new firmware. */
+    Failed,               /**< Stopped; see `FirmwareUpdateStatus::message`. */
+};
+
+/** @brief The last (or current) firmware update. */
+struct FirmwareUpdateStatus
+{
+    FirmwareUpdateStep step = FirmwareUpdateStep::Idle; /**< Where it is. */
+    uint64_t    clientId    = 0U; /**< The deck's client, when it started. */
+    std::string port;             /**< The deck's serial port. */
+    std::string version;          /**< The firmware being installed. */
+    uint8_t     percent = 0U;     /**< Of the whole update, 0-100. */
+    std::string message;          /**< The outcome, for people. */
+};
+
+/** @brief Whether @p step is an update in progress. */
+[[nodiscard]] inline bool
+isFirmwareUpdateRunning(
+    FirmwareUpdateStep step
+)
+{
+    return (step != FirmwareUpdateStep::Idle) &&
+           (step != FirmwareUpdateStep::Succeeded) &&
+           (step != FirmwareUpdateStep::Failed);
+}
+
 /** @brief Everything a `ClientHost` is doing right now. */
 struct ClientHostSnapshot
 {
-    SerialSourceStatus        serial;  /**< Serial source. */
-    TcpSourceStatus           tcp;     /**< TCP source. */
-    WebSourceStatus           web;     /**< Web source. */
-    std::vector<ClientStatus> clients; /**< Clients, oldest first. */
+    SerialSourceStatus        serial;         /**< Serial source. */
+    TcpSourceStatus           tcp;            /**< TCP source. */
+    WebSourceStatus           web;            /**< Web source. */
+    std::vector<ClientStatus> clients;        /**< Clients, oldest first. */
+    FirmwareUpdateStatus      firmwareUpdate; /**< The last firmware update. */
 };
 
 /** @brief What changed in a `ClientHostEvent`. */
@@ -133,6 +173,8 @@ enum class ClientHostEventKind : uint8_t
     /** @brief The paired devices or the pairing code changed; re-read them
      *         from the `vmxdeck::client_auth::PairingStore`. */
     PairingChanged,
+    /** @brief `ClientHostEvent::firmwareUpdate` is the update's new status. */
+    FirmwareUpdateChanged,
     /** @brief Events were dropped because nobody took them; re-read
      *         `ClientHost::snapshot()`. */
     Resync,
@@ -146,6 +188,8 @@ struct ClientHostEvent
     TcpSourceStatus     tcp;    /**< For `TcpSourceChanged`. */
     WebSourceStatus     web;    /**< For `WebSourceChanged`. */
     ClientStatus        client; /**< For the client events. */
+    /** @brief For `FirmwareUpdateChanged`. */
+    FirmwareUpdateStatus firmwareUpdate;
 };
 
 } // namespace vmxdeck::host_service
