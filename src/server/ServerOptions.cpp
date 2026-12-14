@@ -110,6 +110,17 @@ parseServerOptions
         "List detected serial/USB-C ports and VMX Deck auto-detect scores, "
         "then exit"
     );
+    cli.add_option(
+        "--update-firmware", opts.updateFirmwarePackage,
+        "Install this firmware package (.embr) on the deck at --serial (or the "
+        "one plugged in), then exit. Quit the VMX Deck app first: it holds "
+        "the deck's port"
+    );
+    cli.add_option(
+        "--response-timeout-ms", opts.responseTimeoutMs,
+        "With --update-firmware: how long the deck's bootloader may take to "
+        "answer (default 500; more for an emulated deck)"
+    );
     bool bShowVersion = false;
     cli.add_flag("--version", bShowVersion, "Print the version, then exit");
     cli.add_flag("-v,--verbose", opts.bVerbose, "Include vmx DEBUG logs");

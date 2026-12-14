@@ -67,11 +67,30 @@ TEST(
     EXPECT_EQ(opts.heartbeatTimeoutMs, 3000U);
     EXPECT_FALSE(opts.bMockMixer);
     EXPECT_FALSE(opts.bListPorts);
+    EXPECT_TRUE(opts.updateFirmwarePackage.empty());
     EXPECT_FALSE(opts.bVerbose);
     EXPECT_FALSE(opts.bQuiet);
     EXPECT_FALSE(opts.bServeWeb) << "the web mixer is off by default";
     EXPECT_EQ(opts.webPort, 8080U);
     EXPECT_EQ(opts.webBindAddr, "0.0.0.0");
+}
+
+TEST(
+    ServerOptionsTest,
+    UpdateFirmwareTakesAPackageAndAPort
+)
+{
+    const auto outcome = parse(
+        {"--update-firmware", "client.embr", "--serial", "/dev/cu.usbmodem1"}
+    );
+    ASSERT_TRUE(outcome.result.options.has_value());
+    EXPECT_EQ(outcome.result.options->updateFirmwarePackage, "client.embr");
+    EXPECT_EQ(outcome.result.options->serialPort, "/dev/cu.usbmodem1");
+
+    const auto automatic = parse({"--update-firmware", "client.embr"});
+    ASSERT_TRUE(automatic.result.options.has_value());
+    EXPECT_TRUE(automatic.result.options->serialPort.empty());
+    EXPECT_EQ(automatic.result.options->responseTimeoutMs, 500U);
 }
 
 TEST(

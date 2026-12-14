@@ -34,9 +34,15 @@ struct ServerOptions
     uint32_t    heartbeatTimeoutMs   = 3000U;   /**< `--heartbeatTimeout`. */
     bool        bMockMixer           = false;   /**< `--mock-mixer`. */
     bool        bListPorts           = false;   /**< `--list-ports`. */
-    bool        bVerbose             = false;   /**< `--verbose`. */
-    bool        bQuiet               = false;   /**< `--quiet`. */
-    bool        bPair                = false;   /**< `--pair`: keep a pairing
+    /** @brief `--update-firmware`: install this package on the deck at
+     *         `serialPort` (or the one plugged in), then exit. */
+    std::string updateFirmwarePackage;
+    /** @brief `--response-timeout-ms`: how long the bootloader may take to
+     *         answer, for `--update-firmware`. */
+    uint32_t    responseTimeoutMs = 500U;
+    bool        bVerbose          = false; /**< `--verbose`. */
+    bool        bQuiet            = false; /**< `--quiet`. */
+    bool        bPair             = false; /**< `--pair`: keep a pairing
                                                      code showing. */
     std::string pairingFile; /**< `--pairing-file`; empty keeps paired
                                   clients in memory only. */

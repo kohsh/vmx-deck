@@ -8,6 +8,7 @@
  */
 
 /* ==== Application Includes ================================================ */
+#include "FirmwareUpdateCommand.h"
 #include "HostConfig.h"
 #include "Logging.h"
 #include "PortListing.h"
@@ -138,6 +139,12 @@ runServer
     {
         listSerialPorts();
         return EXIT_SUCCESS;
+    }
+    if (!opts.updateFirmwarePackage.empty())
+    {
+        return runFirmwareUpdate(
+            opts.updateFirmwarePackage, opts.serialPort, opts.responseTimeoutMs
+        );
     }
 
     const ScopedLogGuard logGuard;
