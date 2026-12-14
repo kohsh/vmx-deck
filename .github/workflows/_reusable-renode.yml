@@ -77,22 +77,9 @@ jobs:
             Remove-Item -Force $items[0].FullName
           }
 
-      - name: Run the headless 10-check Full-ELF Renode E2E suite
-        shell: bash
-        run: |
-          if [[ "${{ runner.os }}" == "Windows" ]]; then
-            server_bin="ci-artifacts/server/server.exe"
-            py_cmd="python"
-          else
-            server_bin="ci-artifacts/server/server"
-            chmod +x "${server_bin}"
-            py_cmd="python3"
-          fi
-          ${py_cmd} sim/renode/run_e2e.py \
-            --elf ci-artifacts/firmware/client.elf \
-            --server "${server_bin}"
-
-      - name: Run the e2e checks again, through the bootloader
+      # The deck as it ships: the debug client installed in the release
+      # bootloader's slot, from the full image (sim/renode/deck_firmware.py).
+      - name: Run the headless 10-check Renode E2E suite
         shell: bash
         run: |
           if [[ "${{ runner.os }}" == "Windows" ]]; then
@@ -105,8 +92,8 @@ jobs:
             chmod +x "${server_bin}" "${tool}"
             py_cmd="python3"
           fi
-          ${py_cmd} sim/renode/run_e2e.py --via-bootloader \
-            --slot-bin ci-artifacts/firmware/boot/client_slot.bin \
+          ${py_cmd} sim/renode/run_e2e.py \
+            --client-bin ci-artifacts/firmware/client.bin \
             --bootloader-elf ci-artifacts/firmware/boot/bootloader/vmxdeck_bootloader.elf \
             --fwtool "${tool}" \
             --server "${server_bin}"
@@ -126,6 +113,6 @@ jobs:
           fi
           ${py_cmd} sim/renode/run_bootloader_e2e.py \
             --firmware-dir ci-artifacts/firmware/boot \
-            --client-bin ci-artifacts/firmware/boot/client_slot.bin \
+            --client-bin ci-artifacts/firmware/boot/client.bin \
             --fwtool "${tool}" \
             --server "${server_bin}"

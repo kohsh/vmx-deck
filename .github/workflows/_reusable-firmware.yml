@@ -97,9 +97,10 @@ jobs:
         if: inputs.upload_elf_artifact != ''
         shell: bash
         run: |
-          # client.elf (debug) for the deck's e2e; the release bootloader, its
-          # test apps and client_slot.bin for the bootloader e2e. A Visual
-          # Studio build keeps them in its inner Ninja tree.
+          # client.bin (debug) for the deck's e2e, which installs it in the
+          # release bootloader's slot; that bootloader, its test apps and the
+          # release client.bin for the bootloader e2e. A Visual Studio build
+          # keeps them in its inner Ninja tree.
           find_built() {
             for root in "build/$1" "build/$1/ninja"; do
               if [[ -f "$root/$2" ]]; then echo "$root/$2"; return; fi
@@ -108,10 +109,12 @@ jobs:
             return 1
           }
           mkdir -p ci-fw/boot/bootloader ci-fw/boot/test_app
-          cp "$(find_built firmware-debug src/client/client.elf)" ci-fw/
-          cp "$(find_built firmware-release src/client/client_slot.bin)" ci-fw/boot/
-          cp "$(find_built firmware-release src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf)" \
-            ci-fw/boot/bootloader/
+          cp "$(find_built firmware-debug src/client/client.bin)" ci-fw/
+          cp "$(find_built firmware-release src/client/client.bin)" ci-fw/boot/
+          for ext in elf bin; do
+            cp "$(find_built firmware-release src/bootloader/firmware/bootloader/vmxdeck_bootloader.${ext})" \
+              ci-fw/boot/bootloader/
+          done
           for kind in good nusb hang crsh late; do
             cp "$(find_built firmware-release src/bootloader/firmware/test_app/vmxdeck_test_app_${kind}.bin)" \
               ci-fw/boot/test_app/
