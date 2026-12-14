@@ -1014,6 +1014,66 @@ def recipe_flash_firmware(
     return 1
 
 
+def _pack_client(host_preset: str, fw_preset: str, out: Path) -> Optional[Path]:
+    """Packs the firmware preset's client_slot.bin as this checkout's version,
+    signed with the test key, into @p out; None (with a message) if a build is
+    missing."""
+    slot_bin = find_built_binary(fw_preset, "src/client", "client_slot.bin")
+    fwtool = find_built_binary(host_preset, "_embr/src/boot/tool", "embr_boot_tool")
+    if not slot_bin or not fwtool:
+        print(c_red(f"  Needs client_slot.bin from `{fw_preset}` and embr_boot_tool from `{host_preset}`: "
+                    "build both first."))
+        return None
+    version = re.search(r"project\([^)]*VERSION\s+([0-9.]+)", (REPO_ROOT / "CMakeLists.txt").read_text())
+    rc = subprocess.run(
+        [str(fwtool), "pack", "--in", str(slot_bin), "--out", str(out),
+         "--version", version.group(1) if version else "0.0.0",
+         "--key", str(REPO_ROOT / "tests/bootloader/keys/test_signing_seed.hex"), "--key-id", "0",
+         "--board-id", "0x0F411B01", "--load-address", "0x08010200"],
+        stdout=subprocess.DEVNULL,
+    ).returncode
+    return out if rc == 0 else None
+
+
+def recipe_flash_bootloader(host_preset: str, fw_preset: str, dry_run: bool = False) -> int:
+    """The one-time install: the bootloader and client over SWD, then the
+    option bytes (tools/firmware/install_bootloader.py)."""
+    bootloader = find_built_binary(fw_preset, "src/bootloader/firmware/bootloader", "vmxdeck_bootloader.bin")
+    if not bootloader:
+        print(c_red(f"  vmxdeck_bootloader.bin not found for preset `{fw_preset}`. Build `{fw_preset}` first."))
+        return 1
+    with tempfile.TemporaryDirectory(prefix="vmxdeck-full-") as work:
+        package = _pack_client(host_preset, fw_preset, Path(work) / "client.embr")
+        if not package:
+            return 1
+        full_hex = Path(work) / "vmx-deck-full.hex"
+        rc = run_cmd_live([sys.executable, "-B", str(REPO_ROOT / "tools/firmware/full_image.py"),
+                           "--bootloader", str(bootloader), "--package", str(package), "--out", str(full_hex)])
+        if rc != 0:
+            return rc
+        print(c_cyan("\n  One-time bootloader install over SWD (WeAct Mini Debugger / CMSIS-DAP):"))
+        print("    SWDIO(PA13), SWCLK(PA14), GND; the deck powered over USB-C.")
+        cmd = [sys.executable, "-B", str(REPO_ROOT / "tools/firmware/install_bootloader.py"), "--image", str(full_hex)]
+        if dry_run:
+            cmd.append("--dry-run")
+        return run_cmd_live(cmd, env=build_child_env())
+
+
+def recipe_update_usb(host_preset: str, fw_preset: str) -> int:
+    """Updates the deck's app over USB through its bootloader (`server
+    --update-firmware`: the 1200-baud touch, the upload, the restart)."""
+    srv = find_built_binary(host_preset, "src/server", "server")
+    if not srv:
+        print(c_red(f"  server not found for preset `{host_preset}`. Build `{host_preset}` first."))
+        return 1
+    with tempfile.TemporaryDirectory(prefix="vmxdeck-usb-") as work:
+        package = _pack_client(host_preset, fw_preset, Path(work) / "client.embr")
+        if not package:
+            return 1
+        print(c_cyan("\n  Updating the deck over USB (quit the VMX Deck app first: it holds the port)."))
+        return run_cmd_live([str(srv), "--update-firmware", str(package)], env=build_child_env())
+
+
 def find_debug_uart_port(host_preset: str) -> Optional[str]:
     """Auto-detect the WeAct Mini Debugger (ST-Link / CMSIS-DAP) CDC UART port for debug logs."""
     srv = find_built_binary(host_preset, "src/server", "server")
@@ -2160,6 +2220,10 @@ def deck_recipes() -> RecipeBook:
              lambda a: recipe_flash_firmware(a.firmware_preset, probe="auto-openocd"))
     book.add("flash-dfu", "Flash client.elf via STM32 USB-C DFU Bootloader (dfu-util)",
              lambda a: recipe_flash_firmware(a.firmware_preset, probe="dfu-util"))
+    book.add("flash-full", "One-time install: bootloader + client over SWD, then option bytes (OpenOCD)",
+             lambda a: recipe_flash_bootloader(a.host_preset, a.firmware_preset))
+    book.add("flash-usb", "Update the deck's client over USB through its bootloader (no probe)",
+             lambda a: recipe_update_usb(a.host_preset, a.firmware_preset))
     book.add("debug-uart", "Stream STM32F411CE debug logs from Mini Debugger USART1",
              lambda a: recipe_debug_uart(a.host_preset))
     book.add("paired-tcp-mock", "Paired Server (Mock Mixer) + Interactive TUI over TCP",
