@@ -32,10 +32,11 @@ import sys
 import tempfile
 from pathlib import Path
 
-#: OpenOCD interface scripts for each probe.
+#: OpenOCD interface script and SWD transport for each probe. OpenOCD drives
+#: an ST-Link through its high-level adapter, whose SWD is `hla_swd`.
 PROBES = {
-    "cmsis-dap": "interface/cmsis-dap.cfg",
-    "stlink": "interface/stlink.cfg",
+    "cmsis-dap": ("interface/cmsis-dap.cfg", "swd"),
+    "stlink": ("interface/stlink.cfg", "hla_swd"),
 }
 
 # STM32F411 flash interface (RM0383 §3.8).
@@ -119,7 +120,8 @@ def openocd_script(image: Path, speed_khz: int) -> str:
 
 
 def openocd_command(openocd: str, probe: str, script: Path) -> list[str]:
-    return [openocd, "-f", PROBES[probe], "-c", "transport select swd",
+    interface, transport = PROBES[probe]
+    return [openocd, "-f", interface, "-c", f"transport select {transport}",
             "-f", "target/stm32f4x.cfg", "-f", str(script)]
 
 
