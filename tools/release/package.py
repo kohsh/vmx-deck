@@ -15,10 +15,16 @@ Platforms and what each needs built first (CMake presets):
   firmware  firmware-release         vmxdeck-firmware-<v>-blackpill-f411.{elf,bin,hex},
             (with EMBR_BOOT_TOOL)    vmxdeck-firmware-<v>-blackpill-f411.embr (signed, for
                                      updates through the bootloader),
+                                     vmxdeck-firmware-<v>-blackpill-f411-full.hex (the
+                                     bootloader and that package installed, for the
+                                     one-time install over SWD),
                                      vmxdeck-firmware-<v>-licenses.zip
 
 Host builds must embed the web client's .wasm (the web mixer); packaging
-refuses one that doesn't. The version comes from project() in CMakeLists.txt. Signing is not done here:
+refuses one that doesn't. With $VMXDECK_FIRMWARE_PACKAGE (the .embr the
+firmware job made), both apps carry it as client.embr and offer it to older
+decks; macOS bundles it at build time (tools/macos/bundle_app.sh), and
+packaging checks it is there. The version comes from project() in CMakeLists.txt. Signing is not done here:
 the macOS app is signed when it is bundled (tools/macos/bundle_app.sh, with
 $VMXDECK_SIGN_IDENTITY), and the workflow signs Windows files when its signing
 secrets are set (see docs/topics/releasing.md).
@@ -34,6 +40,10 @@ import tarfile
 import tempfile
 import zipfile
 from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/firmware"))
+import full_image  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 BUILD = REPO / "build"
@@ -128,6 +138,8 @@ def package_macos(version: str, out: Path, work: Path) -> None:
     require_web_client("macos-app")
     require_web_client("host-release")
     app = find("macos-app", "", "VMX Deck.app")
+    if firmware_package() and not (app / "Contents/Resources/client.embr").is_file():
+        sys.exit("VMX Deck.app has no client.embr: build macos-app with $VMXDECK_FIRMWARE_PACKAGE set")
     stage = work / "dmg"
     stage.mkdir()
     subprocess.run(["ditto", str(app), str(stage / app.name)], check=True)
@@ -150,6 +162,9 @@ def package_windows(version: str, out: Path, work: Path) -> None:
     for dll in runtime:
         if not (app / dll.name).exists():
             shutil.copy2(dll, app / dll.name)
+    package = firmware_package()
+    if package:
+        shutil.copy2(package, app / "client.embr")
     with_licenses(app, "windows-app", "host-release")
     zip_folder(app, out / f"VMX-Deck-{version}-windows-x64.zip", keep_parent=True)
 
@@ -170,12 +185,26 @@ def package_linux(version: str, out: Path, work: Path) -> None:
         archive.add(folder, arcname=folder.name)
 
 
+def firmware_package() -> Path | None:
+    """$VMXDECK_FIRMWARE_PACKAGE, the deck firmware the apps carry; None if unset."""
+    value = os.environ.get("VMXDECK_FIRMWARE_PACKAGE")
+    if not value:
+        return None
+    path = Path(value)
+    if not path.is_file():
+        sys.exit(f"VMXDECK_FIRMWARE_PACKAGE: no such file: {path}")
+    return path
+
+
 def package_firmware(version: str, out: Path, work: Path) -> None:
     for suffix in ("elf", "bin", "hex"):
         shutil.copy2(find("firmware-release", "src/client", f"client.{suffix}"),
                      out / f"vmxdeck-firmware-{version}-blackpill-f411.{suffix}")
-    shutil.copy2(find("firmware-release", "src/client", "client.embr"),
-                 out / f"vmxdeck-firmware-{version}-blackpill-f411.embr")
+    package = out / f"vmxdeck-firmware-{version}-blackpill-f411.embr"
+    shutil.copy2(find("firmware-release", "src/client", "client.embr"), package)
+    full_image.make_full_hex(
+        find("firmware-release", "src/bootloader/firmware/bootloader", "vmxdeck_bootloader.bin"),
+        package, out / f"vmxdeck-firmware-{version}-blackpill-f411-full.hex")
     folder = work / f"vmxdeck-firmware-{version}-licenses"
     folder.mkdir()
     with_licenses(folder, "firmware-release")

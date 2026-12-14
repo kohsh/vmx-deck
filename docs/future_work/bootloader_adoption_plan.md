@@ -141,13 +141,24 @@ in Renode; A06/A11 and Embr's E7/E8 test apps cover those paths.
 - E14: a package claiming key ID 1 but signed with the test key is refused;
   locally, with `--release-key`, a release-signed package installs and runs.
 
-### 5. Flashing and packaging
+### 5. Flashing and packaging (done)
 
-- `vmxdeck.py --run flash` gains a "bootloader + app" mode that writes
-  `-full.hex` (bootloader, option bytes, signed app) through the existing
-  probes, and an "app only" mode that updates over USB with the tool.
-- The release workflow attaches `vmx-deck-full.hex` (`client.embr` is attached since step 4).
-- `tools/firmware/install_bootloader.py` (§4.16) for decks already in the field.
+- Decision 5: the one-time install is over **SWD only** (OpenOCD, with a
+  CMSIS-DAP probe such as the WeAct Mini Debugger, or an ST-Link); no USB DFU
+  or USART path.
+- `tools/firmware/full_image.py` makes the full image: the bootloader, and the
+  package installed in its slot as an update leaves it (header, erased state
+  words, body), as Intel HEX. `run_e2e.py --via-bootloader` loads exactly that
+  image, so the e2e suite runs on what a release ships.
+- `tools/firmware/install_bootloader.py` (§4.16): removes write protection,
+  mass-erases, writes the full image, then sets and checks the option bytes
+  (WRP 0-2, BOR 3, RDP 0, software watchdog); it refuses a read-protected
+  chip. Tools.FirmwareTools tests the image layout and the install's script;
+  the install itself is HW-02.
+- `vmxdeck.py --run flash-full` (the one-time install from a build) and
+  `--run flash-usb` (an update over USB through `server --update-firmware`).
+- The release attaches `vmxdeck-firmware-<v>-blackpill-f411-full.hex`, and
+  both apps carry the release's `client.embr` (decision 3).
 
 ### 6. Make it the default
 

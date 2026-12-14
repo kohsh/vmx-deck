@@ -101,7 +101,7 @@ jobs:
 
   macos:
     name: macOS
-    needs: [ version, web ]
+    needs: [ version, web, firmware ]
     runs-on: macos-26
     env:
       HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE_P12 != '' }}
@@ -141,7 +141,16 @@ jobs:
           name: web-client
           path: build/web/src/web_client
 
+      # The deck firmware the app carries and offers to older decks.
+      - name: Fetch the deck firmware
+        uses: actions/download-artifact@v8
+        with:
+          name: release-firmware
+          path: ${{ runner.temp }}/firmware
+
       - name: Build the app (macos-app)
+        env:
+          VMXDECK_FIRMWARE_PACKAGE: ${{ runner.temp }}/firmware/vmxdeck-firmware-${{ needs.version.outputs.version }}-blackpill-f411.embr
         run: |
           cmake --preset macos-app -DVMXDECK_BUILD_WEB_CLIENT=OFF
           cmake --build --preset macos-app --parallel
@@ -156,6 +165,8 @@ jobs:
         run: codesign --force --options runtime --timestamp --sign "$VMXDECK_SIGN_IDENTITY" build/host-release/src/server/server
 
       - name: Package
+        env:
+          VMXDECK_FIRMWARE_PACKAGE: ${{ runner.temp }}/firmware/vmxdeck-firmware-${{ needs.version.outputs.version }}-blackpill-f411.embr
         run: python3 tools/release/package.py macos --out dist
 
       - name: Notarize
@@ -180,7 +191,7 @@ jobs:
 
   windows:
     name: Windows
-    needs: [ version, web ]
+    needs: [ version, web, firmware ]
     runs-on: windows-latest
     env:
       HAS_SIGNING: ${{ secrets.AZURE_CLIENT_ID != '' }}
@@ -196,6 +207,13 @@ jobs:
         with:
           name: web-client
           path: build/web/src/web_client
+
+      # The deck firmware the app carries and offers to older decks.
+      - name: Fetch the deck firmware
+        uses: actions/download-artifact@v8
+        with:
+          name: release-firmware
+          path: ${{ runner.temp }}/firmware
 
       - name: Build the app (windows-app)
         run: |
@@ -235,6 +253,8 @@ jobs:
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
 
       - name: Package
+        env:
+          VMXDECK_FIRMWARE_PACKAGE: ${{ runner.temp }}/firmware/vmxdeck-firmware-${{ needs.version.outputs.version }}-blackpill-f411.embr
         run: python tools/release/package.py windows --out dist
 
       - name: Sign the installer
