@@ -42,7 +42,8 @@ static const embrBootLayout_t kLayout = {
 /* ==== Public Function Implementations ===================================== */
 
 const embrBootLayout_t *
-vmxDeckBlBoardLayout(
+vmxDeckBlBoardLayout
+(
     void
 )
 {
