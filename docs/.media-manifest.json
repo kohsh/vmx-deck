@@ -17,7 +17,7 @@
     },
     "emulator": {
       "inputs": {
-        "cmake/VmxDeckEmbr.cmake": "fb9e9186d7d7cd3aa50852abd389502467d7a52943549254f756f9a3ba83b5bc",
+        "cmake/VmxDeckEmbr.cmake": "b3a1bb09392731648a904d94fdf15d6e32bbe284a206817931428738f5fbf7e1",
         "sim/renode/stm32f411ce_vmxdeck.repl": "864c248229dd974c8a3984079d2fced0864ae8a27de00ab8437685099bf086fc",
         "sim/renode/vmxdeck_board.resc": "ff5e345fbddc104a300b36d96aecd0deceac6ff92133d930e376df85ea6a54bd",
         "src/client/boards/stm32f411ce_blackpill/board_config.c": "90b9aaebb744d8fd44f45f1a36c7e6193230b0fa37962be2e74db14328b0b7e7",
