@@ -3,7 +3,8 @@
 installed in its slot, as one Intel HEX file (vmxdeck-firmware-<v>-...-full.hex).
 
 The one-time install (tools/firmware/install_bootloader.py) writes it over SWD;
-`run_e2e.py --via-bootloader` loads it into the emulated deck.
+the emulator and the e2e suite load it into the emulated deck
+(sim/renode/deck_firmware.py).
 
   python3 tools/firmware/full_image.py --bootloader vmxdeck_bootloader.bin \\
       --package client.embr --out vmx-deck-full.hex

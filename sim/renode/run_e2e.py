@@ -2,7 +2,11 @@
 """
 Headless Full-ELF End-to-End Integration Test (Renode + real server --mock-mixer).
 
-Boots the exact STM32F411CE FreeRTOS binary (`client.elf`) inside Renode, bridges its
+Boots the deck as it ships inside Renode: the USB bootloader, with the exact
+STM32F411CE FreeRTOS app (`client.bin`) packed, signed (test key) and installed
+in its slot, from the full image a release ships (sim/renode/deck_firmware.py,
+tools/firmware/full_image.py). The bootloader starts the app on trial, so it
+must feed the bootloader's 8 s watchdog throughout, and confirm itself. Bridges its
 emulated USART1 to `server --mock-mixer`, drives real encoder detents and pushbutton
 presses over `EmbrPanelBridge.cs`, and verifies:
   1. FreeRTOS boot + ST7789VW SPI1/DMA2 initial render, at the panel size the
@@ -14,20 +18,13 @@ presses over `EmbrPanelBridge.cs`, and verifies:
   6. Settings mode Backlight adjustment -> real TIM2_CH2 PWM duty drops 100% -> 70%
   7. Long-press Knob 2 -> Display Sleep (0% PWM + all-black screen) & Wake (70% PWM)
 
-Then boots `client.elf` again with the deck on USB-C: `EmbrUsbOtgFs.cs` (Embr) models the
+Then boots the deck again on USB-C: `EmbrUsbOtgFs.cs` (Embr) models the
 STM32 OTG_FS controller and the computer on the other end of the cable, which
 enumerates the deck, opens its serial port and suspends and resumes the bus:
   8. The firmware picks USB, and the emulated computer configures the CDC device
   9. Suspended while idle (before any app opened the port), then opened -> synced
  10. Suspended (computer asleep) for longer than the server's heartbeat timeout,
      then resumed -> the deck says hello again and resyncs
-
-With --via-bootloader the same ten checks run on the slot image instead:
-client_slot.bin, packed and signed with the test key by embr_boot_tool, sits
-in the bootloader's slot, loaded from the full image a release ships
-(tools/firmware/full_image.py, load_bootloader_slot.resc), and the bootloader
-starts it on trial. The app must then feed the bootloader's 8 s watchdog
-throughout, and confirm itself.
 """
 
 import argparse
@@ -42,8 +39,8 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/board"))
 from board_spec import DEFAULT_BOARD, read_display_spec  # noqa: E402
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/firmware"))
-import full_image  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import deck_firmware  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from embr_paths import import_embr, renode_path_add  # noqa: E402
@@ -74,24 +71,6 @@ def configure_geometry(repo: Path, board: str) -> None:
     LCD_W, LCD_H = spec.width, spec.height
     FRAME_BYTES = spec.frame_bytes
     HEADER_STRIP_BYTES = LCD_W * spec.strip_height * 2
-
-
-DECK_BOARD_ID = "0x0F411B01"
-SLOT_LOAD_ADDRESS = "0x08010200"
-
-
-def make_full_image(fwtool: Path, slot_bin: Path, bootloader_bin: Path, key: Path, out: Path) -> None:
-    """Writes @p out: the release's full image (tools/firmware/full_image.py),
-    the bootloader with @p slot_bin packed, signed and installed in its slot,
-    not yet confirmed."""
-    package = out.with_suffix(".embr")
-    subprocess.run(
-        [str(fwtool), "pack", "--in", str(slot_bin), "--out", str(package), "--version", "0.0.1",
-         "--key", str(key), "--key-id", "0", "--board-id", DECK_BOARD_ID,
-         "--load-address", SLOT_LOAD_ADDRESS],
-        check=True, stdout=subprocess.DEVNULL,
-    )
-    full_image.make_full_hex(bootloader_bin, package, out)
 
 
 def header_hash(fb: bytes) -> str:
@@ -131,7 +110,7 @@ def run_usb_phase(repo: Path, renode_bin: str, firmware: str, server_path: Path)
 
         # 8. The firmware finds the OTG_FS core (CID) and enumerates.
         assert wait_until(lambda: usb.send("state")["configured"], 30.0), "the deck never got configured over USB"
-        print("[e2e] PASS 8/10: client.elf chose USB-C; the emulated computer configured its CDC device", flush=True)
+        print("[e2e] PASS 8/10: the deck chose USB-C; the emulated computer configured its CDC device", flush=True)
 
         # 9. macOS suspends an idle device that no app has open; opening the
         #    port later wakes the bus and sets DTR, and the deck must answer.
@@ -174,18 +153,15 @@ def run_usb_phase(repo: Path, renode_bin: str, firmware: str, server_path: Path)
 
 def main() -> int:
     repo = Path(__file__).resolve().parent.parent.parent
-    parser = argparse.ArgumentParser(description="Headless Renode E2E test for client.elf")
-    parser.add_argument("--elf", default=str(repo / "build/firmware-debug/src/client/client.elf"))
+    parser = argparse.ArgumentParser(description="Headless Renode E2E test for the deck (bootloader + client)")
+    parser.add_argument("--client-bin", default=str(deck_firmware.DEFAULT_CLIENT_BIN),
+                        help="The deck's app, packed into the bootloader's slot")
     parser.add_argument("--server", default=str(repo / "build/host-debug/src/server/server"))
     parser.add_argument("--capture-dir", default="", help="Optional directory to dump PPM frames of all 5 modes")
     parser.add_argument("--board", default=DEFAULT_BOARD, help="Board package whose spec.h sets the panel size")
     parser.add_argument("--usb-only", action="store_true", help="Run only the USB-C checks (8-10)")
-    parser.add_argument("--via-bootloader", action="store_true",
-                        help="Run client_slot.bin from the bootloader's slot instead of client.elf")
-    parser.add_argument("--slot-bin", default=str(repo / "build/firmware-debug/src/client/client_slot.bin"))
-    parser.add_argument("--bootloader-elf", default=str(
-        repo / "build/firmware-debug/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf"))
-    parser.add_argument("--fwtool", default=str(repo / "build/host-debug/_embr/src/boot/tool/embr_boot_tool"))
+    parser.add_argument("--bootloader-elf", default=str(deck_firmware.DEFAULT_BOOTLOADER_ELF))
+    parser.add_argument("--fwtool", default=str(deck_firmware.DEFAULT_FWTOOL))
     args = parser.parse_args()
     configure_geometry(repo, args.board)
 
@@ -193,27 +169,16 @@ def main() -> int:
     if capture_dir:
         capture_dir.mkdir(parents=True, exist_ok=True)
 
-    elf_path = Path(args.elf).resolve()
     server_path = Path(args.server).resolve()
     work = tempfile.TemporaryDirectory(prefix="vmxdeck-e2e-")
-    if args.via_bootloader:
-        needed = [Path(args.slot_bin), Path(args.bootloader_elf), Path(args.fwtool)]
-        missing = [p for p in needed if not p.is_file()]
-        if missing:
-            print(f"[e2e] ERROR: not found: {', '.join(map(str, missing))}", file=sys.stderr)
-            return 1
-        full_hex = Path(work.name) / "vmx-deck-full.hex"
-        elf_path = Path(args.bootloader_elf).resolve()
-        make_full_image(Path(args.fwtool), Path(args.slot_bin), elf_path.with_suffix(".bin"),
-                        repo / "tests/bootloader/keys/test_signing_seed.hex", full_hex)
-        firmware = (f"$elf=@{elf_path.as_posix()}; $fullHex=@{full_hex.as_posix()}; "
-                    "$loader=@sim/renode/load_bootloader_slot.resc")
-        print("[e2e] Running client_slot.bin from the bootloader's slot", flush=True)
-    else:
-        firmware = f"$elf=@{elf_path.as_posix()}"
-    if not elf_path.is_file():
-        print(f"[e2e] ERROR: ELF not found: {elf_path}", file=sys.stderr)
+    fwtool, client_bin = Path(args.fwtool), Path(args.client_bin)
+    bootloader_elf = Path(args.bootloader_elf)
+    absent = deck_firmware.missing(fwtool, client_bin, bootloader_elf)
+    if absent:
+        print(f"[e2e] ERROR: not found: {', '.join(map(str, absent))}", file=sys.stderr)
         return 1
+    firmware = deck_firmware.renode_vars(fwtool, client_bin, bootloader_elf, Path(work.name))
+    print(f"[e2e] The deck: the bootloader, with {client_bin.name} in its slot", flush=True)
     if not server_path.is_file():
         print(f"[e2e] ERROR: server binary not found: {server_path}", file=sys.stderr)
         return 1
@@ -249,7 +214,7 @@ def main() -> int:
         )
         assert wait_tcp("127.0.0.1", srv_port, 15.0), "server failed to bind"
 
-        # 2. Start Renode executing exact client.elf
+        # 2. Start Renode: the bootloader, which starts the client from its slot
         resc = f"{renode_path_add()}; {firmware}; $uartPort={uart_port}; include @sim/renode/vmxdeck_client.resc"
         renode = run.start("renode", [renode_bin, "--disable-xwt", "--console", "-e", resc])
         assert wait_tcp("127.0.0.1", panel_port, 60.0), "Renode panel bridge failed to bind"
@@ -265,7 +230,7 @@ def main() -> int:
         assert frame_ok, "no initial frame"
         _, _, _, fb_wait = panel.snapshot()
         h_wait = hashlib.sha256(fb_wait).hexdigest()
-        print(f"[e2e] PASS 1/10: client.elf booted FreeRTOS and rendered initial {LCD_W}x{LCD_H} frame (BL=100%)", flush=True)
+        print(f"[e2e] PASS 1/10: the client booted FreeRTOS and rendered initial {LCD_W}x{LCD_H} frame (BL=100%)", flush=True)
 
         # 3. Connect USART1 relay -> server handshake & snapshot
         relay.start()

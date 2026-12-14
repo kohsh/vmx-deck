@@ -6,7 +6,7 @@
 # Variables (set before `include`):
 #   $elf     - The bootloader ELF (for its symbols)
 #   $fullHex - The full image as a release ships it: the bootloader and the
-#              slot (tools/firmware/full_image.py; run_e2e.py --via-bootloader
+#              slot (tools/firmware/full_image.py; sim/renode/deck_firmware.py
 #              writes it)
 #
 sysbus LoadELF $elf

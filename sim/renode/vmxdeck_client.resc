@@ -1,20 +1,21 @@
 #
 # vmxdeck_client.resc — Boot firmware on the emulated deck, its serial on USART1.
 #
-# Any ELF built for the board runs here (vmxdeck_board.resc): the deck's
-# client.elf, or the USB bootloader.
+# Any ELF built for the board runs here (vmxdeck_board.resc): the deck is the
+# USB bootloader with its app in the slot (load_bootloader_slot.resc).
 #
 # Usage:
 #   renode --disable-xwt sim/renode/vmxdeck_client.resc
 #
 # Environment / variable overrides (set before `include`):
-#   $elf      - The ELF to run (default: build/firmware-debug/src/client/client.elf)
+#   $elf      - The ELF to run (default: the firmware-debug bootloader)
 #   $loader   - The script that loads $elf and starts (default: load_elf.resc;
-#               load_bootloader_slot.resc puts an app in the bootloader's slot)
+#               load_bootloader_slot.resc also loads $fullHex, the deck's app in
+#               the bootloader's slot, as sim/renode/deck_firmware.py sets up)
 #   $uartPort - TCP port bridging emulated USART1 (default: 9001, or attach to server)
 #
 
-$elf?=@build/firmware-debug/src/client/client.elf
+$elf?=@build/firmware-debug/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf
 $uartPort?=9001
 
 include @sim/renode/vmxdeck_board.resc

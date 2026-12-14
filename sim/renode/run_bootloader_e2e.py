@@ -22,7 +22,7 @@ embr_boot_tool over the emulated USB cable, with the deck's test apps
 
 and then the deck's own:
 
-  E10 the deck's app (client_slot, linked for the slot): installed after the
+  E10 the deck's app (client, linked for the slot): installed after the
       touch, started by the bootloader, and saying CLIENT_HELLO over USB
   E11 the deck's app keeps the bootloader's watchdog fed and confirms itself
       after 10 s healthy (CLIENT_HELLO's capability bits; the watchdog is 8 s,
@@ -232,7 +232,7 @@ def main() -> int:
     parser.add_argument("--firmware-dir",
                         default=str(repo / "build/firmware-release/src/bootloader/firmware"))
     parser.add_argument("--client-bin",
-                        default=str(repo / "build/firmware-release/src/client/client_slot.bin"))
+                        default=str(repo / "build/firmware-release/src/client/client.bin"))
     parser.add_argument("--fwtool",
                         default=str(repo / "build/host-debug/_embr/src/boot/tool/embr_boot_tool"))
     parser.add_argument("--server", default=str(repo / "build/host-debug/src/server/server"))
