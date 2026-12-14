@@ -86,6 +86,17 @@ extern "C"
 #define VMXDECK_FLAG_NONE ((uint8_t)0x00U)
 /** @brief Sender expects an explicit ACK/NACK reply. */
 #define VMXDECK_FLAG_ACK_REQUESTED ((uint8_t)(1U << 0U))
+
+/**
+ * @brief `CLIENT_HELLO` capability: the app runs from the bootloader's slot,
+ *        so it can be updated over USB.
+ */
+#define VMXDECK_CLIENT_CAP_BOOTLOADER ((uint32_t)(1U << 0U))
+/**
+ * @brief `CLIENT_HELLO` capability: the running image is confirmed (no
+ *        longer on trial after an update).
+ */
+#define VMXDECK_CLIENT_CAP_CONFIRMED ((uint32_t)(1U << 1U))
 /** @} */
 
 /** @name Device Update Field Mask Bits
@@ -321,7 +332,10 @@ typedef struct vmxDeckClientHello
      * @brief Desired peak sampling interval in ms (0 = keep server default).
      */
     uint16_t requestedPeakPeriodMs;
-    /** @brief Reserved capability bitmask (currently 0). */
+    /**
+     * @brief `VMXDECK_CLIENT_CAP_*` bits; servers ignore bits they don't
+     *        know, and firmware before the bootloader sends 0.
+     */
     uint32_t capabilities;
 } vmxDeckClientHello_t;
 
