@@ -560,6 +560,10 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_fu_fp.add_seg(4660, 828, 1420, 828)
     n_fu_fp.add_seg(1420, 828, 1420, fp_core.bottom)
     n_fu_fp.up_arrows.append((1420, fp_core.bottom))
+    # ... and -> vmxdeck::host_service (PUBLIC: DeckFirmwareUpdate runs them)
+    n_fu_fp.dots.append((1690, 828))
+    n_fu_fp.add_seg(1690, 828, 1690, host_service.bottom)
+    n_fu_fp.up_arrows.append((1690, host_service.bottom))
 
     # firmware_image -> bootloader_core & firmware_update (PUBLIC)
     n_img_pub = new_net("firmware_image_pub", "public")

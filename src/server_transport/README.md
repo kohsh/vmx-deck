@@ -6,6 +6,12 @@
 clients), `TcpServerTransport`, `TcpClientTransport`, and
 `InMemoryTransport` for tests.
 
+`SerialTransport` claims its port for this process (an advisory lock, and
+`TIOCEXCL` on real devices; Windows COM ports are already exclusive).
+`touchSerialPort()` opens a deck's port at 1200 baud and closes it, which
+restarts the deck into its bootloader; it leaves a port another program holds
+alone and says so (`SerialTouchResult::Busy`).
+
 `SecureHostTransport` and `SecureClientTransport` wrap a network transport in
 the [Secure Channel](../secure_channel/README.md), so the session above still
 sees plain wire frames. The host's end reads the client's first bytes: the

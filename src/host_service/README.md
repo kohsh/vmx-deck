@@ -11,6 +11,14 @@ pairing is on. `PairingLink` makes the pairing link (which names the host
 key's fingerprint) and its QR code (with
 [QR Code generator](https://github.com/nayuki/QR-Code-generator)).
 
+Decks report their firmware and bootloader versions (`CLIENT_INFO`), shown in
+each `ClientStatus`. `ClientHost::updateFirmware()` installs a package on a
+deck: it pauses the serial source and runs `DeckFirmwareUpdate` on its own
+thread (the 1200-baud touch, the wait for the deck's bootloader by its chip
+ID, [Embr Boot](https://kohsh.github.io/embr/)'s `Updater`, then the wait for
+the app), reporting progress as `FirmwareUpdateStatus`, then resumes the
+source.
+
 Built on [Client Auth](../client_auth/README.md), [Server Transport](../server_transport/README.md), [Web Service](../web_service/README.md), [Mixer Host](../mixer_host/README.md) and the [Server](../server/README.md)'s session library; used by `server` and [App Core](../app_core/README.md).
 
 API: [`vmxdeck_host_service`](https://kohsh.github.io/vmx-deck/group__vmxdeck__host__service.html).

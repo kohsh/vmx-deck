@@ -190,6 +190,7 @@
   <path d="M 4950 740 L 4950 706" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 4660 690 L 4660 828" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 1420 828 L 1420 706" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 1690 828 L 1690 706" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 4500 1316 L 4500 1250" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 4620 1250 L 4620 730" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 4560 960 L 4560 938" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
@@ -410,12 +411,13 @@
   <path d="M 1509 800 A 6 6 0 0 1 1521 800" class="halo" stroke-width="6.199999999999999"/>
   <path d="M 1536 800 A 6 6 0 0 1 1548 800" class="halo" stroke-width="6.199999999999999"/>
   <path d="M 1644 800 A 6 6 0 0 1 1656 800" class="halo" stroke-width="6.199999999999999"/>
+  <path d="M 1684 800 A 6 6 0 0 1 1696 800" class="halo" stroke-width="6.199999999999999"/>
   <path d="M 1794 800 A 6 6 0 0 1 1806 800" class="halo" stroke-width="6.199999999999999"/>
   <path d="M 1805 800 A 6 6 0 0 1 1817 800" class="halo" stroke-width="6.199999999999999"/>
   <path d="M 1816 800 A 6 6 0 0 1 1828 800" class="halo" stroke-width="6.199999999999999"/>
   <path d="M 1954 800 A 6 6 0 0 1 1966 800" class="halo" stroke-width="6.199999999999999"/>
   <path d="M 2084 800 A 6 6 0 0 1 2096 800" class="halo" stroke-width="6.199999999999999"/>
-  <path d="M 1280 800 L 1414 800 A 6 6 0 0 1 1426 800 L 1442 800 A 6 6 0 0 1 1454 800 L 1458 800 A 6 6 0 0 1 1470 800 L 1509 800 A 6 6 0 0 1 1521 800 L 1536 800 A 6 6 0 0 1 1548 800 L 1644 800 A 6 6 0 0 1 1656 800 L 1794 800 A 6 6 0 0 1 1806 800 L 1805 800 A 6 6 0 0 1 1817 800 L 1816 800 A 6 6 0 0 1 1828 800 L 1954 800 A 6 6 0 0 1 1966 800 L 2084 800 A 6 6 0 0 1 2096 800 L 2160 800" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
+  <path d="M 1280 800 L 1414 800 A 6 6 0 0 1 1426 800 L 1442 800 A 6 6 0 0 1 1454 800 L 1458 800 A 6 6 0 0 1 1470 800 L 1509 800 A 6 6 0 0 1 1521 800 L 1536 800 A 6 6 0 0 1 1548 800 L 1644 800 A 6 6 0 0 1 1656 800 L 1684 800 A 6 6 0 0 1 1696 800 L 1794 800 A 6 6 0 0 1 1806 800 L 1805 800 A 6 6 0 0 1 1817 800 L 1816 800 A 6 6 0 0 1 1828 800 L 1954 800 A 6 6 0 0 1 1966 800 L 2084 800 A 6 6 0 0 1 2096 800 L 2160 800" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 704 800 A 6 6 0 0 1 716 800" class="halo" stroke-width="6.0"/>
   <path d="M 690 800 L 704 800 A 6 6 0 0 1 716 800 L 742 800" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 640 760 A 6 6 0 0 1 652 760" class="halo" stroke-width="6.199999999999999"/>
@@ -616,7 +618,9 @@
   <polygon points="4930,1400 4925,1409 4935,1409" fill="#f472b6"/>
   <polygon points="4440,1400 4435,1409 4445,1409" fill="#f472b6"/>
   <polygon points="4950,706 4945,715 4955,715" fill="#38bdf8"/>
+  <circle cx="1690" cy="828" r="4.0" fill="#38bdf8" stroke="#0d1117" stroke-width="1.4"/>
   <polygon points="1420,706 1415,715 1425,715" fill="#38bdf8"/>
+  <polygon points="1690,706 1685,715 1695,715" fill="#38bdf8"/>
   <circle cx="4620" cy="960" r="4.0" fill="#38bdf8" stroke="#0d1117" stroke-width="1.4"/>
   <polygon points="4560,938 4555,947 4565,947" fill="#38bdf8"/>
   <polygon points="4700,706 4695,715 4705,715" fill="#38bdf8"/>

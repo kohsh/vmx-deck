@@ -8,7 +8,11 @@ link and QR code the apps' **Add Device** sheet shows, and
 `pairedClients()` and `revokePairedClient()` back their **Paired Devices**
 list. The host key for the encrypted channel is kept as `host-key.txt` beside
 the pairing file (`hostKeyFingerprint()`). With `AppSettings::appVolumesFile`
-set, it remembers each app's volume ([Volume Memory](../volume_memory/README.md)). `vmxdeck_app_core_sdk` packages it as a dynamic library for
+set, it remembers each app's volume ([Volume Memory](../volume_memory/README.md)).
+`setFirmwarePackage()` takes the deck firmware (`client.embr`) the app
+bundles; `canUpdateFirmware()` says which decks it would update (on USB,
+under a bootloader, running older firmware) and `updateFirmware()` starts
+one. `vmxdeck_app_core_sdk` packages it as a dynamic library for
 the macOS app.
 
 Used by the [macOS App](../../apps/macos/README.md) and the [Windows App](../../apps/windows/README.md).
