@@ -832,9 +832,8 @@ AppCore::bundledFirmware() const noexcept
     try
     {
         const std::scoped_lock lock(m_pImpl->mutex);
-        return m_pImpl->firmwarePackage
-                   ? packageInfo(*m_pImpl->firmwarePackage)
-                   : FirmwarePackageInfo{};
+        return m_pImpl->firmwarePackage ? packageInfo(*m_pImpl->firmwarePackage)
+                                        : FirmwarePackageInfo{};
     }
     catch (...)
     {
