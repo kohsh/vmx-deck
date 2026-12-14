@@ -387,11 +387,18 @@ ServerSession::onFrameDecoded
                 m_clientFirmwareVersion   = info.firmwareVersion;
                 m_clientBootloaderVersion = info.bootloaderVersion;
                 m_clientCapabilities      = info.capabilities;
+                if (info.bHasBoardInfo)
+                {
+                    m_clientBoardId = info.boardId;
+                }
             }
             log("RX CLIENT_INFO (firmware=0x" +
                 formatHex32(info.firmwareVersion) + ", bootloader=0x" +
                 formatHex32(info.bootloaderVersion) + ", caps=0x" +
-                formatHex32(info.capabilities) + ")");
+                formatHex32(info.capabilities) +
+                (info.bHasBoardInfo ? ", board=0x" + formatHex32(info.boardId)
+                                    : std::string()) +
+                ")");
             reportStatus(SessionStatusKind::ClientInfoReceived, 0U, {});
             break;
         }
@@ -496,7 +503,8 @@ ServerSession::handleClientHello
         std::min<long long>(activePeriod.count(), 65535LL)
     );
     hello.body.serverHello.sessionEpoch = epoch;
-    hello.body.serverHello.capabilities = VMXDECK_SERVER_CAP_CLIENT_INFO;
+    hello.body.serverHello.capabilities =
+        VMXDECK_SERVER_CAP_CLIENT_INFO | VMXDECK_SERVER_CAP_CLIENT_BOARD;
     {
         const std::scoped_lock lock(m_stateMutex);
         m_clientCapabilities = msg.body.clientHello.capabilities;
@@ -916,6 +924,7 @@ ServerSession::reportStatus
         status.clientCapabilities = m_clientCapabilities;
         status.firmwareVersion    = m_clientFirmwareVersion;
         status.bootloaderVersion  = m_clientBootloaderVersion;
+        status.boardId            = m_clientBoardId;
         if (m_bPairRequested)
         {
             status.requestedName = m_requestedName;

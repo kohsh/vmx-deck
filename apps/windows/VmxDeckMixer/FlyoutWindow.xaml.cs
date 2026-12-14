@@ -308,7 +308,9 @@ public sealed partial class FlyoutWindow : Window
         }
         if (_model.FirmwareUpdate.Step != FirmwareUpdateStep.Idle)
         {
-            Connections.Children.Add(FirmwareUpdateRow(_model.FirmwareUpdate));
+            var updateRow = FirmwareUpdateView.Build(_model.FirmwareUpdate);
+            updateRow.Margin = new Thickness(22, 0, 0, 0);
+            Connections.Children.Add(updateRow);
         }
         foreach (var source in new[] { _model.Tcp, _model.Web })
         {
@@ -327,30 +329,6 @@ public sealed partial class FlyoutWindow : Window
         {
             PlaceNearTray();
         }
-    }
-
-    private static StackPanel FirmwareUpdateRow(FirmwareUpdateInfo update)
-    {
-        var panel = new StackPanel { Spacing = 2, Margin = new Thickness(22, 0, 0, 0) };
-        var title = update.IsRunning ? $"Firmware {update.Version}: {update.Percent}%" : $"Firmware {update.Version}";
-        panel.Children.Add(new TextBlock { Text = title, Style = Style("CaptionTextBlockStyle") });
-        if (update.IsRunning)
-        {
-            panel.Children.Add(new ProgressBar { Minimum = 0, Maximum = 100, Value = update.Percent });
-        }
-        var text = new TextBlock
-        {
-            Text = update.StepText,
-            TextWrapping = TextWrapping.Wrap,
-            Style = Style("CaptionTextBlockStyle"),
-            Opacity = update.Step == FirmwareUpdateStep.Failed ? 1.0 : 0.7,
-        };
-        if (update.Step == FirmwareUpdateStep.Failed)
-        {
-            text.Foreground = Brush(StatusTone.Bad);
-        }
-        panel.Children.Add(text);
-        return panel;
     }
 
     private static Grid SourceRow(string glyph, string title, StatusText status)

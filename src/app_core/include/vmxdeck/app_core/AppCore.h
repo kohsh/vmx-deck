@@ -11,6 +11,7 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
+#include <vmxdeck/app_core/AppFirmware.h>
 #include <vmxdeck/app_core/AppPairing.h>
 #include <vmxdeck/app_core/AppSettings.h>
 #include <vmxdeck/host_service/ClientHostStatus.h>
@@ -189,6 +190,48 @@ class AppCore
      *         an update already running, no such serial deck).
      */
     bool updateFirmware(uint64_t clientId) noexcept;
+    /** @brief The bundled package's details (`bValid` false with none). */
+    [[nodiscard]] FirmwarePackageInfo bundledFirmware() const noexcept;
+    /**
+     * @brief Whether @p client is a deck that can take a package at all: on
+     *        serial and under its bootloader, with no update running. Unlike
+     *        `canUpdateFirmware()`, the version doesn't matter: it may be a
+     *        reinstall or a downgrade.
+     */
+    [[nodiscard]] bool canInstallFirmware(
+        const vmxdeck::host_service::ClientStatus &client
+    ) const noexcept;
+    /**
+     * @brief Whether @p package is for @p client's board: the board IDs
+     *        match, or the deck didn't report one (its bootloader still
+     *        refuses another board's image).
+     */
+    [[nodiscard]] static bool firmwareFitsClient(
+        const FirmwarePackageInfo                 &package,
+        const vmxdeck::host_service::ClientStatus &client
+    ) noexcept;
+    /** @brief What installing @p packageVersion on @p client would be. */
+    [[nodiscard]] static FirmwareInstallKind firmwareInstallKind(
+        const vmxdeck::host_service::ClientStatus &client,
+        uint32_t                                   packageVersion
+    ) noexcept;
+    /**
+     * @brief Installs the package at @p path (a release the app downloaded)
+     *        on deck @p clientId, like `updateFirmware()` with the bundled
+     *        one.
+     * @return False if @p path isn't a package, it isn't for the deck's board,
+     *         or the host refused.
+     */
+    bool installFirmware(uint64_t clientId, const std::string &path) noexcept;
+    /** @brief Reads the package at @p path (`bValid` false if it isn't one). */
+    [[nodiscard]] static FirmwarePackageInfo
+    inspectFirmwarePackage(const std::string &path) noexcept;
+    /** @brief A readable name for a deck's board ID
+     *         (`vmxdeck::host_service::boardName()`). */
+    [[nodiscard]] static std::string boardName(uint32_t boardId) noexcept;
+    /** @brief The tag @p boardId's firmware carries in release asset names
+     *         (`vmxdeck::host_service::boardReleaseTag()`); empty if unknown. */
+    [[nodiscard]] static std::string boardReleaseTag(uint32_t boardId) noexcept;
     /** @brief "major.minor.patch" for a packed version (0 is "unknown"). */
     static std::string formatFirmwareVersion(uint32_t version) noexcept;
 

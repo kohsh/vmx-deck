@@ -295,6 +295,67 @@ TEST(
         EXPECT_EQ(
             info->body.clientInfo.capabilities, VMXDECK_CLIENT_CAP_BOOTLOADER
         );
+        EXPECT_FALSE(info->body.clientInfo.bHasBoardInfo);
+    }
+}
+
+TEST(
+    ClientCoreTest,
+    ClientInfoCarriesTheBoardAndFollowsConfirmation
+)
+{
+    for (const bool bServerTakesBoard : {false, true})
+    {
+        vmxDeckClientState_t state{};
+        vmxDeckClientStateInit(&state);
+        CaptureTx            tx;
+        vmxDeckClientProto_t proto{};
+        vmxDeckClientProtoInit(&proto, &state, &CaptureTx::txFn, &tx);
+        vmxDeckClientProtoSetVersions(&proto, 0x00050002U, 0x01000000U);
+        vmxDeckClientProtoSetBoard(&proto, 0x0F411B01U);
+        vmxDeckClientProtoSetCapabilities(
+            &proto, VMXDECK_CLIENT_CAP_BOOTLOADER
+        );
+
+        vmxDeckClientProtoTick(&proto, 0U);
+        vmxDeckMessage_t hello{};
+        hello.header.version                = VMXDECK_PROTOCOL_VERSION;
+        hello.header.msgType                = VMXDECK_MSG_SERVER_HELLO;
+        hello.body.serverHello.maxFrameSize = VMXDECK_MAX_ENCODED_FRAME_SIZE;
+        hello.body.serverHello.capabilities =
+            VMXDECK_SERVER_CAP_CLIENT_INFO |
+            (bServerTakesBoard ? VMXDECK_SERVER_CAP_CLIENT_BOARD : 0U);
+        tx.sent.clear();
+        feedMessage(proto, hello, 5U);
+
+        // The image confirms itself while connected.
+        vmxDeckClientProtoSetCapabilities(
+            &proto, VMXDECK_CLIENT_CAP_BOOTLOADER | VMXDECK_CLIENT_CAP_CONFIRMED
+        );
+
+        std::vector<vmxDeckClientInfo_t> infos;
+        for (const auto &m : tx.sent)
+        {
+            if (m.header.msgType == VMXDECK_MSG_CLIENT_INFO)
+            {
+                infos.push_back(m.body.clientInfo);
+            }
+        }
+        if (!bServerTakesBoard)
+        {
+            // An older server: the short form, once.
+            ASSERT_EQ(infos.size(), 1U);
+            EXPECT_FALSE(infos[0].bHasBoardInfo);
+            continue;
+        }
+        ASSERT_EQ(infos.size(), 2U);
+        EXPECT_TRUE(infos[0].bHasBoardInfo);
+        EXPECT_EQ(infos[0].boardId, 0x0F411B01U);
+        EXPECT_EQ(infos[0].capabilities, VMXDECK_CLIENT_CAP_BOOTLOADER);
+        EXPECT_EQ(
+            infos[1].capabilities,
+            VMXDECK_CLIENT_CAP_BOOTLOADER | VMXDECK_CLIENT_CAP_CONFIRMED
+        );
     }
 }
 

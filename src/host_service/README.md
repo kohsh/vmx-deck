@@ -11,8 +11,9 @@ pairing is on. `PairingLink` makes the pairing link (which names the host
 key's fingerprint) and its QR code (with
 [QR Code generator](https://github.com/nayuki/QR-Code-generator)).
 
-Decks report their firmware and bootloader versions (`CLIENT_INFO`), shown in
-each `ClientStatus`. `ClientHost::updateFirmware()` installs a package on a
+Decks report their firmware and bootloader versions and their board ID
+(`CLIENT_INFO`), shown in each `ClientStatus` with the port and the USB
+product and serial number; `boardName()` (`BoardCatalog.h`) names the board. `ClientHost::updateFirmware()` installs a package on a
 deck: it pauses the serial source and runs `DeckFirmwareUpdate` on its own
 thread (the 1200-baud touch, the wait for the deck's bootloader by its chip
 ID, [Embr Boot](https://kohsh.github.io/embr/)'s `Updater`, then the wait for

@@ -163,6 +163,16 @@ verifyHelloMessagesRoundTrip()
             rx.body.clientInfo.capabilities,
             VMXDECK_CLIENT_CAP_BOOTLOADER | VMXDECK_CLIENT_CAP_CONFIRMED
         );
+        EXPECT_FALSE(rx.body.clientInfo.bHasBoardInfo);
+
+        // The long form, for a server with VMXDECK_SERVER_CAP_CLIENT_BOARD.
+        tx.body.clientInfo.bHasBoardInfo = true;
+        tx.body.clientInfo.boardId       = 0x0F411B01U;
+        const auto rxLong                = roundTripViaFrame(tx);
+        EXPECT_EQ(rxLong.header.payloadLen, 16U);
+        EXPECT_TRUE(rxLong.body.clientInfo.bHasBoardInfo);
+        EXPECT_EQ(rxLong.body.clientInfo.boardId, 0x0F411B01U);
+        EXPECT_EQ(rxLong.body.clientInfo.firmwareVersion, 0x00050002U);
     }
 }
 

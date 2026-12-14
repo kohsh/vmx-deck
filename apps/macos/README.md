@@ -23,8 +23,14 @@ always listed, last on its device with the Sound settings icon, as on
 Windows. Each app's volume is remembered (in `app-volumes.txt` in
 Application Support/VMX Deck) and set again when the app next plays, since
 macOS would otherwise start it at 100%.
-The settings window has three tabs: **General** (launch at login, the serial
-port, auto-detected by default), **Network** (network clients, off by
+The settings window has four tabs: **General** (launch at login, the serial
+port, auto-detected by default), **Devices** (each deck on USB with its board,
+serial number, port, firmware, whether that is still on trial, and bootloader;
+a deck under its bootloader can always take the bundled firmware, as an
+update, a reinstall or a downgrade, or another version from
+[GitHub Releases](https://github.com/kohsh/vmx-deck/releases) under **Other
+Versions**, checked against the release's `SHA256SUMS` and the deck's board;
+a downgrade asks first), **Network** (network clients, off by
 default, this Mac only or the local network; the web mixer, on by default,
 listing the addresses to open on a phone when on) and **Paired Devices**: **Add Device** shows a pairing
 code and QR code for a phone or computer on the network, and each paired

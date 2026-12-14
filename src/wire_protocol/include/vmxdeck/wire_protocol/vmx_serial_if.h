@@ -104,6 +104,14 @@ extern "C"
  *        see it.
  */
 #define VMXDECK_SERVER_CAP_CLIENT_INFO ((uint32_t)(1U << 0U))
+/**
+ * @brief `SERVER_HELLO` capability: the server takes `VMXDECK_MSG_CLIENT_INFO`
+ *        with its board ID (`vmxDeckClientInfo_t::bHasBoardInfo`), and again
+ *        whenever the client's capabilities change (the image confirming
+ *        itself). A client sends the board ID only when this bit is set: an
+ *        older server would refuse the longer payload.
+ */
+#define VMXDECK_SERVER_CAP_CLIENT_BOARD ((uint32_t)(1U << 1U))
 /** @} */
 
 /** @name Device Update Field Mask Bits
@@ -378,6 +386,14 @@ typedef struct vmxDeckClientInfo
     uint32_t bootloaderVersion;
     /** @brief `VMXDECK_CLIENT_CAP_*` bits, as in `CLIENT_HELLO`. */
     uint32_t capabilities;
+    /**
+     * @brief `boardId` is on the wire (4 more payload bytes), sent only to a
+     *        server with `VMXDECK_SERVER_CAP_CLIENT_BOARD`; false when
+     *        decoding the short form.
+     */
+    bool bHasBoardInfo;
+    /** @brief The board ID its bootloader reports (0 = unknown). */
+    uint32_t boardId;
 } vmxDeckClientInfo_t;
 
 /** @brief Payload for `VMXDECK_MSG_PING` and `VMXDECK_MSG_PONG`. */

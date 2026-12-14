@@ -88,6 +88,14 @@ struct ClientStatus
                                `ws://<address>:<port>`. */
     /** @brief The USB device, for an auto-detected serial port. */
     std::string deviceDescription;
+    /** @brief The serial port's OS path (`/dev/cu.usbmodem…`, `COM5`);
+     *         empty for network clients. */
+    std::string port;
+    /** @brief The USB product string of an auto-detected deck. */
+    std::string usbProduct;
+    /** @brief Its USB serial number (a deck's is from its chip's unique
+     *         ID, so it names that deck). */
+    std::string usbSerialNumber;
     uint32_t    epoch = 0U; /**< Session epoch of the last handshake. */
     /** @brief The paired device this client authenticated as (empty for
      *         unauthenticated clients: serial, and loopback without a
@@ -108,10 +116,16 @@ struct ClientStatus
     uint32_t firmwareVersion = 0U;
     /** @brief Its bootloader's version, the same way; 0 without one. */
     uint32_t bootloaderVersion = 0U;
+    /** @brief Its board ID from `CLIENT_INFO` (`boardName()` names it); 0
+     *         until it says, or from firmware that doesn't. */
+    uint32_t boardId = 0U;
     /** @brief A deck that runs under its bootloader
      *         (`VMXDECK_CLIENT_CAP_BOOTLOADER`), so
      *         `ClientHost::updateFirmware()` can update it. */
     bool bHasBootloader = false;
+    /** @brief Its image is confirmed (`VMXDECK_CLIENT_CAP_CONFIRMED`); false
+     *         while on trial, or without a bootloader. */
+    bool bConfirmed = false;
     /** @brief Frame and command counters (filled in by `snapshot()`). */
     vmxdeck::server::ServerSessionStats stats;
 };

@@ -9,8 +9,9 @@ client waiting to be approved is listed with **Approve**, which pairs it
 without a code. A deck running older firmware than the app bundles
 (`client.embr` beside the executable) is listed with **Update Firmware**, and
 the update's progress shows below the connections. Like the macOS app, it hosts hardware decks, network clients and the
-web mixer, with the same settings in the same three tabs (**General**,
-**Network** and **Paired Devices**; see
+web mixer, with the same settings in the same four tabs (**General**, **Devices**, where
+any deck under its bootloader can take the bundled firmware or another
+release whatever it runs, **Network** and **Paired Devices**; see
 [Security](../../docs/topics/security.md)). Each app's volume is
 remembered (in `app-volumes.txt` beside the settings) and set again when the
 app next plays.

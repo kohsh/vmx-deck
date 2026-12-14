@@ -49,7 +49,9 @@ struct ConnectionsSection: View {
                 .padding(.leading, 22)
             }
             if model.firmwareUpdate.step != .idle {
-                firmwareUpdateRow(model.firmwareUpdate)
+                FirmwareUpdateRow(update: model.firmwareUpdate)
+                    .font(.caption)
+                    .padding(.leading, 22)
             }
             ForEach([model.tcp, model.web].filter { $0.state == .error && !$0.error.isEmpty }, id: \.error) {
                 source in
@@ -59,27 +61,6 @@ struct ConnectionsSection: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-    }
-
-    private func firmwareUpdateRow(_ update: FirmwareUpdateInfo) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 6) {
-                Image(systemName: "arrow.down.circle").foregroundStyle(.secondary).frame(width: 16)
-                Text("Firmware \(update.version)")
-                Spacer()
-                if update.isRunning {
-                    Text("\(update.percent)%").foregroundStyle(.secondary).monospacedDigit()
-                }
-            }
-            if update.isRunning {
-                ProgressView(value: Double(update.percent), total: 100)
-            }
-            Text(update.stepText)
-                .foregroundStyle(update.step == .failed ? .red : .secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .font(.caption)
-        .padding(.leading, 22)
     }
 
     private func sourceRow(symbol: String, title: String, status: String, color: Color) -> some View {

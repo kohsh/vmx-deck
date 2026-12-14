@@ -17,6 +17,7 @@
 set(vmxdeck_app_core_sources
   AppCore.cpp
   include/vmxdeck/app_core/AppCore.h
+  include/vmxdeck/app_core/AppFirmware.h
   include/vmxdeck/app_core/AppSettings.h
 )
 

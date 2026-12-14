@@ -87,6 +87,7 @@ class InstallBootloaderTest(unittest.TestCase):
                 self.assertEqual(install_bootloader.main(
                     ["--image", str(image), "--probe", "stlink", "--dry-run"]), 0)
             self.assertIn("interface/stlink.cfg", out.getvalue())
+            self.assertIn("transport select hla_swd", out.getvalue())
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(install_bootloader.main(["--image", str(Path(work) / "x.bin")]), 2)
 

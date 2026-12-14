@@ -180,6 +180,31 @@ public ref class ClientStatus sealed
                                                    says. */
     property bool CanUpdateFirmware; /**< A deck the bundled firmware would
                                           update (`AppCore::canUpdateFirmware`). */
+    property unsigned int FirmwareVersionCode; /**< The same, packed; 0 until
+                                                    it says. */
+    property System::String ^Port;            /**< The serial port ("COM5"). */
+    property System::String ^UsbProduct;      /**< The USB product string. */
+    property System::String ^UsbSerialNumber; /**< The USB serial number. */
+    property unsigned int     BoardId;        /**< 0 if it didn't say. */
+    property System::String ^BoardName; /**< `AppCore::boardName()`. */
+    property System::String ^BoardReleaseTag; /**< The tag its firmware
+                                                   carries in release asset
+                                                   names; empty if unknown. */
+    property System::String ^BootloaderVersion; /**< Empty without one. */
+    property bool HasBootloader; /**< It can take firmware over USB. */
+    property bool IsConfirmed;   /**< Its image is confirmed (not on trial). */
+    property bool CanInstallFirmware; /**< It can take any package now: a
+                                           reinstall or a downgrade too
+                                           (`AppCore::canInstallFirmware`). */
+};
+
+/** @brief `vmxdeck::app_core::FirmwarePackageInfo`, for a valid package. */
+public ref class FirmwarePackageInfo sealed
+{
+  public:
+    property System::String ^Version; /**< "0.5.0". */
+    property unsigned int VersionCode; /**< Packed, for comparing. */
+    property unsigned int BoardId;     /**< The board it is built for. */
 };
 
 /** @brief `vmxdeck::host_service::FirmwareUpdateStep`. */

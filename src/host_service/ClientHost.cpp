@@ -832,10 +832,13 @@ ClientHost::Impl::onSerialPortAdded
     status.kind     = ClientKind::Serial;
     status.state    = ClientState::WaitingForLink;
     status.endpoint = pTransport->endpointDescription();
+    status.port     = info.port;
     if (bAuto)
     {
         status.deviceDescription =
             vmxdeck::server_transport::formatSerialPortInfo(info);
+        status.usbProduct      = info.product;
+        status.usbSerialNumber = info.serialNumber;
     }
     addClient(std::move(status), info.port, std::move(pTransport));
 }
@@ -953,8 +956,11 @@ ClientHost::Impl::onSessionStatus
                 client.clientCapabilities = status.clientCapabilities;
                 client.firmwareVersion    = status.firmwareVersion;
                 client.bootloaderVersion  = status.bootloaderVersion;
+                client.boardId            = status.boardId;
                 client.bHasBootloader = (status.clientCapabilities &
                                          VMXDECK_CLIENT_CAP_BOOTLOADER) != 0U;
+                client.bConfirmed     = (status.clientCapabilities &
+                                         VMXDECK_CLIENT_CAP_CONFIRMED) != 0U;
             }
         );
         return;
@@ -984,6 +990,8 @@ ClientHost::Impl::onSessionStatus
                     client.bHasBootloader =
                         (status.clientCapabilities &
                          VMXDECK_CLIENT_CAP_BOOTLOADER) != 0U;
+                    client.bConfirmed = (status.clientCapabilities &
+                                         VMXDECK_CLIENT_CAP_CONFIRMED) != 0U;
                     break;
                 case SessionStatusKind::SessionClosed:
                     client.state      = ClientState::LinkUp;

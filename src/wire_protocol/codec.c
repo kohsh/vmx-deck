@@ -179,6 +179,10 @@ vmxDeckEncodePacket
                 s_writeU32(&writer, pMsg->body.clientInfo.firmwareVersion) &&
                 s_writeU32(&writer, pMsg->body.clientInfo.bootloaderVersion) &&
                 s_writeU32(&writer, pMsg->body.clientInfo.capabilities);
+            if (bOk && pMsg->body.clientInfo.bHasBoardInfo)
+            {
+                bOk = s_writeU32(&writer, pMsg->body.clientInfo.boardId);
+            }
             break;
 
         case VMXDECK_MSG_PING:
@@ -374,6 +378,13 @@ vmxDeckDecodePacket
                     &reader, &pOutMsg->body.clientInfo.bootloaderVersion
                 ) &&
                 s_readU32(&reader, &pOutMsg->body.clientInfo.capabilities);
+            /* The board ID follows only in the long form. */
+            pOutMsg->body.clientInfo.bHasBoardInfo = false;
+            if (bOk && (reader.pos != reader.len))
+            {
+                bOk = s_readU32(&reader, &pOutMsg->body.clientInfo.boardId);
+                pOutMsg->body.clientInfo.bHasBoardInfo = bOk;
+            }
             break;
 
         case VMXDECK_MSG_PING:

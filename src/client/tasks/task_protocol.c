@@ -101,6 +101,9 @@ vmxDeckTaskProtocol
             &pSys->core.proto, VMXDECK_FIRMWARE_VERSION,
             (pBootInfo != NULL) ? pBootInfo->bootloaderVersion : 0U
         );
+        vmxDeckClientProtoSetBoard(
+            &pSys->core.proto, (pBootInfo != NULL) ? pBootInfo->boardId : 0U
+        );
         (void)embrOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
     }
 

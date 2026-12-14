@@ -18,7 +18,10 @@ A host that sets `VMXDECK_SERVER_CAP_CLIENT_INFO` in `VMXDECK_MSG_SERVER_HELLO`
 gets `VMXDECK_MSG_CLIENT_INFO` back: the client's firmware and bootloader
 versions and its capability bits, which the host apps use to offer a firmware
 update. A client never sends it to a host that didn't ask, so hosts and decks
-of either age still talk.
+of either age still talk. A host that also sets
+`VMXDECK_SERVER_CAP_CLIENT_BOARD` gets the long form, which adds the board ID
+from the bootloader's info block, and gets `CLIENT_INFO` again whenever the
+client's capabilities change (its image confirming itself on trial).
 
 Used by everything that talks: the firmware, the web client, the host session library and the test client.
 

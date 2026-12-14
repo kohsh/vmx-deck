@@ -44,9 +44,103 @@ public sealed record ClientInfo(
     /// <summary>Waiting for someone on this PC to approve it.</summary>
     public bool AwaitsApproval => PairingRequestName.Length > 0;
 
+    // Device management: what a deck on USB says about itself.
+
+    /// <summary>The firmware version packed (major &lt;&lt; 24 | minor &lt;&lt; 16 | patch); 0 until it says.</summary>
+    public uint FirmwareVersionCode { get; init; }
+
+    /// <summary>The serial port ("COM5"); empty for network clients.</summary>
+    public string Port { get; init; } = "";
+
+    /// <summary>The USB product string.</summary>
+    public string UsbProduct { get; init; } = "";
+
+    /// <summary>The USB serial number, from the chip's unique ID: it names the deck.</summary>
+    public string UsbSerialNumber { get; init; } = "";
+
+    /// <summary>The board ID it reports; 0 from firmware that doesn't say.</summary>
+    public uint BoardId { get; init; }
+
+    /// <summary>The board's name ("Black Pill STM32F411CE", or "Unknown").</summary>
+    public string BoardName { get; init; } = "";
+
+    /// <summary>The tag its firmware carries in release asset names
+    /// ("blackpill-f411"); empty for a board the app doesn't know.</summary>
+    public string BoardReleaseTag { get; init; } = "";
+
+    /// <summary>Its bootloader's version; empty without one.</summary>
+    public string BootloaderVersion { get; init; } = "";
+
+    /// <summary>It runs under its bootloader, so it can take firmware over USB.</summary>
+    public bool HasBootloader { get; init; }
+
+    /// <summary>Its image is confirmed (false while on trial).</summary>
+    public bool IsConfirmed { get; init; }
+
+    /// <summary>A deck that can take any firmware package now: a reinstall
+    /// or a downgrade too.</summary>
+    public bool CanInstallFirmware { get; init; }
+
     internal static ClientInfo From(ClientStatus c) =>
         new(c.Id, c.Kind, c.State, c.Endpoint, c.DeviceDescription, c.Epoch, c.LastReason,
-            c.PairedName ?? "", c.PairingRequestName ?? "", c.FirmwareVersion ?? "", c.CanUpdateFirmware);
+            c.PairedName ?? "", c.PairingRequestName ?? "", c.FirmwareVersion ?? "", c.CanUpdateFirmware)
+        {
+            FirmwareVersionCode = c.FirmwareVersionCode,
+            Port = c.Port ?? "",
+            UsbProduct = c.UsbProduct ?? "",
+            UsbSerialNumber = c.UsbSerialNumber ?? "",
+            BoardId = c.BoardId,
+            BoardName = c.BoardName ?? "",
+            BoardReleaseTag = c.BoardReleaseTag ?? "",
+            BootloaderVersion = c.BootloaderVersion ?? "",
+            HasBootloader = c.HasBootloader,
+            IsConfirmed = c.IsConfirmed,
+            CanInstallFirmware = c.CanInstallFirmware,
+        };
+}
+
+/// <summary>Where listing the firmware releases is.</summary>
+public enum FirmwareReleasesState
+{
+    /// <summary>Not asked yet.</summary>
+    NotLoaded,
+    /// <summary>Asking GitHub.</summary>
+    Loading,
+    /// <summary>Listed.</summary>
+    Loaded,
+    /// <summary>Listing failed (see <see cref="VmxDeckModel.FirmwareReleasesError"/>).</summary>
+    Failed,
+}
+
+/// <summary>What installing a firmware version on a deck would do.</summary>
+public enum FirmwareInstallKind
+{
+    /// <summary>Newer than the deck's (or the deck's is unknown).</summary>
+    Update,
+    /// <summary>The same version.</summary>
+    Reinstall,
+    /// <summary>Older: ask first.</summary>
+    Downgrade,
+}
+
+/// <summary>A firmware package's details.</summary>
+/// <param name="Version">"0.5.0".</param>
+/// <param name="VersionCode">Packed, for comparing.</param>
+/// <param name="BoardId">The board it is built for.</param>
+public sealed record FirmwarePackage(string Version, uint VersionCode, uint BoardId)
+{
+    /// <summary>What installing <paramref name="versionCode"/> on <paramref name="client"/> would be.</summary>
+    public static FirmwareInstallKind KindOfInstall(uint versionCode, ClientInfo client) =>
+        client.FirmwareVersionCode == 0 || versionCode > client.FirmwareVersionCode
+            ? FirmwareInstallKind.Update
+            : versionCode == client.FirmwareVersionCode ? FirmwareInstallKind.Reinstall : FirmwareInstallKind.Downgrade;
+
+    /// <summary>Whether it is for <paramref name="client"/>'s board (or the deck
+    /// didn't say: its bootloader still refuses another board's image).</summary>
+    public bool Fits(ClientInfo client) => client.BoardId == 0 || client.BoardId == BoardId;
+
+    internal static FirmwarePackage? From(FirmwarePackageInfo? p) =>
+        p is null ? null : new(p.Version ?? "", p.VersionCode, p.BoardId);
 }
 
 /// <summary>The last (or current) deck firmware update.</summary>

@@ -32,6 +32,7 @@ SerialSourceStatus ^toManaged(
 );
 NetworkSourceStatus ^toManaged(const vmxdeck::host_service::TcpSourceStatus &status);
 ClientStatus ^toManaged(const vmxdeck::host_service::ClientStatus &client);
+FirmwarePackageInfo ^toManaged(const vmxdeck::app_core::FirmwarePackageInfo &info);
 System::DateTimeOffset fromUnixMs(long long unixMs);
 } // namespace
 
@@ -277,6 +278,8 @@ ClientSnapshot ^VmxDeckCore::GetClientSnapshot()
         auto managed = toManaged(client);
         managed->CanUpdateFirmware =
             (m_pCore != nullptr) && m_pCore->canUpdateFirmware(client);
+        managed->CanInstallFirmware =
+            (m_pCore != nullptr) && m_pCore->canInstallFirmware(client);
         snapshot->Clients->Add(managed);
     }
     const auto &update                 = native.firmwareUpdate;
@@ -383,6 +386,29 @@ bool
 VmxDeckCore::UpdateFirmware(unsigned long long clientId)
 {
     return (m_pCore != nullptr) && m_pCore->updateFirmware(clientId);
+}
+
+FirmwarePackageInfo ^VmxDeckCore::BundledFirmware::get()
+{
+    return (m_pCore != nullptr) ? toManaged(m_pCore->bundledFirmware())
+                                : nullptr;
+}
+
+FirmwarePackageInfo ^VmxDeckCore::InspectFirmwarePackage(System::String ^path)
+{
+    return toManaged(vmxdeck::app_core::AppCore::inspectFirmwarePackage(
+        VmxDeck::Bridge::toNative(path)
+    ));
+}
+
+bool
+VmxDeckCore::InstallFirmware(
+    unsigned long long clientId,
+    System::String ^path
+)
+{
+    return (m_pCore != nullptr) &&
+           m_pCore->installFirmware(clientId, VmxDeck::Bridge::toNative(path));
 }
 
 void
@@ -528,6 +554,43 @@ ClientStatus ^toManaged(const vmxdeck::host_service::ClientStatus &client)
                       client.firmwareVersion
                   )
               );
+    managed->FirmwareVersionCode = client.firmwareVersion;
+    managed->Port                = VmxDeck::Bridge::toManaged(client.port);
+    managed->UsbProduct = VmxDeck::Bridge::toManaged(client.usbProduct);
+    managed->UsbSerialNumber =
+        VmxDeck::Bridge::toManaged(client.usbSerialNumber);
+    managed->BoardId   = client.boardId;
+    managed->BoardName = VmxDeck::Bridge::toManaged(
+        vmxdeck::app_core::AppCore::boardName(client.boardId)
+    );
+    managed->BoardReleaseTag = VmxDeck::Bridge::toManaged(
+        vmxdeck::app_core::AppCore::boardReleaseTag(client.boardId)
+    );
+    managed->BootloaderVersion =
+        (client.bootloaderVersion == 0U)
+            ? System::String::Empty
+            : VmxDeck::Bridge::toManaged(
+                  vmxdeck::app_core::AppCore::formatFirmwareVersion(
+                      client.bootloaderVersion
+                  )
+              );
+    managed->HasBootloader = client.bHasBootloader;
+    managed->IsConfirmed   = client.bConfirmed;
+    return managed;
+}
+
+FirmwarePackageInfo ^toManaged(const vmxdeck::app_core::FirmwarePackageInfo &info)
+{
+    if (!info.bValid)
+    {
+        return nullptr;
+    }
+    auto managed         = gcnew FirmwarePackageInfo();
+    managed->Version     = VmxDeck::Bridge::toManaged(
+        vmxdeck::app_core::AppCore::formatFirmwareVersion(info.version)
+    );
+    managed->VersionCode = info.version;
+    managed->BoardId     = info.boardId;
     return managed;
 }
 

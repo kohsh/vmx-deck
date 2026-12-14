@@ -3,6 +3,36 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## 0.5.0 - 2026-12-14
+
+### Added
+
+- **bootloader:** A USB bootloader for the deck (Embr Boot): firmware updates
+  over the USB-C cable, signed packages (the release key, key ID 1, beside the
+  test key), the deck's button to allow each update, and a trial run that rolls
+  back an image that doesn't confirm itself
+- **apps:** A Devices settings tab on macOS and Windows: each deck on USB with
+  its board, serial number, port, firmware (and whether it is on trial) and
+  bootloader; install the bundled firmware (update, reinstall or downgrade) or
+  another release from GitHub, checked against its SHA256SUMS and the deck's
+  board
+- **apps:** Update Firmware for decks older than the firmware the app bundles
+- **server:** `--update-firmware` installs a package on a deck
+- **wire_protocol:** CLIENT_INFO: the deck reports its firmware and bootloader
+  versions and its board
+- **tools:** `install_bootloader.py`, the one-time install of the bootloader
+  over SWD (CMSIS-DAP or ST-Link); releases ship the full image, the `.embr`
+  package and the `.elf`
+- **sim:** The emulator and the Renode suites run the deck through its
+  bootloader, with a narrated bootloader tour
+- **host:** Remember each app's volume
+
+### Fixed
+
+- **tools:** Drive an ST-Link over hla_swd in `install_bootloader.py`
+- **cmake:** Treat an empty FETCHCONTENT_SOURCE_DIR_EMBR as unset
+- **docs:** Generate the build graph again
+
 ## 0.4.0 - 2026-12-12
 
 ### Added
