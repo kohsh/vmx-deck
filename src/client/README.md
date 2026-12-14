@@ -33,7 +33,9 @@ The build links the same sources twice:
   `embr_boot_app_link()` from the board's flash map
   (`src/bootloader/boards/<board>/flash_map.cmake`). With `EMBR_BOOT_TOOL`
   set to a host build's `embr_boot_tool`, the build also packs it into
-  `client.embr`, signed with the test key.
+  `client.embr`, signed with the test key (`VMXDECK_FIRMWARE_SIGNING_KEY` and
+  `_KEY_ID` name another, as the release workflow does with the release key;
+  see [Releasing](../../docs/topics/releasing.md#deck-firmware-the-release-key)).
 
 ## Inside
 

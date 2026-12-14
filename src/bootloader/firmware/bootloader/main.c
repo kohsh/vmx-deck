@@ -53,8 +53,13 @@
 
 /** @brief The watchdog timeout (plan §4.6: about 8 s nominal). */
 #define BL_WATCHDOG_MS 8000U
-/** @brief The test signing key's ID and public key (tests/bootloader/keys). */
+/** @brief The test signing key's ID (tests/bootloader/keys). Release
+ *         bootloaders trust it too, so anyone can build firmware for their
+ *         own deck (the deck still asks for its button). */
 #define BL_TEST_KEY_ID 0U
+/** @brief The release signing key's ID; the release workflow signs with it
+ *         (docs/topics/releasing.md). */
+#define BL_RELEASE_KEY_ID 1U
 
 /* ==== Shared Memory ======================================================= */
 
@@ -93,6 +98,14 @@ static const uint8_t kTestPublicKey[EMBR_BOOT_IMAGE_PUBLIC_KEY_SIZE] = {
     0x48, 0x5d, 0x82, 0x88, 0x21, 0xdc, 0x7a, 0x69, 0xc2, 0x79,
 };
 
+/** @brief Ed25519 public key of the release signing key (its seed is kept
+ *         offline and in the release workflow's secrets, never here). */
+static const uint8_t kReleasePublicKey[EMBR_BOOT_IMAGE_PUBLIC_KEY_SIZE] = {
+    0x87, 0x10, 0xba, 0x06, 0xd6, 0x84, 0x40, 0xce, 0x9e, 0xea, 0x0f,
+    0x44, 0x71, 0x01, 0xcb, 0x9c, 0x22, 0xfc, 0x4d, 0x48, 0x5c, 0x98,
+    0x8f, 0x52, 0x79, 0xd7, 0x20, 0x4f, 0x36, 0xa6, 0xf6, 0x3c,
+};
+
 /* ==== Private Function Implementations ==================================== */
 
 static void
@@ -106,10 +119,14 @@ blConfigure
     s_config.bootloaderVersion = VMXDECK_BL_VERSION;
     s_config.capabilities      = gVmxDeckInfoBlock.capabilities;
     s_config.bRequireBor       = (VMXDECK_BL_REQUIRE_BOR != 0);
-    s_config.keyCount          = 1U;
+    s_config.keyCount          = 2U;
     s_config.keyIds[0]         = BL_TEST_KEY_ID;
     (void)memcpy(
         s_config.publicKeys[0], kTestPublicKey, sizeof(kTestPublicKey)
+    );
+    s_config.keyIds[1] = BL_RELEASE_KEY_ID;
+    (void)memcpy(
+        s_config.publicKeys[1], kReleasePublicKey, sizeof(kReleasePublicKey)
     );
     embrLiteChipUid(s_config.uid);
 }
