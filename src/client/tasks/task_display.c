@@ -9,11 +9,18 @@
 #include "task_display.h"
 #include "system_context.h"
 
+/* ==== Library Includes ==================================================== */
+#include <embr/boot/app/boot_app.h>
+#include <embr/boot/contract/mailbox.h>
+
 /* ==== Standard Library Includes =========================================== */
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 /* ==== Forward Declarations ================================================ */
+
+static const char *s_resetCauseName(uint32_t cause);
 
 static void s_lcdFlushAdapter(
     uint16_t        x0,
@@ -67,6 +74,7 @@ vmxDeckTaskDisplay
         (void)embrOsTaskNotifyTake(
             &pSys->os.api, EMBR_DRV_DISPLAY_FRAME_PERIOD_MS
         );
+        embrBootAppCheckIn(&pSys->boot, VMXDECK_BOOT_TASK_DISPLAY);
 
         uint32_t nowMs = embrOsNowMs(&pSys->os.api);
         uint32_t dtMs  = nowMs - lastTickMs;
@@ -132,6 +140,36 @@ vmxDeckTaskDisplay
 }
 
 /* ==== Static Function Implementations ===================================== */
+
+/** @brief The most telling of the `EMBR_BOOT_RESET_*` bits, as text. */
+static const char *
+s_resetCauseName
+(
+    uint32_t cause
+)
+{
+    if ((cause & EMBR_BOOT_RESET_WATCHDOG) != 0U)
+    {
+        return "watchdog";
+    }
+    if ((cause & EMBR_BOOT_RESET_LOCKUP) != 0U)
+    {
+        return "lockup";
+    }
+    if ((cause & EMBR_BOOT_RESET_SOFTWARE) != 0U)
+    {
+        return "software";
+    }
+    if ((cause & EMBR_BOOT_RESET_PIN) != 0U)
+    {
+        return "reset pin";
+    }
+    if ((cause & EMBR_BOOT_RESET_POWER) != 0U)
+    {
+        return "power-on";
+    }
+    return NULL;
+}
 
 static void
 s_lcdFlushAdapter
@@ -220,8 +258,19 @@ s_renderDirtyStrips
             : 0U;
     pSys->core.renderDiag.rtosDisplayStackHwm =
         embrOsGetTaskStackHwm(&pSys->os.api, NULL);
+    pSys->core.renderDiag.rtosHealthStackHwm =
+        (pSys->os.pHealthTask != NULL)
+            ? embrOsGetTaskStackHwm(&pSys->os.api, pSys->os.pHealthTask)
+            : 0U;
     pSys->core.renderDiag.pBoardName =
         (pSys->pBoard != NULL) ? pSys->pBoard->pName : NULL;
+
+    const embrBootInfoBlock_t *pBootInfo = embrBootAppInfo(&pSys->boot);
+    pSys->core.renderDiag.bootloaderVersion =
+        (pBootInfo != NULL) ? pBootInfo->bootloaderVersion : 0U;
+    pSys->core.renderDiag.bImageConfirmed = embrBootAppIsConfirmed(&pSys->boot);
+    pSys->core.renderDiag.pResetCause =
+        s_resetCauseName(embrBootAppResetCause(&pSys->boot));
 
     (void)vmxDeckUiRender(
         pTarget, &pSys->core.app, &pSys->core.renderState,

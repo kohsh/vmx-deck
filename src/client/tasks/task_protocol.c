@@ -9,17 +9,27 @@
 #include "task_protocol.h"
 #include "system_context.h"
 
+/* ==== Library Includes ==================================================== */
+#include <embr/boot/app/boot_app.h>
+
 /* ==== Standard Library Includes =========================================== */
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+
+/* ==== Private Macros ====================================================== */
+
+/** @brief The baud rate whose port close asks for the bootloader. */
+#define VMXDECK_BOOTLOADER_TOUCH_BAUD (1200U)
 
 /* ==== Forward Declarations ================================================ */
 
 static const char *s_linkStateName(vmxDeckClientLinkState_t state);
 static size_t s_linkRxRead(vmxDeckSystem_t *pSys, uint8_t *pDst, size_t maxLen);
 static bool   s_handleUsbEvents(vmxDeckSystem_t *pSys, uint32_t nowMs);
-static void   s_drainRxBytes(
+static void   s_checkBootloaderTouch(vmxDeckSystem_t *pSys, uint32_t usbEv);
+static uint32_t s_bootCapabilities(const vmxDeckSystem_t *pSys);
+static void     s_drainRxBytes(
     vmxDeckSystem_t *pSys,
     uint8_t         *pRxChunk,
     size_t           chunkCap,
@@ -88,6 +98,7 @@ vmxDeckTaskProtocol
          * every 25 ms for timers.
          */
         (void)embrOsTaskNotifyTake(&pSys->os.api, 25U);
+        embrBootAppCheckIn(&pSys->boot, VMXDECK_BOOT_TASK_PROTOCOL);
         uint32_t nowMs = embrOsNowMs(&pSys->os.api);
 
         bool bPeakOnly    = false;
@@ -113,6 +124,9 @@ vmxDeckTaskProtocol
             ))
         {
             uint32_t revBefore = pSys->core.audioState.revision;
+            vmxDeckClientProtoSetCapabilities(
+                &pSys->core.proto, s_bootCapabilities(pSys)
+            );
             if (vmxDeckClientProtoTick(&pSys->core.proto, nowMs))
             {
                 bLinkChanged = true;
@@ -205,6 +219,48 @@ s_linkRxRead
     return embrDrvSerialUartRead(&pSys->devices.serialUart, pDst, maxLen);
 }
 
+/** @brief The `CLIENT_HELLO` capabilities from the bootloader contract. */
+static uint32_t
+s_bootCapabilities
+(
+    const vmxDeckSystem_t *pSys
+)
+{
+    uint32_t caps = 0U;
+    if (embrBootAppIsManaged(&pSys->boot))
+    {
+        caps |= VMXDECK_CLIENT_CAP_BOOTLOADER;
+    }
+    if (embrBootAppIsConfirmed(&pSys->boot))
+    {
+        caps |= VMXDECK_CLIENT_CAP_CONFIRMED;
+    }
+    return caps;
+}
+
+/**
+ * @brief The 1200-baud touch: the host closed the port (DTR dropped) at
+ *        1200 baud, so restart into the bootloader's update mode. Under the
+ *        standalone image there is no bootloader, and it does nothing.
+ */
+static void
+s_checkBootloaderTouch
+(
+    vmxDeckSystem_t *pSys,
+    uint32_t         usbEv
+)
+{
+    if (((usbEv & EMBR_DRV_SERIAL_USB_EVENT_DTR_DROPPED) == 0U) ||
+        (embrDrvSerialUsbLineCodingBaud(&pSys->devices.serialUsb) !=
+         VMXDECK_BOOTLOADER_TOUCH_BAUD) ||
+        !embrBootAppIsManaged(&pSys->boot))
+    {
+        return;
+    }
+    vmxDeckSystemDebugLog(pSys, "1200-baud touch -> bootloader update mode");
+    embrBootAppEnterBootloader(&pSys->boot);
+}
+
 static bool
 s_handleUsbEvents
 (
@@ -236,6 +292,7 @@ s_handleUsbEvents
             pSys, "USB-C host closed/disconnected (%s) -> immediate link down",
             pCause
         );
+        s_checkBootloaderTouch(pSys, usbEv);
         if (embrOsMutexLock(
                 &pSys->os.api, pSys->os.pStateMutex, EMBR_OS_WAIT_FOREVER
             ))

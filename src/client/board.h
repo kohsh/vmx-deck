@@ -19,6 +19,7 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
+#include <embr/boot/app/boot_app.h>
 #include <embr/drv/st7789/display_types.h>
 #include <embr/hal/gpio.h>
 #include <embr/hal/pwm.h>
@@ -144,6 +145,17 @@ const vmxDeckBoardConfig_t *vmxDeckBoardGetConfig(void);
  *                 clear).
  */
 void vmxDeckBoardBindIrqTargets(const vmxDeckBoardIrqTargets_t *pTargets);
+
+/**
+ * @brief Sets up @p pBoot, the app's side of the bootloader contract, on this
+ *        board's flash map, and routes the fault handlers to it so the
+ *        bootloader counts a crash. Call after `embrHalSystemInit()`.
+ * @param pBoot     Caller-owned state.
+ * @param taskCount Tasks that must check in before each watchdog feed.
+ * @return True when running from the slot under the bootloader; false for
+ *         the standalone image, where @p pBoot does nothing.
+ */
+bool vmxDeckBoardBootInit(embrBootApp_t *pBoot, uint32_t taskCount);
 
 #ifdef __cplusplus
 }

@@ -7,13 +7,15 @@
  * Instantiates the single global object tree (`gVmxDeckSystem`), initializes
  * hardware and OS primitives through `embr::hal_backend` and `embr::os_freertos`
  * factories, spawns the three decoupled tasks (`task_protocol`, `task_input`,
- * `task_display`), and starts the OS scheduler.
+ * `task_display`) and the health task that feeds the bootloader's watchdog
+ * (`task_health`), and starts the OS scheduler.
  */
 
 /* ==== Application Includes ================================================ */
 #include "board.h"
 #include "system_context.h"
 #include "tasks/task_display.h"
+#include "tasks/task_health.h"
 #include "tasks/task_input.h"
 #include "tasks/task_protocol.h"
 
@@ -43,6 +45,7 @@ main
     {
         embrHalSystemHalt();
     }
+    (void)vmxDeckBoardBootInit(&gVmxDeckSystem.boot, VMXDECK_BOOT_TASK_COUNT);
 
     if (!vmxDeckSystemInitPreScheduler(&gVmxDeckSystem))
     {
@@ -67,10 +70,16 @@ main
         EMBR_DRV_DISPLAY_TASK_STACK_WORDS, &gVmxDeckSystem,
         EMBR_DRV_DISPLAY_TASK_PRIORITY
     );
+    gVmxDeckSystem.os.pHealthTask = embrOsTaskCreate(
+        &gVmxDeckSystem.os.api, vmxDeckTaskHealth, "health",
+        VMXDECK_HEALTH_TASK_STACK_WORDS, &gVmxDeckSystem,
+        VMXDECK_HEALTH_TASK_PRIORITY
+    );
 
     if (gVmxDeckSystem.os.pProtocolTask == NULL ||
         gVmxDeckSystem.os.pInputTask == NULL ||
-        gVmxDeckSystem.os.pDisplayTask == NULL)
+        gVmxDeckSystem.os.pDisplayTask == NULL ||
+        gVmxDeckSystem.os.pHealthTask == NULL)
     {
         vmxDeckSystemFatalHalt(
             &gVmxDeckSystem, "\r\n[VMX Deck][FATAL] OS task creation failed"

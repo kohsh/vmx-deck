@@ -18,6 +18,7 @@ set(vmxdeck_client_app_sources
   tasks/task_protocol.c
   tasks/task_input.c
   tasks/task_display.c
+  tasks/task_health.c
 )
 
 # ==== Target Definition =======================================================
@@ -37,6 +38,7 @@ function(vmxdeck_add_client_image target)
     tasks/task_protocol.h
     tasks/task_input.h
     tasks/task_display.h
+    tasks/task_health.h
   )
 
   target_include_directories(${target}
@@ -57,6 +59,7 @@ function(vmxdeck_add_client_image target)
       embr::drv
       embr::hal_backend
       embr::os_freertos
+      embr::boot_app
       embr::board_stm32f411ce_blackpill
   )
 

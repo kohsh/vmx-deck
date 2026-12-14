@@ -43,6 +43,7 @@ vmxDeckTaskInput
         embrOsDelayUntilMs(
             &pSys->os.api, &lastWakeMs, VMXDECK_INPUT_POLL_PERIOD_MS
         );
+        embrBootAppCheckIn(&pSys->boot, VMXDECK_BOOT_TASK_INPUT);
 
         size_t navCount = embrDrvEncoderPoll(
             &pSys->devices.encNav, VMXDECK_INPUT_POLL_PERIOD_MS, events, 4U
