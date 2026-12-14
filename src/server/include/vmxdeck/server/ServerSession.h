@@ -72,6 +72,10 @@ enum class SessionStatusKind : uint8_t
      *         `ServerSessionStatus::requestedName`; `approvePairing()`
      *         lets it in. */
     PairingRequested,
+    /** @brief The client said what it runs (`VMXDECK_MSG_CLIENT_INFO`):
+     *         `ServerSessionStatus::firmwareVersion` and
+     *         `ServerSessionStatus::bootloaderVersion`. */
+    ClientInfoReceived,
 };
 
 /**
@@ -89,6 +93,13 @@ struct ServerSessionStatus
     std::string       deviceName; /**< Its name, once authenticated. */
     std::string       requestedName; /**< The name a client waiting for approval
                                     gave (`PairingRequested`). */
+    /** @brief `VMXDECK_CLIENT_CAP_*` bits from the last `CLIENT_HELLO`. */
+    uint32_t clientCapabilities = 0U;
+    /** @brief The client's firmware version from `CLIENT_INFO` (major << 24
+     *         | minor << 16 | patch); 0 until it says. */
+    uint32_t firmwareVersion = 0U;
+    /** @brief Its bootloader's version from `CLIENT_INFO`; 0 without one. */
+    uint32_t bootloaderVersion = 0U;
 };
 
 /** @brief Tuning and diagnostic callback options for ServerSession. */
@@ -259,7 +270,10 @@ class ServerSession
     std::string                           m_deviceId;
     std::string                           m_deviceName;
     std::string                           m_requestedName;
-    bool                                  m_bPairRequested = false;
+    bool                                  m_bPairRequested          = false;
+    uint32_t                              m_clientCapabilities      = 0U;
+    uint32_t                              m_clientFirmwareVersion   = 0U;
+    uint32_t                              m_clientBootloaderVersion = 0U;
 
     mutable std::mutex    m_rxMutex;
     vmxDeckFrameDecoder_t m_decoder{};

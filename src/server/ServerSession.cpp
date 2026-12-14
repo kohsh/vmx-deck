@@ -31,6 +31,7 @@ namespace
 const char *statusToString(vmxDeckStatus_t status);
 const char *msgTypeToString(uint8_t msgType);
 std::string formatCommandDetail(const vmxDeckMessage_t &msg);
+std::string formatHex32(uint32_t value);
 
 } // namespace
 
@@ -378,6 +379,23 @@ ServerSession::onFrameDecoded
 
         case VMXDECK_MSG_PONG: break;
 
+        case VMXDECK_MSG_CLIENT_INFO:
+        {
+            const auto &info = msg.body.clientInfo;
+            {
+                const std::scoped_lock lock(m_stateMutex);
+                m_clientFirmwareVersion   = info.firmwareVersion;
+                m_clientBootloaderVersion = info.bootloaderVersion;
+                m_clientCapabilities      = info.capabilities;
+            }
+            log("RX CLIENT_INFO (firmware=0x" +
+                formatHex32(info.firmwareVersion) + ", bootloader=0x" +
+                formatHex32(info.bootloaderVersion) + ", caps=0x" +
+                formatHex32(info.capabilities) + ")");
+            reportStatus(SessionStatusKind::ClientInfoReceived, 0U, {});
+            break;
+        }
+
         case VMXDECK_MSG_REQUEST_SNAPSHOT:
         {
             uint32_t snapshotId = 0U;
@@ -478,7 +496,11 @@ ServerSession::handleClientHello
         std::min<long long>(activePeriod.count(), 65535LL)
     );
     hello.body.serverHello.sessionEpoch = epoch;
-    hello.body.serverHello.capabilities = 0U;
+    hello.body.serverHello.capabilities = VMXDECK_SERVER_CAP_CLIENT_INFO;
+    {
+        const std::scoped_lock lock(m_stateMutex);
+        m_clientCapabilities = msg.body.clientHello.capabilities;
+    }
     sendMessage(hello);
 
     log(std::string(
@@ -889,8 +911,11 @@ ServerSession::reportStatus
     };
     {
         const std::scoped_lock lock(m_stateMutex);
-        status.deviceId   = m_deviceId;
-        status.deviceName = m_deviceName;
+        status.deviceId           = m_deviceId;
+        status.deviceName         = m_deviceName;
+        status.clientCapabilities = m_clientCapabilities;
+        status.firmwareVersion    = m_clientFirmwareVersion;
+        status.bootloaderVersion  = m_clientBootloaderVersion;
         if (m_bPairRequested)
         {
             status.requestedName = m_requestedName;
@@ -946,6 +971,7 @@ msgTypeToString
         case VMXDECK_MSG_AUTH: return "AUTH";
         case VMXDECK_MSG_PAIR: return "PAIR";
         case VMXDECK_MSG_PAIR_REQUEST: return "PAIR_REQUEST";
+        case VMXDECK_MSG_CLIENT_INFO: return "CLIENT_INFO";
         case VMXDECK_MSG_AUTH_RESULT: return "AUTH_RESULT";
         case VMXDECK_MSG_DEVICE_ADDED: return "DEVICE_ADDED";
         case VMXDECK_MSG_DEVICE_REMOVED: return "DEVICE_REMOVED";
@@ -961,6 +987,17 @@ msgTypeToString
         case VMXDECK_MSG_SET_PEAK_PERIOD: return "SET_PEAK_PERIOD";
         default: return "UNKNOWN";
     }
+}
+
+std::string
+formatHex32
+(
+    uint32_t value
+)
+{
+    std::array<char, 9> text{};
+    (void)std::snprintf(text.data(), text.size(), "%08X", value);
+    return {text.data()};
 }
 
 std::string
