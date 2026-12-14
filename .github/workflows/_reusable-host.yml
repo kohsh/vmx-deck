@@ -216,7 +216,7 @@ jobs:
         if: inputs.run_tests
         run: ctest --preset ${{ inputs.preset }}
 
-      - name: Stage server binary for Renode E2E
+      - name: Stage server and embr_boot_tool for the Renode suites
         if: inputs.upload_server_artifact != ''
         shell: bash
         run: |
@@ -238,6 +238,13 @@ jobs:
             fi
             ls -lh ci-stage/server
           fi
+          # embr_boot_tool, for the Renode bootloader e2e.
+          tool="build/${{ inputs.preset }}/_embr/src/boot/tool"
+          for f in "${tool}/${cfg}/embr_boot_tool.exe" "${tool}/embr_boot_tool.exe" \
+                   "${tool}/${cfg}/embr_boot_tool" "${tool}/embr_boot_tool"; do
+            if [[ -f "$f" ]]; then cp "$f" ci-stage/; break; fi
+          done
+          ls -lh ci-stage/embr_boot_tool*
 
       - name: Upload server binary for Renode E2E
         if: inputs.upload_server_artifact != ''

@@ -1,10 +1,11 @@
 # Bootloader Adoption Plan: Moving the Deck onto Embr Boot
 
-**Status:** proposed, after phase 1 of the [Embr plan](embr_framework_plan.md).
-The bootloader itself is built and tested
-(`src/embr/boot/`, `src/bootloader/`), but nothing else uses it yet: the
-deck's firmware still links at `0x08000000`, and no host app can update it.
-This plan covers what's left, in the order to do it.
+**Status:** in progress (phase 2 of the [Embr plan](embr_framework_plan.md)).
+Step 1 is done: the firmware build makes a slot image, `client_slot.elf`, and
+`client.embr` from it, and the bootloader e2e suite installs and starts it.
+The standalone `client.elf` is still what ships and what the deck's e2e
+suite runs; no host app can update a deck yet. This plan covers what's left,
+in the order to do it.
 
 Background: [USB Bootloader Plan](usb_bootloader_plan.md), mainly §4.10
 (the app's contract), §4.14 (the host side) and §4.16 (moving existing decks).
@@ -27,20 +28,27 @@ Background: [USB Bootloader Plan](usb_bootloader_plan.md), mainly §4.10
 Each step lands on its own branch with the whole gate passing, including
 both Renode suites; the deck keeps working at every step.
 
-### 1. The app links for the slot
+### 1. The app links for the slot (done)
 
-- Add a slot linker script for the deck's firmware (the test apps' `test_app.ld`
-  is the model): flash from `0x08010200`, RAM below the mailbox at
-  `0x2001FFC0`. The app sets `VTOR` to its own vector table.
-- Build `client.embr` beside `client.elf` with `embr_boot_tool pack`:
-  board ID, load address and version from CMake, signed with the test key in
-  development builds.
-- Keep a `VMXDECK_APP_STANDALONE` build (linked at `0x08000000`) until step 6, so
-  boards without the bootloader can still be flashed and the existing deck e2e
-  suite runs unchanged.
-- Renode: a new deck e2e mode that loads the bootloader plus `client.embr`
-  (through the bootloader, as the bootloader suite does) and runs the same
-  ten checks.
+- Embr 1.1.0's `embr_boot_app_link()` generates the slot linker script (flash
+  from `0x08010200`, RAM below the mailbox at `0x2001FFC0`) from the board's
+  `flash_map.cmake` (`src/bootloader/boards/<board>/`), which `bl_board.c`
+  checks against the bootloader's own map. The test apps link the same way.
+  `embrHalSystemInit()` points `VTOR` at the app's own vector table.
+- `client.embr` is packed beside `client_slot.elf` by
+  `embr_boot_app_package()`: board ID, load address and version from CMake,
+  signed with the test key. As `embr_boot_tool` is a host program, a firmware
+  build makes the package only when `EMBR_BOOT_TOOL` names one.
+- Instead of a `VMXDECK_APP_STANDALONE` option, the build makes both images
+  from the same sources: the standalone `client.elf` (linked at `0x08000000`)
+  and `client_slot.elf`. They differ only in their link, and CI tests both.
+  The standalone image goes in step 6 (decided: it doesn't stay for good).
+- Renode: E10 in the bootloader e2e suite installs `client_slot` through the
+  bootloader after the touch, and checks the deck says `CLIENT_HELLO` over
+  USB. The suite now runs Embr's scenarios (`embr.renode.boot_e2e`) on the
+  deck's board, and runs in CI. Running the deck's ten e2e checks through the
+  bootloader moves to step 2: the bootloader starts an 8 s watchdog, which
+  the app doesn't feed until then.
 
 ### 2. The app's side of the contract
 
@@ -65,7 +73,9 @@ healthy):
   the host knows whether the deck can be updated.
 
 Renode: a crash-loop and a stuck-task scenario on the real app, like E7 and E8
-in the bootloader suite.
+in the bootloader suite; and the deck's ten e2e checks run on `client_slot`
+through the bootloader (moved here from step 1, as they need the watchdog
+fed).
 
 ### 3. Host apps update the deck
 
@@ -113,8 +123,8 @@ in the bootloader suite.
 
 Ask one at a time, as each step reaches it:
 
-1. Step 1: keep the standalone build for good (for boards fitted without the
-   bootloader), or only until step 6?
+1. ~~Step 1: keep the standalone build for good (for boards fitted without the
+   bootloader), or only until step 6?~~ Decided: only until step 6.
 2. Step 2: how long the deck must run healthily before it confirms
    (the plan says 60 s for clearing crashes; confirming can be sooner).
 3. Step 3: does the menu bar / tray app check for new firmware itself, or only
