@@ -99,6 +99,15 @@ struct ClientStatus
      *         for `ClientHost::approveClient()`. */
     std::string pairingRequestName;
     std::string lastReason; /**< Why the last session or link ended. */
+    /** @brief `VMXDECK_CLIENT_CAP_*` bits the client sent (in
+     *         `CLIENT_HELLO` or `CLIENT_INFO`); `VMXDECK_CLIENT_CAP_BOOTLOADER`
+     *         means a deck can update over its USB port. */
+    uint32_t clientCapabilities = 0U;
+    /** @brief The client's firmware version from `CLIENT_INFO` (major << 24
+     *         | minor << 16 | patch); 0 until (or unless) it says. */
+    uint32_t firmwareVersion = 0U;
+    /** @brief Its bootloader's version, the same way; 0 without one. */
+    uint32_t bootloaderVersion = 0U;
     /** @brief Frame and command counters (filled in by `snapshot()`). */
     vmxdeck::server::ServerSessionStats stats;
 };

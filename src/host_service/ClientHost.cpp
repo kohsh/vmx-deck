@@ -790,6 +790,19 @@ ClientHost::Impl::onSessionStatus
         );
         return;
     }
+    if (status.kind == SessionStatusKind::ClientInfoReceived)
+    {
+        (void)model.updateClient(
+            id,
+            [&status](ClientStatus &client)
+            {
+                client.clientCapabilities = status.clientCapabilities;
+                client.firmwareVersion    = status.firmwareVersion;
+                client.bootloaderVersion  = status.bootloaderVersion;
+            }
+        );
+        return;
+    }
     if (status.kind == SessionStatusKind::PairingRequested)
     {
         (void)model.updateClient(
@@ -809,8 +822,9 @@ ClientHost::Impl::onSessionStatus
                     client.endpoint = status.endpoint;
                     break;
                 case SessionStatusKind::SessionOpened:
-                    client.state = ClientState::Connected;
-                    client.epoch = status.epoch;
+                    client.state              = ClientState::Connected;
+                    client.epoch              = status.epoch;
+                    client.clientCapabilities = status.clientCapabilities;
                     break;
                 case SessionStatusKind::SessionClosed:
                     client.state      = ClientState::LinkUp;
@@ -819,6 +833,7 @@ ClientHost::Impl::onSessionStatus
                 case SessionStatusKind::LinkDown:
                 case SessionStatusKind::Authenticated:
                 case SessionStatusKind::PairingRequested:
+                case SessionStatusKind::ClientInfoReceived:
                 case SessionStatusKind::Rejected:
                 default:
                     client.state      = ClientState::WaitingForLink;
