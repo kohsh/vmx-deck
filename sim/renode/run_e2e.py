@@ -21,11 +21,19 @@ enumerates the deck, opens its serial port and suspends and resumes the bus:
   9. Suspended while idle (before any app opened the port), then opened -> synced
  10. Suspended (computer asleep) for longer than the server's heartbeat timeout,
      then resumed -> the deck says hello again and resyncs
+
+With --via-bootloader the same ten checks run on the slot image instead:
+client_slot.bin, packed and signed with the test key by embr_boot_tool, sits
+in the bootloader's slot (load_bootloader_slot.resc), and the bootloader
+starts it on trial. The app must then feed the bootloader's 8 s watchdog
+throughout, and confirm itself.
 """
 
 import argparse
 import hashlib
+import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -65,12 +73,35 @@ def configure_geometry(repo: Path, board: str) -> None:
     HEADER_STRIP_BYTES = LCD_W * spec.strip_height * 2
 
 
+# The slot's layout (Embr's boot_contract/slot_layout.h): the package header,
+# then the state words (erased), then the body.
+PACKAGE_HEADER_SIZE = 256
+SLOT_BODY_OFFSET = 0x200
+SLOT_LOAD_ADDRESS = "0x08010200"
+DECK_BOARD_ID = "0x0F411B01"
+
+
+def make_slot_image(fwtool: Path, slot_bin: Path, key: Path, out: Path) -> None:
+    """Writes @p out: @p slot_bin packed and signed, laid out as the slot holds
+    an installed app that hasn't confirmed yet."""
+    package = out.with_suffix(".embr")
+    subprocess.run(
+        [str(fwtool), "pack", "--in", str(slot_bin), "--out", str(package), "--version", "0.0.1",
+         "--key", str(key), "--key-id", "0", "--board-id", DECK_BOARD_ID,
+         "--load-address", SLOT_LOAD_ADDRESS],
+        check=True, stdout=subprocess.DEVNULL,
+    )
+    data = package.read_bytes()
+    erased = b"\xff" * (SLOT_BODY_OFFSET - PACKAGE_HEADER_SIZE)
+    out.write_bytes(data[:PACKAGE_HEADER_SIZE] + erased + data[PACKAGE_HEADER_SIZE:])
+
+
 def header_hash(fb: bytes) -> str:
     """Hash Strip 0 (top 24 rows: mode pill + index badge), invariant to peak animations."""
     return hashlib.sha256(fb[:HEADER_STRIP_BYTES]).hexdigest()
 
 
-def run_usb_phase(repo: Path, renode_bin: str, elf_path: Path, server_path: Path) -> bool:
+def run_usb_phase(repo: Path, renode_bin: str, firmware: str, server_path: Path) -> bool:
     """Checks 8-10: the deck on USB-C, and the computer suspending the bus."""
     srv_port = 19020
     data_port = 19021
@@ -93,7 +124,7 @@ def run_usb_phase(repo: Path, renode_bin: str, elf_path: Path, server_path: Path
         ])
         assert wait_tcp("127.0.0.1", srv_port, 15.0), "server failed to bind"
         resc = (
-            f"{renode_path_add()}; $elf=@{elf_path.as_posix()}; $usbDataPort={data_port}; $usbCmdPort={cmd_port}; "
+            f"{renode_path_add()}; {firmware}; $usbDataPort={data_port}; $usbCmdPort={cmd_port}; "
             "include @sim/renode/vmxdeck_client_usb.resc"
         )
         run.start("renode", [renode_bin, "--disable-xwt", "--console", "-e", resc])
@@ -151,6 +182,12 @@ def main() -> int:
     parser.add_argument("--capture-dir", default="", help="Optional directory to dump PPM frames of all 5 modes")
     parser.add_argument("--board", default=DEFAULT_BOARD, help="Board package whose spec.h sets the panel size")
     parser.add_argument("--usb-only", action="store_true", help="Run only the USB-C checks (8-10)")
+    parser.add_argument("--via-bootloader", action="store_true",
+                        help="Run client_slot.bin from the bootloader's slot instead of client.elf")
+    parser.add_argument("--slot-bin", default=str(repo / "build/firmware-debug/src/client/client_slot.bin"))
+    parser.add_argument("--bootloader-elf", default=str(
+        repo / "build/firmware-debug/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf"))
+    parser.add_argument("--fwtool", default=str(repo / "build/host-debug/_embr/src/boot/tool/embr_boot_tool"))
     args = parser.parse_args()
     configure_geometry(repo, args.board)
 
@@ -160,6 +197,22 @@ def main() -> int:
 
     elf_path = Path(args.elf).resolve()
     server_path = Path(args.server).resolve()
+    work = tempfile.TemporaryDirectory(prefix="vmxdeck-e2e-")
+    if args.via_bootloader:
+        needed = [Path(args.slot_bin), Path(args.bootloader_elf), Path(args.fwtool)]
+        missing = [p for p in needed if not p.is_file()]
+        if missing:
+            print(f"[e2e] ERROR: not found: {', '.join(map(str, missing))}", file=sys.stderr)
+            return 1
+        slot_image = Path(work.name) / "client_slot.img"
+        make_slot_image(Path(args.fwtool), Path(args.slot_bin),
+                        repo / "tests/bootloader/keys/test_signing_seed.hex", slot_image)
+        elf_path = Path(args.bootloader_elf).resolve()
+        firmware = (f"$elf=@{elf_path.as_posix()}; $slotImage=@{slot_image.as_posix()}; "
+                    "$loader=@sim/renode/load_bootloader_slot.resc")
+        print("[e2e] Running client_slot.bin from the bootloader's slot", flush=True)
+    else:
+        firmware = f"$elf=@{elf_path.as_posix()}"
     if not elf_path.is_file():
         print(f"[e2e] ERROR: ELF not found: {elf_path}", file=sys.stderr)
         return 1
@@ -169,7 +222,7 @@ def main() -> int:
 
     renode_bin = find_renode(repo)
     if args.usb_only:
-        return 0 if run_usb_phase(repo, renode_bin, elf_path, server_path) else 1
+        return 0 if run_usb_phase(repo, renode_bin, firmware, server_path) else 1
     srv_port = 19000
     uart_port = 19001
     panel_port = 9100
@@ -199,7 +252,7 @@ def main() -> int:
         assert wait_tcp("127.0.0.1", srv_port, 15.0), "server failed to bind"
 
         # 2. Start Renode executing exact client.elf
-        resc = f"{renode_path_add()}; $elf=@{elf_path.as_posix()}; $uartPort={uart_port}; include @sim/renode/vmxdeck_client.resc"
+        resc = f"{renode_path_add()}; {firmware}; $uartPort={uart_port}; include @sim/renode/vmxdeck_client.resc"
         renode = run.start("renode", [renode_bin, "--disable-xwt", "--console", "-e", resc])
         assert wait_tcp("127.0.0.1", panel_port, 60.0), "Renode panel bridge failed to bind"
 
@@ -355,7 +408,7 @@ def main() -> int:
         panel = None
         renode.terminate()
         renode.wait(timeout=10.0)
-        if not run_usb_phase(repo, renode_bin, elf_path, server_path):
+        if not run_usb_phase(repo, renode_bin, firmware, server_path):
             return 1
         print("\nALL 10 FULL-ELF RENODE E2E CHECKS PASSED!", flush=True)
         passed = True

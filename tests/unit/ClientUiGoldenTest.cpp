@@ -353,12 +353,14 @@ TEST(
             kSettingsHashes.at(row));
     }
 
-    // Diagnostics: link and system pages.
+    // Diagnostics: link, system and boot pages.
     {
         vmxDeckClientApp_t app = makeApp(VMXDECK_APP_MODE_DIAGNOSTICS);
-        add("diag_link", app, richState, ready, 0x81f48a0d0935f38fULL);
+        add("diag_link", app, richState, ready, 0x3be121fa22b05e9fULL);
         app.diagScroll = 1U;
-        add("diag_system", app, richState, ready, 0x5045d571d5034ff4ULL);
+        add("diag_system", app, richState, ready, 0x9b8c042d81356f84ULL);
+        app.diagScroll = 2U;
+        add("diag_boot", app, richState, ready, 0xd991b13bf7a9b5a1ULL);
     }
 
     // Display sleep.

@@ -41,10 +41,16 @@
 #define VMXDECK_PROTO_TASK_STACK_WORDS    (640U)
 #define VMXDECK_INPUT_TASK_STACK_WORDS    (256U)
 #define EMBR_DRV_DISPLAY_TASK_STACK_WORDS (640U)
+#define VMXDECK_HEALTH_TASK_STACK_WORDS   (384U)
 
 #define VMXDECK_PROTO_TASK_PRIORITY    (3U)
 #define VMXDECK_INPUT_TASK_PRIORITY    (2U)
 #define EMBR_DRV_DISPLAY_TASK_PRIORITY (1U)
+/*
+ * The lowest, shared with the display: if any task hogs the CPU, the health
+ * task starves and the watchdog goes unfed.
+ */
+#define VMXDECK_HEALTH_TASK_PRIORITY (1U)
 
 #define VMXDECK_INPUT_QUEUE_LENGTH       (16U)
 #define VMXDECK_INPUT_POLL_PERIOD_MS     (10U)
@@ -57,6 +63,15 @@
  * @brief System-wide OS backend interface and shared synchronization/task
  *        handles.
  */
+/** @brief The tasks that check in with the bootloader's watchdog. */
+typedef enum vmxDeckBootTask
+{
+    VMXDECK_BOOT_TASK_PROTOCOL = 0,
+    VMXDECK_BOOT_TASK_INPUT,
+    VMXDECK_BOOT_TASK_DISPLAY,
+    VMXDECK_BOOT_TASK_COUNT
+} vmxDeckBootTask_t;
+
 typedef struct vmxDeckSystemOs
 {
     embrOs_t       api;
@@ -65,6 +80,7 @@ typedef struct vmxDeckSystemOs
     embrOsTask_t  *pProtocolTask;
     embrOsTask_t  *pInputTask;
     embrOsTask_t  *pDisplayTask;
+    embrOsTask_t  *pHealthTask;
 } vmxDeckSystemOs_t;
 
 /**
@@ -124,6 +140,9 @@ typedef struct vmxDeckSystem
     vmxDeckSystemDevices_t devices;
     /** @brief Portable client core state & render buffers. */
     vmxDeckSystemCore_t core;
+    /** @brief The app's side of the bootloader contract (inert when the
+     *         standalone image runs). */
+    embrBootApp_t boot;
 } vmxDeckSystem_t;
 
 /* ==== Global Variables ==================================================== */

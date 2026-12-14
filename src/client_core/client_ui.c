@@ -140,6 +140,11 @@ static void s_drawDiagPageSystem(
     const vmxDeckClientState_t *pState,
     const vmxDeckClientDiag_t  *pDiag
 );
+static void s_drawDiagPageBoot(
+    vmxDeckGfx_t              *pGfx,
+    const vmxDeckUiLayout_t   *pL,
+    const vmxDeckClientDiag_t *pDiag
+);
 static void s_drawModeDiagnostics(
     vmxDeckGfx_t               *pGfx,
     const vmxDeckUiLayout_t    *pL,
@@ -1201,7 +1206,7 @@ s_drawDiagPageLink
     );
 
     (void)snprintf(
-        buf, sizeof(buf), "%lu   [PAGE 1/2]", (unsigned long)pDiag->reconnects
+        buf, sizeof(buf), "%lu   [PAGE 1/3]", (unsigned long)pDiag->reconnects
     );
     s_drawDiagRow(pGfx, pL, 7, "RECONNECTS", buf, VMXDECK_COL_TEXT_DIM);
 }
@@ -1257,8 +1262,61 @@ s_drawDiagPageSystem
         ((pDiag->pBoardName != NULL) && (pDiag->pBoardName[0] != '\0'))
             ? pDiag->pBoardName
             : "Embedded";
-    (void)snprintf(buf, sizeof(buf), "%s [2/2]", pBoard);
+    (void)snprintf(buf, sizeof(buf), "%s [2/3]", pBoard);
     s_drawDiagRow(pGfx, pL, 7, "BOARD", buf, VMXDECK_COL_TEXT_DIM);
+}
+
+/** @brief Page 3: the bootloader, the image's state and the last reset. */
+static void
+s_drawDiagPageBoot
+(
+    vmxDeckGfx_t              *pGfx,
+    const vmxDeckUiLayout_t   *pL,
+    const vmxDeckClientDiag_t *pDiag
+)
+{
+    char       buf[32];
+    const bool bManaged = (pDiag->bootloaderVersion != 0U);
+
+    if (bManaged)
+    {
+        (void)snprintf(
+            buf, sizeof(buf), "v%lu.%lu.%lu",
+            (unsigned long)(pDiag->bootloaderVersion >> 24U),
+            (unsigned long)((pDiag->bootloaderVersion >> 16U) & 0xFFU),
+            (unsigned long)(pDiag->bootloaderVersion & 0xFFFFU)
+        );
+    }
+    else
+    {
+        (void)snprintf(buf, sizeof(buf), "none");
+    }
+    s_drawDiagRow(
+        pGfx, pL, 0, "BOOTLOADER", buf,
+        bManaged ? VMXDECK_COL_GREEN : VMXDECK_COL_TEXT_DIM
+    );
+
+    const char *pImage = "standalone";
+    if (bManaged)
+    {
+        pImage = pDiag->bImageConfirmed ? "confirmed" : "on trial";
+    }
+    s_drawDiagRow(
+        pGfx, pL, 1, "IMAGE", pImage,
+        (!bManaged || pDiag->bImageConfirmed) ? VMXDECK_COL_TEXT
+                                              : VMXDECK_COL_AMBER
+    );
+
+    s_drawDiagRow(
+        pGfx, pL, 2, "LAST RESET",
+        (pDiag->pResetCause != NULL) ? pDiag->pResetCause : "unknown",
+        VMXDECK_COL_TEXT
+    );
+
+    (void)snprintf(
+        buf, sizeof(buf), "%u words [3/3]", (unsigned)pDiag->rtosHealthStackHwm
+    );
+    s_drawDiagRow(pGfx, pL, 3, "HEALTH STACK HWM", buf, VMXDECK_COL_TEXT_DIM);
 }
 
 static void
@@ -1284,9 +1342,13 @@ s_drawModeDiagnostics
     {
         s_drawDiagPageLink(pGfx, pL, pDiag);
     }
-    else
+    else if (pApp->diagScroll == 1U)
     {
         s_drawDiagPageSystem(pGfx, pL, pState, pDiag);
+    }
+    else
+    {
+        s_drawDiagPageBoot(pGfx, pL, pDiag);
     }
 }
 

@@ -9,6 +9,8 @@
 #
 # Environment / variable overrides (set before `include`):
 #   $elf      - The ELF to run (default: build/firmware-debug/src/client/client.elf)
+#   $loader   - The script that loads $elf and starts (default: load_elf.resc;
+#               load_bootloader_slot.resc puts an app in the bootloader's slot)
 #   $uartPort - TCP port bridging emulated USART1 (default: 9001, or attach to server)
 #
 
@@ -20,6 +22,5 @@ include @sim/renode/vmxdeck_board.resc
 emulation CreateServerSocketTerminal $uartPort "usart1_sock" false
 connector Connect sysbus.usart1 usart1_sock
 
-sysbus LoadELF $elf
-
-start
+$loader?=@sim/renode/load_elf.resc
+include $loader

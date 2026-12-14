@@ -5,6 +5,10 @@ summarises the rules and links to the documents that hold the details. When
 this file and a linked document disagree, the linked document wins; update
 this file to match.
 
+> **In-flight work:** if `HANDOFF.md` exists at the repository root, read it
+> before anything else. It is the live status left by the previous agent
+> (local only, never committed); keep it current as you work.
+
 ## Read First
 
 | Document | What it covers |

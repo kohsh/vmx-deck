@@ -226,6 +226,34 @@ performHandshakeAndSnapshot
 
 TEST(
     ClientCoreTest,
+    ClientHelloCarriesTheCapabilities
+)
+{
+    vmxDeckClientState_t state{};
+    vmxDeckClientStateInit(&state);
+
+    CaptureTx            tx;
+    vmxDeckClientProto_t proto{};
+    vmxDeckClientProtoInit(&proto, &state, &CaptureTx::txFn, &tx);
+
+    // None until the firmware says so: a host sees what older firmware sent.
+    vmxDeckClientProtoTick(&proto, 0U);
+    ASSERT_EQ(tx.sent.size(), 1U);
+    EXPECT_EQ(tx.sent[0].body.clientHello.capabilities, 0U);
+
+    vmxDeckClientProtoSetCapabilities(
+        &proto, VMXDECK_CLIENT_CAP_BOOTLOADER | VMXDECK_CLIENT_CAP_CONFIRMED
+    );
+    vmxDeckClientProtoTick(&proto, VMXDECK_CLIENT_HELLO_RETRY_MS);
+    ASSERT_EQ(tx.sent.size(), 2U);
+    EXPECT_EQ(
+        tx.sent[1].body.clientHello.capabilities,
+        VMXDECK_CLIENT_CAP_BOOTLOADER | VMXDECK_CLIENT_CAP_CONFIRMED
+    );
+}
+
+TEST(
+    ClientCoreTest,
     SnapshotOrderingAndSelectionPersistence
 )
 {
@@ -722,10 +750,22 @@ TEST(
         vmxDeckClientAppHandleInput(&app, &proto, &diagDown, 255U).bUiDirty
     );
     EXPECT_EQ(app.diagScroll, 1U);
+    EXPECT_TRUE(
+        vmxDeckClientAppHandleInput(&app, &proto, &diagDown, 256U).bUiDirty
+    );
+    EXPECT_EQ(app.diagScroll, 2U);
+    // The last page: further turns stay put.
+    EXPECT_FALSE(
+        vmxDeckClientAppHandleInput(&app, &proto, &diagDown, 257U).bUiDirty
+    );
+    EXPECT_EQ(app.diagScroll, 2U);
     const vmxDeckInputEvent_t diagUp{
         .kind  = VMXDECK_INPUT_NAV_DELTA,
         .delta = -1,
     };
+    EXPECT_TRUE(
+        vmxDeckClientAppHandleInput(&app, &proto, &diagUp, 258U).bUiDirty
+    );
     EXPECT_TRUE(
         vmxDeckClientAppHandleInput(&app, &proto, &diagUp, 260U).bUiDirty
     );

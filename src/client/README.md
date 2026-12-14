@@ -39,7 +39,12 @@ The build links the same sources twice:
 
 - `main.c` and `system_context.c`: the one global object tree
   (`gVmxDeckSystem`) and start-up.
-- `tasks/`: the FreeRTOS tasks: protocol, input and display.
+- `tasks/`: the FreeRTOS tasks: protocol, input and display, and the health
+  task that feeds the bootloader's watchdog while the other three check in,
+  then confirms the image (`task_health.c`).
+- `boards/stm32f411ce_blackpill/board_boot.c`: the app's side of the
+  bootloader contract on this board (Embr's `embr::boot_app`): the flash map,
+  and the fault hook that records a crash. Inert in the standalone image.
 - `board.h` and `boards/stm32f411ce_blackpill/`: the board package
   (`vmxdeck::board`), the only place pins and peripherals are named.
 - Built from [Client Core](../client_core/README.md),

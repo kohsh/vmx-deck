@@ -404,8 +404,8 @@ TEST(
         kRefStripCount
     );
 
-    // Connected Diagnostics Mode: Link Page (scroll 0) vs System Page (scroll 1
-    // -> s_drawDiagPageSystem).
+    // Connected Diagnostics Mode: Link Page (scroll 0), System Page (scroll 1
+    // -> s_drawDiagPageSystem) and Boot Page (scroll 2).
     const auto sampleState   = makeSampleState();
     app.mode                 = VMXDECK_APP_MODE_DIAGNOSTICS;
     diag.linkState           = VMXDECK_LINK_READY;
@@ -435,6 +435,29 @@ TEST(
         kRefStripCount
     );
     const auto sysPageFb = disp.fb;
+
+    // Boot page (scroll 2), standalone, then under a bootloader on trial.
+    app.diagScroll = 2U;
+    EXPECT_EQ(
+        vmxDeckUiRender(
+            &target, &app, &sampleState, &diag,
+            vmxDeckUiAllStripsMask(&kRefSpec)
+        ),
+        kRefStripCount
+    );
+    const auto bootStandaloneFb = disp.fb;
+    diag.bootloaderVersion      = 0x01000000U;
+    diag.bImageConfirmed        = false;
+    diag.pResetCause            = "watchdog";
+    EXPECT_EQ(
+        vmxDeckUiRender(
+            &target, &app, &sampleState, &diag,
+            vmxDeckUiAllStripsMask(&kRefSpec)
+        ),
+        kRefStripCount
+    );
+    EXPECT_NE(bootStandaloneFb, disp.fb);
+    EXPECT_NE(sysPageFb, bootStandaloneFb);
 
     EXPECT_NE(linkPageFb, sysPageFb);
     EXPECT_GE(disp.uniqueColors(), 4U);

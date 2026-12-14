@@ -7,7 +7,7 @@
         "src/server/main.cpp": "0fab67aa629e41d2f3b0e9abb910a118a6df4219b03c681f955de47af66ceac4",
         "src/server_test_client/InteractiveRunner.cpp": "a4025e62ae2b7d202481c5aef1c8ed58a6b176b7711939a913b5d2d3d47578a8",
         "src/server_test_client/main.cpp": "6fa6823772e9eed9c345b05b94f6c19e49bf5fe5669ee1062f9126907439cb77",
-        "src/wire_protocol/include/vmxdeck/wire_protocol/vmx_serial_if.h": "db549e643c2eefe6e6544d5549d420f00e550b0acbf7d70b8181c9f507c3dcd7",
+        "src/wire_protocol/include/vmxdeck/wire_protocol/vmx_serial_if.h": "17f8be1d7c4f7187efb814dbc16672d9244c8deb8e93ea14f66708effa2c3fe6",
         "tools/media/record_demo_gif.py": "119a56c765125e7f8124ab4360c6837279c63db9575dd6250496edb3a1a99b86"
       },
       "output": "docs/demo.gif",
@@ -17,21 +17,21 @@
     },
     "emulator": {
       "inputs": {
-        "cmake/VmxDeckEmbr.cmake": "b3a1bb09392731648a904d94fdf15d6e32bbe284a206817931428738f5fbf7e1",
+        "cmake/VmxDeckEmbr.cmake": "352b0ffc3b6a8ef41ea9442f4468d807db3aaa8055fd3ac584031babfd38f609",
         "sim/renode/stm32f411ce_vmxdeck.repl": "864c248229dd974c8a3984079d2fced0864ae8a27de00ab8437685099bf086fc",
         "sim/renode/vmxdeck_board.resc": "ff5e345fbddc104a300b36d96aecd0deceac6ff92133d930e376df85ea6a54bd",
         "src/client/boards/stm32f411ce_blackpill/board_config.c": "90b9aaebb744d8fd44f45f1a36c7e6193230b0fa37962be2e74db14328b0b7e7",
-        "src/client/main.c": "9c079a7302333fbfcc2040f3f4e0f4fbc2f79aa9e04c40e4bf14426eeb4be3ee",
-        "src/client_core/client_app.c": "393c9174b92ce9af06381dc4b3dfab855467b6f4b324d357caf107d29edb1208",
-        "src/client_core/client_ui.c": "97167c73cf75f4f7e02c47ce87b1cf66a85f34f993735f67d8250b42dc3cfdb9",
-        "src/client_core/include/vmxdeck/client_core/client_app.h": "ad4228f5a31d2aba6173d25b176e00e14c722dc3b2f17257f17b66ab681ff850",
+        "src/client/main.c": "c1c70be90ab51b1e3115b35e1f5c3cc8e4df70f9ae0242cceee0db7c3406cd38",
+        "src/client_core/client_app.c": "42b9eaa058e92f1862e636e661b38060270d314ac139cf5af66639ad7ae4adb9",
+        "src/client_core/client_ui.c": "c5e2254a4b68ad927c1a594eb06b1e729afbb86ca5d5cafef8f35c17bb104fa5",
+        "src/client_core/include/vmxdeck/client_core/client_app.h": "fdfade72da76b537a43be7623ea3c9352f505cd6cd74b099d1f027a429280018",
         "src/client_core/include/vmxdeck/client_core/client_ui.h": "fdf2a59a22608c9a980648cd95a8ff082e8d571b781fd4de4be7cbb5b50ec758",
         "src/client_front_panel_sim/KnobController.cpp": "700c50456e69eb327ef0d0bad27316167db241fef203358d0d39f45672adb2f1",
         "tools/media/record_emulator_gif.py": "96e644ca165e6c877ca02dece81eacd0b593087b7d8f1966e22b1fd7d1226d22"
       },
       "output": "docs/emulator_demo.gif",
-      "output_bytes": 341962,
-      "output_sha256": "bb07067dd99b2ce7953684db0807e166a01183a65025901568b6a51fde51ea06",
+      "output_bytes": 343324,
+      "output_sha256": "9c1321a4ce78a9ccb1192665fa5f05fd51f36d69e00cec5a009d3244ea4aadc2",
       "script": "tools/media/record_emulator_gif.py"
     },
     "workbench": {

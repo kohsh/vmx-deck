@@ -9,6 +9,9 @@
 #
 # Variables (set before `include`):
 #   $elf         - The ELF to run (default: build/firmware-debug/src/client/client.elf)
+#   $loader      - The script that loads $elf and starts (default:
+#                  load_elf.resc; load_bootloader_slot.resc puts an app in the
+#                  bootloader's slot)
 #   $usbDataPort - TCP port carrying the CDC serial bytes (default: 19011)
 #   $usbCmdPort  - TCP port taking the computer's commands (EmbrUsbOtgFs.cs;
 #                  default: 19012)
@@ -26,6 +29,5 @@ include @renode/models/EmbrUsbOtgFs.cs
 machine LoadPlatformDescriptionFromString "usb: Miscellaneous.EmbrUsbOtgFs @ sysbus <0x50000000, +0x40000> { -> nvic@67 }"
 sysbus.usb StartSockets $usbDataPort $usbCmdPort
 
-sysbus LoadELF $elf
-
-start
+$loader?=@sim/renode/load_elf.resc
+include $loader

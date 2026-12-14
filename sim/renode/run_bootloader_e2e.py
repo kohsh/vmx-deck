@@ -24,6 +24,14 @@ and then the deck's own:
 
   E10 the deck's app (client_slot, linked for the slot): installed after the
       touch, started by the bootloader, and saying CLIENT_HELLO over USB
+  E11 the deck's app keeps the bootloader's watchdog fed and confirms itself
+      after 10 s healthy (CLIENT_HELLO's capability bits; the watchdog is 8 s,
+      so a confirmed image proves the feeding)
+  E12 the deck's own 1200-baud touch handler: update mode, reason requested,
+      with the deck's image still installed and confirmed
+
+A fault or a stuck task in the deck's app can't be injected here: the
+boot_app host tests (A06, A11) and Embr's E7/E8 cover those paths.
 
 Usage: python3 sim/renode/run_bootloader_e2e.py [--firmware-dir DIR]
            [--client-bin PATH] [--fwtool PATH]
@@ -53,6 +61,11 @@ from embr.renode.boot_e2e import (  # noqa: E402
 
 # vmxDeckHeader_t: version, then msgType (vmx_serial_if.h).
 MSG_CLIENT_HELLO = 0x01
+# CLIENT_HELLO's capabilities: after the 6-byte header, u16 maxFrameSize and
+# u16 requestedPeakPeriodMs, a little-endian u32 (VMXDECK_CLIENT_CAP_*).
+HELLO_CAPS_OFFSET = 10
+CAP_BOOTLOADER = 1 << 0
+CAP_CONFIRMED = 1 << 1
 
 
 def cobs_decode(data: bytes) -> bytes:
@@ -96,6 +109,25 @@ def read_hello(timeout_s: float = 60) -> bytes:
     return b""
 
 
+def hello_caps(packet: bytes) -> int:
+    """CLIENT_HELLO's capability bits, or -1 if @p packet is too short."""
+    if len(packet) < HELLO_CAPS_OFFSET + 4:
+        return -1
+    return int.from_bytes(packet[HELLO_CAPS_OFFSET:HELLO_CAPS_OFFSET + 4], "little")
+
+
+def wait_caps(want: int, timeout_s: float) -> int:
+    """Reads CLIENT_HELLOs (one every 500 ms while no host answers) until
+    their capabilities include @p want; returns the last seen."""
+    deadline = time.time() + timeout_s
+    caps = -1
+    while time.time() < deadline:
+        caps = hello_caps(read_hello(timeout_s=10))
+        if caps >= 0 and (caps & want) == want:
+            break
+    return caps
+
+
 def deck_scenarios(client_bin: Path) -> Callable[[Bench, Renode], None]:
     def e10(bench: Bench, renode: Renode) -> None:
         print("E10 the deck's own app")
@@ -109,6 +141,25 @@ def deck_scenarios(client_bin: Path) -> Callable[[Bench, Renode], None]:
         renode.open_port()
         bench.check("E10 the deck's app runs: CLIENT_HELLO over USB", bool(read_hello()),
                     "no CLIENT_HELLO frame")
+
+        print("E11 the deck's app feeds the watchdog and confirms itself")
+        caps = hello_caps(read_hello())
+        bench.check("E11 running under the bootloader, on trial",
+                    caps >= 0 and (caps & CAP_BOOTLOADER) != 0 and (caps & CAP_CONFIRMED) == 0,
+                    f"caps={caps}")
+        caps = wait_caps(CAP_BOOTLOADER | CAP_CONFIRMED, 240)
+        bench.check("E11 confirmed after 10 s healthy",
+                    caps >= 0 and (caps & (CAP_BOOTLOADER | CAP_CONFIRMED))
+                    == (CAP_BOOTLOADER | CAP_CONFIRMED), f"caps={caps}")
+
+        print("E12 the deck's own 1200-baud touch")
+        renode.touch()
+        info = wait_info(bench, renode, "requested", 90)
+        bench.check("E12 update mode, requested", info.get("reason") == "requested",
+                    info.get("_text", ""))
+        bench.check("E12 the deck's image still installed, confirmed",
+                    info.get("app_status") == "1" and info.get("app_version") == "10.0.0",
+                    info.get("_text", ""))
 
     return e10
 
