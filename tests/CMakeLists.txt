@@ -44,25 +44,9 @@ set(vmxdeck_unit_test_sources
   unit/WebClientTest.cpp
   unit/WebListenerTest.cpp
   unit/WebOriginPolicyTest.cpp
-  support/PseudoTerminal.h
-  support/TestSocket.h
   support/WebSocketTestClient.cpp
   support/WebSocketTestClient.h
 )
-
-# Platform-specific test helpers: tests stay #ifdef-free and query the helper
-# (e.g. PseudoTerminal::isSupported()) to decide at runtime whether to skip.
-if (APPLE)
-  list(APPEND vmxdeck_unit_test_sources support/PseudoTerminal_macos.cpp)
-else()
-  list(APPEND vmxdeck_unit_test_sources support/PseudoTerminal_unsupported.cpp)
-endif()
-
-if (WIN32)
-  list(APPEND vmxdeck_unit_test_sources support/TestSocket_windows.cpp)
-else()
-  list(APPEND vmxdeck_unit_test_sources support/TestSocket_posix.cpp)
-endif()
 
 if (VMXDECK_BUILD_SERVER_TEST_CLIENT)
   list(APPEND vmxdeck_unit_test_sources
@@ -122,11 +106,13 @@ if (VMXDECK_BUILD_SERVER_TEST_CLIENT)
     vmxdeck::server_test_client
   )
 endif()
-# The panel brings the bootloader's update library, which needs the wire
-# protocol: it goes before it.
+# The panel brings Embr's firmware bench and the bootloader's update library,
+# which needs the wire protocol: they go before it.
 if (VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM)
   list(APPEND vmxdeck_unit_test_libraries
     vmxdeck::client_front_panel_sim
+    embr::boot_bench
+    embr::sim_panel
     embr::boot_update
     embr::boot_protocol
   )
@@ -137,6 +123,7 @@ list(APPEND vmxdeck_unit_test_libraries
   vmxdeck::secure_channel
   vmxdeck::wire_protocol
   asio_standalone
+  embr::sim_test_support
 )
 
 target_link_libraries(vmxdeck_unit_tests

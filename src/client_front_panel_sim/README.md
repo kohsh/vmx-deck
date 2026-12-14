@@ -15,13 +15,14 @@ SDL2 is fetched by CMake when it isn't installed.
 ## Inside
 
 `vmxdeck_client_front_panel_sim_core` (`vmxdeck::client_front_panel_sim`) is
-the testable part, without SDL2: `FrameStreamParser` reads the frame stream
-from Renode's front-panel model, `FrontPanelInputController` turns input into
-knob events, `RenodeBridgeClient` is the threaded connection to Renode, and
-`UsbHostLink` drives the emulated computer's command port (sleep, wake,
-the serial port, touch, reset and power), `FirmwareBench` runs the
-[firmware updater](https://github.com/kohsh/embr/blob/main/src/boot/update/README.md) and its faults
-on a worker thread, `FaultyTransport` injects the faults on the wire, and
-`HostSidebar` lays out the sidebar and turns clicks into actions.
+the testable part, without SDL2: `computePanelLayout` places the deck's LCD
+and knobs, `FrontPanelInputController` turns input into knob events, and
+`HostSidebar` lays out the sidebar and turns clicks into actions. It is
+built on Embr's
+[panel simulator engine](https://github.com/kohsh/embr/blob/main/src/sim/panel/README.md)
+(the connection to Renode's front panel bridge and the emulated computer's
+command port) and
+[firmware bench](https://github.com/kohsh/embr/blob/main/src/boot/bench/README.md)
+(updates with faults, on a worker thread).
 The window sizes itself from the [Board Spec](../board_spec/README.md). API:
 [`vmxdeck_client_front_panel_sim`](https://kohsh.github.io/vmx-deck/group__vmxdeck__client__front__panel__sim.html).

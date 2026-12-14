@@ -759,7 +759,7 @@
   <rect x="1337" y="629" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
   <text x="1388" y="641" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
   <text x="1308" y="666" text-anchor="middle" class="box-title" fill="#bfdbfe">vmxdeck::client_front_panel_sim</text>
-  <text x="1308" y="688" text-anchor="middle" class="box-sub">_core: Bridge · Knobs · Host controls</text>
+  <text x="1308" y="688" text-anchor="middle" class="box-sub">_core: Layout · Knobs · Sidebar</text>
   <rect x="1572" y="622" width="196" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
   <rect x="1657" y="629" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
   <text x="1708" y="641" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
@@ -928,8 +928,8 @@
   <rect x="4680" y="622" width="290" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
   <rect x="4859" y="629" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
   <text x="4910" y="641" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
-  <text x="4825" y="666" text-anchor="middle" class="box-title" fill="#bfdbfe">embr::boot_update</text>
-  <text x="4825" y="688" text-anchor="middle" class="box-sub">Package · BootloaderClient · Updater</text>
+  <text x="4825" y="666" text-anchor="middle" class="box-title" fill="#bfdbfe">embr::boot_update · bench</text>
+  <text x="4825" y="688" text-anchor="middle" class="box-sub">Updater · FirmwareBench · faults</text>
   <rect x="3980" y="392" width="270" height="84" rx="8" fill="#1f1221" stroke="#db2777" stroke-width="2"/>
   <rect x="4132" y="399" width="110" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
   <text x="4187" y="411" text-anchor="middle" class="box-meta">EXECUTABLE (FW)</text>

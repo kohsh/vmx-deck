@@ -5,7 +5,7 @@
  * @ingroup vmxdeck_client_front_panel_sim
  *
  * Thin SDL2 presentation shell backed by @ref
- * vmxdeck::client_front_panel_sim::RenodeBridgeClient and @ref
+ * embr::sim::RenodeBridgeClient and @ref
  * vmxdeck::client_front_panel_sim::FrontPanelInputController. Displays the live
  * board-sized RGB565 ST7789VW LCD framebuffer (see @ref
  * vmxdeck::client_front_panel_sim::computePanelLayout) with simulated TIM2 PWM
@@ -16,19 +16,19 @@
  * the deck holds the computer's controls (@ref
  * vmxdeck::client_front_panel_sim::HostSidebar): sleep and wake, the serial
  * port, the 1200-baud touch, the board's reset and power (through @ref
- * vmxdeck::client_front_panel_sim::UsbHostLink), and the bootloader's info and
+ * embr::sim::UsbHostLink), and the bootloader's info and
  * firmware updates with faults injected on the way (through @ref
- * vmxdeck::client_front_panel_sim::FirmwareBench, on the data port).
+ * embr::boot::FirmwareBench, on the data port).
  */
 
 /* ==== Library Includes ==================================================== */
 #include <SDL.h>
-#include <vmxdeck/client_front_panel_sim/FirmwareBench.h>
+#include <embr/boot/bench/FirmwareBench.h>
+#include <embr/sim/panel/PanelProtocol.h>
+#include <embr/sim/panel/RenodeBridgeClient.h>
+#include <embr/sim/panel/UsbHostLink.h>
 #include <vmxdeck/client_front_panel_sim/HostSidebar.h>
 #include <vmxdeck/client_front_panel_sim/KnobController.h>
-#include <vmxdeck/client_front_panel_sim/PanelProtocol.h>
-#include <vmxdeck/client_front_panel_sim/RenodeBridgeClient.h>
-#include <vmxdeck/client_front_panel_sim/UsbHostLink.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <cmath>
@@ -48,26 +48,26 @@
 namespace
 {
 
-using vmxdeck::client_front_panel_sim::backlightOverlayAlpha;
-using vmxdeck::client_front_panel_sim::BenchState;
+using embr::boot::BenchState;
+using embr::boot::FirmwareBench;
+using embr::sim::backlightOverlayAlpha;
+using embr::sim::PanelCommand;
+using embr::sim::PanelSnapshot;
+using embr::sim::RenodeBridgeClient;
+using embr::sim::UsbHostCommand;
+using embr::sim::UsbHostLink;
+using embr::sim::UsbHostState;
 using vmxdeck::client_front_panel_sim::computePanelLayout;
-using vmxdeck::client_front_panel_sim::FirmwareBench;
 using vmxdeck::client_front_panel_sim::FrontPanelInputController;
 using vmxdeck::client_front_panel_sim::HostSidebar;
 using vmxdeck::client_front_panel_sim::kLcdHeight;
 using vmxdeck::client_front_panel_sim::kLcdWidth;
 using vmxdeck::client_front_panel_sim::KnobWidget;
-using vmxdeck::client_front_panel_sim::PanelCommand;
 using vmxdeck::client_front_panel_sim::PanelLayout;
-using vmxdeck::client_front_panel_sim::PanelSnapshot;
-using vmxdeck::client_front_panel_sim::RenodeBridgeClient;
 using vmxdeck::client_front_panel_sim::SidebarAction;
 using vmxdeck::client_front_panel_sim::SidebarTone;
 using vmxdeck::client_front_panel_sim::SidebarWidget;
 using vmxdeck::client_front_panel_sim::SidebarWidgetKind;
-using vmxdeck::client_front_panel_sim::UsbHostCommand;
-using vmxdeck::client_front_panel_sim::UsbHostLink;
-using vmxdeck::client_front_panel_sim::UsbHostState;
 
 constexpr int kLcdW = static_cast<int>(kLcdWidth);
 constexpr int kLcdH = static_cast<int>(kLcdHeight);
@@ -1278,7 +1278,8 @@ setUpHostSide
     UsbHostLink *pLink = pUsbHost.get();
     pBench             = std::make_unique<FirmwareBench>(
         "tcp:" + opts.host + ":" + std::to_string(opts.usbDataPort),
-        [pLink](UsbHostCommand command) { pLink->request(command); }
+        [pLink](UsbHostCommand command) { pLink->request(command); },
+        "PRESS THE VOL KNOB TO ACCEPT"
     );
     hostSide.packages = FirmwareBench::listPackages(opts.packageDir);
     std::vector<std::string> names;
@@ -1397,7 +1398,7 @@ runApp
         kLcdH
     );
 
-    RenodeBridgeClient        client(opts.host, opts.port);
+    RenodeBridgeClient client(opts.host, opts.port, kLcdWidth, kLcdHeight);
     FrontPanelInputController controls(layout());
     PanelSnapshot             snap;
 

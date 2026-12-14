@@ -6,7 +6,6 @@
 
 /* ==== Application Includes ================================================ */
 #include <vmxdeck/client_front_panel_sim/KnobController.h>
-#include <vmxdeck/client_front_panel_sim/PanelProtocol.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>

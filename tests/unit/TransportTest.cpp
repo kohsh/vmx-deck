@@ -6,9 +6,9 @@
 
 /* ==== Application Includes ================================================ */
 #include "EndpointRecorder.h"
-#include "PseudoTerminal.h"
 
 /* ==== Library Includes ==================================================== */
+#include <embr/sim/test_support/PseudoTerminal.h>
 #include <gtest/gtest.h>
 #include <vmxdeck/server_transport/InMemoryTransport.h>
 #include <vmxdeck/server_transport/SerialDiscovery.h>
@@ -221,11 +221,11 @@ TEST(
     SerialTransportOverMacOSPty
 )
 {
-    if (!vmxdeck::test_support::PseudoTerminal::isSupported())
+    if (!embr::test_support::PseudoTerminal::isSupported())
     {
         GTEST_SKIP() << "No pseudo-terminal support on this platform";
     }
-    vmxdeck::test_support::PseudoTerminal pty;
+    embr::test_support::PseudoTerminal pty;
     ASSERT_TRUE(pty.open());
 
     // Close our extra slave fd after SerialTransport opens it.
@@ -394,11 +394,11 @@ TEST(
     SerialTransportDynamicPortResolverHotplug
 )
 {
-    if (!vmxdeck::test_support::PseudoTerminal::isSupported())
+    if (!embr::test_support::PseudoTerminal::isSupported())
     {
         GTEST_SKIP() << "No pseudo-terminal support on this platform";
     }
-    vmxdeck::test_support::PseudoTerminal pty;
+    embr::test_support::PseudoTerminal pty;
     ASSERT_TRUE(pty.open());
 
     // Simulate device absent on first 2 probes, then hot-plugged on probe 3.

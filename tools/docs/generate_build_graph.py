@@ -99,7 +99,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     # ---- Tier 3: BSP, Drivers & Headless Sim Core (y = 622, h = 84) ---------
     board = add(Box("board", 482, 622, 248, 84, "vmxdeck::board (BSP OBJECT)", "stm32f411ce_blackpill (IRQs via hook)", "OBJECT (FW)", "firmware"))
     drivers = add(Box("drivers", 756, 622, 272, 84, "embr::drv (6)", "led · backlight · enc · st7789 · uart · usb", "INTERFACE (C11)", "shared"))
-    fp_core = add(Box("fp_core", 1168, 622, 280, 84, "vmxdeck::client_front_panel_sim", "_core: Bridge · Knobs · Host controls", "STATIC (C++20)", "host"))
+    fp_core = add(Box("fp_core", 1168, 622, 280, 84, "vmxdeck::client_front_panel_sim", "_core: Layout · Knobs · Sidebar", "STATIC (C++20)", "host"))
     host_service = add(Box("host_service", 1572, 622, 196, 84, "vmxdeck::host_service", "ClientHost · status", "STATIC (C++20)", "host"))
     app_core = add(Box("app_core", 2820, 622, 300, 84, "vmxdeck::app_core", "AppCore · AppSettings (+ _sdk dylib on macOS)", "STATIC (C++20)", "host"))
 
@@ -526,7 +526,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     bl_port = add(Box("bl_port", col_a, 854, 270, 84, "embr::boot_port_stm32f4", "lite HAL · flash · clocks · USB CDC", "STATIC (FW)", "firmware"))
     bl_disp = add(Box("bl_disp", col_a - 300, 622, 280, 84, "embr::boot_port_stm32f4_display", "status screen · ST7789 · DMA", "STATIC (FW)", "firmware"))
     bl_bsp = add(Box("bl_bsp", col_a, 622, 270, 84, "vmxdeck::bootloader_bsp", "Black Pill pins · clocks · LCD", "STATIC (FW)", "firmware"))
-    fw_update = add(Box("fw_update", col_c, 622, 290, 84, "embr::boot_update", "Package · BootloaderClient · Updater", "STATIC (C++20)", "host"))
+    fw_update = add(Box("fw_update", col_c, 622, 290, 84, "embr::boot_update · bench", "Updater · FirmwareBench · faults", "STATIC (C++20)", "host"))
     bl_elf = add(Box("bl_elf", col_a, 392, 270, 84, "vmxdeck_bootloader", "sectors 0-2 · runs from RAM", "EXECUTABLE (FW)", "firmware"))
     bl_apps = add(Box("bl_apps", col_b, 392, 270, 84, "vmxdeck_test_app_*", "good · nusb · hang · crsh · late", "EXECUTABLE (FW)", "firmware"))
     fwtool = add(Box("fwtool", col_c, 392, 290, 84, "embr_boot_tool", "pack · info · update · 1200 touch", "EXECUTABLE", "host_exe"))
@@ -552,8 +552,8 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_mono_fu.add_seg(4950, 740, 4950, fw_update.bottom)
     n_mono_fu.up_arrows.append((4950, fw_update.bottom))
 
-    # firmware_update -> client_front_panel_sim core (PUBLIC: its host
-    # controls run updates), back along a track above Tier 2
+    # Embr's boot_update and boot_bench (with sim_panel) -> client_front_panel_sim
+    # core (PUBLIC: its sidebar runs updates), back along a track above Tier 2
     n_fu_fp = new_net("firmware_update_to_fp_core", "public")
     n_fu_fp.add_seg(fw_update.left, 690, 4660, 690)
     n_fu_fp.add_seg(4660, 690, 4660, 828)

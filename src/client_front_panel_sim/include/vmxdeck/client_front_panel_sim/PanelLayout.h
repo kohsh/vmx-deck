@@ -6,6 +6,9 @@
  */
 #pragma once
 
+/* ==== Library Includes ==================================================== */
+#include <vmxdeck/board/spec.h>
+
 /* ==== Standard Library Includes =========================================== */
 #include <cstdint>
 
@@ -13,9 +16,23 @@ namespace vmxdeck::client_front_panel_sim
 {
 
 /**
- * @addtogroup vmxdeck_client_front_panel_sim
+ * @defgroup vmxdeck_client_front_panel_sim Client Front-Panel Simulator (C++20)
+ * @brief The deck's front panel on a desktop, for Renode emulation.
+ *
+ * A unit-tested core library (`vmxdeck::client_front_panel_sim`: the
+ * window's layout, the knobs' drag and long-press mechanics, the computer's
+ * sidebar) and a thin SDL2 application (`client_front_panel_sim`), on
+ * Embr's @ref embr_sim_panel (the bridge to `EmbrPanelBridge.cs`) and
+ * @ref embr_boot_bench (firmware updates with faults).
  * @{
  */
+
+/// LCD width in pixels, from the active board's @ref VMXDECK_BOARD_DISPLAY_WIDTH.
+inline constexpr uint16_t kLcdWidth = VMXDECK_BOARD_DISPLAY_WIDTH;
+
+/// LCD height in pixels, from the active board's
+/// @ref VMXDECK_BOARD_DISPLAY_HEIGHT.
+inline constexpr uint16_t kLcdHeight = VMXDECK_BOARD_DISPLAY_HEIGHT;
 
 /// Axis-aligned rectangle in window pixels.
 struct PanelRect
