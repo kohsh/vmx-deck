@@ -315,3 +315,95 @@ TEST(
     EXPECT_EQ(AppCore::formatFirmwareVersion(0U), "unknown");
     std::filesystem::remove(path);
 }
+
+TEST(
+    AppCoreTest,
+    InstallsAnyFittingVersionOnADeckUnderABootloader
+)
+{
+    using vmxdeck::app_core::FirmwareInstallKind;
+    using vmxdeck::app_core::FirmwarePackageInfo;
+    using vmxdeck::host_service::ClientKind;
+    using vmxdeck::host_service::ClientStatus;
+
+    AppCore core = AppCore::create(true);
+    ASSERT_TRUE(core.isValid());
+    EXPECT_FALSE(core.bundledFirmware().bValid) << "none bundled yet";
+    EXPECT_FALSE(AppCore::inspectFirmwarePackage("/nonexistent.embr").bValid);
+
+    embr::boot::PackageInfo info;
+    info.boardId     = 0x0F411B01U;
+    info.loadAddress = 0x08010200U;
+    info.version     = 0x00050000U;
+    info.flags       = EMBR_BOOT_IMAGE_FLAG_DEBUG;
+    const std::vector<uint8_t> body(1024U, 0x5AU);
+    const auto package = embr::boot::PackageBuilder::build(body, info, {});
+    const auto path    = std::filesystem::temp_directory_path() /
+                         "vmxdeck-appcore-install-test.embr";
+    {
+        std::ofstream out(path, std::ios::binary);
+        const auto    bytes = package.bytes();
+        out.write(
+            reinterpret_cast<const char *>(bytes.data()),
+            static_cast<std::streamsize>(bytes.size())
+        );
+    }
+    const FirmwarePackageInfo inspected =
+        AppCore::inspectFirmwarePackage(path.string());
+    ASSERT_TRUE(inspected.bValid);
+    EXPECT_EQ(inspected.version, 0x00050000U);
+    EXPECT_EQ(inspected.boardId, 0x0F411B01U);
+    EXPECT_TRUE(inspected.bDebug);
+    EXPECT_FALSE(inspected.bSigned);
+    ASSERT_TRUE(core.setFirmwarePackage(path.string()));
+    EXPECT_EQ(core.bundledFirmware().version, 0x00050000U);
+
+    ClientStatus deck;
+    deck.kind            = ClientKind::Serial;
+    deck.bHasBootloader  = true;
+    deck.firmwareVersion = 0x00050000U;
+    deck.boardId         = 0x0F411B01U;
+    EXPECT_TRUE(core.canInstallFirmware(deck)) << "the same version";
+    EXPECT_FALSE(core.canUpdateFirmware(deck)) << "but not as an update";
+    auto standalone           = deck;
+    standalone.bHasBootloader = false;
+    EXPECT_FALSE(core.canInstallFirmware(standalone));
+    auto network = deck;
+    network.kind = ClientKind::Tcp;
+    EXPECT_FALSE(core.canInstallFirmware(network));
+
+    EXPECT_EQ(
+        AppCore::firmwareInstallKind(deck, 0x00050000U),
+        FirmwareInstallKind::Reinstall
+    );
+    EXPECT_EQ(
+        AppCore::firmwareInstallKind(deck, 0x00050001U),
+        FirmwareInstallKind::Update
+    );
+    EXPECT_EQ(
+        AppCore::firmwareInstallKind(deck, 0x00040000U),
+        FirmwareInstallKind::Downgrade
+    );
+    auto unknown            = deck;
+    unknown.firmwareVersion = 0U;
+    EXPECT_EQ(
+        AppCore::firmwareInstallKind(unknown, 0x00040000U),
+        FirmwareInstallKind::Update
+    );
+
+    EXPECT_TRUE(AppCore::firmwareFitsClient(inspected, deck));
+    auto otherBoard    = deck;
+    otherBoard.boardId = 0x0F401B01U;
+    EXPECT_FALSE(AppCore::firmwareFitsClient(inspected, otherBoard));
+    auto silent    = deck;
+    silent.boardId = 0U;
+    EXPECT_TRUE(AppCore::firmwareFitsClient(inspected, silent))
+        << "its bootloader still checks the board";
+    EXPECT_FALSE(AppCore::firmwareFitsClient(FirmwarePackageInfo{}, deck));
+
+    EXPECT_FALSE(core.installFirmware(12345U, path.string())) << "no such deck";
+    EXPECT_EQ(AppCore::boardName(0x0F411B01U), "Black Pill STM32F411CE");
+    EXPECT_EQ(AppCore::boardName(0x12345678U), "Board 0x12345678");
+    EXPECT_EQ(AppCore::boardName(0U), "Unknown");
+    std::filesystem::remove(path);
+}

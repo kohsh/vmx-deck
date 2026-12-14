@@ -11,6 +11,7 @@
 /* ==== Library Includes ==================================================== */
 #include <vmxdeck/client_auth/HostKey.h>
 #include <vmxdeck/client_auth/PairingStore.h>
+#include <vmxdeck/host_service/BoardCatalog.h>
 #include <vmxdeck/host_service/ClientHost.h>
 #include <vmxdeck/host_service/PairingLink.h>
 #include <vmxdeck/local_mixer/LocalMixerObserver.h>
@@ -20,6 +21,7 @@
 #include <vmxdeck/web_assets/WebAssets.h>
 
 /* ==== Standard Library Includes =========================================== */
+#include <algorithm>
 #include <charconv>
 #include <chrono>
 #include <exception>
@@ -786,6 +788,169 @@ AppCore::updateFirmware
     catch (...)
     {
         return false;
+    }
+}
+
+namespace
+{
+
+FirmwarePackageInfo
+s_packageInfo
+(
+    const embr::boot::Package &package
+)
+{
+    const auto         &header = package.header();
+    FirmwarePackageInfo info;
+    info.bValid  = true;
+    info.version = header.version;
+    info.boardId = header.boardId;
+    info.bDebug  = (header.flags & EMBR_BOOT_IMAGE_FLAG_DEBUG) != 0U;
+    info.bSigned = package.isSigned();
+    static constexpr std::string_view kHex = "0123456789abcdef";
+    for (const uint8_t byte : header.gitSha)
+    {
+        info.gitSha += kHex[byte >> 4U];
+        info.gitSha += kHex[byte & 0x0FU];
+    }
+    if (info.gitSha.find_first_not_of('0') == std::string::npos)
+    {
+        info.gitSha.clear();
+    }
+    return info;
+}
+
+} // namespace
+
+FirmwarePackageInfo
+AppCore::bundledFirmware() const noexcept
+{
+    if (!m_pImpl)
+    {
+        return {};
+    }
+    try
+    {
+        const std::scoped_lock lock(m_pImpl->mutex);
+        return m_pImpl->firmwarePackage
+                   ? s_packageInfo(*m_pImpl->firmwarePackage)
+                   : FirmwarePackageInfo{};
+    }
+    catch (...)
+    {
+        return {};
+    }
+}
+
+bool
+AppCore::canInstallFirmware
+(
+    const vmxdeck::host_service::ClientStatus &client
+) const noexcept
+{
+    using vmxdeck::host_service::ClientKind;
+    try
+    {
+        return m_pImpl && (client.kind == ClientKind::Serial) &&
+               client.bHasBootloader &&
+               !vmxdeck::host_service::isFirmwareUpdateRunning(
+                   m_pImpl->clientHost.snapshot().firmwareUpdate.step
+               );
+    }
+    catch (...)
+    {
+        return false;
+    }
+}
+
+bool
+AppCore::firmwareFitsClient
+(
+    const FirmwarePackageInfo                 &package,
+    const vmxdeck::host_service::ClientStatus &client
+) noexcept
+{
+    return package.bValid &&
+           ((client.boardId == 0U) || (client.boardId == package.boardId));
+}
+
+FirmwareInstallKind
+AppCore::firmwareInstallKind
+(
+    const vmxdeck::host_service::ClientStatus &client,
+    uint32_t                                   packageVersion
+) noexcept
+{
+    if ((client.firmwareVersion == 0U) ||
+        (packageVersion > client.firmwareVersion))
+    {
+        return FirmwareInstallKind::Update;
+    }
+    return (packageVersion == client.firmwareVersion)
+               ? FirmwareInstallKind::Reinstall
+               : FirmwareInstallKind::Downgrade;
+}
+
+bool
+AppCore::installFirmware
+(
+    uint64_t           clientId,
+    const std::string &path
+) noexcept
+{
+    if (!m_pImpl)
+    {
+        return false;
+    }
+    try
+    {
+        const auto package = embr::boot::Package::load(path);
+        const auto clients = m_pImpl->clientHost.snapshot().clients;
+        const auto client  = std::ranges::find_if(
+            clients, [clientId](const auto &c) { return c.id == clientId; }
+        );
+        if ((client == clients.end()) ||
+            !firmwareFitsClient(s_packageInfo(package), *client))
+        {
+            return false;
+        }
+        return m_pImpl->clientHost.updateFirmware(clientId, package);
+    }
+    catch (...)
+    {
+        return false;
+    }
+}
+
+FirmwarePackageInfo
+AppCore::inspectFirmwarePackage
+(
+    const std::string &path
+) noexcept
+{
+    try
+    {
+        return s_packageInfo(embr::boot::Package::load(path));
+    }
+    catch (...)
+    {
+        return {};
+    }
+}
+
+std::string
+AppCore::boardName
+(
+    uint32_t boardId
+) noexcept
+{
+    try
+    {
+        return vmxdeck::host_service::boardName(boardId);
+    }
+    catch (...)
+    {
+        return {};
     }
 }
 

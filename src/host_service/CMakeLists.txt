@@ -29,6 +29,7 @@ endif()
 # ==== Sources =================================================================
 
 set(vmxdeck_host_service_sources
+  BoardCatalog.cpp
   ClientHost.cpp
   DeckFirmwareUpdate.cpp
   HostStatusModel.cpp
@@ -36,6 +37,7 @@ set(vmxdeck_host_service_sources
   HostWorker.cpp
   HostWorker.h
   PairingLink.cpp
+  include/vmxdeck/host_service/BoardCatalog.h
   include/vmxdeck/host_service/ClientHost.h
   include/vmxdeck/host_service/ClientHostStatus.h
   include/vmxdeck/host_service/ClientHostTypes.h
