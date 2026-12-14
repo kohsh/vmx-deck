@@ -144,28 +144,15 @@ DeckFirmwareUpdate::run
         }
     }
 
-    // The port may show up a moment before it opens.
-    std::unique_ptr<embr::boot::ByteTransport> pTransport;
-    std::string                                openError;
-    const auto deadline = std::chrono::steady_clock::now() + kOpenRetryTime;
-    while (!pTransport)
+    std::string openError;
+    auto        pTransport = openBootloader(bootloaderPort, openError);
+    if (!pTransport)
     {
-        try
-        {
-            pTransport = m_config.openTransport(bootloaderPort);
-        }
-        catch (const std::exception &e)
-        {
-            openError = e.what();
-            if (std::chrono::steady_clock::now() >= deadline)
-            {
-                return failed(
-                    "Could not open the bootloader's port " + bootloaderPort +
-                    ": " + openError
-                );
-            }
-            std::this_thread::sleep_for(m_config.pollInterval);
-        }
+        std::string message  = "Could not open the bootloader's port ";
+        message             += bootloaderPort;
+        message             += ": ";
+        message             += openError;
+        return failed(std::move(message));
     }
 
     DeckUpdateResult result;
@@ -232,9 +219,10 @@ DeckFirmwareUpdate::deckUid
     const std::string &serialNumber
 )
 {
-    for (const std::string_view prefix :
-         {std::string_view(VMXDECK_USB_SERIAL_PREFIX_STR),
-          std::string_view(VMXDECK_USB_BOOTLOADER_SERIAL_PREFIX_STR)})
+    for (const std::string_view prefix : {
+             std::string_view(VMXDECK_USB_SERIAL_PREFIX_STR),
+             std::string_view(VMXDECK_USB_BOOTLOADER_SERIAL_PREFIX_STR),
+         })
     {
         if (startsWith(serialNumber, prefix) &&
             (serialNumber.size() > prefix.size()))
@@ -257,6 +245,35 @@ DeckFirmwareUpdate::listPorts() const
     catch (const std::exception &)
     {
         return {};
+    }
+}
+
+std::unique_ptr<embr::boot::ByteTransport>
+DeckFirmwareUpdate::openBootloader
+(
+    const std::string &port,
+    std::string       &error
+) const
+{
+    // The port may show up a moment before it opens. (The analyzer doesn't
+    // follow the throw, after which `deadline` is read.)
+    // NOLINTNEXTLINE(clang-analyzer-deadcode.DeadStores)
+    const auto deadline = std::chrono::steady_clock::now() + kOpenRetryTime;
+    for (;;)
+    {
+        try
+        {
+            return m_config.openTransport(port);
+        }
+        catch (const std::exception &e)
+        {
+            error = e.what();
+        }
+        if (std::chrono::steady_clock::now() >= deadline)
+        {
+            return nullptr;
+        }
+        std::this_thread::sleep_for(m_config.pollInterval);
     }
 }
 
@@ -295,7 +312,7 @@ startsWith
     std::string_view prefix
 )
 {
-    return text.substr(0, prefix.size()) == prefix;
+    return text.starts_with(prefix);
 }
 
 DeckUpdateResult

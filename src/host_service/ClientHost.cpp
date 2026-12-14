@@ -105,9 +105,9 @@ struct ClientHost::Impl
     bool
     startFirmwareUpdate(uint64_t clientId, const embr::boot::Package &package);
     void runFirmwareUpdate(
-        DeckFirmwareUpdateConfig cfg,
-        embr::boot::Package      package,
-        FirmwareUpdateStatus     status
+        DeckFirmwareUpdateConfig   cfg,
+        const embr::boot::Package &package,
+        FirmwareUpdateStatus       status
     );
     /** @param bReportOff False when a restart follows (no passing `Off`). */
     void stopSerial(bool bReportOff = true);
@@ -477,8 +477,10 @@ ClientHost::Impl::startFirmwareUpdate
     bUpdating.store(true);
     stopSerial(false);
     model.setSerial(
-        {.state    = SerialSourceState::WaitingForDevice,
-         .endpoint = serialEndpoint()}
+        {
+            .state    = SerialSourceState::WaitingForDevice,
+            .endpoint = serialEndpoint(),
+        }
     );
 
     DeckFirmwareUpdateConfig cfg = config.firmwareUpdate;
@@ -488,8 +490,16 @@ ClientHost::Impl::startFirmwareUpdate
         cfg.enumerator = config.serial.enumerator;
     }
     updateThread = std::thread(
-        [this, cfg = std::move(cfg), package, status]() mutable
-        { runFirmwareUpdate(std::move(cfg), std::move(package), status); }
+        [this, cfg = std::move(cfg), pkg = package, status]() mutable
+        {
+            try
+            {
+                runFirmwareUpdate(std::move(cfg), pkg, status);
+            }
+            catch (...) // NOLINT(bugprone-empty-catch): it catches the job's
+            {           // own errors; only allocation can get here
+            }
+        }
     );
     return true;
 }
@@ -497,9 +507,9 @@ ClientHost::Impl::startFirmwareUpdate
 void
 ClientHost::Impl::runFirmwareUpdate
 (
-    DeckFirmwareUpdateConfig cfg,
-    embr::boot::Package      package,
-    FirmwareUpdateStatus     status
+    DeckFirmwareUpdateConfig   cfg,
+    const embr::boot::Package &package,
+    FirmwareUpdateStatus       status
 )
 {
     DeckUpdateResult result;

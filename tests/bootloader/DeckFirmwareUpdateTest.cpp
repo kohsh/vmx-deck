@@ -39,9 +39,9 @@ namespace
 constexpr uint32_t kV1 = 0x01000000U;
 constexpr uint32_t kV2 = 0x02000000U;
 
-const std::string kAppPort        = "/dev/cu.usbmodemDECK1";
-const std::string kBootloaderPort = "/dev/cu.usbmodemDECK2";
-const std::string kUid            = "0123456789AB";
+constexpr const char *kAppPort        = "/dev/cu.usbmodemDECK1";
+constexpr const char *kBootloaderPort = "/dev/cu.usbmodemDECK2";
+constexpr const char *kUid            = "0123456789AB";
 
 /** @brief A deck running @p kV1 on the simulated device, as the OS lists it. */
 class DeckFirmwareUpdateTest : public ::testing::Test
@@ -66,12 +66,12 @@ class DeckFirmwareUpdateTest : public ::testing::Test
         if (m_device.mode() == SimDevice::Mode::App)
         {
             info.port         = kAppPort;
-            info.serialNumber = "VXD-" + kUid;
+            info.serialNumber = std::string("VXD-") + kUid;
         }
         else if (m_device.mode() == SimDevice::Mode::Bootloader)
         {
             info.port         = kBootloaderPort;
-            info.serialNumber = "VXB-" + kUid;
+            info.serialNumber = std::string("VXB-") + kUid;
         }
         else
         {
@@ -198,8 +198,9 @@ TEST_F(
     const auto         result = job.run(makePackage(AppKind::Good, kV2));
 
     EXPECT_FALSE(result.bOk);
-    EXPECT_NE(result.message.find("VXB-" + kUid), std::string::npos)
-        << result.message;
+    EXPECT_NE(
+        result.message.find(std::string("VXB-") + kUid), std::string::npos
+    ) << result.message;
     EXPECT_TRUE(m_opened.empty());
     EXPECT_EQ(m_device.appVersion(), kV1);
 }
@@ -306,7 +307,7 @@ class LockedSimTransport : public embr::boot::ByteTransport
 bool
 waitForHost
 (
-    vmxdeck::host_service::ClientHost &host,
+    const vmxdeck::host_service::ClientHost &host,
     const std::function<bool(const vmxdeck::host_service::ClientHostSnapshot &)>
         &pred
 )
@@ -357,13 +358,13 @@ TEST(
         if (device.mode() == SimDevice::Mode::App)
         {
             info.port         = "/nonexistent/vmxdeck-app";
-            info.serialNumber = "VXD-" + kUid;
+            info.serialNumber = std::string("VXD-") + kUid;
             list.push_back(info);
         }
         else if (device.mode() == SimDevice::Mode::Bootloader)
         {
             info.port         = "/nonexistent/vmxdeck-bootloader";
-            info.serialNumber = "VXB-" + kUid;
+            info.serialNumber = std::string("VXB-") + kUid;
             list.push_back(info);
         }
         return list;

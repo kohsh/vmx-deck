@@ -124,7 +124,9 @@ class DeckFirmwareUpdate
 
   private:
     std::vector<vmxdeck::server_transport::SerialPortInfo> listPorts() const;
-    std::optional<std::string>                             waitForPort(
+    std::unique_ptr<embr::boot::ByteTransport>
+    openBootloader(const std::string &port, std::string &error) const;
+    std::optional<std::string> waitForPort(
         const std::string        &serialNumber,
         std::chrono::milliseconds timeout
     ) const;

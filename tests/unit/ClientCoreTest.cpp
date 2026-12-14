@@ -280,8 +280,8 @@ TEST(
         tx.sent.clear();
         feedMessage(proto, hello, 5U);
 
-        const auto info = std::find_if(
-            tx.sent.begin(), tx.sent.end(), [](const vmxDeckMessage_t &m)
+        const auto info = std::ranges::find_if(
+            tx.sent, [](const vmxDeckMessage_t &m)
             { return m.header.msgType == VMXDECK_MSG_CLIENT_INFO; }
         );
         if (!bServerTakesIt)
