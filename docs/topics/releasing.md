@@ -43,6 +43,7 @@ started by hand. Nothing is released on a push.
 | `VMX-Deck-<v>-windows-x64.zip` | `windows-app` preset | The same app, portable |
 | `vmxdeck-server-<v>-<platform>.{zip,tar.gz}` | `host-release` preset | `server` and licenses (macOS arm64, Windows x64, Linux x64) |
 | `vmxdeck-firmware-<v>-blackpill-f411.{elf,bin,hex}` | `firmware-release` preset | As built, plus a licenses archive |
+| `vmxdeck-firmware-<v>-blackpill-f411.embr` | `firmware-release` preset, with `EMBR_BOOT_TOOL` | The deck's image as an update package, signed with the release key (see Signing, below) |
 | `SHA256SUMS` | | Checksums of everything above |
 
 [`tools/release/package.py`](../../tools/release/package.py) does the
@@ -121,3 +122,39 @@ and the installer after.
 
 Once both platforms are signed, remove "Unsigned builds" from
 `tools/release/release_notes.md`.
+
+### Deck Firmware: the Release Key
+
+The deck's bootloader checks an Ed25519 signature on every update package
+against the keys it holds, by key ID:
+
+| Key ID | Key | Signs |
+| :-- | :-- | :-- |
+| 0 | The test key: its seed is in the repo (`tests/bootloader/keys/`) | Development builds, the Renode suites, anyone's own firmware |
+| 1 | The release key: only its public half is in the repo (`src/bootloader/firmware/bootloader/main.c`) | Release packages |
+
+Release bootloaders keep trusting the test key, so anyone can build firmware
+for their own deck; installing it still needs the deck's button. What the
+release key adds is that a package signed with it came from this workflow.
+
+| Secret | Value |
+| :-- | :-- |
+| `VMXDECK_FIRMWARE_SIGNING_KEY` | The release key's seed (64 hex digits, as `embr_boot_tool keygen` writes it) |
+
+The Firmware job builds `embr_boot_tool`, writes the seed to a file only for
+its own build, signs `client.embr` as key ID 1, and deletes the file. The
+workflow runs only by hand, never for a pull request. Without the secret it
+signs with the test key and warns.
+
+The seed was made offline with `embr_boot_tool keygen --out <file>`. Keep it
+out of the repository, with a backup somewhere safe: a lost seed means a new
+key, which only new bootloaders trust. `embr_boot_tool pubkey --key <file>`
+prints the public half the bootloader holds.
+
+**Rotating the key.** The bootloader holds two keys (`EMBR_BOOT_MAX_KEYS`),
+both in use, and it doesn't update itself. So a new key goes into the
+bootloader first (key ID 2 replacing 1, its public half in `main.c`), reaches
+decks through the bootloader install path, and only after that does the
+workflow sign with it. Until then, packages signed with the new key are
+refused by decks with the old bootloader, and the test key still works on
+every deck. A leaked release key is the same exercise, done sooner.

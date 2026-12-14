@@ -123,22 +123,30 @@ in Renode; A06/A11 and Embr's E7/E8 test apps cover those paths.
   (`tests/bootloader/sim`), D08 `ClientHost`'s whole update; E13 runs the real
   `server --update-firmware` on the emulated deck in Renode.
 
-### 4. Release signing
+### 4. Release signing (done)
 
-- Generate the release key offline; only its public half enters the repo, in
-  the bootloader's key slot 1 (slot 0 stays the test key for development
-  builds only, or is dropped from release builds: decide here).
-- The release workflow signs packages with the key from a GitHub secret, and
-  never in pull-request builds.
-- Document key rotation: the bootloader holds several key IDs, so a new key
-  ships in a bootloader update before packages use it.
+- Decision 4: release bootloaders **keep** the test key (key ID 0) and add
+  the release key (key ID 1); a package signed with the release key came from
+  the release workflow, and anyone can still build firmware for their own
+  deck (installing it needs the button).
+- The release key was made offline; only its public half is in the repo
+  (`src/bootloader/firmware/bootloader/main.c`).
+- `VMXDECK_FIRMWARE_SIGNING_KEY` / `_KEY_ID` choose the key `client.embr` is
+  signed with (default: the test key). The release workflow, which only runs
+  by hand, builds `embr_boot_tool`, signs with the
+  `VMXDECK_FIRMWARE_SIGNING_KEY` secret as key ID 1, and attaches
+  `vmxdeck-firmware-<v>-blackpill-f411.embr`.
+- Key rotation is documented in
+  [Releasing](../topics/releasing.md#deck-firmware-the-release-key).
+- E14: a package claiming key ID 1 but signed with the test key is refused;
+  locally, with `--release-key`, a release-signed package installs and runs.
 
 ### 5. Flashing and packaging
 
 - `vmxdeck.py --run flash` gains a "bootloader + app" mode that writes
   `-full.hex` (bootloader, option bytes, signed app) through the existing
   probes, and an "app only" mode that updates over USB with the tool.
-- The release workflow attaches `client.embr` and `vmx-deck-full.hex`.
+- The release workflow attaches `vmx-deck-full.hex` (`client.embr` is attached since step 4).
 - `tools/firmware/install_bootloader.py` (§4.16) for decks already in the field.
 
 ### 6. Make it the default

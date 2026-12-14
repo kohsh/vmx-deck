@@ -101,11 +101,18 @@ embr_boot_app_link(client_slot
   RAM_ADDRESS  ${VMXDECK_FLASH_RAM_ADDRESS}
   RAM_SIZE     ${VMXDECK_FLASH_RAM_SIZE}
 )
-# Development builds sign with the bootloader's test key (key slot 0).
+# Development builds sign with the bootloader's test key (key ID 0); the
+# release workflow names the release key (key ID 1) here
+# (docs/topics/releasing.md).
+set(VMXDECK_FIRMWARE_SIGNING_KEY
+  "${PROJECT_SOURCE_DIR}/tests/bootloader/keys/test_signing_seed.hex"
+  CACHE FILEPATH "Seed file client.embr is signed with")
+set(VMXDECK_FIRMWARE_SIGNING_KEY_ID 0 CACHE STRING
+  "The bootloader key ID of VMXDECK_FIRMWARE_SIGNING_KEY (0 test, 1 release)")
 embr_boot_app_package(client_slot
   BOARD_ID ${VMXDECK_FLASH_BOARD_ID}
   VERSION  ${PROJECT_VERSION}
-  KEY      "${PROJECT_SOURCE_DIR}/tests/bootloader/keys/test_signing_seed.hex"
-  KEY_ID   0
+  KEY      "${VMXDECK_FIRMWARE_SIGNING_KEY}"
+  KEY_ID   ${VMXDECK_FIRMWARE_SIGNING_KEY_ID}
   OUTPUT   "${CMAKE_CURRENT_BINARY_DIR}/client.embr"
 )

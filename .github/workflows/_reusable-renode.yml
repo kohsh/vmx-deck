@@ -111,7 +111,7 @@ jobs:
             --fwtool "${tool}" \
             --server "${server_bin}"
 
-      - name: Run the Renode bootloader e2e suite (E1-E13)
+      - name: Run the Renode bootloader e2e suite (E1-E14)
         shell: bash
         run: |
           if [[ "${{ runner.os }}" == "Windows" ]]; then

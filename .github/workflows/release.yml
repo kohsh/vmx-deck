@@ -296,10 +296,38 @@ jobs:
       - name: Install Ninja
         run: sudo apt-get update && sudo apt-get install -y ninja-build
 
+      # embr_boot_tool packs and signs client.embr; it is a host program.
+      - name: Build embr_boot_tool (host-release)
+        run: |
+          cmake --preset host-release -DVMXDECK_BUILD_WEB_CLIENT=OFF -DVMXDECK_BUILD_TESTS=OFF -DVMXDECK_BUILD_SERVER_TEST_CLIENT=OFF
+          cmake --build --preset host-release --parallel --target embr_boot_tool
+
+      # The release signing key (key ID 1). This workflow only runs by hand,
+      # never for a pull request. Without the secret the package is signed
+      # with the test key (key ID 0), which decks accept too: fine for a dry
+      # run, and warned about.
+      - name: Write the firmware signing key
+        env:
+          SEED: ${{ secrets.VMXDECK_FIRMWARE_SIGNING_KEY }}
+        run: |
+          if [[ -n "$SEED" ]]; then
+            ( umask 077; printf '%s\n' "$SEED" > "$RUNNER_TEMP/firmware-signing-seed.hex" )
+            echo "VMXDECK_SIGNING_ARGS=-DVMXDECK_FIRMWARE_SIGNING_KEY=$RUNNER_TEMP/firmware-signing-seed.hex -DVMXDECK_FIRMWARE_SIGNING_KEY_ID=1" >> "$GITHUB_ENV"
+          else
+            echo "::warning::VMXDECK_FIRMWARE_SIGNING_KEY is not set: client.embr is signed with the test key"
+          fi
+
       - name: Build (firmware-release)
         run: |
-          cmake --preset firmware-release
+          tool=$(find build/host-release -type f -name embr_boot_tool | head -1)
+          [[ -x "$tool" ]] || { echo "::error::no embr_boot_tool"; exit 1; }
+          cmake --preset firmware-release -DEMBR_BOOT_TOOL="$PWD/$tool" $VMXDECK_SIGNING_ARGS
           cmake --build --preset firmware-release --parallel
+          "$tool" inspect build/firmware-release/src/client/client.embr
+
+      - name: Remove the firmware signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/firmware-signing-seed.hex"
 
       - name: Package
         run: python3 tools/release/package.py firmware --out dist
