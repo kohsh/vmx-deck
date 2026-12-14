@@ -55,7 +55,7 @@ vmxDeckTaskDisplay
         .pUserData  = &pSys->devices.display,
     };
 
-    uint32_t lastTickMs   = vmxDeckOsNowMs(&pSys->os.api);
+    uint32_t lastTickMs   = embrOsNowMs(&pSys->os.api);
     uint32_t lastDiagMs   = lastTickMs;
     uint32_t lastRenderMs = lastTickMs;
 
@@ -64,11 +64,11 @@ vmxDeckTaskDisplay
 
     for (;;)
     {
-        (void)vmxDeckOsTaskNotifyTake(
-            &pSys->os.api, VMXDECK_DISPLAY_FRAME_PERIOD_MS
+        (void)embrOsTaskNotifyTake(
+            &pSys->os.api, EMBR_DRV_DISPLAY_FRAME_PERIOD_MS
         );
 
-        uint32_t nowMs = vmxDeckOsNowMs(&pSys->os.api);
+        uint32_t nowMs = embrOsNowMs(&pSys->os.api);
         uint32_t dtMs  = nowMs - lastTickMs;
         lastTickMs     = nowMs;
 
@@ -95,8 +95,8 @@ vmxDeckTaskDisplay
          * Advance peak-hold ballistics and refresh Diagnostics page
          * periodically.
          */
-        if (vmxDeckOsMutexLock(
-                &pSys->os.api, pSys->os.pStateMutex, VMXDECK_OS_WAIT_FOREVER
+        if (embrOsMutexLock(
+                &pSys->os.api, pSys->os.pStateMutex, EMBR_OS_WAIT_FOREVER
             ))
         {
             vmxDeckClientAppSyncScroll(&pSys->core.app, &pSys->core.audioState);
@@ -120,7 +120,7 @@ vmxDeckTaskDisplay
                     &pSys->core.proto, &pSys->core.renderDiag
                 );
             }
-            vmxDeckOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
+            embrOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
         }
 
         if (dirty != 0U)
@@ -144,12 +144,12 @@ s_lcdFlushAdapter
     void           *pUserData
 )
 {
-    vmxDeckSt7789Dev_t *pLcd = (vmxDeckSt7789Dev_t *)pUserData;
+    embrDrvSt7789Dev_t *pLcd = (embrDrvSt7789Dev_t *)pUserData;
     /*
      * Strip buffers are exclusively owned by DisplayTask; in-place byte-swap is
      * safe.
      */
-    vmxDeckSt7789FlushRect(
+    embrDrvSt7789FlushRect(
         pLcd, x0, y0, x1, y1, (uint16_t *)(uintptr_t)pPixels
     );
 }
@@ -166,21 +166,21 @@ s_drainInputEvents
     vmxDeckInputEvent_t ev;
 
     /* Drain all pending encoder/button events and apply under mutex. */
-    while (vmxDeckOsQueueReceive(&pSys->os.api, pSys->os.pInputQueue, &ev, 0U))
+    while (embrOsQueueReceive(&pSys->os.api, pSys->os.pInputQueue, &ev, 0U))
     {
         vmxDeckClientAppActions_t act = {0};
-        if (vmxDeckOsMutexLock(
-                &pSys->os.api, pSys->os.pStateMutex, VMXDECK_OS_WAIT_FOREVER
+        if (embrOsMutexLock(
+                &pSys->os.api, pSys->os.pStateMutex, EMBR_OS_WAIT_FOREVER
             ))
         {
             act = vmxDeckClientAppHandleInput(
                 &pSys->core.app, &pSys->core.proto, &ev, nowMs
             );
-            vmxDeckOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
+            embrOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
         }
         if (act.bBacklightChanged)
         {
-            vmxDeckBacklightSet(
+            embrDrvBacklightSet(
                 &pSys->devices.backlight, act.effectiveBacklightPct
             );
         }
@@ -205,21 +205,21 @@ s_renderDirtyStrips
     /*
      * Populate live OS telemetry via portable OS interface before rendering.
      */
-    vmxDeckOsHeapStats_t heap = {0};
-    vmxDeckOsGetHeapStats(&pSys->os.api, &heap);
+    embrOsHeapStats_t heap = {0};
+    embrOsGetHeapStats(&pSys->os.api, &heap);
 
     pSys->core.renderDiag.rtosFreeHeapBytes = heap.freeBytes;
     pSys->core.renderDiag.rtosMinHeapBytes  = heap.minEverFreeBytes;
     pSys->core.renderDiag.rtosProtoStackHwm =
         (pSys->os.pProtocolTask != NULL)
-            ? vmxDeckOsGetTaskStackHwm(&pSys->os.api, pSys->os.pProtocolTask)
+            ? embrOsGetTaskStackHwm(&pSys->os.api, pSys->os.pProtocolTask)
             : 0U;
     pSys->core.renderDiag.rtosInputStackHwm =
         (pSys->os.pInputTask != NULL)
-            ? vmxDeckOsGetTaskStackHwm(&pSys->os.api, pSys->os.pInputTask)
+            ? embrOsGetTaskStackHwm(&pSys->os.api, pSys->os.pInputTask)
             : 0U;
     pSys->core.renderDiag.rtosDisplayStackHwm =
-        vmxDeckOsGetTaskStackHwm(&pSys->os.api, NULL);
+        embrOsGetTaskStackHwm(&pSys->os.api, NULL);
     pSys->core.renderDiag.pBoardName =
         (pSys->pBoard != NULL) ? pSys->pBoard->pName : NULL;
 
@@ -227,5 +227,5 @@ s_renderDirtyStrips
         pTarget, &pSys->core.app, &pSys->core.renderState,
         &pSys->core.renderDiag, dirty
     );
-    vmxDeckSt7789WaitIdle(&pSys->devices.display);
+    embrDrvSt7789WaitIdle(&pSys->devices.display);
 }

@@ -24,6 +24,9 @@ import threading
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sim"))
+from embr_paths import renode_path_add  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 VENV_PYTHON = REPO_ROOT / "build/.media-venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python3")
 
@@ -458,7 +461,7 @@ def main() -> int:
         if not wait_tcp("127.0.0.1", srv_port, 10.0):
             raise RuntimeError("Host server failed to bind TCP port")
 
-        resc = f"$elf=@{elf.as_posix()}; $uartPort={uart_port}; include @sim/renode/vmxdeck_client.resc"
+        resc = f"{renode_path_add()}; $elf=@{elf.as_posix()}; $uartPort={uart_port}; include @sim/renode/vmxdeck_client.resc"
         renode = subprocess.Popen(
             [renode_bin, "--disable-xwt", "--console", "-e", resc],
             cwd=REPO_ROOT,

@@ -488,11 +488,11 @@ vmxDeckClientProtoGetDiag
     }
     *pOutDiag                  = pProto->diag;
     pOutDiag->linkState        = pProto->linkState;
-    pOutDiag->rxFrames         = pProto->decoder.framesOk;
-    pOutDiag->rxCrcErrors      = pProto->decoder.crcErrors;
-    pOutDiag->rxCobsErrors     = pProto->decoder.cobsErrors;
-    pOutDiag->rxLengthErrors   = pProto->decoder.lengthErrors;
-    pOutDiag->rxOverflowErrors = pProto->decoder.overflowErrors;
+    pOutDiag->rxFrames         = pProto->decoder.frame.framesOk;
+    pOutDiag->rxCrcErrors      = pProto->decoder.frame.crcErrors;
+    pOutDiag->rxCobsErrors     = pProto->decoder.frame.cobsErrors;
+    pOutDiag->rxLengthErrors   = pProto->decoder.frame.lengthErrors;
+    pOutDiag->rxOverflowErrors = pProto->decoder.frame.overflowErrors;
 }
 
 /* ==== Static Function Implementations ===================================== */

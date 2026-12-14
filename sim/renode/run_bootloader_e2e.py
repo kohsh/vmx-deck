@@ -3,7 +3,7 @@
 Bootloader end-to-end test in Renode (docs/future_work/usb_bootloader_plan.md).
 
 Boots vmxdeck_bootloader.elf on the emulated STM32F411 (vmxdeck_client_usb.resc,
-with the stricter VmxDeckFlashController and the USB OTG_FS model) and drives it
+with Embr's stricter EmbrStm32F4Flash and the USB OTG_FS model) and drives it
 with the test host, embr_boot_tool, over the emulated USB cable. The test apps
 (vmxdeck_test_app_<kind>.bin) are packed and signed with the test key first.
 
@@ -38,6 +38,9 @@ import threading
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from embr_paths import renode_path_add  # noqa: E402
+
 DATA_PORT = 19011
 CMD_PORT = 19012
 BOARD_ID = "0x0F411B01"
@@ -62,7 +65,7 @@ class Renode:
 
     def __init__(self, repo: Path, renode: str, elf: Path) -> None:
         self.log: list[str] = []
-        script = f"$elf=@{elf}; include @sim/renode/vmxdeck_client_usb.resc"
+        script = f"{renode_path_add()}; $elf=@{elf}; include @sim/renode/vmxdeck_client_usb.resc"
         self.proc = subprocess.Popen(
             [renode, "--disable-xwt", "--console", "-e", script],
             cwd=repo, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -312,7 +315,7 @@ def main() -> int:
     parser.add_argument("--firmware-dir",
                         default=str(repo / "build/firmware-release/src/bootloader/firmware"))
     parser.add_argument("--fwtool",
-                        default=str(repo / "build/host-debug/src/embr/boot/tool/embr_boot_tool"))
+                        default=str(repo / "build/host-debug/_embr/src/boot/tool/embr_boot_tool"))
     args = parser.parse_args()
 
     firmware = Path(args.firmware_dir)

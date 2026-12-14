@@ -582,7 +582,7 @@ TEST(
     UsbHostLinkSendsSleepAndWakeToTheCommandPort
 )
 {
-    // Stand-in for VmxDeckUsbOtgFs.cs: answers every command line with the
+    // Stand-in for EmbrUsbOtgFs.cs: answers every command line with the
     // state, and records the commands.
     uint16_t         port     = 0U;
     const TestSocket listener = TestSocket::listenLoopback(port);

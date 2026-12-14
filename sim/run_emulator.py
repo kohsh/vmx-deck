@@ -6,7 +6,7 @@ One-command launcher for full-ELF STM32F411CE emulation in Renode:
 Any ELF built for the board runs (--elf): the deck's client.elf by default, or the
 USB bootloader (build/firmware-*/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf).
 
-The deck runs on USB-C, as on the bench: an emulated computer (VmxDeckUsbOtgFs.cs)
+The deck runs on USB-C, as on the bench: an emulated computer (EmbrUsbOtgFs.cs)
 enumerates it and opens its serial port. The panel's host sidebar is that computer:
 it sleeps and wakes (or H), opens and closes the port, sends the 1200-baud touch,
 resets or power-cycles the board, and updates firmware with faults on the way,
@@ -34,6 +34,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from embr_paths import renode_path_add  # noqa: E402
 import bootloader_packages  # noqa: E402
 
 
@@ -152,7 +153,7 @@ def main() -> int:
     parser.add_argument("--uart", action="store_true", help="Run the deck on USART1 instead of USB-C")
     parser.add_argument("--usb-data-port", type=int, default=9011)
     parser.add_argument("--usb-cmd-port", type=int, default=9012)
-    parser.add_argument("--fwtool", default=str(repo_root / "build/host-debug/src/embr/boot/tool/embr_boot_tool"),
+    parser.add_argument("--fwtool", default=str(repo_root / "build/host-debug/_embr/src/boot/tool/embr_boot_tool"),
                         help="packs the sidebar's firmware packages")
     parser.add_argument("--panel-arg", action="append", default=[], metavar="ARG",
                         help="Pass ARG on to the panel (repeat), e.g. --panel-arg=--press --panel-arg=touch@5000")
@@ -193,12 +194,12 @@ def main() -> int:
 
         if args.uart:
             resc_cmd = (
-                f'$elf=@{args.elf}; $uartPort={args.uart_port}; '
+                f'{renode_path_add()}; $elf=@{args.elf}; $uartPort={args.uart_port}; '
                 f'include @sim/renode/vmxdeck_client.resc'
             )
         else:
             resc_cmd = (
-                f'$elf=@{args.elf}; $usbDataPort={args.usb_data_port}; '
+                f'{renode_path_add()}; $elf=@{args.elf}; $usbDataPort={args.usb_data_port}; '
                 f'$usbCmdPort={args.usb_cmd_port}; include @sim/renode/vmxdeck_client_usb.resc'
             )
         renode_cmd = [renode_bin, "--disable-xwt", "--console", "-e", resc_cmd]

@@ -1,7 +1,7 @@
 /**
  * @file UsbHostLink.h
  * @brief Client for the emulated USB host's command port in
- *        `sim/renode/VmxDeckUsbOtgFs.cs`: the computer on the other end of
+ *        `sim/renode/EmbrUsbOtgFs.cs (Embr)`: the computer on the other end of
  *        the deck's USB-C cable (sleep and wake, the serial port, the
  *        1200-baud touch) and the board's reset and power.
  * @ingroup vmxdeck_client_front_panel_sim
@@ -34,7 +34,7 @@ struct UsbHostState
     bool bSuspended  = false; ///< The host has suspended the bus (asleep).
 };
 
-/** @brief A command for the emulated USB host (`VmxDeckUsbOtgFs.cs`). */
+/** @brief A command for the emulated USB host (`EmbrUsbOtgFs.cs (Embr)`). */
 enum class UsbHostCommand : uint8_t
 {
     Suspend,    ///< The computer sleeps: it suspends the bus.

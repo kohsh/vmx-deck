@@ -17,16 +17,16 @@
 /** @brief The GMT020-02 ST7789VW, landscape and turned over: backlight
  *         PA1, CS PA2, DC PA3, RST PA4, SPI1 SCK PA5 / MOSI PA7 (AF5) at
  *         PCLK2 / 4, TX on DMA2 stream 3 channel 3. */
-static const embrBootLcd_t kLcd = {
+static const embrLiteLcd_t kLcd = {
     .pSpi        = SPI1,
     .spiBaudRate = 1U,
-    .sck         = {EMBR_BOOT_PORT_A, 5U},
-    .mosi        = {EMBR_BOOT_PORT_A, 7U},
+    .sck         = {EMBR_LITE_PORT_A, 5U},
+    .mosi        = {EMBR_LITE_PORT_A, 7U},
     .af          = 5U,
-    .cs          = {EMBR_BOOT_PORT_A, 2U},
-    .dc          = {EMBR_BOOT_PORT_A, 3U},
-    .rst         = {EMBR_BOOT_PORT_A, 4U},
-    .backlight   = {EMBR_BOOT_PORT_A, 1U},
+    .cs          = {EMBR_LITE_PORT_A, 2U},
+    .dc          = {EMBR_LITE_PORT_A, 3U},
+    .rst         = {EMBR_LITE_PORT_A, 4U},
+    .backlight   = {EMBR_LITE_PORT_A, 1U},
     .pDmaStream  = DMA2_Stream3,
     .dmaChannel  = 3U,
     .madctl      = 0xA0U,
@@ -48,11 +48,11 @@ static const embrBootBsp_t kBsp = {
             .sysclkHz     = 96000000UL,
         },
     /* The VOL knob's switch (encoder 2), active low. */
-    .button = {.pin = {EMBR_BOOT_PORT_B, 3U}, .bActiveLow = true},
+    .button = {.pin = {EMBR_LITE_PORT_B, 3U}, .bActiveLow = true},
     .usb =
         {
-            .dm          = {EMBR_BOOT_PORT_A, 11U},
-            .dp          = {EMBR_BOOT_PORT_A, 12U},
+            .dm          = {EMBR_LITE_PORT_A, 11U},
+            .dp          = {EMBR_LITE_PORT_A, 12U},
             .af          = 10U,
             .irqPriority = 6U,
         },

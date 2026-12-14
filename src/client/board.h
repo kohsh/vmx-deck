@@ -19,15 +19,15 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/client_hal/gpio.h>
-#include <vmxdeck/client_hal/pwm.h>
-#include <vmxdeck/client_hal/quad_timer.h>
-#include <vmxdeck/client_hal/spi.h>
-#include <vmxdeck/client_hal/system.h>
-#include <vmxdeck/client_hal/timebase.h>
-#include <vmxdeck/client_hal/uart.h>
-#include <vmxdeck/client_hal/usb_pcd.h>
-#include <vmxdeck/drivers/display_types.h>
+#include <embr/drv/st7789/display_types.h>
+#include <embr/hal/gpio.h>
+#include <embr/hal/pwm.h>
+#include <embr/hal/quad_timer.h>
+#include <embr/hal/spi.h>
+#include <embr/hal/system.h>
+#include <embr/hal/timebase.h>
+#include <embr/hal/uart.h>
+#include <embr/hal/usb_pcd.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <stdbool.h>
@@ -40,9 +40,9 @@ extern "C"
 
 /* ==== Types =============================================================== */
 
-struct vmxDeckSerialUartDev;
-struct vmxDeckSerialUsbDev;
-struct vmxDeckSt7789Dev;
+struct embrDrvSerialUartDev;
+struct embrDrvSerialUsbDev;
+struct embrDrvSt7789Dev;
 
 /**
  * @brief Device/HAL object pointers bound at boot so BSP interrupt handlers can
@@ -52,13 +52,13 @@ struct vmxDeckSt7789Dev;
 typedef struct vmxDeckBoardIrqTargets
 {
     /** @brief System 1 kHz HAL timebase instance. */
-    vmxDeckHalTimebaseObj_t *pTimebase;
+    embrHalTimebaseObj_t *pTimebase;
     /** @brief Debug/Renode UART serial driver instance. */
-    struct vmxDeckSerialUartDev *pSerialUart;
+    struct embrDrvSerialUartDev *pSerialUart;
     /** @brief ST7789VW SPI+DMA display driver instance. */
-    struct vmxDeckSt7789Dev *pDisplay;
+    struct embrDrvSt7789Dev *pDisplay;
     /** @brief USB CDC-ACM virtual COM port driver instance. */
-    struct vmxDeckSerialUsbDev *pSerialUsb;
+    struct embrDrvSerialUsbDev *pSerialUsb;
 } vmxDeckBoardIrqTargets_t;
 
 /**
@@ -75,58 +75,58 @@ typedef struct vmxDeckBoardConfig
     const char *pDebugUartLabel;
 
     /** @brief System oscillator/PLL/bus clock config. */
-    vmxDeckHalClockConfig_t clock;
+    embrHalClockConfig_t clock;
     /** @brief Dedicated HAL 1 kHz tick timer config. */
-    vmxDeckHalTimebaseConfig_t timebase;
+    embrHalTimebaseConfig_t timebase;
 
     /** @brief Status LED GPIO config. */
-    vmxDeckHalGpioConfig_t ledGpio;
+    embrHalGpioConfig_t ledGpio;
     /** @brief True if LOW illuminates status LED. */
     bool bLedActiveLow;
 
     /** @brief UART hardware config (callbacks bound at init). */
-    vmxDeckHalUartConfig_t uart;
+    embrHalUartConfig_t uart;
 
     /** @brief Navigation encoder quadrature timer config. */
-    vmxDeckHalQuadTimerConfig_t encNavTimer;
+    embrHalQuadTimerConfig_t encNavTimer;
     /** @brief Navigation encoder pushbutton GPIO config. */
-    vmxDeckHalGpioConfig_t encNavButton;
+    embrHalGpioConfig_t encNavButton;
     /** @brief True for active-low navigation switch. */
     bool bEncNavActiveLow;
 
     /** @brief Volume encoder quadrature timer config. */
-    vmxDeckHalQuadTimerConfig_t encVolTimer;
+    embrHalQuadTimerConfig_t encVolTimer;
     /** @brief Volume encoder pushbutton GPIO config. */
-    vmxDeckHalGpioConfig_t encVolButton;
+    embrHalGpioConfig_t encVolButton;
     /** @brief True for active-low volume switch. */
     bool bEncVolActiveLow;
 
     /** @brief USB PCD hardware config (callbacks bound at init). */
-    vmxDeckHalUsbPcdConfig_t usbPcd;
+    embrHalUsbPcdConfig_t usbPcd;
     /** @brief USB Vendor ID (`idVendor`). */
     uint16_t usbVid;
     /** @brief USB Product ID (`idProduct`). */
     uint16_t usbPid;
 
     /** @brief Backlight PWM timer & pin config. */
-    vmxDeckHalPwmConfig_t backlightPwm;
+    embrHalPwmConfig_t backlightPwm;
     /** @brief PWM compare value for 100% brightness. */
     uint32_t backlightMaxCmp;
     /** @brief True if inverted PWM polarity. */
     bool bBacklightActiveLow;
 
     /** @brief LCD chip-select GPIO config. */
-    vmxDeckHalGpioConfig_t lcdCs;
+    embrHalGpioConfig_t lcdCs;
     /** @brief LCD data/command GPIO config. */
-    vmxDeckHalGpioConfig_t lcdDc;
+    embrHalGpioConfig_t lcdDc;
     /** @brief LCD hardware reset GPIO config. */
-    vmxDeckHalGpioConfig_t lcdRst;
+    embrHalGpioConfig_t lcdRst;
     /** @brief LCD SPI + TX DMA config (callback bound at init). */
-    vmxDeckHalSpiConfig_t lcdSpi;
+    embrHalSpiConfig_t lcdSpi;
     /** @brief Panel orientation as mounted on this board. */
-    vmxDeckDisplayOrientation_t lcdOrientation;
+    embrDrvDisplayOrientation_t lcdOrientation;
     /** @brief Pixel format of the frames flushed to the panel. */
-    vmxDeckDisplayPixelFormat_t lcdPixelFormat;
+    embrDrvDisplayPixelFormat_t lcdPixelFormat;
 } vmxDeckBoardConfig_t;
 
 /* ==== Public Function Declarations ======================================== */
@@ -139,7 +139,7 @@ const vmxDeckBoardConfig_t *vmxDeckBoardGetConfig(void);
 
 /**
  * @brief Binds the device/HAL instances dispatched by hardware interrupt
- *        vectors; must be called before `vmxDeckHalSystemInit()`.
+ *        vectors; must be called before `embrHalSystemInit()`.
  * @param pTargets Target object pointers (copied internally; may be NULL to
  *                 clear).
  */

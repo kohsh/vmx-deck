@@ -2,7 +2,7 @@
 # vmxdeck_client_usb.resc — Boot firmware on the emulated deck, on USB-C.
 #
 # Like vmxdeck_client.resc, but the board also has a USB OTG_FS controller
-# (VmxDeckUsbOtgFs.cs) with an emulated computer on the other end of the
+# (Embr's EmbrUsbOtgFs.cs) with an emulated computer on the other end of the
 # cable, so the firmware picks the USB CDC transport instead of USART1.
 # Any ELF built for the board runs here: client.elf, or vmxdeck_bootloader.elf
 # (then the computer can update it, run_bootloader_e2e.py).
@@ -10,7 +10,7 @@
 # Variables (set before `include`):
 #   $elf         - The ELF to run (default: build/firmware-debug/src/client/client.elf)
 #   $usbDataPort - TCP port carrying the CDC serial bytes (default: 19011)
-#   $usbCmdPort  - TCP port taking the computer's commands (VmxDeckUsbOtgFs.cs;
+#   $usbCmdPort  - TCP port taking the computer's commands (EmbrUsbOtgFs.cs;
 #                  default: 19012)
 #
 
@@ -19,11 +19,11 @@ $usbDataPort?=19011
 $usbCmdPort?=19012
 
 include @sim/renode/vmxdeck_board.resc
-include @sim/renode/VmxDeckUsbOtgFs.cs
+include @renode/models/EmbrUsbOtgFs.cs
 
 # OTG_FS sits at 0x50000000 (IRQ 67); it takes the place of the platform's
 # "USB:RESET" tag there.
-machine LoadPlatformDescriptionFromString "usb: Miscellaneous.VmxDeckUsbOtgFs @ sysbus <0x50000000, +0x40000> { -> nvic@67 }"
+machine LoadPlatformDescriptionFromString "usb: Miscellaneous.EmbrUsbOtgFs @ sysbus <0x50000000, +0x40000> { -> nvic@67 }"
 sysbus.usb StartSockets $usbDataPort $usbCmdPort
 
 sysbus LoadELF $elf

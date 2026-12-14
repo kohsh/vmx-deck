@@ -16,8 +16,6 @@ vmxdeck_make_third_party_available(googletest)
 # ==== Sources =================================================================
 
 set(vmxdeck_unit_test_sources
-  unit/CobsTest.cpp
-  unit/Crc16Test.cpp
   unit/FrameTest.cpp
   unit/CodecTest.cpp
   unit/ClientAuthTest.cpp
@@ -42,7 +40,6 @@ set(vmxdeck_unit_test_sources
   unit/ClientCoreTest.cpp
   unit/ClientUiGoldenTest.cpp
   unit/ClientUiTest.cpp
-  unit/ClientDriversTest.cpp
   unit/WebAssetsTest.cpp
   unit/WebClientTest.cpp
   unit/WebListenerTest.cpp
@@ -118,7 +115,7 @@ set(vmxdeck_unit_test_libraries
   vmxdeck::client_core
   vmxdeck::web_assets
   vmxdeck::web_service
-  vmxdeck::client_drivers
+  embr::drv
 )
 if (VMXDECK_BUILD_SERVER_TEST_CLIENT)
   list(APPEND vmxdeck_unit_test_libraries

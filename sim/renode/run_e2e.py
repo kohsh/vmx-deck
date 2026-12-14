@@ -14,7 +14,7 @@ presses over `VmxDeckFrontPanel.cs`, and verifies:
   6. Settings mode Backlight adjustment -> real TIM2_CH2 PWM duty drops 100% -> 70%
   7. Long-press Knob 2 -> Display Sleep (0% PWM + all-black screen) & Wake (70% PWM)
 
-Then boots `client.elf` again with the deck on USB-C: `VmxDeckUsbOtgFs.cs` models the
+Then boots `client.elf` again with the deck on USB-C: `EmbrUsbOtgFs.cs` (Embr) models the
 STM32 OTG_FS controller and the computer on the other end of the cable, which
 enumerates the deck, opens its serial port and suspends and resumes the bus:
   8. The firmware picks USB, and the emulated computer configures the CDC device
@@ -38,6 +38,9 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/board"))
 from board_spec import DEFAULT_BOARD, read_display_spec  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from embr_paths import renode_path_add  # noqa: E402
 
 # Panel geometry; set from the board's spec.h by configure_geometry().
 LCD_W = 0
@@ -238,7 +241,7 @@ class UartRelay:
 
 
 class UsbHostControl:
-    """Line client for the emulated computer's command port (VmxDeckUsbOtgFs.cs)."""
+    """Line client for the emulated computer's command port (EmbrUsbOtgFs.cs)."""
 
     def __init__(self, port: int) -> None:
         self.sock = socket.create_connection(("127.0.0.1", port), timeout=10.0)
@@ -308,7 +311,7 @@ def run_usb_phase(repo: Path, renode_bin: str, elf_path: Path, server_path: Path
         ], srv_logs)
         assert wait_tcp("127.0.0.1", srv_port, 15.0), "server failed to bind"
         resc = (
-            f"$elf=@{elf_path.as_posix()}; $usbDataPort={data_port}; $usbCmdPort={cmd_port}; "
+            f"{renode_path_add()}; $elf=@{elf_path.as_posix()}; $usbDataPort={data_port}; $usbCmdPort={cmd_port}; "
             "include @sim/renode/vmxdeck_client_usb.resc"
         )
         popen([renode_bin, "--disable-xwt", "--console", "-e", resc], renode_logs)
@@ -442,7 +445,7 @@ def main() -> int:
         assert wait_tcp("127.0.0.1", srv_port, 15.0), "server failed to bind"
 
         # 2. Start Renode executing exact client.elf
-        resc = f"$elf=@{elf_path.as_posix()}; $uartPort={uart_port}; include @sim/renode/vmxdeck_client.resc"
+        resc = f"{renode_path_add()}; $elf=@{elf_path.as_posix()}; $uartPort={uart_port}; include @sim/renode/vmxdeck_client.resc"
         renode = subprocess.Popen(
             [renode_bin, "--disable-xwt", "--console", "-e", resc],
             cwd=repo,

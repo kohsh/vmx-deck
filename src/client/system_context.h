@@ -6,7 +6,7 @@
  *        core state.
  *
  * Exposes zero MCU vendor headers and zero RTOS kernel headers. Hardware
- * (`vmxdeck::client_hal`) and OS (`vmxdeck::client_os`) abstractions are cleanly
+ * (`embr::hal_backend`) and OS (`embr::os_freertos`) abstractions are cleanly
  * separated into distinct subtrees.
  */
 #pragma once
@@ -15,19 +15,19 @@
 #include "board.h"
 
 /* ==== Library Includes ==================================================== */
+#include <embr/drv/backlight/backlight.h>
+#include <embr/drv/encoder/encoder.h>
+#include <embr/drv/led/led.h>
+#include <embr/drv/serial_uart/serial_uart.h>
+#include <embr/drv/serial_usb/serial_usb.h>
+#include <embr/drv/st7789/st7789.h>
+#include <embr/hal/timebase.h>
+#include <embr/os/os.h>
 #include <vmxdeck/board/spec.h>
 #include <vmxdeck/client_core/client_app.h>
 #include <vmxdeck/client_core/client_proto.h>
 #include <vmxdeck/client_core/client_state.h>
 #include <vmxdeck/client_core/client_ui.h>
-#include <vmxdeck/client_hal/timebase.h>
-#include <vmxdeck/client_os/os.h>
-#include <vmxdeck/drivers/backlight.h>
-#include <vmxdeck/drivers/encoder.h>
-#include <vmxdeck/drivers/led.h>
-#include <vmxdeck/drivers/serial_uart.h>
-#include <vmxdeck/drivers/serial_usb.h>
-#include <vmxdeck/drivers/st7789.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <stdbool.h>
@@ -38,17 +38,17 @@
 
 /** @name Task Sizing & Timing Constants (OS-independent relative priorities)
  * @{ */
-#define VMXDECK_PROTO_TASK_STACK_WORDS   (640U)
-#define VMXDECK_INPUT_TASK_STACK_WORDS   (256U)
-#define VMXDECK_DISPLAY_TASK_STACK_WORDS (640U)
+#define VMXDECK_PROTO_TASK_STACK_WORDS    (640U)
+#define VMXDECK_INPUT_TASK_STACK_WORDS    (256U)
+#define EMBR_DRV_DISPLAY_TASK_STACK_WORDS (640U)
 
-#define VMXDECK_PROTO_TASK_PRIORITY   (3U)
-#define VMXDECK_INPUT_TASK_PRIORITY   (2U)
-#define VMXDECK_DISPLAY_TASK_PRIORITY (1U)
+#define VMXDECK_PROTO_TASK_PRIORITY    (3U)
+#define VMXDECK_INPUT_TASK_PRIORITY    (2U)
+#define EMBR_DRV_DISPLAY_TASK_PRIORITY (1U)
 
-#define VMXDECK_INPUT_QUEUE_LENGTH      (16U)
-#define VMXDECK_INPUT_POLL_PERIOD_MS    (10U)
-#define VMXDECK_DISPLAY_FRAME_PERIOD_MS (25U) /* Up to 40 FPS */
+#define VMXDECK_INPUT_QUEUE_LENGTH       (16U)
+#define VMXDECK_INPUT_POLL_PERIOD_MS     (10U)
+#define EMBR_DRV_DISPLAY_FRAME_PERIOD_MS (25U) /* Up to 40 FPS */
 /** @} */
 
 /* ==== Types =============================================================== */
@@ -59,12 +59,12 @@
  */
 typedef struct vmxDeckSystemOs
 {
-    vmxDeckOs_t       api;
-    vmxDeckOsMutex_t *pStateMutex;
-    vmxDeckOsQueue_t *pInputQueue;
-    vmxDeckOsTask_t  *pProtocolTask;
-    vmxDeckOsTask_t  *pInputTask;
-    vmxDeckOsTask_t  *pDisplayTask;
+    embrOs_t       api;
+    embrOsMutex_t *pStateMutex;
+    embrOsQueue_t *pInputQueue;
+    embrOsTask_t  *pProtocolTask;
+    embrOsTask_t  *pInputTask;
+    embrOsTask_t  *pDisplayTask;
 } vmxDeckSystemOs_t;
 
 /**
@@ -73,13 +73,13 @@ typedef struct vmxDeckSystemOs
  */
 typedef struct vmxDeckSystemDevices
 {
-    vmxDeckLedDev_t        statusLed;
-    vmxDeckBacklightDev_t  backlight;
-    vmxDeckSt7789Dev_t     display;
-    vmxDeckEncoderDev_t    encNav;
-    vmxDeckEncoderDev_t    encVol;
-    vmxDeckSerialUartDev_t serialUart;
-    vmxDeckSerialUsbDev_t  serialUsb;
+    embrDrvLedDev_t        statusLed;
+    embrDrvBacklightDev_t  backlight;
+    embrDrvSt7789Dev_t     display;
+    embrDrvEncoderDev_t    encNav;
+    embrDrvEncoderDev_t    encVol;
+    embrDrvSerialUartDev_t serialUart;
+    embrDrvSerialUsbDev_t  serialUsb;
 } vmxDeckSystemDevices_t;
 
 /**
@@ -117,7 +117,7 @@ typedef struct vmxDeckSystem
     /** @brief Immutable hardware descriptor for active `VMXDECK_BOARD`. */
     const vmxDeckBoardConfig_t *pBoard;
     /** @brief System-wide 1 kHz hardware HAL tick timer. */
-    vmxDeckHalTimebaseObj_t timebase;
+    embrHalTimebaseObj_t timebase;
     /** @brief System-wide OS backend, shared IPC, and tasks. */
     vmxDeckSystemOs_t os;
     /** @brief Connected devices (each owning its HAL + driver). */
@@ -144,7 +144,7 @@ bool vmxDeckSystemInitPreScheduler(vmxDeckSystem_t *pSys);
 /**
  * @brief Starts native USB-C CDC (real silicon) or binds UART RX task (Renode).
  */
-bool vmxDeckSystemStartUsb(vmxDeckSystem_t *pSys, vmxDeckOsTask_t *pRxTask);
+bool vmxDeckSystemStartUsb(vmxDeckSystem_t *pSys, embrOsTask_t *pRxTask);
 
 /**
  * @brief Initializes PWM backlight and ST7789VW SPI+DMA display once scheduler

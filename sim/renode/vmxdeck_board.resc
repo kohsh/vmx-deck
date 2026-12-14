@@ -5,7 +5,7 @@
 #
 # On top of stm32f411ce_vmxdeck.repl it gives the board what firmware that
 # writes flash or survives resets (the USB bootloader) needs:
-#  - VmxDeckFlashController.cs in place of Renode's flash interface, whose
+#  - Embr's EmbrStm32F4Flash.cs in place of Renode's flash interface, whose
 #    sector map isn't the F411's;
 #  - resets that restart from flash with RAM kept, and real reset causes;
 #  - option bytes and a unique device ID.
@@ -14,12 +14,12 @@
 mach create "vmxdeck_stm32f411"
 
 include @sim/renode/VmxDeckFrontPanel.cs
-include @sim/renode/VmxDeckFlashController.cs
+include @renode/models/EmbrStm32F4Flash.cs
 
 machine LoadPlatformDescription @sim/renode/stm32f411ce_vmxdeck.repl
 
 sysbus Unregister sysbus.flash_controller
-machine LoadPlatformDescriptionFromString "flash_ctl: MTD.VmxDeckFlashController @ sysbus 0x40023C00 { flash: flash }"
+machine LoadPlatformDescriptionFromString "flash_ctl: MTD.EmbrStm32F4Flash @ sysbus 0x40023C00 { flash: flash }"
 
 logLevel 3 sysbus.dma2
 logLevel 3 sysbus.flash_ctl

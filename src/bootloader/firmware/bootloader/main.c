@@ -10,7 +10,8 @@
  *
  * @defgroup vmxdeck_bl_firmware Bootloader Firmware (STM32F411)
  * @brief The bootloader image: Embr Boot's core wired to the STM32F4 port
- * (@ref embr_boot_port_stm32f4) and the Black Pill's BSP. All code but the reset handler
+ * (@ref embr_boot_port_stm32f4), the Black Pill's BSP and the deck's status
+ * screen (bl_screen.c). All code but the reset handler
  * runs from RAM (bootloader.ld), so flash erases never stall it.
  * @{
  */
@@ -20,12 +21,12 @@
 #include <embr/boot/contract/mailbox.h>
 #include <embr/boot/core/bl_boot.h>
 #include <embr/boot/core/bl_session.h>
-#include <embr/boot/port/stm32f4/button.h>
-#include <embr/boot/port/stm32f4/chip.h>
-#include <embr/boot/port/stm32f4/clock.h>
-#include <embr/boot/port/stm32f4/flash.h>
-#include <embr/boot/port/stm32f4/usb_cdc.h>
+#include <embr/boot/port/stm32f4/hal.h>
 #include <embr/boot/protocol/bl_protocol.h>
+#include <embr/lite/stm32f4/button.h>
+#include <embr/lite/stm32f4/chip.h>
+#include <embr/lite/stm32f4/clock.h>
+#include <embr/lite/stm32f4/usb_cdc.h>
 #include <vmxdeck/bootloader_board/bl_board.h>
 #include <vmxdeck/bootloader_board/bl_bsp.h>
 #include <vmxdeck/bootloader_board/bl_usb_identity.h>
@@ -83,139 +84,13 @@ static embrBootConfig_t     s_config;
 static embrBootBootResult_t s_boot;
 static embrBootSession_t    s_session;
 static const embrBootBsp_t *s_pBsp = NULL;
+static const embrBootHal_t *s_pHal = NULL;
 
 /** @brief Ed25519 public key of the test signing key. */
 static const uint8_t kTestPublicKey[EMBR_BOOT_IMAGE_PUBLIC_KEY_SIZE] = {
     0xed, 0x54, 0xa5, 0x9f, 0xb1, 0xac, 0x3a, 0x51, 0x23, 0x93, 0x51,
     0x36, 0x29, 0x41, 0xb8, 0x68, 0xe8, 0x5a, 0x60, 0xe3, 0xd7, 0xb2,
     0x48, 0x5d, 0x82, 0x88, 0x21, 0xdc, 0x7a, 0x69, 0xc2, 0x79,
-};
-
-/* ==== HAL Implementation ================================================== */
-
-static void
-halFlashRead
-(
-    void    *pCtx,
-    uint32_t address,
-    uint8_t *pOut,
-    size_t   len
-)
-{
-    (void)pCtx;
-    (void)memcpy(pOut, (const void *)address, len);
-}
-
-static bool
-halFlashProgramWord
-(
-    void    *pCtx,
-    uint32_t address,
-    uint32_t value
-)
-{
-    (void)pCtx;
-    return embrBootPortFlashProgramWord(s_pBsp->pLayout, address, value);
-}
-
-static bool
-halFlashEraseStart
-(
-    void   *pCtx,
-    uint8_t sectorIndex
-)
-{
-    (void)pCtx;
-    return embrBootPortFlashEraseStart(s_pBsp->pLayout, sectorIndex);
-}
-
-static embrBootEraseState_t
-halFlashErasePoll
-(
-    void *pCtx
-)
-{
-    (void)pCtx;
-    return embrBootPortFlashErasePoll();
-}
-
-static uint32_t
-halFlashCrc
-(
-    void    *pCtx,
-    uint32_t address,
-    uint32_t len
-)
-{
-    (void)pCtx;
-    return embrBootPortChipCrc(address, len);
-}
-
-static uint32_t
-halNowMs
-(
-    void *pCtx
-)
-{
-    (void)pCtx;
-    return embrBootPortClockNowMs();
-}
-
-static void
-halWatchdogKick
-(
-    void *pCtx
-)
-{
-    (void)pCtx;
-    embrBootPortChipWatchdogKick();
-}
-
-static bool
-halButtonDown
-(
-    void *pCtx
-)
-{
-    (void)pCtx;
-    return embrBootPortButtonDown(&s_pBsp->button);
-}
-
-static void
-halTransportWrite
-(
-    void          *pCtx,
-    const uint8_t *pData,
-    size_t         len
-)
-{
-    (void)pCtx;
-    (void)embrBootPortUsbWrite(pData, len);
-}
-
-static uint32_t
-halOptionBytes
-(
-    void *pCtx
-)
-{
-    (void)pCtx;
-    return embrBootPortChipOptionBytes();
-}
-
-static const embrBootHal_t kHal = {
-    .pCtx             = NULL,
-    .flashRead        = halFlashRead,
-    .flashProgramWord = halFlashProgramWord,
-    .flashEraseStart  = halFlashEraseStart,
-    .flashErasePoll   = halFlashErasePoll,
-    .flashCrc         = halFlashCrc,
-    .nowMs            = halNowMs,
-    .watchdogKick     = halWatchdogKick,
-    .buttonDown       = halButtonDown,
-    .transportWrite   = halTransportWrite,
-    .display          = vmxDeckBlScreenShow,
-    .optionBytes      = halOptionBytes,
 };
 
 /* ==== Private Function Implementations ==================================== */
@@ -236,7 +111,7 @@ blConfigure
     (void)memcpy(
         s_config.publicKeys[0], kTestPublicKey, sizeof(kTestPublicKey)
     );
-    embrBootPortChipUid(s_config.uid);
+    embrLiteChipUid(s_config.uid);
 }
 
 /** @brief Puts back what the fast path started, then starts the app. */
@@ -246,8 +121,8 @@ blJumpToApp
     void
 )
 {
-    embrBootPortButtonRelease(&s_pBsp->button);
-    embrBootPortChipJump(
+    embrLiteButtonRelease(&s_pBsp->button);
+    embrLiteChipJump(
         VMXDECK_BL_APP_LOAD_ADDRESS, s_boot.stackPointer, s_boot.entry
     );
 }
@@ -258,7 +133,7 @@ blUpdateMode
     void
 )
 {
-    static const embrBootUsbIdentity_t kIdentity = {
+    static const embrLiteUsbIdentity_t kIdentity = {
         .vid           = VMXDECK_BL_USB_VID,
         .pid           = VMXDECK_BL_USB_PID,
         .bcdDevice     = VMXDECK_BL_USB_BCD_DEVICE,
@@ -266,7 +141,7 @@ blUpdateMode
         .pProduct      = VMXDECK_BL_USB_PRODUCT_STR,
         .pSerialPrefix = VMXDECK_BL_USB_SERIAL_PREFIX_STR,
     };
-    const bool bClocks = embrBootPortClockInit(&s_pBsp->clock);
+    const bool bClocks = embrLiteClockInit(&s_pBsp->clock);
     /* The screen before USB: the panel's start-up (about 0.4 s) blocks, and a
      * computer must not find the port before it is served. The bootloader
      * works without a screen. */
@@ -274,7 +149,7 @@ blUpdateMode
     {
         vmxDeckBlScreenStart(s_pBsp, (uint8_t)s_boot.reason);
     }
-    if (!bClocks || !embrBootPortUsbStart(&s_pBsp->usb, &kIdentity))
+    if (!bClocks || !embrLiteUsbStart(&s_pBsp->usb, &kIdentity))
     {
         /* Without clocks or USB there is nothing to serve: let the watchdog
          * bring us round again (the mailbox counts the resets). */
@@ -282,13 +157,13 @@ blUpdateMode
         {
         }
     }
-    embrBootSessionInit(&s_session, &kHal, &s_config, &s_mailbox, &s_boot);
+    embrBootSessionInit(&s_session, s_pHal, &s_config, &s_mailbox, &s_boot);
 
     uint8_t rx[64];
     for (;;)
     {
-        embrBootPortChipWatchdogKick();
-        const size_t n = embrBootPortUsbRead(rx, sizeof(rx));
+        embrLiteChipWatchdogKick();
+        const size_t n = embrLiteUsbRead(rx, sizeof(rx));
         if (n > 0U)
         {
             embrBootSessionFeed(&s_session, rx, n);
@@ -296,10 +171,10 @@ blUpdateMode
         if (embrBootSessionPoll(&s_session) == EMBR_BOOT_SESSION_RESET)
         {
             /* Let the last reply leave before the bus goes away. */
-            embrBootPortClockDelayMs(20U);
+            embrLiteClockDelayMs(20U);
             vmxDeckBlScreenStop();
-            embrBootPortUsbStop();
-            embrBootPortChipReset();
+            embrLiteUsbStop();
+            embrLiteChipReset();
         }
     }
 }
@@ -314,16 +189,17 @@ main
     void
 )
 {
-    embrBootPortChipWatchdogStart(BL_WATCHDOG_MS);
-    embrBootPortChipVectorsToRam(VMXDECK_BL_FLASH_BASE);
-    embrBootPortClockStartAtReset();
+    embrLiteChipWatchdogStart(BL_WATCHDOG_MS);
+    embrLiteChipVectorsToRam(VMXDECK_BL_FLASH_BASE);
+    embrLiteClockStartAtReset();
 
     s_pBsp = vmxDeckBlBsp();
+    s_pHal = embrBootPortHal(s_pBsp, vmxDeckBlScreenShow);
     blConfigure();
-    embrBootMailboxOnReset(&s_mailbox, embrBootPortChipTakeResetCause());
-    embrBootPortButtonInit(&s_pBsp->button);
-    const bool bHeld = embrBootButtonHeld(&kHal, &s_config);
-    embrBootBoot(&kHal, &s_config, &s_mailbox, bHeld, &s_boot);
+    embrBootMailboxOnReset(&s_mailbox, embrLiteChipTakeResetCause());
+    embrLiteButtonInit(&s_pBsp->button);
+    const bool bHeld = embrBootButtonHeld(s_pHal, &s_config);
+    embrBootBoot(s_pHal, &s_config, &s_mailbox, bHeld, &s_boot);
 
     if (s_boot.action == EMBR_BOOT_BOOT_JUMP)
     {

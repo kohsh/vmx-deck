@@ -177,9 +177,9 @@ ServerSession::stats() const
     ServerSessionStats out{};
     {
         const std::scoped_lock lock(m_rxMutex);
-        out.framesRx   = m_decoder.framesOk;
-        out.crcErrors  = m_decoder.crcErrors;
-        out.cobsErrors = m_decoder.cobsErrors;
+        out.framesRx   = m_decoder.frame.framesOk;
+        out.crcErrors  = m_decoder.frame.crcErrors;
+        out.cobsErrors = m_decoder.frame.cobsErrors;
     }
     {
         const std::scoped_lock lock(m_txMutex);

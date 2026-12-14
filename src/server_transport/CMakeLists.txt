@@ -1,37 +1,11 @@
 # ==== Dependencies (FetchContent / find_package) ==============================
 
-include(FetchContent)
-
-FetchContent_Declare(
-  asio
-  GIT_REPOSITORY https://github.com/chriskohlhoff/asio.git
-  GIT_TAG        asio-1-36-0
-  GIT_SHALLOW    TRUE
-)
-vmxdeck_make_third_party_available(asio)
-
-# Header-only Standalone Asio, exposed as an interface target for the
-# implementations that use it: vmxdeck_server_transport, vmxdeck_web_service (through
-# Crow) and the tests' socket helpers. None of them exposes it publicly.
-add_library(asio_standalone INTERFACE)
-target_include_directories(asio_standalone
-  SYSTEM INTERFACE ${asio_SOURCE_DIR}/asio/include
-)
-target_compile_definitions(asio_standalone
-  INTERFACE
-    ASIO_STANDALONE
-    ASIO_NO_DEPRECATED
-    $<$<PLATFORM_ID:Windows>:_WIN32_WINNT=0x0A00>
-)
-if (WIN32)
-  target_link_libraries(asio_standalone INTERFACE ws2_32 mswsock)
-endif()
-if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-  # Standalone Asio's internal std_fenced_block uses std::atomic_thread_fence,
-  # which triggers GCC's -Wtsan under -fsanitize=thread -Werror. Set on the
-  # interface so every target that includes Asio (Crow included) gets it.
-  target_compile_options(asio_standalone INTERFACE -Wno-tsan)
-endif()
+# Header-only Standalone Asio (asio_standalone), from Embr's recipe: the
+# implementations that use it are vmxdeck_server_transport,
+# vmxdeck_web_service (through Crow) and the tests' socket helpers. None of
+# them exposes it publicly.
+include(EmbrHostDeps)
+embr_fetch_asio()
 
 find_package(Threads REQUIRED)
 

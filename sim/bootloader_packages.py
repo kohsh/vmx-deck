@@ -83,7 +83,7 @@ def default_firmware() -> Path:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--fwtool", type=Path, default=REPO / "build/host-debug/src/embr/boot/tool/embr_boot_tool")
+    parser.add_argument("--fwtool", type=Path, default=REPO / "build/host-debug/_embr/src/boot/tool/embr_boot_tool")
     parser.add_argument("--firmware", type=Path, default=default_firmware(),
                         help="the firmware build's src/bootloader/firmware")
     parser.add_argument("--out", type=Path, default=REPO / "build/bootloader-packages")

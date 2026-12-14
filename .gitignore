@@ -25,3 +25,6 @@ Package.resolved
 apps/windows/**/bin/
 apps/windows/**/obj/
 dist/
+
+# Embr, fetched by the builds and the Python tools (cmake/VmxDeckEmbr.cmake)
+.embr/

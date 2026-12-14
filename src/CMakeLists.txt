@@ -5,6 +5,9 @@ if(VMXDECK_TARGET STREQUAL "host")
   vmxdeck_fetch_shared_host_deps()
 endif()
 
+# Embr, after the deck's shared host dependencies (it reuses any it finds).
+add_subdirectory(${embr_SOURCE_DIR} ${CMAKE_BINARY_DIR}/_embr)
+
 # ==== Subdirectories ==========================================================
 
 # Toolchain-agnostic C11 libraries (compiled for host and firmware; the web
@@ -17,15 +20,9 @@ if(VMXDECK_TARGET STREQUAL "web")
   add_subdirectory(web_client)
   return()
 endif()
-add_subdirectory(client_hal)
-add_subdirectory(client_os)
-add_subdirectory(client_drivers)
-
-# The USB bootloader (Embr Boot in src/embr/, the deck's in src/bootloader/),
-# its test apps and its host updater, built but not yet linked by the deck's
-# own firmware or apps.
+# The deck's USB bootloader product (on Embr Boot), its test apps and their
+# tests. Not linked by the deck's firmware or apps.
 if(VMXDECK_BUILD_BOOTLOADER)
-  add_subdirectory(embr)
   add_subdirectory(bootloader)
 endif()
 

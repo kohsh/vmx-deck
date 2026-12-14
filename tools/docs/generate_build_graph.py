@@ -200,17 +200,17 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     ext_ftxui = add(Box("ext_ftxui", 2086, 1304, 148, 84, "FTXUI v6.1.9", "Interactive TUI", "EXT (HOST)", "external", True))
 
     # ---- Tier 1: Interfaces, Wire Protocol & Transport (y = 1086, h = 84) ---
-    os_if = add(Box("os_if", 248, 1086, 198, 84, "vmxdeck::client_os_if", "os.h (RTOS contract)", "INTERFACE (C11)", "shared"))
-    hal_start = add(Box("hal_start", 458, 1086, 250, 84, "vmxdeck::client_hal_startup", "CMSIS::STM32::F411CE | NoSys", "INTERFACE (FW)", "firmware"))
-    hal_if = add(Box("hal_if", 780, 1086, 232, 84, "vmxdeck::client_hal_if", "gpio | pwm | qtim | spi | uart | usb", "INTERFACE (C11)", "shared"))
+    os_if = add(Box("os_if", 248, 1086, 198, 84, "embr::os", "os.h (RTOS contract)", "INTERFACE (C11)", "shared"))
+    hal_start = add(Box("hal_start", 458, 1086, 250, 84, "embr::board_stm32f411ce_blackpill", "CMSIS::STM32::F411CE | NoSys", "INTERFACE (FW)", "firmware"))
+    hal_if = add(Box("hal_if", 780, 1086, 232, 84, "embr::hal", "gpio | pwm | qtim | spi | uart | usb", "INTERFACE (C11)", "shared"))
     wp = add(Box("wp", 1048, 1086, 255, 84, "vmxdeck::wire_protocol", "cobs · crc16 · frame · codec · vmx_if", "STATIC (C11)", "shared"))
     transport = add(Box("transport", 1518, 1086, 250, 84, "vmxdeck::server_transport", "TcpListener · Serial · PortWatcher", "STATIC (C++20)", "host"))
     mixer_host = add(Box("mixer_host", 2280, 1086, 230, 84, "vmxdeck::mixer_host", "MixerHost · PeakRateRequest", "STATIC (C++20)", "host"))
     mixer_mock = add(Box("mixer_mock", 2530, 1086, 220, 84, "vmxdeck::mixer_mock", "MockVolumeMixer (--mock-mixer)", "STATIC (C++20)", "host"))
 
     # ---- Tier 2: Concrete Backends & Core Libraries (y = 854, h = 84) -------
-    client_os = add(Box("client_os", 196, 854, 202, 84, "vmxdeck::client_os", "os_freertos.c (zero HAL)", "STATIC (FW)", "firmware"))
-    client_hal = add(Box("client_hal", 740, 854, 212, 84, "vmxdeck::client_hal", "stm32f4/* | host_hal_stub", "STATIC (C11)", "shared"))
+    client_os = add(Box("client_os", 196, 854, 202, 84, "embr::os_freertos", "os_freertos.c (zero HAL)", "STATIC (FW)", "firmware"))
+    client_hal = add(Box("client_hal", 740, 854, 212, 84, "embr::hal_backend", "stm32f4/* | host_hal_stub", "STATIC (C11)", "shared"))
     client_core = add(Box("client_core", 1048, 854, 255, 84, "vmxdeck::client_core", "state · proto · app · gfx · ui", "STATIC (C11)", "shared"))
     server_core = add(Box("server_core", 1482, 854, 280, 84, "vmxdeck::server_core", "VmxBridge · ServerSession", "STATIC (C++20)", "host"))
     test_cli_core = add(Box("test_cli_core", 1824, 854, 305, 84, "vmxdeck::server_test_client", "vmxdeck_server_test_client_core (ClientModel)", "STATIC (C++20)", "host"))
@@ -219,7 +219,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
 
     # ---- Tier 3: BSP, Drivers & Headless Sim Core (y = 622, h = 84) ---------
     board = add(Box("board", 482, 622, 248, 84, "vmxdeck::board (BSP OBJECT)", "stm32f411ce_blackpill (IRQs via hook)", "OBJECT (FW)", "firmware"))
-    drivers = add(Box("drivers", 756, 622, 272, 84, "vmxdeck::client_drivers (6)", "led · backlight · enc · st7789 · uart · usb", "INTERFACE (C11)", "shared"))
+    drivers = add(Box("drivers", 756, 622, 272, 84, "embr::drv (6)", "led · backlight · enc · st7789 · uart · usb", "INTERFACE (C11)", "shared"))
     fp_core = add(Box("fp_core", 1168, 622, 280, 84, "vmxdeck::client_front_panel_sim", "_core: Bridge · Knobs · Host controls", "STATIC (C++20)", "host"))
     host_service = add(Box("host_service", 1572, 622, 196, 84, "vmxdeck::host_service", "ClientHost · status", "STATIC (C++20)", "host"))
     app_core = add(Box("app_core", 2820, 622, 300, 84, "vmxdeck::app_core", "AppCore · AppSettings (+ _sdk dylib on macOS)", "STATIC (C++20)", "host"))
@@ -253,15 +253,15 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
         return n
 
     # --- 1. Tier 0 -> Tier 1 / Tier 2 / Tier 4 -------------------------------
-    # FreeRTOS-Kernel -> vmxdeck::client_os (PRIVATE, straight up left of os_if)
+    # FreeRTOS-Kernel -> embr::os_freertos (PRIVATE, straight up left of os_if)
     n_rtos = new_net("rtos_to_os", "private")
     n_rtos.connect_up((218, ext_rtos.top), (218, client_os.bottom))
 
-    # STM32CubeF4 -> vmxdeck::client_hal_startup (INTERFACE, straight up)
+    # STM32CubeF4 -> embr::board_stm32f411ce_blackpill (INTERFACE, straight up)
     n_stm_start = new_net("stm32_to_startup", "interface")
     n_stm_start.connect_up((568, ext_stm.top), (568, hal_start.bottom))
 
-    # STM32CubeF4 -> vmxdeck::client_hal (PRIVATE HAL::STM32::F4*, clean gap between hal_start & hal_if)
+    # STM32CubeF4 -> embr::hal_backend (PRIVATE HAL::STM32::F4*, clean gap between hal_start & hal_if)
     n_stm_hal = new_net("stm32_to_hal", "private")
     n_stm_hal.route_trunk_up((648, ext_stm.top), 758, 1244, 1244, (758, client_hal.bottom))
 
@@ -295,7 +295,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_ftx.route_trunk_up((2142, ext_ftxui.top), 2142, 1244, 524, (2096, test_cli_exe.bottom))
 
     # --- 2. Tier 1 -> Tier 2 / Tier 3 / Tier 4 -------------------------------
-    # vmxdeck::client_os_if -> vmxdeck::client_os & vmxdeck::client_drivers (PUBLIC)
+    # embr::os -> embr::os_freertos & embr::drv (PUBLIC)
     n_os_if = new_net("os_if_pub", "public")
     n_os_if.connect_up((322, os_if.top), (322, client_os.bottom))
     n_os_if.connect_up((432, os_if.top), (710, 994), bus_y=994, with_arrow=False)
@@ -304,11 +304,11 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_os_if.add_seg(774, 748, 774, drivers.bottom)
     n_os_if.up_arrows.append((774, drivers.bottom))
 
-    # vmxdeck::client_hal_startup -> client.elf (PRIVATE, left of board)
+    # embr::board_stm32f411ce_blackpill -> client.elf (PRIVATE, left of board)
     n_start_elf = new_net("hal_start_to_elf", "private")
     n_start_elf.connect_up((466, hal_start.top), (466, client_elf.bottom))
 
-    # vmxdeck::client_hal_if -> vmxdeck::client_hal & vmxdeck::client_drivers (PUBLIC, straight up)
+    # embr::hal -> embr::hal_backend & embr::drv (PUBLIC, straight up)
     n_hal_if = new_net("hal_if_pub", "public")
     n_hal_if.connect_up((858, hal_if.top), (858, client_hal.bottom))
     n_hal_if.connect_up((988, hal_if.top), (988, drivers.bottom))
@@ -332,11 +332,11 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_tr_pub.up_arrows.append((1910, test_cli_core.bottom))
 
     # --- 3. Tier 2 -> Tier 3 / Tier 4 (Explicit Direct Links) ----------------
-    # vmxdeck::client_os -> client.elf (PRIVATE, straight up on far left)
+    # embr::os_freertos -> client.elf (PRIVATE, straight up on far left)
     n_os_elf = new_net("client_os_to_elf", "private")
     n_os_elf.connect_up((296, client_os.top), (296, client_elf.bottom))
 
-    # vmxdeck::client_hal -> vmxdeck::client_drivers & vmxdeck::board (PRIVATE)
+    # embr::hal_backend -> embr::drv & vmxdeck::board (PRIVATE)
     n_hal_priv = new_net("client_hal_priv", "private")
     n_hal_priv.connect_up((858, client_hal.top), (858, drivers.bottom))
     n_hal_priv.dots.append((858, 778))
@@ -344,7 +344,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_hal_priv.add_seg(646, 778, 646, board.bottom)
     n_hal_priv.up_arrows.append((646, board.bottom))
 
-    # vmxdeck::client_drivers -> vmxdeck::board & client.elf (PRIVATE, zero crossing between board & drivers)
+    # embr::drv -> vmxdeck::board & client.elf (PRIVATE, zero crossing between board & drivers)
     n_drv_priv = new_net("drivers_priv", "private")
     n_drv_priv.add_seg(drivers.left, drivers.cy, board.right, board.cy)
     n_drv_priv.left_arrows.append((board.right, board.cy))
