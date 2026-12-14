@@ -1,7 +1,8 @@
 # Targets:
 # - vmxdeck_bootloader_board (`vmxdeck::bootloader_board`): the STM32F411CE
 #   Black Pill's flash map, slot and RAM bounds for the bootloader. Pure data,
-#   shared by the firmware and the host simulator.
+#   shared by the firmware and the host simulator. flash_map.cmake holds the
+#   same map for the apps' link (client_slot, the test apps).
 # - vmxdeck_bootloader_bsp (`vmxdeck::bootloader_bsp`, firmware only): the
 #   board support package for Embr Boot's STM32F4 port: clocks, the update
 #   button, USB pins and the LCD.
@@ -33,6 +34,17 @@ target_link_libraries(vmxdeck_bootloader_board
 )
 
 # ==== Compile Features & Options ==============================================
+
+# The flash map the apps link with, checked against bl_board.h in bl_board.c.
+include(${CMAKE_CURRENT_SOURCE_DIR}/flash_map.cmake)
+target_compile_definitions(vmxdeck_bootloader_board
+  PRIVATE
+    VMXDECK_FLASH_SLOT_ADDRESS=${VMXDECK_FLASH_SLOT_ADDRESS}UL
+    VMXDECK_FLASH_SLOT_SIZE=${VMXDECK_FLASH_SLOT_SIZE}UL
+    VMXDECK_FLASH_RAM_ADDRESS=${VMXDECK_FLASH_RAM_ADDRESS}UL
+    VMXDECK_FLASH_RAM_SIZE=${VMXDECK_FLASH_RAM_SIZE}UL
+    VMXDECK_FLASH_BOARD_ID=${VMXDECK_FLASH_BOARD_ID}UL
+)
 
 target_compile_features(vmxdeck_bootloader_board PUBLIC c_std_11)
 vmxdeck_enable_strict_c_warnings(vmxdeck_bootloader_board)
