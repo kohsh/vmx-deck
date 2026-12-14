@@ -958,7 +958,7 @@
   <rect x="4914" y="137" width="78" height="17" rx="4" fill="#581c87" fill-opacity="0.9"/>
   <text x="4953" y="149" text-anchor="middle" class="box-meta">END-TO-END</text>
   <text x="4840" y="174" text-anchor="middle" class="box-title" fill="#e9d5ff">Renode bootloader e2e</text>
-  <text x="4840" y="196" text-anchor="middle" class="box-sub">run_bootloader_e2e.py (E1-E13)</text>
+  <text x="4840" y="196" text-anchor="middle" class="box-sub">run_bootloader_e2e.py (E1-E14)</text>
   <rect x="28" y="1642" width="4984" height="56" rx="8" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
   <text x="52" y="1666" class="band-lbl" fill="#94a3b8">LEGEND</text>
   <line x1="130" y1="1661" x2="166" y2="1661" stroke="#38bdf8" stroke-width="2.4"/>
