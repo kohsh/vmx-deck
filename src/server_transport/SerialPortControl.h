@@ -31,6 +31,15 @@ std::string normalizeSerialPortPath(const std::string &port);
 bool isIgnorableSerialOptionError(const asio::error_code &ec);
 
 /**
+ * @brief Keeps the open port to this process: on POSIX an advisory `flock`
+ *        (which every VMX Deck host tool takes, so two can't share a deck)
+ *        and `TIOCEXCL` (which the OS enforces for real serial devices); on
+ *        Windows the port is already exclusive.
+ * @return False if another process holds it.
+ */
+bool claimSerialPort(asio::serial_port &serial);
+
+/**
  * @brief Applies platform line settings after the portable Asio options:
  *        raw mode (POSIX), assert DTR + RTS for USB CDC, drop stale RX bytes.
  */

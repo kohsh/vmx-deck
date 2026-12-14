@@ -48,6 +48,16 @@ isIgnorableSerialOptionError
     return !ec;
 }
 
+bool
+claimSerialPort
+(
+    asio::serial_port &serial
+)
+{
+    (void)serial; // CreateFile already opened it for this process alone
+    return true;
+}
+
 void
 applyPlatformLineSettings
 (

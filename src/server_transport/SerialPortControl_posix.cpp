@@ -8,6 +8,7 @@
 #include "SerialPortControl.h"
 
 /* ==== System Includes ===================================================== */
+#include <sys/file.h>
 #include <sys/ioctl.h>
 #include <termios.h>
 
@@ -40,6 +41,21 @@ isIgnorableSerialOptionError
     }
     const int val = ec.value();
     return (val == ENOTTY) || (val == EINVAL) || (val == ENOTSUP);
+}
+
+bool
+claimSerialPort
+(
+    asio::serial_port &serial
+)
+{
+    const int fd = serial.native_handle();
+    if (::flock(fd, LOCK_EX | LOCK_NB) != 0)
+    {
+        return false;
+    }
+    (void)::ioctl(fd, TIOCEXCL);
+    return true;
 }
 
 void
