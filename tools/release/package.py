@@ -12,12 +12,13 @@ Platforms and what each needs built first (CMake presets):
                                      VMX-Deck-<v>-windows-x64.zip (portable),
                                      vmxdeck-server-<v>-windows-x64.zip
   linux     host-release             vmxdeck-server-<v>-linux-x64.tar.gz
-  firmware  firmware-release         vmxdeck-firmware-<v>-blackpill-f411.{elf,bin,hex},
-            (with EMBR_BOOT_TOOL)    vmxdeck-firmware-<v>-blackpill-f411.embr (signed, for
-                                     updates through the bootloader),
+  firmware  firmware-release         vmxdeck-firmware-<v>-blackpill-f411.embr (signed, for
+            (with EMBR_BOOT_TOOL)    updates through the bootloader),
                                      vmxdeck-firmware-<v>-blackpill-f411-full.hex (the
                                      bootloader and that package installed, for the
                                      one-time install over SWD),
+                                     vmxdeck-firmware-<v>-blackpill-f411.elf (the app, linked
+                                     in the slot, for its symbols),
                                      vmxdeck-firmware-<v>-licenses.zip
 
 Host builds must embed the web client's .wasm (the web mixer); packaging
@@ -197,9 +198,8 @@ def firmware_package() -> Path | None:
 
 
 def package_firmware(version: str, out: Path, work: Path) -> None:
-    for suffix in ("elf", "bin", "hex"):
-        shutil.copy2(find("firmware-release", "src/client", f"client.{suffix}"),
-                     out / f"vmxdeck-firmware-{version}-blackpill-f411.{suffix}")
+    shutil.copy2(find("firmware-release", "src/client", "client.elf"),
+                 out / f"vmxdeck-firmware-{version}-blackpill-f411.elf")
     package = out / f"vmxdeck-firmware-{version}-blackpill-f411.embr"
     shutil.copy2(find("firmware-release", "src/client", "client.embr"), package)
     full_image.make_full_hex(
