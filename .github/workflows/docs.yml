@@ -60,9 +60,6 @@ jobs:
           test -f build/docs/html/group__vmxdeck__client__app.html
           test -f build/docs/html/group__vmxdeck__client__ui.html
           test -f build/docs/html/group__vmxdeck__client__firmware.html
-          test -f build/docs/html/group__vmxdeck__client__hal.html
-          test -f build/docs/html/group__vmxdeck__client__os.html
-          test -f build/docs/html/group__vmxdeck__client__drivers.html
           test -f build/docs/html/group__vmxdeck__client__front__panel__sim.html
           test -f build/docs/html/group__vmxdeck__server__transport.html
           test -f build/docs/html/group__vmxdeck__server.html

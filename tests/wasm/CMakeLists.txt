@@ -23,10 +23,8 @@ vmxdeck_make_third_party_available(googletest)
 # ==== Sources =================================================================
 
 # The same sources as vmxdeck_unit_tests: only the suites with no host-only
-# dependencies.
+# dependencies (COBS and CRC-16 are Embr's codec, tested there).
 set(vmxdeck_wasm_test_sources
-  ../unit/CobsTest.cpp
-  ../unit/Crc16Test.cpp
   ../unit/FrameTest.cpp
   ../unit/CodecTest.cpp
   ../unit/ClientUiTest.cpp
