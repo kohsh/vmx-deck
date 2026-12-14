@@ -816,6 +816,12 @@ def recipe_macos_app(open_app: bool = False) -> int:
     if sys.platform != "darwin":
         print(c_red("  The macOS app builds only on macOS."))
         return 1
+    # As a release does, bundle the deck's firmware for the app to offer
+    # (tools/macos/bundle_app.sh): the firmware-release package, if built.
+    package = find_built_binary("firmware-release", "src/client", "client.embr")
+    if package and not os.environ.get("VMXDECK_FIRMWARE_PACKAGE"):
+        os.environ["VMXDECK_FIRMWARE_PACKAGE"] = str(package)
+        print(c_cyan(f"  Bundling the deck firmware: {package}"))
     if not configure_and_build_preset("macos-app"):
         return 1
     if open_app:
