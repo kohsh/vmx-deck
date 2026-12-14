@@ -32,12 +32,17 @@ and then the deck's own:
   E13 the host's own updater: `server --update-firmware` installs the deck's
       image as 11.0.0 from update mode (DeckFirmwareUpdate over tcp:, the
       deck's USB port in emulation), and the deck runs it
+  E14 the release key's slot (ID 1): a package that claims it but is signed
+      with the test key is refused, and the installed image stays. With
+      --release-key (the real seed, kept offline; never in CI), a package
+      signed with it installs and runs.
 
 A fault or a stuck task in the deck's app can't be injected here: the
 boot_app host tests (A06, A11) and Embr's E7/E8 cover those paths.
 
 Usage: python3 sim/renode/run_bootloader_e2e.py [--firmware-dir DIR]
            [--client-bin PATH] [--fwtool PATH] [--server PATH]
+           [--release-key SEED]
 """
 
 from __future__ import annotations
@@ -132,7 +137,22 @@ def wait_caps(want: int, timeout_s: float) -> int:
     return caps
 
 
-def deck_scenarios(client_bin: Path, server: Path) -> Callable[[Bench, Renode], None]:
+def pack_with_key(bench: Bench, body: Path, version: str, key: Path, key_id: int) -> Path:
+    """Packs the deck's @p body as @p version, signed with @p key as key ID
+    @p key_id (Bench.pack always uses key ID 0)."""
+    out = bench.work / f"client-{version}-key{key_id}.embr"
+    result = bench.run(
+        "pack", "--in", str(body), "--out", str(out), "--version", version,
+        "--key", str(key), "--key-id", str(key_id), "--board-id", bench.board.board_id,
+        "--load-address", bench.board.load_address,
+    )
+    if "package" not in result:
+        raise RuntimeError(f"pack failed: {result['_text']}")
+    return out
+
+
+def deck_scenarios(client_bin: Path, server: Path,
+                   release_key: Path | None) -> Callable[[Bench, Renode], None]:
     def e10(bench: Bench, renode: Renode) -> None:
         print("E10 the deck's own app")
         client = bench.pack("client", "10.0.0", body=client_bin)
@@ -183,6 +203,26 @@ def deck_scenarios(client_bin: Path, server: Path) -> Callable[[Bench, Renode], 
         bench.check("E13 the bootloader reports 11.0.0",
                     info.get("app_version") == "11.0.0", info.get("_text", ""))
 
+        print("E14 the release key's slot")
+        claims_release = pack_with_key(bench, client_bin, "12.0.0", bench.board.key, 1)
+        result = bench.update(claims_release)
+        bench.check("E14 key ID 1 signed with the test key is refused",
+                    result.get("result") == "error" and
+                    "signature" in result.get("error", ""), result["_text"])
+        info = bench.info()
+        bench.check("E14 the installed image stays", info.get("app_version") == "11.0.0" and
+                    info.get("app_status") not in (None, "0"), info["_text"])
+        if release_key is None:
+            print("  (no --release-key: a release-signed install is not tried)")
+            return
+        signed = pack_with_key(bench, client_bin, "12.0.0", release_key, 1)
+        result = bench.update(signed)
+        bench.check("E14 a release-signed package installs",
+                    result.get("result") == "ok", result["_text"])
+        renode.open_port()
+        bench.check("E14 the release-signed image runs: CLIENT_HELLO over USB",
+                    bool(read_hello()), "no CLIENT_HELLO frame")
+
     return e10
 
 
@@ -196,6 +236,8 @@ def main() -> int:
     parser.add_argument("--fwtool",
                         default=str(repo / "build/host-debug/_embr/src/boot/tool/embr_boot_tool"))
     parser.add_argument("--server", default=str(repo / "build/host-debug/src/server/server"))
+    parser.add_argument("--release-key", default=None,
+                        help="the release signing seed, to also install a release-signed image")
     args = parser.parse_args()
 
     firmware = Path(args.firmware_dir)
@@ -211,7 +253,8 @@ def main() -> int:
         board_id="0x0F411B01",
     )
     return run(repo, board, Path(args.fwtool),
-               extra=deck_scenarios(client_bin, Path(args.server)))
+               extra=deck_scenarios(client_bin, Path(args.server),
+                                    Path(args.release_key) if args.release_key else None))
 
 
 if __name__ == "__main__":
