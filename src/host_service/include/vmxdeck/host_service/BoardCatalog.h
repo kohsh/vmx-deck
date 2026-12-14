@@ -25,4 +25,11 @@ inline constexpr uint32_t kBoardIdBlackPillF411 = 0x0F411B01U;
  */
 [[nodiscard]] std::string boardName(uint32_t boardId);
 
+/**
+ * @brief The tag release assets carry for @p boardId's firmware
+ *        (`vmxdeck-firmware-<version>-<tag>.embr`, `tools/release/package.py`):
+ *        "blackpill-f411"; empty for a board the host doesn't know.
+ */
+[[nodiscard]] std::string boardReleaseTag(uint32_t boardId);
+
 } // namespace vmxdeck::host_service

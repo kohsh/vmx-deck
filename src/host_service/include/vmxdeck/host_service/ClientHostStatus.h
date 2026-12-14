@@ -123,6 +123,9 @@ struct ClientStatus
      *         (`VMXDECK_CLIENT_CAP_BOOTLOADER`), so
      *         `ClientHost::updateFirmware()` can update it. */
     bool bHasBootloader = false;
+    /** @brief Its image is confirmed (`VMXDECK_CLIENT_CAP_CONFIRMED`); false
+     *         while on trial, or without a bootloader. */
+    bool bConfirmed = false;
     /** @brief Frame and command counters (filled in by `snapshot()`). */
     vmxdeck::server::ServerSessionStats stats;
 };

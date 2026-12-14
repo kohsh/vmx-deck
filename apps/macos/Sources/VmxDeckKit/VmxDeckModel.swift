@@ -65,6 +65,13 @@ public final class VmxDeckModel {
     public private(set) var firmwareUpdate = FirmwareUpdateInfo()
     /// The firmware the app bundles and offers its decks; empty without one.
     public private(set) var bundledFirmwareVersion = ""
+    /// That package's details; nil without one.
+    public private(set) var bundledFirmware: FirmwarePackage?
+    /// Deck firmware from the project's GitHub releases (every board), newest
+    /// first, once `loadFirmwareReleases()` has listed them.
+    public private(set) var firmwareReleases: [FirmwareRelease] = []
+    /// Where listing `firmwareReleases` is.
+    public private(set) var firmwareReleasesState = FirmwareReleasesState.notLoaded
     /// Network clients paired with this Mac, most recently paired first.
     public private(set) var pairedClients: [PairedClient] = []
     public private(set) var settings = HostSettings()
@@ -78,6 +85,7 @@ public final class VmxDeckModel {
     /// remembered) without one.
     @ObservationIgnored private let appVolumesFile: String
     @ObservationIgnored private var peakTimer: Timer?
+    @ObservationIgnored private let releaseSource: FirmwareReleaseSource
 
     /// A model on the system mixer, or the synthetic mock mixer for
     /// previews, demos and tests. Paired clients are kept in `pairingFile`,
@@ -87,8 +95,10 @@ public final class VmxDeckModel {
     /// `client.embr` the app bundles).
     public init(
         mockMixer: Bool = false, pairingFile: URL? = nil,
-        firmwarePackage: URL? = Bundle.main.url(forResource: "client", withExtension: "embr")
+        firmwarePackage: URL? = Bundle.main.url(forResource: "client", withExtension: "embr"),
+        releaseSource: FirmwareReleaseSource = FirmwareReleaseSource()
     ) {
+        self.releaseSource = releaseSource
         self.pairingFile = pairingFile?.path ?? ""
         self.appVolumesFile =
             pairingFile?.deletingLastPathComponent().appendingPathComponent("app-volumes.txt").path ?? ""
@@ -99,6 +109,7 @@ public final class VmxDeckModel {
             if let firmwarePackage, let handle, handle.core.setFirmwarePackage(vmxDeckString(firmwarePackage.path)) {
                 bundledFirmwareVersion = swiftString(
                     vmxdeck.app_core.AppCore.formatFirmwareVersion(handle.core.firmwarePackageVersion()))
+                bundledFirmware = FirmwarePackage(handle.core.bundledFirmware())
             }
         } else {
             handle = nil
@@ -179,6 +190,55 @@ public final class VmxDeckModel {
         let bStarted = handle.core.updateFirmware(client.id)
         refresh()
         return bStarted
+    }
+
+    /// Installs the bundled firmware on `client` whatever it runs: an
+    /// update, a reinstall or a downgrade (`ClientInfo.canInstallFirmware`).
+    /// False if it couldn't start.
+    @discardableResult
+    public func installBundledFirmware(on client: ClientInfo) -> Bool {
+        guard let handle, client.canInstallFirmware else { return false }
+        let bStarted = handle.core.updateFirmware(client.id)
+        refresh()
+        return bStarted
+    }
+
+    /// The releases with firmware for `client`'s board, other than the
+    /// bundled version, newest first.
+    public func firmwareReleases(for client: ClientInfo) -> [FirmwareRelease] {
+        guard !client.boardReleaseTag.isEmpty else { return [] }
+        return firmwareReleases.filter {
+            $0.boardTag == client.boardReleaseTag && $0.versionCode != bundledFirmware?.versionCode
+        }
+    }
+
+    /// Lists the deck firmware in the project's GitHub releases.
+    public func loadFirmwareReleases() async {
+        if case .loading = firmwareReleasesState { return }
+        firmwareReleasesState = .loading
+        do {
+            firmwareReleases = try await releaseSource.list()
+            firmwareReleasesState = .loaded
+        } catch {
+            firmwareReleasesState = .failed(error.localizedDescription)
+        }
+    }
+
+    /// Downloads `release`, checks it (its `SHA256SUMS`, then that it is a
+    /// package for the deck's board) and installs it on `client`; watch
+    /// `firmwareUpdate`. Throws if the download or the check fails, or the
+    /// update couldn't start.
+    public func installRelease(_ release: FirmwareRelease, on client: ClientInfo) async throws {
+        let file = try await releaseSource.download(release)
+        guard let handle,
+            let package = FirmwarePackage(vmxdeck.app_core.AppCore.inspectFirmwarePackage(vmxDeckString(file.path)))
+        else { throw FirmwareInstallError.notAPackage(release.assetName) }
+        guard package.fits(client) else { throw FirmwareInstallError.wrongBoard(release.assetName) }
+        guard handle.core.installFirmware(client.id, vmxDeckString(file.path)) else {
+            refresh()
+            throw FirmwareInstallError.refused
+        }
+        refresh()
     }
 
     /// Forgets a paired client and disconnects it.
@@ -292,6 +352,7 @@ public final class VmxDeckModel {
         for i in 0..<snapshot.clients.size() {
             var client = ClientInfo(snapshot.clients[i])
             client.canUpdateFirmware = handle?.core.canUpdateFirmware(snapshot.clients[i]) ?? false
+            client.canInstallFirmware = handle?.core.canInstallFirmware(snapshot.clients[i]) ?? false
             nextClients.append(client)
         }
         let nextUpdate = FirmwareUpdateInfo(snapshot.firmwareUpdate)

@@ -229,6 +229,9 @@ class AppCore
     /** @brief A readable name for a deck's board ID
      *         (`vmxdeck::host_service::boardName()`). */
     [[nodiscard]] static std::string boardName(uint32_t boardId) noexcept;
+    /** @brief The tag @p boardId's firmware carries in release asset names
+     *         (`vmxdeck::host_service::boardReleaseTag()`); empty if unknown. */
+    [[nodiscard]] static std::string boardReleaseTag(uint32_t boardId) noexcept;
     /** @brief "major.minor.patch" for a packed version (0 is "unknown"). */
     static std::string formatFirmwareVersion(uint32_t version) noexcept;
 

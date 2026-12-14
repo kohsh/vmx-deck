@@ -47,11 +47,95 @@ public struct ClientInfo: Identifiable, Equatable, Sendable {
 
     /// The deck's firmware version ("0.5.0"); empty until it says.
     public var firmwareVersion: String = ""
+    /// The same, packed (major << 24 | minor << 16 | patch); 0 until it says.
+    public var firmwareVersionCode: UInt32 = 0
     /// A deck the app's bundled firmware would update (set by the model).
     public var canUpdateFirmware: Bool = false
 
+    // Device management: what a deck on USB says about itself.
+
+    /// The serial port's path (`/dev/cu.usbmodem…`); empty for network clients.
+    public var port: String = ""
+    /// The USB product string ("VMX Deck Audio Controller").
+    public var usbProduct: String = ""
+    /// The USB serial number, from the chip's unique ID: it names the deck.
+    public var usbSerialNumber: String = ""
+    /// The board ID it reports; 0 from firmware that doesn't say.
+    public var boardId: UInt32 = 0
+    /// The board's name ("Black Pill STM32F411CE", or "Unknown").
+    public var boardName: String = ""
+    /// The tag its firmware carries in release asset names ("blackpill-f411");
+    /// empty for a board the app doesn't know.
+    public var boardReleaseTag: String = ""
+    /// Its bootloader's version ("0.1.0"); empty without one.
+    public var bootloaderVersion: String = ""
+    /// It runs under its bootloader, so it can take firmware over USB.
+    public var hasBootloader: Bool = false
+    /// Its image is confirmed (false while on trial).
+    public var isConfirmed: Bool = false
+    /// A deck that can take any firmware package now: a reinstall or a
+    /// downgrade too (set by the model).
+    public var canInstallFirmware: Bool = false
+
     /// Waiting for someone on this Mac to approve it.
     public var awaitsApproval: Bool { !pairingRequestName.isEmpty }
+}
+
+/// What installing a firmware version on a deck would do.
+public enum FirmwareInstallKind: Sendable, Equatable {
+    /// Newer than the deck's (or the deck's is unknown).
+    case update
+    /// The same version.
+    case reinstall
+    /// Older: ask first.
+    case downgrade
+
+    /// What installing `packageVersion` on `client` would be.
+    public init(installing packageVersion: UInt32, on client: ClientInfo) {
+        if client.firmwareVersionCode == 0 || packageVersion > client.firmwareVersionCode {
+            self = .update
+        } else {
+            self = packageVersion == client.firmwareVersionCode ? .reinstall : .downgrade
+        }
+    }
+}
+
+/// A firmware package's details (`AppCore::inspectFirmwarePackage()`).
+public struct FirmwarePackage: Equatable, Sendable {
+    /// "0.5.0".
+    public var version: String
+    /// Packed, for comparing.
+    public var versionCode: UInt32
+    /// The board it is built for.
+    public var boardId: UInt32
+
+    /// Whether it is for `client`'s board (or the deck didn't say: its
+    /// bootloader still refuses another board's image).
+    public func fits(_ client: ClientInfo) -> Bool {
+        client.boardId == 0 || client.boardId == boardId
+    }
+}
+
+/// Where listing the firmware releases is.
+public enum FirmwareReleasesState: Equatable, Sendable {
+    case notLoaded, loading, loaded
+    /// Why listing failed.
+    case failed(String)
+}
+
+/// Why a release couldn't be installed after downloading it.
+public enum FirmwareInstallError: Error, Equatable, LocalizedError {
+    case notAPackage(String)
+    case wrongBoard(String)
+    case refused
+
+    public var errorDescription: String? {
+        switch self {
+        case .notAPackage(let name): "\(name) isn't a firmware package."
+        case .wrongBoard(let name): "\(name) is for another board."
+        case .refused: "The deck couldn't start the update (another one may be running)."
+        }
+    }
 }
 
 /// The last (or current) deck firmware update.
@@ -162,6 +246,18 @@ extension ClientInfo {
             pairingRequestName: swiftString(c.pairingRequestName),
             firmwareVersion: c.firmwareVersion == 0
                 ? "" : swiftString(vmxdeck.app_core.AppCore.formatFirmwareVersion(c.firmwareVersion)))
+        firmwareVersionCode = c.firmwareVersion
+        port = swiftString(c.port)
+        usbProduct = swiftString(c.usbProduct)
+        usbSerialNumber = swiftString(c.usbSerialNumber)
+        boardId = c.boardId
+        boardName = swiftString(vmxdeck.app_core.AppCore.boardName(c.boardId))
+        boardReleaseTag = swiftString(vmxdeck.app_core.AppCore.boardReleaseTag(c.boardId))
+        bootloaderVersion =
+            c.bootloaderVersion == 0
+            ? "" : swiftString(vmxdeck.app_core.AppCore.formatFirmwareVersion(c.bootloaderVersion))
+        hasBootloader = c.bHasBootloader
+        isConfirmed = c.bConfirmed
     }
 }
 
@@ -185,6 +281,16 @@ extension FirmwareUpdateInfo {
         self.init(
             step: step, clientId: u.clientId, version: swiftString(u.version), percent: Int(u.percent),
             message: swiftString(u.message))
+    }
+}
+
+extension FirmwarePackage {
+    /// From `AppCore`'s package details; nil if it wasn't a package.
+    init?(_ p: vmxdeck.app_core.FirmwarePackageInfo) {
+        guard p.bValid else { return nil }
+        self.init(
+            version: swiftString(vmxdeck.app_core.AppCore.formatFirmwareVersion(p.version)),
+            versionCode: p.version, boardId: p.boardId)
     }
 }
 

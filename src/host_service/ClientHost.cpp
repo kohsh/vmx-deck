@@ -959,6 +959,8 @@ ClientHost::Impl::onSessionStatus
                 client.boardId            = status.boardId;
                 client.bHasBootloader = (status.clientCapabilities &
                                          VMXDECK_CLIENT_CAP_BOOTLOADER) != 0U;
+                client.bConfirmed     = (status.clientCapabilities &
+                                         VMXDECK_CLIENT_CAP_CONFIRMED) != 0U;
             }
         );
         return;
@@ -988,6 +990,8 @@ ClientHost::Impl::onSessionStatus
                     client.bHasBootloader =
                         (status.clientCapabilities &
                          VMXDECK_CLIENT_CAP_BOOTLOADER) != 0U;
+                    client.bConfirmed = (status.clientCapabilities &
+                                         VMXDECK_CLIENT_CAP_CONFIRMED) != 0U;
                     break;
                 case SessionStatusKind::SessionClosed:
                     client.state      = ClientState::LinkUp;

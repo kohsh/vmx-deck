@@ -1,6 +1,6 @@
 // The settings window, in tabs so none grows taller than a laptop screen:
-// General (launch at login, VMX Deck devices), Network (TCP clients, the web
-// mixer) and Paired Devices.
+// General (launch at login, VMX Deck devices), Devices (the decks on USB and
+// their firmware), Network (TCP clients, the web mixer) and Paired Devices.
 
 import ServiceManagement
 import SwiftUI
@@ -8,7 +8,7 @@ import VmxDeckKit
 
 /// The settings tabs.
 enum SettingsTab: String, Hashable {
-    case general, network, pairing
+    case general, devices, network, pairing
 }
 
 struct SettingsView: View {
@@ -23,6 +23,9 @@ struct SettingsView: View {
             GeneralSettings()
                 .tabItem { Label("General", systemImage: "gearshape") }
                 .tag(SettingsTab.general)
+            DevicesSettings()
+                .tabItem { Label("Devices", systemImage: "cpu") }
+                .tag(SettingsTab.devices)
             NetworkSettings()
                 .tabItem { Label("Network", systemImage: "network") }
                 .tag(SettingsTab.network)

@@ -955,6 +955,22 @@ AppCore::boardName
 }
 
 std::string
+AppCore::boardReleaseTag
+(
+    uint32_t boardId
+) noexcept
+{
+    try
+    {
+        return vmxdeck::host_service::boardReleaseTag(boardId);
+    }
+    catch (...)
+    {
+        return {};
+    }
+}
+
+std::string
 AppCore::formatFirmwareVersion
 (
     uint32_t version

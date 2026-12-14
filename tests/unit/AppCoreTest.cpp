@@ -405,5 +405,7 @@ TEST(
     EXPECT_EQ(AppCore::boardName(0x0F411B01U), "Black Pill STM32F411CE");
     EXPECT_EQ(AppCore::boardName(0x12345678U), "Board 0x12345678");
     EXPECT_EQ(AppCore::boardName(0U), "Unknown");
+    EXPECT_EQ(AppCore::boardReleaseTag(0x0F411B01U), "blackpill-f411");
+    EXPECT_EQ(AppCore::boardReleaseTag(0x12345678U), "");
     std::filesystem::remove(path);
 }
