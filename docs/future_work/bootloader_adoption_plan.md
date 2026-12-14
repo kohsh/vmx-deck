@@ -141,8 +141,9 @@ Ask one at a time, as each step reaches it:
 2. ~~Step 2: how long the deck must run healthily before it confirms
    (the plan says 60 s for clearing crashes; confirming can be sooner).~~
    Decided: 10 s healthy; crashes cleared at 60 s.
-3. Step 3: does the menu bar / tray app check for new firmware itself, or only
-   take a package the user picks?
+3. ~~Step 3: does the menu bar / tray app check for new firmware itself, or only
+   take a package the user picks?~~ Decided: neither. Each app release bundles
+   the matching firmware and offers to update a deck running an older one.
 4. Step 4: does a release bootloader still trust the test key?
 5. Step 5: which probe paths the one-time install supports (SWD, USB DFU,
    USART).
