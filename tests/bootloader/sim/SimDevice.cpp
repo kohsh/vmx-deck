@@ -470,8 +470,10 @@ SimDevice::halOptionBytes
     void *pCtx
 )
 {
-    return (self(pCtx).m_options.borRaw & EMBR_BOOT_OPT_BOR_MASK)
-           << EMBR_BOOT_OPT_BOR_SHIFT;
+    return static_cast<uint32_t>(
+        (self(pCtx).m_options.borRaw & EMBR_BOOT_OPT_BOR_MASK)
+        << EMBR_BOOT_OPT_BOR_SHIFT
+    );
 }
 
 /* ==== SimTransport ======================================================== */

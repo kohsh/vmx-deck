@@ -104,7 +104,7 @@ No build or check passes with a warning in it. Each tool enforces this itself, s
 
 | Tool | Where it is set | Notes |
 | :--- | :--- | :--- |
-| C / C++ compilers | `cmake/VmxDeckWarnings.cmake` (`-Werror`, `/WX`) | First-party targets only; vendor and fetched code is never passed to the helpers, and SDL2 is built with warnings off |
+| C / C++ compilers | `cmake/VmxDeckWarnings.cmake` (`-Werror`, `/WX`) | First-party targets only; vendor and fetched code is never passed to the helpers, and SDL2 is built with warnings off. Clang builds add checks that stand in for GCC's and MSVC's (`-Wmissing-designated-field-initializers`, and `-Wimplicit-int-conversion` for MSVC's C4244), so a Mac build fails where CI would |
 | Linkers | `cmake/VmxDeckWarnings.cmake` (`-fatal_warnings`, `--fatal-warnings`, `/WX`) | Executables and shared libraries of first-party targets, firmware included |
 | CMake itself | the hidden `vmxdeck-base` configure preset (`errors`: `dev`, `deprecated`), inherited by every preset; the inner web client build passes `-Werror=dev -Werror=deprecated` | Covers fetched dependencies' CMake files too, except CMake 4.5's "strict" checks (which author warnings as errors turn on): dependencies are added with `vmxdeck_make_third_party_available()`, which turns those off for their CMake files only |
 | clang-tidy | `WarningsAsErrors: '*'` in every `.clang-tidy` | `vmxdeck.py --run lint` and the code-quality CI job fail on any finding |

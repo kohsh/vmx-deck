@@ -57,6 +57,16 @@ if(CXX IN_LIST _vmxdeck_languages)
       -Wmissing-designated-field-initializers
     )
   endif()
+
+  # MSVC's /W4 reports a conversion that can lose data (C4244, C4267) and
+  # CI's Windows builds fail on it; GCC and Clang say nothing by default.
+  # Clang's -Wimplicit-int-conversion (with -Wshorten-64-to-32) is the
+  # closest check, so a Mac build catches most of these before CI does.
+  check_cxx_compiler_flag(-Wimplicit-int-conversion VMXDECK_HAVE_WIMPLICIT_INT_CONVERSION)
+  if(VMXDECK_HAVE_WIMPLICIT_INT_CONVERSION)
+    list(APPEND VMXDECK_STRICT_CXX_WARNING_FLAGS -Wimplicit-int-conversion)
+    list(APPEND VMXDECK_BASIC_CXX_WARNING_FLAGS -Wimplicit-int-conversion)
+  endif()
 endif()
 
 # ==== Helper Functions ========================================================
