@@ -17,18 +17,29 @@ on:
       - 'Doxyfile'
       - 'README.md'
       - '.github/workflows/docs.yml'
+  # Nightly, so main's slow macOS checks run even on a quiet day.
+  schedule:
+    - cron: '0 9 * * *'
   workflow_dispatch:
 
-# A new push to a pull request cancels that PR's older, superseded run. Every
-# push to main runs in full (its group is the commit), so no commit there
-# goes untested.
+# macOS runners are scarce: 5 at a time for the whole account (vmx-deck, embr
+# and vmx share them), and GitHub's own arm64 pool runs short at times.
+#
+# A new push to a pull request cancels that PR's older run. Runs on main
+# (pushes, the nightly run, dispatches) queue one behind another instead of
+# overlapping, so merging several pull requests in a row doesn't start several
+# full runs at once; no run is dropped (queue: max holds up to 100).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.sha }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  queue: ${{ github.event_name == 'pull_request' && 'single' || 'max' }}
 
 jobs:
-  # macOS runners are scarce (5 at a time per account): five jobs start at
-  # once, and the two short debug builds follow (see host-debug).
+  # A pull request runs four macOS jobs: host-release, firmware, the app and
+  # host-debug. Main and the nightly run add the slow ones, whose checks the
+  # Ubuntu workflow also runs on every pull request: host-debug again with
+  # Ninja (in the host-debug job), host-asan and host-tsan (one job), and the
+  # Renode e2e.
 
   # The server for the Renode E2E, in its own job so the E2E starts as soon
   # as this and the firmware are built, not after every host build.
@@ -77,40 +88,25 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  host:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - preset: host-tsan
-            generator: ""
-          - preset: host-asan
-            generator: ""
-    uses: ./.github/workflows/_reusable-host.yml
-    with:
-      os: macos-latest
-      preset: ${{ matrix.preset }}
-      generator: ${{ matrix.generator }}
-      run_tests: true
-
-  # The two short debug builds wait for the firmware job, so the five jobs
-  # above take the five runners at once (GitHub ignores the order jobs are
-  # listed in). They run whatever the firmware job's result.
   host-debug:
-    needs: [ firmware ]
-    if: ${{ !cancelled() }}
-    strategy:
-      fail-fast: false
-      matrix:
-        generator: [ "", Ninja ]
     uses: ./.github/workflows/_reusable-host.yml
     with:
       os: macos-latest
       preset: host-debug
-      generator: ${{ matrix.generator }}
+      run_tests: true
+      also_ninja: ${{ github.event_name != 'pull_request' }}
+
+  sanitizers:
+    if: ${{ github.event_name != 'pull_request' }}
+    uses: ./.github/workflows/_reusable-host.yml
+    with:
+      os: macos-latest
+      preset: host-asan
+      extra_presets: host-tsan
       run_tests: true
 
   renode-e2e:
+    if: ${{ github.event_name != 'pull_request' }}
     needs: [ host-release, firmware ]
     uses: ./.github/workflows/_reusable-renode.yml
     with:

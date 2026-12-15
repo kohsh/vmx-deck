@@ -1066,7 +1066,8 @@ def recipe_doxygen(open_browser: bool = False) -> int:
 def recipe_gate(host_preset: str, fw_preset: str, sanitizers: bool = False) -> int:
     """The local gate (AGENTS.md): the checks CI runs that this machine can
     run, stopping at the first failure. Every firmware variant CI builds, the
-    host build and its tests, the Renode suites, docs with the site check,
+    host build and its tests (again with Ninja when it's installed, as CI
+    does), the Renode suites, docs with the site check,
     lint, and the wasm tests when Emscripten is installed; with
     @p sanitizers, the host-asan and host-tsan tests too."""
     env = build_child_env()
@@ -1075,7 +1076,10 @@ def recipe_gate(host_preset: str, fw_preset: str, sanitizers: bool = False) -> i
         return 0 if configure_and_build_preset(preset) else 1
 
     def check_elfs() -> int:
-        for preset in ("firmware-debug", "firmware-release"):
+        presets = ["firmware-debug", "firmware-release"]
+        if shutil.which("ninja", path=env.get("PATH")):
+            presets.append("firmware-debug-ninja")
+        for preset in presets:
             if not find_built_binary(preset, "src/client", "client.elf"):
                 print(c_red(f"  client.elf missing from build/{preset}."))
                 return 1
@@ -1083,6 +1087,20 @@ def recipe_gate(host_preset: str, fw_preset: str, sanitizers: bool = False) -> i
 
     def bootloader_e2e() -> int:
         return run_cmd_live([sys.executable, str(REPO_ROOT / "sim/renode/run_bootloader_e2e.py")], env=env)
+
+    def ninja(preset: str, test: bool) -> int:
+        """@p preset again with Ninja, in build/<preset>-ninja, as CI does."""
+        if not shutil.which("ninja", path=env.get("PATH")):
+            print(c_yellow("  Ninja not found: skipping the Ninja builds (CI runs them)."))
+            return 0
+        build_dir = str(REPO_ROOT / "build" / f"{preset}-ninja")
+        for cmd in (["cmake", "--preset", preset, "-G", "Ninja", "-B", build_dir],
+                    ["cmake", "--build", build_dir, "--parallel"]):
+            if run_cmd_live(cmd, env=env) != 0:
+                return 1
+        if test:
+            return run_cmd_live(["ctest", "--test-dir", build_dir, "--output-on-failure", "--parallel"], env=env)
+        return 0
 
     def web_test() -> int:
         if not find_emscripten():
@@ -1094,9 +1112,11 @@ def recipe_gate(host_preset: str, fw_preset: str, sanitizers: bool = False) -> i
         ("format-check", lambda: recipe_format(check_only=True)),
         ("firmware-debug", lambda: build("firmware-debug")),
         ("firmware-release", lambda: build("firmware-release")),
+        ("firmware-debug (Ninja)", lambda: ninja("firmware-debug", test=False)),
         ("client.elf in every variant", check_elfs),
         (host_preset, lambda: build(host_preset)),
         (f"ctest {host_preset}", lambda: recipe_ctest(host_preset)),
+        (f"{host_preset} (Ninja) and its tests", lambda: ninja(host_preset, test=True)),
         ("Renode e2e", lambda: recipe_renode_e2e(host_preset, fw_preset)),
         ("Renode bootloader e2e", bootloader_e2e),
         ("docs", lambda: recipe_doxygen(open_browser=False)),

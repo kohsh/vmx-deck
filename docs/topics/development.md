@@ -37,6 +37,7 @@ The workbench checks for these on start and installs what's missing (`p`):
 | Emscripten and Node 22 or later | The web mixer's `.wasm` and its tests. On Windows and Linux the workbench installs emsdk 7.0.5 (the version CI uses) into `.emsdk/`, which the builds find without `EMSDK` set |
 | Doxygen and Graphviz | These docs |
 | clang-format and clang-tidy | `--run format`, `--run format-check`, `--run lint` |
+| Ninja | Optional: `--run gate` also builds and tests with it, as CI does |
 
 CMake fetches every library with `FetchContent`, using an installed copy when
 there is one: vmx, Asio, CLI11, fmt, FTXUI, Crow, GoogleTest, SDL2,
