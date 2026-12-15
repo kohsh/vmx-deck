@@ -20,6 +20,7 @@ the remaining checks just haven't been run.
 | The deck's update job (D-01 to D-08) | `vmxdeck_bootloader_tests` | In CI |
 | Renode end to end (Embr's E1 to E9, the deck's E10 to E14) | `run_bootloader_e2e.py`, Embr's `--run renode-boot` | In CI on Ubuntu, macOS and Windows |
 | HW-02: the one-time install over SWD, option bytes read back | The bench, 2026-12-14 | Passed: `OPTCR` `0x0FF8AAE1` (WRP sectors 0-2, BOR level 3, RDP 0) |
+| HW-03: update from the macOS menu bar app | The bench, 2026-12-14 | Passed: 0.4.0 (test key) to 0.5.0 (release key) from Settings > Devices |
 
 ## Left in Embr (design §6.3 and §7)
 
@@ -42,7 +43,6 @@ On the deck's Black Pill, with the ST-Link and a USB-serial adapter at hand.
 | ID | Check | Needs |
 | :-- | :-- | :-- |
 | HW-01 | Recovery: reach the ROM bootloader over USART1 and USB DFU | A USB-serial adapter on PA9/PA10 |
-| HW-03 | Update from the macOS menu bar app | Not recorded yet; the 0.5.0 release offers it |
 | HW-04 | Update from the Windows tray app, twice; no driver install | A Windows PC |
 | HW-05, HW-06 | Pull the cable at the consent prompt, mid-upload, and during `FINISH` | |
 | HW-07 | Hold the knob while plugging in: update mode, then back after 30 s | |
@@ -56,7 +56,7 @@ On the deck's Black Pill, with the ST-Link and a USB-serial adapter at hand.
 
 ## Order
 
-1. The bench checks that need nothing new: HW-03, HW-05 to HW-09, HW-11,
+1. The bench checks that need nothing new: HW-05 to HW-09, HW-11,
    HW-13. They exercise what users run today.
 2. Embr's CI gates: size and stack, X-05 to X-09, coverage, then the
    fuzzers. Each goes in an Embr patch or minor release.
