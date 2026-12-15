@@ -1,8 +1,11 @@
 # USB Bootloader Plan: Firmware Updates over the Deck's USB-C Cable
 
-Status: **proposed, not started** (revision 3). Nothing in this plan touches a
-real deck until every gate in §6.3, "Done before hardware", is green in
-simulation and emulation.
+Status: **implemented, archived 2026-12-14** (revision 3). The design lives
+on, product-neutral, as Embr's
+[`docs/design/embr_boot_design.md`](https://github.com/kohsh/embr/blob/main/docs/design/embr_boot_design.md),
+with the same section numbers; the deck shipped it in 0.5.0. The checks
+still open from §6.3 and §9 are in
+[`../future_work/bootloader_validation_plan.md`](../future_work/bootloader_validation_plan.md).
 
 Revision 2 rethought revision 1 against the corner cases in §5 and the
 open-source bootloaders in §3. Revision 3 goes back to **one app slot**, so the

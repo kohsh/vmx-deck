@@ -3,8 +3,8 @@
 # protocol (U-*, P-*), the boot decision (B-*) and the host updater (H-*)
 # on a simulated device running the real core over a strict flash model
 # (sim/), the deck hosts' update job (D-*), and power cuts at every flash
-# operation (X-*). Test IDs follow
-# docs/future_work/usb_bootloader_plan.md §7.
+# operation (X-*). Test IDs follow Embr's
+# docs/design/embr_boot_design.md §7.
 
 # ==== Sources =================================================================
 

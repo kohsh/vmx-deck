@@ -9,5 +9,8 @@ Long-form plans that AI agents have already **executed** during this project. Th
 | [`bsp_display_geometry_plan.md`](bsp_display_geometry_plan.md) | Board-owned display geometry (`vso::board_spec`), UI layout reflowed from a run-time display spec, board-sized simulator and Renode panel, with an execution record |
 | [`review_cleanup_plan.md`](review_cleanup_plan.md) | Code-review cleanup queue (17 one-commit tasks, wire_protocol → CMake), with an execution record. Source notes: [`review_cleanup_original_notes.txt`](review_cleanup_original_notes.txt) |
 | [`host_tray_app_plan.md`](host_tray_app_plan.md) | Shared mixer and multi-client host (`MixerHost`, `ClientHost`, `AppCore`), the macOS menu bar app, the Windows tray app and the WebAssembly web mixer, with what each phase changed from the plan |
+| [`usb_bootloader_plan.md`](usb_bootloader_plan.md) | The USB bootloader's design (revision 3): one app slot, checks before the erase, resumable uploads, write-once state flags, Ed25519 signing, corner cases and the validation plan. Now product-neutral in Embr as `docs/design/embr_boot_design.md` |
+| [`embr_framework_plan.md`](embr_framework_plan.md) | Embr split out as its own repository (`kohsh/embr`), fetched with `FetchContent`, with per-module versions checked in CI (phase 1), then the bootloader (phase 2) |
+| [`bootloader_adoption_plan.md`](bootloader_adoption_plan.md) | The deck moved onto Embr Boot: the slot link, the app's side of the contract, updates from the host apps, release signing, flashing and packaging (released in 0.5.0) |
 
 When a plan in [`../future_work/`](../future_work/) is fully executed, move it here and add a row.

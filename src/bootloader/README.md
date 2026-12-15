@@ -1,10 +1,9 @@
 # USB Bootloader
 
 **Container group** (C11 firmware). The VMX Deck's USB bootloader, built on
-[Embr](https://github.com/kohsh/embr#readme) Boot, and its test apps, built and tested apart from
-the deck's own firmware and apps until its test results are accepted
-([plan](../../docs/future_work/usb_bootloader_plan.md)). Nothing outside
-`src/bootloader/`, `src/embr/` and `tests/bootloader/` links these targets.
+[Embr](https://github.com/kohsh/embr#readme) Boot ([design](https://github.com/kohsh/embr/blob/main/docs/design/embr_boot_design.md)), and its
+test apps. The deck's firmware runs from the bootloader's slot; nothing
+outside `src/bootloader/` and `tests/bootloader/` links these targets.
 
 Embr Boot's C11 libraries (host and firmware), and this deck's board:
 

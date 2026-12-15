@@ -1,8 +1,11 @@
 # Embr Framework Plan
 
-**Status:** in progress. Embr Boot is done inside this repository
-(`src/embr/boot/`) and merged to `main`, ready to move with the split. Everything else below is proposed and waits for a
-go-ahead, one milestone at a time.
+**Status:** done (archived 2026-12-14). Phase 1 split Embr out as
+[`kohsh/embr`](https://github.com/kohsh/embr) (v1.0.0), and phase 2 moved the
+deck onto Embr Boot (v1.1.0 to v1.2.1). The deck fetches Embr at a release
+tag (`cmake/VmxDeckEmbr.cmake`). Paths below such as `src/embr/` describe
+the tree before the split. The host-side libraries that come next are in
+[`../future_work/reuse_extraction_plan.md`](../future_work/reuse_extraction_plan.md).
 
 ## Goal
 
