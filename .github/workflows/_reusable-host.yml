@@ -25,10 +25,22 @@ on:
         required: false
         type: string
         default: ""
+      # Folding several builds into one job saves runners where they are
+      # scarce (macOS): also_ninja builds and tests the preset again with
+      # Ninja in build/<preset>-ninja (ccache makes it mostly hits);
+      # extra_presets (space-separated) builds and tests more presets after it.
+      also_ninja:
+        required: false
+        type: boolean
+        default: false
+      extra_presets:
+        required: false
+        type: string
+        default: ""
 
 jobs:
   build:
-    name: ${{ inputs.preset }}${{ inputs.generator != '' && format(' ({0})', inputs.generator) || '' }}
+    name: ${{ inputs.preset }}${{ inputs.generator != '' && format(' ({0})', inputs.generator) || '' }}${{ inputs.also_ninja && ' + Ninja' || '' }}${{ inputs.extra_presets != '' && format(' + {0}', inputs.extra_presets) || '' }}
     runs-on: ${{ inputs.os }}
     env:
       # ccache: the fetched dependencies and unchanged sources compile once,
@@ -121,9 +133,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .ccache
-          key: ccache2-${{ inputs.os }}-${{ steps.toolchain.outputs.id }}-${{ inputs.preset }}-${{ inputs.generator }}-${{ github.sha }}
+          key: ccache2-${{ inputs.os }}-${{ steps.toolchain.outputs.id }}-${{ inputs.preset }}-${{ inputs.generator }}${{ inputs.extra_presets != '' && '-multi' || '' }}-${{ github.sha }}
           restore-keys: |
-            ccache2-${{ inputs.os }}-${{ steps.toolchain.outputs.id }}-${{ inputs.preset }}-${{ inputs.generator }}-
+            ccache2-${{ inputs.os }}-${{ steps.toolchain.outputs.id }}-${{ inputs.preset }}-${{ inputs.generator }}${{ inputs.extra_presets != '' && '-multi' || '' }}-
 
       - name: Reset ccache statistics
         run: ccache --zero-stats
@@ -172,7 +184,7 @@ jobs:
           if ($bash -match 'WindowsApps') { throw "bash resolves to the WSL launcher ($bash): PATH order is wrong" }
 
       - name: Ensure Ninja is installed
-        if: inputs.generator == 'Ninja'
+        if: inputs.generator == 'Ninja' || inputs.also_ninja
         shell: bash
         run: |
           if ! command -v ninja >/dev/null 2>&1; then
@@ -235,6 +247,33 @@ jobs:
       - name: Test (${{ inputs.preset }})
         if: inputs.run_tests
         run: ctest --preset ${{ inputs.preset }}
+
+      - name: Build and test (${{ inputs.preset }}, Ninja)
+        if: inputs.also_ninja
+        shell: bash
+        run: |
+          dir="build/${{ inputs.preset }}-ninja"
+          cmake --preset "${{ inputs.preset }}" -G Ninja -B "$dir"
+          cmake --build "$dir" --parallel
+          if [[ "${{ inputs.run_tests }}" == true ]]; then
+            ctest --test-dir "$dir" --output-on-failure --parallel
+          fi
+
+      - name: Build and test (${{ inputs.extra_presets }})
+        if: inputs.extra_presets != ''
+        shell: bash
+        run: |
+          for preset in ${{ inputs.extra_presets }}; do
+            echo "::group::$preset"
+            cmake --preset "$preset"
+            cmake --build --preset "$preset" --parallel
+            if [[ "${{ inputs.run_tests }}" == true ]]; then ctest --preset "$preset"; fi
+            echo "::endgroup::"
+          done
+
+      - name: ccache statistics (all builds)
+        if: inputs.also_ninja || inputs.extra_presets != ''
+        run: ccache --show-stats
 
       - name: Stage server and embr_boot_tool for the Renode suites
         if: inputs.upload_server_artifact != ''

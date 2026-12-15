@@ -83,7 +83,7 @@ python3 vmxdeck.py --run gate        # or gate-full: adds host-asan and host-tsa
 
 The gate runs, stopping at the first failure: `format-check`; the
 `firmware-debug` and `firmware-release` builds; the `host-debug` build and
-`ctest`; the full-ELF Renode e2e and the bootloader e2e; docs (0 Doxygen
+`ctest`; both again with Ninja when it's installed (as CI does); the full-ELF Renode e2e and the bootloader e2e; docs (0 Doxygen
 warnings, then `tools/docs/check_site.py`); `lint` (any clang-tidy finding
 fails); and `web-test` when Emscripten is installed. It configures a preset
 whose build directory doesn't exist yet. For threading or memory-sensitive
