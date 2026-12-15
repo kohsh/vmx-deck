@@ -33,7 +33,7 @@ import time
 import webbrowser
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent / "sim"))
@@ -1053,12 +1053,68 @@ def recipe_doxygen(open_browser: bool = False) -> int:
     if rc == 0:
         rc = run_cmd_live([dox, "Doxyfile"], env=env)
     if rc == 0:
+        rc = run_cmd_live([sys.executable, str(REPO_ROOT / "tools/docs/check_site.py")], env=env)
+    if rc == 0:
         index_html = docs_dir / "html/index.html"
         print(c_green(f"  Doxygen HTML built cleanly (0 warnings): {index_html}"))
         if open_browser:
             webbrowser.open(index_html.as_uri())
             print(c_dim("  Opened in your default browser."))
     return rc
+
+
+def recipe_gate(host_preset: str, fw_preset: str, sanitizers: bool = False) -> int:
+    """The local gate (AGENTS.md): the checks CI runs that this machine can
+    run, stopping at the first failure. Every firmware variant CI builds, the
+    host build and its tests, the Renode suites, docs with the site check,
+    lint, and the wasm tests when Emscripten is installed; with
+    @p sanitizers, the host-asan and host-tsan tests too."""
+    env = build_child_env()
+
+    def build(preset: str) -> int:
+        return 0 if configure_and_build_preset(preset) else 1
+
+    def check_elfs() -> int:
+        for preset in ("firmware-debug", "firmware-release"):
+            if not find_built_binary(preset, "src/client", "client.elf"):
+                print(c_red(f"  client.elf missing from build/{preset}."))
+                return 1
+        return 0
+
+    def bootloader_e2e() -> int:
+        return run_cmd_live([sys.executable, str(REPO_ROOT / "sim/renode/run_bootloader_e2e.py")], env=env)
+
+    def web_test() -> int:
+        if not find_emscripten():
+            print(c_yellow("  Emscripten not found: skipping the wasm tests (CI's `web` job runs them)."))
+            return 0
+        return recipe_web_test()
+
+    steps: list[tuple[str, Callable[[], int]]] = [
+        ("format-check", lambda: recipe_format(check_only=True)),
+        ("firmware-debug", lambda: build("firmware-debug")),
+        ("firmware-release", lambda: build("firmware-release")),
+        ("client.elf in every variant", check_elfs),
+        (host_preset, lambda: build(host_preset)),
+        (f"ctest {host_preset}", lambda: recipe_ctest(host_preset)),
+        ("Renode e2e", lambda: recipe_renode_e2e(host_preset, fw_preset)),
+        ("Renode bootloader e2e", bootloader_e2e),
+        ("docs", lambda: recipe_doxygen(open_browser=False)),
+        ("lint", lambda: recipe_lint(host_preset)),
+        ("web-test", web_test),
+    ]
+    if sanitizers:
+        for preset in ("host-asan", "host-tsan"):
+            steps += [(preset, lambda p=preset: build(p)), (f"ctest {preset}", lambda p=preset: recipe_ctest(p))]
+
+    started = time.monotonic()
+    for name, step in steps:
+        print(c_cyan(f"\n== gate: {name}"), flush=True)
+        if step() != 0:
+            print(c_red(f"\n  The gate failed at: {name}"), flush=True)
+            return 1
+    print(c_green(f"\n  The gate passed ({len(steps)} steps, {time.monotonic() - started:.0f} s)."))
+    return 0
 
 
 def recipe_media_check() -> int:
@@ -2100,6 +2156,10 @@ def deck_recipes() -> RecipeBook:
              lambda a: recipe_ctest(a.host_preset))
     book.add("docs", "Build Strict Doxygen HTML Documentation (no C++ build needed)",
              lambda a: recipe_doxygen(open_browser=False))
+    book.add("gate", "The local gate: what CI checks that this machine can (AGENTS.md)",
+             lambda a: recipe_gate(a.host_preset, a.firmware_preset))
+    book.add("gate-full", "The local gate plus the host-asan and host-tsan tests",
+             lambda a: recipe_gate(a.host_preset, a.firmware_preset, sanitizers=True))
     book.add("format-check", "Check C/C++ formatting against .clang-format (dry-run)",
              lambda a: recipe_format(check_only=True))
     book.add("format", "Auto-format all C/C++ sources & headers in-place",

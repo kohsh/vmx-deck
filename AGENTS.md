@@ -74,22 +74,25 @@ exception. See `docs/topics/build_architecture.md` ("Warnings Are Errors").
 
 ## Before Committing: Local Gate
 
-Run all of these and fix anything they report:
+Format, then run the gate and fix anything it reports:
 
 ```console
-python3 vmxdeck.py --run format && python3 vmxdeck.py --run format-check
-cmake --build --preset firmware-debug --parallel
-cmake --build --preset firmware-release --parallel
-cmake --build --preset host-debug --parallel
-ctest --preset host-debug
-python3 vmxdeck.py --run e2e     # full-ELF Renode end-to-end (10 checks)
-python3 vmxdeck.py --run docs    # Doxygen must build with 0 warnings
-python3 vmxdeck.py --run lint    # clang-tidy: any finding fails
+python3 vmxdeck.py --run format
+python3 vmxdeck.py --run gate        # or gate-full: adds host-asan and host-tsan
 ```
 
-For threading or memory-sensitive changes, also run `ctest` on the
-`host-asan` and `host-tsan` presets. Configure a preset first with
-`cmake --preset <name>` if its build directory doesn't exist.
+The gate runs, stopping at the first failure: `format-check`; the
+`firmware-debug` and `firmware-release` builds; the `host-debug` build and
+`ctest`; the full-ELF Renode e2e and the bootloader e2e; docs (0 Doxygen
+warnings, then `tools/docs/check_site.py`); `lint` (any clang-tidy finding
+fails); and `web-test` when Emscripten is installed. It configures a preset
+whose build directory doesn't exist yet. For threading or memory-sensitive
+changes run `gate-full`.
+
+CI also builds with GCC and libstdc++ (Ubuntu) and MSVC (Windows), with Ninja,
+and the Windows and macOS apps; a Mac can't run those, so watch for missing
+standard includes (libc++ pulls in more headers than libstdc++) and narrowing
+conversions (MSVC's C4244 is an error under `/WX`).
 
 ## Commits and Pushing
 
