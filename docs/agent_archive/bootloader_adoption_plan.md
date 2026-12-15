@@ -1,6 +1,6 @@
 # Bootloader Adoption Plan: Moving the Deck onto Embr Boot
 
-**Status:** done (phase 2 of the [Embr plan](embr_framework_plan.md)). The
+**Status:** done (archived 2026-12-14; phase 2 of the [Embr plan](embr_framework_plan.md), released in 0.5.0). The
 deck runs from the bootloader's slot: the firmware build makes only the slot
 image, `client.elf` (and `client.embr` from it), every flashing path and the
 deck's e2e suite go through the bootloader, and the host apps update a deck

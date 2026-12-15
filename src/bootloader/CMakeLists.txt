@@ -1,7 +1,5 @@
-# The VMX Deck's USB bootloader, built on Embr Boot (from Embr), and
-# everything that exercises it, kept apart from the deck's main firmware and
-# host apps until its tests are accepted
-# (docs/future_work/usb_bootloader_plan.md).
+# The VMX Deck's USB bootloader, built on Embr Boot (from Embr; design in
+# Embr's docs/design/embr_boot_design.md), and everything that exercises it.
 #
 # - boards/<board> (C11): the board's flash map for the bootloader
 # - firmware (firmware builds): the bootloader image and its test apps

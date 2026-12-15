@@ -513,7 +513,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_ut.dots.append((2270, 546))
 
     # =========================================================================
-    # 9. The USB bootloader (Embr Boot in src/embr/, the deck's in src/bootloader/)
+    # 9. The USB bootloader (Embr Boot from Embr, the deck's in src/bootloader/)
     # =========================================================================
     # Three columns right of the desktop apps: firmware (A), the shared C
     # libraries (B) and the host side (C), with gutters between them.

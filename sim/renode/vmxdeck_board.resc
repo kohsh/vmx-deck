@@ -67,7 +67,7 @@ macro reset
 """
 
 # The option bytes of a board that has had the bootloader's one-time install
-# (usb_bootloader_plan.md D11): WRP on sectors 0-2, BOR level 3 (BOR_LEV 0b00), RDP level 0,
+# (Embr's embr_boot_design.md D11): WRP on sectors 0-2, BOR level 3 (BOR_LEV 0b00), RDP level 0,
 # software watchdog.
 sysbus WriteDoubleWord 0x40023C08 0x08192A3B
 sysbus WriteDoubleWord 0x40023C08 0x4C5D6E7F

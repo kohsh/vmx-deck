@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Bootloader end-to-end test in Renode (docs/future_work/usb_bootloader_plan.md).
+Bootloader end-to-end test in Renode (Embr's docs/design/embr_boot_design.md).
 
 Runs Embr Boot's scenarios (embr.renode.boot_e2e, E1-E9) on the deck's board:
 vmxdeck_bootloader.elf on the emulated STM32F411 (vmxdeck_client_usb.resc,

@@ -328,9 +328,9 @@ The tray app's C# layers have xUnit suites, run on Windows only (they load the C
 | **FirmwareReleasesTests** ([`apps/windows/VmxDeckKit.Tests/FirmwareReleasesTests.cs`](https://github.com/kohsh/vmx-deck/blob/main/apps/windows/VmxDeckKit.Tests/FirmwareReleasesTests.cs)) | `VmxDeckKit` | The same release parsing and install kinds as the macOS suite, plus downloads through a fake `HttpClient`: kept only when they match the release's `SHA256SUMS`, and the model listing a deck's releases (or reporting that listing failed). |
 | **SettingsTests** ([`apps/windows/VmxDeckKit.Tests/SettingsTests.cs`](https://github.com/kohsh/vmx-deck/blob/main/apps/windows/VmxDeckKit.Tests/SettingsTests.cs)) | `VmxDeckKit` | `HostSettings` defaults matching the core's; `SettingsStore` saving and reloading, and keeping the defaults for older or broken files; `LaunchAtLogin` writing the Run key (under a scratch registry key); the web mixer URLs; and the connection status wording. |
 | **MixerPanelTests** ([`apps/windows/VmxDeckKit.Tests/MixerPanelTests.cs`](https://github.com/kohsh/vmx-deck/blob/main/apps/windows/VmxDeckKit.Tests/MixerPanelTests.cs)) | `VmxDeckKit` | The flyout's view model: the default device and its apps, picking another device, a slider moving the mixer, model changes updating rows without echoing commands back, and meters following peaks and going quiet when muted. |
-### USB Bootloader (separate until accepted)
+### USB Bootloader
 
-The USB bootloader ([plan](https://github.com/kohsh/vmx-deck/blob/main/docs/future_work/usb_bootloader_plan.md), [`src/bootloader/`](https://github.com/kohsh/vmx-deck/blob/main/src/bootloader/README.md)) has its own two tiers, kept apart from the deck's suites until its results are accepted:
+The USB bootloader ([design](https://github.com/kohsh/embr/blob/main/docs/design/embr_boot_design.md), [`src/bootloader/`](https://github.com/kohsh/vmx-deck/blob/main/src/bootloader/README.md)) has its own two tiers. The checks still open are in [`bootloader_validation_plan.md`](https://github.com/kohsh/vmx-deck/blob/main/docs/future_work/bootloader_validation_plan.md):
 
 | Suite | Target | What it covers |
 | :--- | :--- | :--- |

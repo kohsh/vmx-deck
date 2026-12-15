@@ -5,7 +5,7 @@ Decks on v0.4.0 run their app from the start of flash, where the bootloader
 goes, and an app can't replace the flash it runs from. This writes the full
 image (the bootloader, and the app installed in its slot) with a debug probe
 through OpenOCD, then sets the option bytes the bootloader needs and checks
-them (docs/future_work/usb_bootloader_plan.md §4.16, D11):
+them (Embr's docs/design/embr_boot_design.md §4.16, D11):
 
   - WRP on sectors 0-2, so nothing but a debugger rewrites the bootloader
   - BOR level 3 (about 2.7 V), so flash isn't written on a sagging supply
