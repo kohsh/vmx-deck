@@ -49,6 +49,7 @@ import_embr()
 from embr.e2e import (  # noqa: E402
     PanelClient,
     Processes,
+    RenodeClock,
     TcpRelay,
     UsbHostControl,
     find_renode,
@@ -78,15 +79,28 @@ def header_hash(fb: bytes) -> str:
     return hashlib.sha256(fb[:HEADER_STRIP_BYTES]).hexdigest()
 
 
+def frame_hash(fb: bytes) -> str:
+    return hashlib.sha256(fb).hexdigest()
+
+
+#: Seconds a new header must hold before a check trusts it: the bridge can send a frame mid-redraw, so a slow host can show
+#: a half-drawn header that is merely "new" (EmbrPanelBridge.cs, wait_stable()).
+QUIET_S = 0.3
+
+
 def run_usb_phase(repo: Path, renode_bin: str, firmware: str, server_path: Path) -> bool:
     """Checks 8-10: the deck on USB-C, and the computer suspending the bus."""
     srv_port = 19020
     data_port = 19021
     cmd_port = 19022
-    heartbeat_ms = 3000
+    # Wall-clock time on the server, against the deck's pings every 500 ms of
+    # emulated time: the session holds while the emulator runs above 1/12 of
+    # real time (CI runners manage about 1/3), and check 10 sees it drop.
+    heartbeat_ms = 6000
     run = Processes(repo)
     relay = TcpRelay(srv_port, data_port)
     usb = None
+    clock: RenodeClock | None = None
     ok = False
 
     def count(substr: str) -> int:
@@ -105,11 +119,14 @@ def run_usb_phase(repo: Path, renode_bin: str, firmware: str, server_path: Path)
             "include @sim/renode/vmxdeck_client_usb.resc"
         )
         run.start("renode", [renode_bin, "--disable-xwt", "--console", "-e", resc])
+        clock = RenodeClock(run, "renode")
         assert wait_tcp("127.0.0.1", cmd_port, 60.0), "Renode USB command port failed to bind"
         usb = UsbHostControl(cmd_port)
 
         # 8. The firmware finds the OTG_FS core (CID) and enumerates.
-        assert wait_until(lambda: usb.send("state")["configured"], 30.0), "the deck never got configured over USB"
+        assert wait_until(lambda: usb.send("state")["configured"], 30.0), (
+            "the deck never got configured over USB"
+        )
         print("[e2e] PASS 8/10: the deck chose USB-C; the emulated computer configured its CDC device", flush=True)
 
         # 9. macOS suspends an idle device that no app has open; opening the
@@ -125,7 +142,8 @@ def run_usb_phase(repo: Path, renode_bin: str, firmware: str, server_path: Path)
         print("[e2e] PASS 9/10: Idle USB suspend, then the app opens the port -> deck syncs", flush=True)
 
         # 10. The computer sleeps for longer than the heartbeat timeout (the
-        #     host drops the session), then wakes: the deck must resync.
+        #     host drops the session), then wakes: the deck must resync. The
+        #     server's timeout is the host's time, so this wait is too.
         assert usb.send("suspend")["suspended"]
         assert wait_until(lambda: count("Client session closed") >= 1, heartbeat_ms / 1000.0 + 15.0), (
             "the server never dropped the session while the computer slept"
@@ -133,6 +151,7 @@ def run_usb_phase(repo: Path, renode_bin: str, firmware: str, server_path: Path)
         assert not usb.send("resume")["suspended"]
         assert wait_until(lambda: count("TX SNAPSHOT") >= 2, 20.0), "no resync after the computer woke"
         print("[e2e] PASS 10/10: Computer sleep (USB suspend) past the heartbeat, then wake -> deck resyncs", flush=True)
+        print(f"[e2e] Emulator speed: {clock.speed()}", flush=True)
         ok = True
         return True
     except AssertionError as ex:
@@ -140,6 +159,8 @@ def run_usb_phase(repo: Path, renode_bin: str, firmware: str, server_path: Path)
         return False
     finally:
         if not ok:
+            if clock is not None:
+                print(f"\n[e2e] Emulator speed: {clock.speed()}", file=sys.stderr)
             for title in ("server", "renode"):
                 if run.tail(title):
                     print(f"\n--- {title} log tail (USB phase) ---", file=sys.stderr)
@@ -198,6 +219,7 @@ def main() -> int:
     relay = TcpRelay(srv_port, uart_port)
     panel = None
     passed = False
+    clock: RenodeClock | None = None
 
     try:
         # 1. Start real host server with --mock-mixer
@@ -217,6 +239,8 @@ def main() -> int:
         # 2. Start Renode: the bootloader, which starts the client from its slot
         resc = f"{renode_path_add()}; {firmware}; $uartPort={uart_port}; include @sim/renode/vmxdeck_client.resc"
         renode = run.start("renode", [renode_bin, "--disable-xwt", "--console", "-e", resc])
+        # Emulated time, for the log: how fast this host ran the machine.
+        clock = RenodeClock(run, "renode")
         assert wait_tcp("127.0.0.1", panel_port, 60.0), "Renode panel bridge failed to bind"
 
         panel = PanelClient("127.0.0.1", panel_port, LCD_W, LCD_H)
@@ -234,9 +258,7 @@ def main() -> int:
 
         # 3. Connect USART1 relay -> server handshake & snapshot
         relay.start()
-        deadline = time.monotonic() + 20.0
-        while time.monotonic() < deadline and not has_log("TX SNAPSHOT"):
-            time.sleep(0.05)
+        wait_until(lambda: has_log("TX SNAPSHOT"), 20.0)
         assert has_log("TX SNAPSHOT"), f"Missing TX SNAPSHOT in server logs: {run.tail('server')}"
         assert panel.wait_for(
             lambda n, led, bl, fb: led and hashlib.sha256(fb).hexdigest() != h_wait,
@@ -251,23 +273,17 @@ def main() -> int:
 
         # 4. Turn Encoder 2 (+5 detents) -> verify server receives SET_DEVICE_VOLUME
         panel.turn_encoder(2, 5)
-        deadline = time.monotonic() + 10.0
-        while time.monotonic() < deadline and not has_log("SET_DEVICE_VOLUME"):
-            time.sleep(0.05)
+        wait_until(lambda: has_log("SET_DEVICE_VOLUME"), 10.0)
         assert has_log("SET_DEVICE_VOLUME"), f"Missing SET_DEVICE_VOLUME in server logs: {run.tail('server', 10)}"
         print("[e2e] PASS 3/10: Encoder 2 rotation triggered real SET_DEVICE_VOLUME over USART1", flush=True)
 
         # 5. Push Encoder 2 -> verify server receives SET_DEVICE_MUTE
         panel.press_button(2, virtual_ms=80)
-        deadline = time.monotonic() + 12.0
-        while time.monotonic() < deadline and not has_log("SET_DEVICE_MUTE"):
-            time.sleep(0.05)
+        wait_until(lambda: has_log("SET_DEVICE_MUTE"), 12.0)
         assert has_log("SET_DEVICE_MUTE"), f"Missing SET_DEVICE_MUTE in server logs: {run.tail('server', 10)}"
         # Unmute cleanly so Focus/Fader captures look vibrant
         panel.press_button(2, virtual_ms=80)
-        deadline = time.monotonic() + 12.0
-        while time.monotonic() < deadline and not has_log("muted=false"):
-            time.sleep(0.05)
+        wait_until(lambda: has_log("muted=false"), 12.0)
         assert has_log("muted=false"), f"Missing unmute ACK in server logs: {run.tail('server', 10)}"
         print("[e2e] PASS 4/10: Encoder 2 pushbutton triggered real SET_DEVICE_MUTE over USART1", flush=True)
 
@@ -277,11 +293,10 @@ def main() -> int:
 
         # Mode 2: Focus Big VU
         panel.press_button(1, virtual_ms=80)
-        assert panel.wait_for(
-            lambda n, led, bl, fb: header_hash(fb) not in mode_header_hashes,
-            15.0,
+        assert panel.wait_stable(
+            header_hash, lambda h: h not in mode_header_hashes, QUIET_S, 15.0,
             "Mode 2 (Focus Big VU) header transition",
-        )
+        ), "Mode 2 (Focus Big VU) header never settled"
         time.sleep(0.4)
         _, _, _, fb_mode2 = panel.snapshot()
         mode_header_hashes.add(header_hash(fb_mode2))
@@ -293,11 +308,10 @@ def main() -> int:
 
         # Mode 3: Console Fader Bank
         panel.press_button(1, virtual_ms=80)
-        assert panel.wait_for(
-            lambda n, led, bl, fb: header_hash(fb) not in mode_header_hashes,
-            15.0,
+        assert panel.wait_stable(
+            header_hash, lambda h: h not in mode_header_hashes, QUIET_S, 15.0,
             "Mode 3 (Console Fader Bank) header transition",
-        )
+        ), "Mode 3 (Console Fader Bank) header never settled"
         time.sleep(0.4)
         _, _, _, fb_mode3 = panel.snapshot()
         mode_header_hashes.add(header_hash(fb_mode3))
@@ -309,19 +323,18 @@ def main() -> int:
 
         # Mode 4: Settings -> move K1 to Backlight (row 2), turn K2 (-3 -> 70%)
         panel.press_button(1, virtual_ms=80)
-        assert panel.wait_for(
-            lambda n, led, bl, fb: header_hash(fb) not in mode_header_hashes,
-            15.0,
+        assert panel.wait_stable(
+            header_hash, lambda h: h not in mode_header_hashes, QUIET_S, 15.0,
             "Mode 4 (Settings) header transition",
-        )
+        ), "Mode 4 (Settings) header never settled"
         time.sleep(0.4)
         _, _, _, fb_settings_initial = panel.snapshot()
-        h_settings_initial = hashlib.sha256(fb_settings_initial).hexdigest()
+        h_settings_initial = frame_hash(fb_settings_initial)
         mode_header_hashes.add(header_hash(fb_settings_initial))
 
         panel.turn_encoder(1, 2)
         assert panel.wait_for(
-            lambda n, led, bl, fb: hashlib.sha256(fb).hexdigest() != h_settings_initial,
+            lambda n, led, bl, fb: frame_hash(fb) != h_settings_initial,
             10.0,
             "Settings cursor moved to Backlight row",
         )
@@ -338,11 +351,10 @@ def main() -> int:
 
         # Mode 5: Link Diagnostics
         panel.press_button(1, virtual_ms=80)
-        assert panel.wait_for(
-            lambda n, led, bl, fb: header_hash(fb) not in mode_header_hashes,
-            15.0,
+        assert panel.wait_stable(
+            header_hash, lambda h: h not in mode_header_hashes, QUIET_S, 15.0,
             "Mode 5 (Link Diagnostics) header transition",
-        )
+        ), "Mode 5 (Link Diagnostics) header never settled"
         time.sleep(0.4)
         _, _, _, fb_mode5 = panel.snapshot()
         mode_header_hashes.add(header_hash(fb_mode5))
@@ -364,6 +376,7 @@ def main() -> int:
         panel.turn_encoder(1, 1)
         assert panel.wait_for(lambda n, led, bl, fb: bl == 70, 15.0, "Wake from Sleep (BL restored to 70%)")
         print("[e2e] PASS 7/10: Long-press Sleep (0% PWM + blackout) and Wake (70% PWM) verified!", flush=True)
+        print(f"[e2e] Emulator speed: {clock.speed()}", flush=True)
 
         # The USB phase boots its own Renode (same panel port): stop this one.
         relay.stop()
@@ -378,6 +391,8 @@ def main() -> int:
         return 0
     finally:
         if not passed:
+            if clock is not None:
+                print(f"\n[e2e] Emulator speed: {clock.speed()}", file=sys.stderr)
             for title in ("server", "renode"):
                 if run.tail(title):
                     print(f"\n--- {title} log tail ---", file=sys.stderr)
