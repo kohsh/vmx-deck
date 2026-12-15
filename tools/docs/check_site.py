@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Checks a built documentation site has the pages it should.
+
+Doxygen builds cleanly even when a page silently goes missing (a group
+renamed, a topic moved to Embr), so CI and `vmxdeck.py --run docs` both run
+this after Doxygen. Run from anywhere:
+
+  python3 tools/docs/check_site.py [HTML_DIR]   (default build/docs/html)
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+
+#: Pages and assets the site must have, relative to its HTML directory.
+EXPECTED = [
+    "index.html",
+    "build_dependency_graph.svg",
+    "project_topics.html",
+    "project_targets.html",
+    "topic_architecture.html",
+    "target_src_server.html",
+    "macos_menu_bar.png",
+    "group__vmxdeck__wire__protocol.html",
+    "group__vmxdeck__client__core.html",
+    "group__vmxdeck__client__state.html",
+    "group__vmxdeck__client__proto.html",
+    "group__vmxdeck__client__app.html",
+    "group__vmxdeck__client__ui.html",
+    "group__vmxdeck__client__firmware.html",
+    "group__vmxdeck__client__front__panel__sim.html",
+    "group__vmxdeck__server__transport.html",
+    "group__vmxdeck__server.html",
+    "group__vmxdeck__server__test__client.html",
+    "doxygen-awesome.css",
+    "vmxdeck-theme.css",
+    "doxygen-awesome-darkmode-toggle.js",
+]
+
+
+def main() -> int:
+    html = Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / "build/docs/html"
+    missing = [name for name in EXPECTED if not (html / name).is_file()]
+    if missing:
+        print(f"The site in {html} is missing:", file=sys.stderr)
+        for name in missing:
+            print(f"  {name}", file=sys.stderr)
+        return 1
+    print(f"The site has all {len(EXPECTED)} expected pages.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

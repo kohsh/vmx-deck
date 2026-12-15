@@ -46,27 +46,7 @@ jobs:
 
       - name: Verify generated site layout
         run: |
-          test -f build/docs/html/index.html
-          test -f build/docs/html/build_dependency_graph.svg
-          test -f build/docs/html/project_topics.html
-          test -f build/docs/html/project_targets.html
-          test -f build/docs/html/topic_architecture.html
-          test -f build/docs/html/target_src_server.html
-          test -f build/docs/html/macos_menu_bar.png
-          test -f build/docs/html/group__vmxdeck__wire__protocol.html
-          test -f build/docs/html/group__vmxdeck__client__core.html
-          test -f build/docs/html/group__vmxdeck__client__state.html
-          test -f build/docs/html/group__vmxdeck__client__proto.html
-          test -f build/docs/html/group__vmxdeck__client__app.html
-          test -f build/docs/html/group__vmxdeck__client__ui.html
-          test -f build/docs/html/group__vmxdeck__client__firmware.html
-          test -f build/docs/html/group__vmxdeck__client__front__panel__sim.html
-          test -f build/docs/html/group__vmxdeck__server__transport.html
-          test -f build/docs/html/group__vmxdeck__server.html
-          test -f build/docs/html/group__vmxdeck__server__test__client.html
-          test -f build/docs/html/doxygen-awesome.css
-          test -f build/docs/html/vmxdeck-theme.css
-          test -f build/docs/html/doxygen-awesome-darkmode-toggle.js
+          python3 tools/docs/check_site.py
           touch build/docs/html/.nojekyll
 
       - name: Upload downloadable HTML artifact

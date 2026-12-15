@@ -86,7 +86,8 @@ python3 vmxdeck.py --run lint                # clang-tidy, one process per core
 
 ## Before Committing
 
-[`AGENTS.md`](../../AGENTS.md) lists the local gate every change passes:
-formatting, both firmware builds, the host build and tests, the end-to-end
-tests, the docs and clang-tidy, with the sanitizer presets for threading or
-memory changes.
+Every change passes the local gate, `python3 vmxdeck.py --run gate`
+([`AGENTS.md`](../../AGENTS.md)): formatting, both firmware builds, the host
+build and tests, both Renode end-to-end suites, the docs and their site check,
+clang-tidy and the wasm tests. `--run gate-full` adds the sanitizer presets,
+for threading or memory changes.
