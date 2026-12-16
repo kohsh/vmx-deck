@@ -68,6 +68,7 @@ class ClientHost
     /**
      * @brief Creates a stopped host.
      * @param pMixer The process's shared mixer.
+     * @param config Its sources, pairing and session settings.
      * @throws std::invalid_argument if @p pMixer is null.
      */
     ClientHost(
