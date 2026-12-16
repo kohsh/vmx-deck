@@ -34,12 +34,12 @@ host-side libraries in the deck.
    graph, the media and packaging scripts, and the house style
    (`coding_style.md`, `documentation.md`, `AGENTS.md`). Copies in Embr and
    VMX are left as they are (decided 2026-12-14).
-3. **The web transport stays in the deck:** `web_service` (`WebListener`,
+2. **The web transport stays in the deck:** `web_service` (`WebListener`,
    `WebSocketTransport`, `WebOriginPolicy`), `web_assets`,
    `tools/cmake/embed_files.cmake` and `tests/support/WebSocketTestClient`
    (decided 2026-12-14). They build on Embr's transport interface once it
    moves (milestone 3).
-4. **Volume memory is part of VMX's mixer**, not a library on top of it
+3. **Volume memory is part of VMX's mixer**, not a library on top of it
    (decided 2026-12-16). It's opt-in, with the save file's path as its
    argument; only the macOS backend acts on it, because Windows already
    remembers each app's volume. Every platform accepts the option, so the
@@ -59,8 +59,10 @@ host-side libraries in the deck.
    (decided 2026-12-16), so a slower observer's peaks fall on whole ticks of
    the sampling thread.
 8. **`mixer_host` is deleted**, not moved (decided 2026-12-16): with
-   decision 6 a plain `shared_ptr` shares a mixer. **`local_mixer` stays in
-   the deck** as its apps' UI model (decided 2026-12-16).
+   decision 6 a plain `shared_ptr` shares a mixer.
+9. **`local_mixer` stays in the deck** as its apps' UI model, renamed
+   `mixer_model` (`MixerModel`) (decided 2026-12-16; PR #31).
+10. **The test doubles' target is `vmx::testing`** (decided 2026-12-16).
 
 ## What moves to VMX
 
@@ -130,8 +132,9 @@ and location, so a user's remembered volumes survive.
 
 - Deletes `mixer_mock`, `mixer_host` and `volume_memory`, and links
   `vmx::testing` in its tests.
-- `local_mixer` (`LocalMixerObserver`) and `VmxBridge` register their one
-  mixer observer with a rate, and take peaks from its `onPeakSample`.
+- `mixer_model` (`MixerModel`, formerly `local_mixer`) and `VmxBridge`
+  register their one mixer observer with a rate, and take peaks from its
+  `onPeakSample`.
 - The wire protocol keeps sending a peak period in milliseconds, so released
   firmware works unchanged; `VmxBridge` rounds it to the nearest rate (the
   firmware's 20 ms becomes 25, the test client's 125 becomes 100).
@@ -210,7 +213,7 @@ and board tags (`host_service/BoardCatalog`).
 - The firmware app (`client`), `client_core` (state, protocol engine, UI
   layout) and `wire_protocol`'s messages.
 - `server`, `server_test_client`, `host_service` (`ClientHost`, `BoardCatalog`),
-  `app_core`, and `local_mixer` (the apps' view of the mixer).
+  `app_core`, and `mixer_model` (the apps' model of the mixer, their UI state).
 - The web mixer (`web_client`, `web_service`, `web_assets`).
 - The apps, and their build and signing scripts.
 - All tooling, CI and docs (decision 2).
@@ -242,11 +245,10 @@ with each deck PR.
 
 Ask one at a time, as each milestone reaches it:
 
-1. The test doubles' target and namespace (proposed: `vmx::testing`).
-2. Embr's part and module names above (`link_*`, `gfx_core`), which are
+1. Embr's part and module names above (`link_*`, `gfx_core`), which are
    proposals.
-3. Whether Embr's `link_*` modules sit behind an option (like
+2. Whether Embr's `link_*` modules sit behind an option (like
    `EMBR_WITH_BOOT`), since they bring Asio to consumers that only want
    firmware.
-4. Whether `ReleaseCatalog` assumes GitHub Releases, or takes any release
+3. Whether `ReleaseCatalog` assumes GitHub Releases, or takes any release
    list in a small JSON shape that a GitHub adapter produces.
