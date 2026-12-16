@@ -687,7 +687,7 @@
   <rect x="1470" y="1534" width="208" height="84" rx="8" fill="#161b22" stroke="#6e7681" stroke-width="2" stroke-dasharray="5 4"/>
   <rect x="1592" y="1541" width="78" height="17" rx="4" fill="#334155" fill-opacity="0.9"/>
   <text x="1631" y="1553" text-anchor="middle" class="box-meta">EXT (HOST)</text>
-  <text x="1574" y="1578" text-anchor="middle" class="box-title" fill="#cbd5e1">vmx v0.3.0 (vmx::core)</text>
+  <text x="1574" y="1578" text-anchor="middle" class="box-title" fill="#cbd5e1">vmx v0.4.0 (vmx::core)</text>
   <text x="1574" y="1600" text-anchor="middle" class="box-sub">CoreAudio · WASAPI bridge</text>
   <rect x="1690" y="1534" width="206" height="84" rx="8" fill="#161b22" stroke="#6e7681" stroke-width="2" stroke-dasharray="5 4"/>
   <rect x="1810" y="1541" width="78" height="17" rx="4" fill="#334155" fill-opacity="0.9"/>
@@ -734,11 +734,11 @@
   <text x="2970" y="1105" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
   <text x="2915" y="1130" text-anchor="middle" class="box-title" fill="#bfdbfe">vmxdeck::mixer_host</text>
   <text x="2915" y="1152" text-anchor="middle" class="box-sub">MixerHost · PeakRateRequest</text>
-  <rect x="3050" y="1086" width="220" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
-  <rect x="3159" y="1093" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
-  <text x="3210" y="1105" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
-  <text x="3160" y="1130" text-anchor="middle" class="box-title" fill="#bfdbfe">vmxdeck::mixer_mock</text>
-  <text x="3160" y="1152" text-anchor="middle" class="box-sub">MockVolumeMixer (--mock-mixer)</text>
+  <rect x="3050" y="1086" width="220" height="84" rx="8" fill="#161b22" stroke="#6e7681" stroke-width="2" stroke-dasharray="5 4"/>
+  <rect x="3184" y="1093" width="78" height="17" rx="4" fill="#334155" fill-opacity="0.9"/>
+  <text x="3223" y="1105" text-anchor="middle" class="box-meta">EXT (HOST)</text>
+  <text x="3160" y="1130" text-anchor="middle" class="box-title" fill="#cbd5e1">vmx::mock (from vmx)</text>
+  <text x="3160" y="1152" text-anchor="middle" class="box-sub">MockVolumeMixer · fakes</text>
   <rect x="196" y="854" width="202" height="84" rx="8" fill="#1f1221" stroke="#db2777" stroke-width="2"/>
   <rect x="306" y="861" width="84" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
   <text x="348" y="873" text-anchor="middle" class="box-meta">STATIC (FW)</text>

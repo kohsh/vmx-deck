@@ -9,13 +9,13 @@
 #include <vmxdeck/app_core/AppCore.h>
 
 /* ==== Library Includes ==================================================== */
+#include <vmx/mock/MockVolumeMixer.h>
 #include <vmxdeck/client_auth/HostKey.h>
 #include <vmxdeck/client_auth/PairingStore.h>
 #include <vmxdeck/host_service/BoardCatalog.h>
 #include <vmxdeck/host_service/ClientHost.h>
 #include <vmxdeck/host_service/PairingLink.h>
 #include <vmxdeck/mixer_host/MixerHost.h>
-#include <vmxdeck/mixer_mock/MockVolumeMixer.h>
 #include <vmxdeck/mixer_model/MixerModel.h>
 #include <vmxdeck/volume_memory/AppVolumeMemory.h>
 #include <vmxdeck/web_assets/WebAssets.h>
@@ -223,11 +223,10 @@ AppCore::create
     try
     {
         const auto pHost =
-            bMockMixer
-                ? std::make_shared<vmxdeck::mixer_host::MixerHost>(
-                      std::make_shared<vmxdeck::mixer_mock::MockVolumeMixer>()
-                  )
-                : vmxdeck::mixer_host::MixerHost::createSystem();
+            bMockMixer ? std::make_shared<vmxdeck::mixer_host::MixerHost>(
+                             std::make_shared<vmx::mock::MockVolumeMixer>()
+                         )
+                       : vmxdeck::mixer_host::MixerHost::createSystem();
         return AppCore(std::make_shared<Impl>(pHost));
     }
     catch (const std::exception &e)

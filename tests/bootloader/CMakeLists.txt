@@ -38,7 +38,7 @@ add_executable(vmxdeck_bootloader_tests ${vmxdeck_bootloader_test_sources})
 target_link_libraries(vmxdeck_bootloader_tests
   PRIVATE vmxdeck::bootloader_board
   PRIVATE vmxdeck::host_service
-  PRIVATE vmxdeck::mixer_mock
+  PRIVATE vmx::mock
   PRIVATE embr::boot_update
   PRIVATE asio_standalone
   PRIVATE GTest::gtest_main

@@ -4,7 +4,7 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include "FakeVmx.h"
+#include <vmx/mock/FakeVolumeMixer.h>
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
@@ -28,6 +28,9 @@ namespace
 {
 
 using namespace std::chrono_literals;
+using vmx::mock::FakeAudioDevice;
+using vmx::mock::FakeAudioSession;
+using vmx::mock::FakeVolumeMixer;
 using vmxdeck::server::ServerSession;
 using vmxdeck::server::ServerSessionConfig;
 using vmxdeck::server::VmxBridge;
@@ -37,9 +40,6 @@ using vmxdeck::server_test_client::ClientModelConfig;
 using vmxdeck::server_test_client::ClientSnapshot;
 using vmxdeck::server_test_client::ClientState;
 using vmxdeck::server_transport::InMemoryTransport;
-using vmxdeck::testing::FakeAudioDevice;
-using vmxdeck::testing::FakeAudioSession;
-using vmxdeck::testing::FakeVolumeMixer;
 
 /* ==== Internal Types ====================================================== */
 

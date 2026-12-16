@@ -23,12 +23,10 @@ set(vmxdeck_unit_test_sources
   unit/TcpListenerTest.cpp
   unit/TransportTest.cpp
   unit/EndpointRecorder.h
-  unit/FakeVmx.h
   unit/MockWireClient.h
   unit/HostConfigTest.cpp
   unit/MixerModelTest.cpp
   unit/MixerHostTest.cpp
-  unit/MockVolumeMixerTest.cpp
   unit/ServerSessionTest.cpp
   unit/SerialPortWatcherTest.cpp
   unit/ServerWireGoldenTest.cpp
@@ -94,7 +92,7 @@ set(vmxdeck_unit_test_libraries
   vmxdeck::host_service
   vmxdeck::server_core
   vmxdeck::mixer_host
-  vmxdeck::mixer_mock
+  vmx::mock
   vmxdeck::web_client
   vmxdeck::client_core
   vmxdeck::web_assets

@@ -36,8 +36,8 @@ digraph testing_pyramid {
         style="rounded,dashed";
         color="#3b82f6";
         fontcolor="#6272a4";
-        srv_test [label="ServerSessionTest\nFakeVmx -> VmxBridge -> ServerSession\n(snapshots, deltas, ACK/NACK, peak coalescing, heartbeat, reboot)", fillcolor="#dbeafe", color="#2563eb", URL="\ref vmxdeck::server::ServerSession"];
-        wire_golden [label="ServerWireGoldenTest\nScripted FakeVmx scenario,\nrecorded wire transcript", fillcolor="#dbeafe", color="#2563eb", URL="\ref vmxdeck::server::VmxBridge"];
+        srv_test [label="ServerSessionTest\nvmx::mock fakes -> VmxBridge -> ServerSession\n(snapshots, deltas, ACK/NACK, peak coalescing, heartbeat, reboot)", fillcolor="#dbeafe", color="#2563eb", URL="\ref vmxdeck::server::ServerSession"];
+        wire_golden [label="ServerWireGoldenTest\nScripted vmx::mock scenario,\nrecorded wire transcript", fillcolor="#dbeafe", color="#2563eb", URL="\ref vmxdeck::server::VmxBridge"];
         cli_test [label="ClientModelTest\nServerSession <-> InMemoryTransport <-> ClientModel\n(full mirror sync, commands, peaks, link drop & reconnect)", fillcolor="#dbeafe", color="#2563eb", URL="\ref vmxdeck::server_test_client::ClientModel"];
     }
 
@@ -100,7 +100,7 @@ and **ThreadSanitizer**, Tier 1 compiles the exact zero-allocation C11 libraries
 (`vmxdeck_wire_protocol` and `vmxdeck_client_core`) natively on host, and Tier 3 wires the real production
 `vmxdeck::server::VmxBridge`, `vmxdeck::server::ServerSession`, and `vmxdeck::server_test_client::ClientModel`
 over `vmxdeck::server_transport::InMemoryTransport` and a controllable
-[`FakeVmx`](https://github.com/kohsh/vmx-deck/blob/main/tests/unit/FakeVmx.h) mixer:
+fake mixer from VMX's `vmx::mock` (`FakeVolumeMixer`, `FakeAudioDevice`, `FakeAudioSession`):
 
 @dot "In-Process Deterministic Test Harness"
 digraph inprocess_harness {
@@ -109,7 +109,7 @@ digraph inprocess_harness {
     node [fontname="Helvetica", fontsize=11, shape=box, style="rounded,filled", margin="0.16,0.10"];
     edge [fontname="Helvetica", fontsize=10, color="#475569"];
 
-    fake [label="FakeVmx\n(Deterministic AudioDevice\n& AudioSession triggers)", fillcolor="#fef3c7", color="#d97706", URL="https://github.com/kohsh/vmx-deck/blob/main/tests/unit/FakeVmx.h"];
+    fake [label="vmx::mock fakes\n(Deterministic AudioDevice\n& AudioSession triggers)", fillcolor="#fef3c7", color="#d97706", URL="https://github.com/kohsh/vmx/tree/main/include/vmx/mock"];
     bridge [label="VmxBridge\n(Real handle map,\nobservers, peak batching)", fillcolor="#dbeafe", color="#2563eb", URL="\ref vmxdeck::server::VmxBridge"];
     session [label="ServerSession\n(Real handshake, snapshots,\nheartbeats, ACK/NACK)", fillcolor="#dbeafe", color="#2563eb", URL="\ref vmxdeck::server::ServerSession"];
     mem [label="InMemoryTransport\n(Linked pair + 1-byte chunking\n+ raw fault injection)", fillcolor="#d1fae5", color="#059669", URL="\ref vmxdeck::server_transport::InMemoryTransport"];
@@ -284,7 +284,6 @@ Both 9 and 10 fail on the firmware before the suspend fix (it forgot its configu
 | **3** | **AppVolumeMemoryTest** ([`tests/unit/AppVolumeMemoryTest.cpp`](https://github.com/kohsh/vmx-deck/blob/main/tests/unit/AppVolumeMemoryTest.cpp)) | `vmxdeck_volume_memory` (`vmxdeck::volume_memory`) | Exercises `vmxdeck::volume_memory::AppVolumeMemory` over a `FakeVmx` mixer: an app's remembered volume set on its session when it appears, and on apps already playing when it starts; changes from anywhere remembered and written soon after, and on stop; a relaunched app getting its last volume; waiting for full control (macOS's pending authorization) before restoring or remembering; a change after a restore remembered; sessions it can't control and mute changes left alone; an unreadable file reported while it keeps running. |
 | **1** | **AppVolumeStoreTest** ([`tests/unit/AppVolumeStoreTest.cpp`](https://github.com/kohsh/vmx-deck/blob/main/tests/unit/AppVolumeStoreTest.cpp)) | `vmxdeck_volume_memory` (`AppVolumeStore`, `appVolumeKey()`) | App keys (system sounds, then icon path, then name; always one line); volumes clamped and rounded to the file's ten-thousandths; the exact file written and read back, its folder made, no temporary file left; unreadable lines skipped, a foreign file refused, a missing one empty; the least recently changed app forgotten first, and recency kept across a save. |
 | **3** | **MixerHostTest** ([`tests/unit/MixerHostTest.cpp`](https://github.com/kohsh/vmx-deck/blob/main/tests/unit/MixerHostTest.cpp)) | `vmxdeck_mixer_host` (`vmxdeck::mixer_host`) | Exercises `vmxdeck::mixer_host::MixerHost` peak rate arbitration over a `FakeVmx` mixer: sampling starts off; the shortest non-zero `vmxdeck::mixer_host::PeakRateRequest` wins and withdrawing it falls back to the next; the mixer is only called when the effective period changes; moved-from requests are inert; requests may outlive the host; and 8 threads creating and updating requests settle back to 0. |
-| **3** | **MockVolumeMixerTest** ([`tests/unit/MockVolumeMixerTest.cpp`](https://github.com/kohsh/vmx-deck/blob/main/tests/unit/MockVolumeMixerTest.cpp)) | `vmxdeck_mixer_mock` (`vmxdeck::mixer_mock`) | Exercises `vmxdeck::mixer_mock::MockVolumeMixer`: its two devices and two sessions with their names, defaults, volumes and PIDs; volume and mute changes; and peak animation that runs only while a non-zero sampling period is set. |
 | **3** | **ServerWireGoldenTest** ([`tests/unit/ServerWireGoldenTest.cpp`](https://github.com/kohsh/vmx-deck/blob/main/tests/unit/ServerWireGoldenTest.cpp)) | `vmxdeck_server` (`vmxdeck::server`) | Pins the exact wire stream `vmxdeck::server::VmxBridge` + `vmxdeck::server::ServerSession` send for a scripted `FakeVmx` scenario (handshake and snapshots, mixer-side updates, accepted and rejected commands, sessions and devices coming and going, ping, peak period and peaks, re-handshake): every frame is compared with a recorded transcript, per step as a sorted set with sequence numbers zeroed, so server refactors must stay byte-identical on the wire. |
 | **3** | **VmxBridgeSharingTest** ([`tests/unit/VmxBridgeSharingTest.cpp`](https://github.com/kohsh/vmx-deck/blob/main/tests/unit/VmxBridgeSharingTest.cpp)) | `vmxdeck_server` (`vmxdeck::server`) | Runs several `vmxdeck::server::VmxBridge`s on one `vmxdeck::mixer_host::MixerHost`, as the multi-client host does: each bridge sees every mixer change, the mixer samples at the shortest peak period any bridge wants, stopping one bridge (or a client sending `VMXDECK_MSG_SET_PEAK_PERIOD` 0) leaves the others' peaks running, and the last one stopping turns sampling off. |
 | **1** | **HostConfigTest** ([`tests/unit/HostConfigTest.cpp`](https://github.com/kohsh/vmx-deck/blob/main/tests/unit/HostConfigTest.cpp)) | `vmxdeck_server_app` (`HostConfig.h`) | Exercises `vmxdeck::server::makeClientHostConfig()`: the defaults serve auto-detected serial only, and every option (sources, bind address, port, client cap, serial port and baud, the web mixer's port and bind address, peak period, heartbeat timeout, log sink) maps onto the `vmxdeck::host_service::ClientHostConfig`, with the embedded page as the web source's assets. |
