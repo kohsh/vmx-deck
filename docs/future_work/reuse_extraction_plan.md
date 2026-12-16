@@ -62,14 +62,16 @@ host-side libraries in the deck.
    decision 6 a plain `shared_ptr` shares a mixer.
 9. **`local_mixer` stays in the deck** as its apps' UI model, renamed
    `mixer_model` (`MixerModel`) (decided 2026-12-16; PR #31).
-10. **The test doubles' target is `vmx::testing`** (decided 2026-12-16).
+10. **The test doubles' target is `vmx::mock`** (decided 2026-12-16), not
+    `vmx::testing`: the mock also runs in the real programs
+    (`server --mock-mixer`, the apps' `--mock`).
 
 ## What moves to VMX
 
 Three things, released together as VMX 0.4.0 (breaking, as 0.x allows),
 except the test doubles, which can come first.
 
-### Test doubles (`vmx::testing`)
+### Test doubles (`vmx::mock`)
 
 `mixer_mock` (`MockVolumeMixer`, about 400 lines: a synthetic mixer with
 animated devices and apps, behind `server --mock-mixer` and the apps'
@@ -131,7 +133,7 @@ and location, so a user's remembered volumes survive.
 ### In the deck
 
 - Deletes `mixer_mock`, `mixer_host` and `volume_memory`, and links
-  `vmx::testing` in its tests.
+  `vmx::mock` in its tests.
 - `mixer_model` (`MixerModel`, formerly `local_mixer`) and `VmxBridge`
   register their one mixer observer with a rate, and take peaks from its
   `onPeakSample`.
@@ -229,7 +231,7 @@ version.
 
 | # | Where | Work |
 | :-- | :-- | :-- |
-| 1 | VMX | `vmx::testing`: `mixer_mock` and `FakeVmx.h`. Smallest, and VMX's own tests and example can use them at once |
+| 1 | VMX | `vmx::mock`: `mixer_mock` and `FakeVmx.h`. Smallest, and VMX's own tests and example can use them at once |
 | 2 | VMX | 0.4.0: peak rates on the mixer observer, and volume memory on macOS. The deck deletes `mixer_host` and `volume_memory` |
 | 3 | Embr | `link_transport` and `link_serial`, the product identity table, and `boot_update` and `embr_boot_tool` on them. The deck's `web_service` moves onto `ITransport` from Embr |
 | 4 | Embr | `link_secure` (with its wasm build) and `link_pairing` |
