@@ -8,7 +8,6 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/mixer_model/MixerModel.h>
 #include <vmxdeck/server/VmxBridge.h>
 
@@ -33,7 +32,6 @@ using namespace std::chrono_literals;
 using vmx::mock::FakeAudioDevice;
 using vmx::mock::FakeAudioSession;
 using vmx::mock::FakeVolumeMixer;
-using vmxdeck::mixer_host::MixerHost;
 using vmxdeck::mixer_model::CommandStatus;
 using vmxdeck::mixer_model::ControlCapability;
 using vmxdeck::mixer_model::Event;
@@ -76,7 +74,6 @@ struct Fixture
         );
     std::shared_ptr<FakeAudioSession> pChrome =
         std::make_shared<FakeAudioSession>("Chrome", 2002U, 0.25F, true);
-    std::shared_ptr<MixerHost> pHost;
 
     Fixture()
     {
@@ -85,7 +82,6 @@ struct Fixture
         pHeadphones->addFakeSession("s3", pChrome);
         pMixer->addFakeDevice("d1", pSpeakers);
         pMixer->addFakeDevice("d2", pHeadphones);
-        pHost = std::make_shared<MixerHost>(pMixer);
     }
 };
 
@@ -182,7 +178,7 @@ TEST(
 )
 {
     const Fixture f;
-    MixerModel    observer(f.pHost);
+    MixerModel    observer(f.pMixer);
     EXPECT_FALSE(observer.isRunning());
     EXPECT_TRUE(observer.snapshot().devices.empty());
 
@@ -220,7 +216,7 @@ TEST(
 )
 {
     const Fixture f;
-    MixerModel    observer(f.pHost);
+    MixerModel    observer(f.pMixer);
     observer.start();
     (void)observer.takeEvents();
 
@@ -247,7 +243,7 @@ TEST(
 )
 {
     const Fixture f;
-    MixerModel    observer(f.pHost);
+    MixerModel    observer(f.pMixer);
     observer.start();
     (void)observer.takeEvents();
 
@@ -300,7 +296,7 @@ TEST(
 )
 {
     const Fixture f;
-    MixerModel    observer(f.pHost);
+    MixerModel    observer(f.pMixer);
     observer.start();
     (void)observer.takeEvents();
 
@@ -349,12 +345,12 @@ TEST(
 )
 {
     const Fixture f;
-    MixerModel    observer(f.pHost);
+    MixerModel    observer(f.pMixer);
     observer.setPeakPeriod(20ms);
     EXPECT_EQ(f.pMixer->lastPeakSamplingPeriod(), 0ms) << "not before start";
 
     observer.start();
-    EXPECT_EQ(f.pMixer->lastPeakSamplingPeriod(), 20ms);
+    EXPECT_EQ(f.pMixer->lastPeakSamplingPeriod(), 25ms) << "20 ms rounds to 25";
 
     f.pSpeakers->emitPeak(0.2F);
     f.pSpeakers->emitPeak(0.4F);
@@ -386,11 +382,11 @@ TEST(
 
     observer.setPeakPeriod(0ms);
     EXPECT_EQ(f.pMixer->lastPeakSamplingPeriod(), 0ms);
-    observer.setPeakPeriod(30ms);
+    observer.setPeakPeriod(100ms);
     observer.stop();
     EXPECT_EQ(f.pMixer->lastPeakSamplingPeriod(), 0ms);
     observer.start();
-    EXPECT_EQ(f.pMixer->lastPeakSamplingPeriod(), 30ms)
+    EXPECT_EQ(f.pMixer->lastPeakSamplingPeriod(), 100ms)
         << "the period is kept across stop and start";
     observer.stop();
 }
@@ -401,7 +397,7 @@ TEST(
 )
 {
     const Fixture    f;
-    MixerModel       observer(f.pHost);
+    MixerModel       observer(f.pMixer);
     std::atomic<int> wakes{0};
     observer.setWakeCallback([&wakes] { wakes.fetch_add(1); });
     observer.start();
@@ -439,7 +435,7 @@ TEST(
 )
 {
     const Fixture f;
-    MixerModel    observer(f.pHost);
+    MixerModel    observer(f.pMixer);
     observer.start();
     (void)observer.takeEvents();
 
@@ -478,7 +474,7 @@ TEST(
 )
 {
     const Fixture f;
-    MixerModel    observer(f.pHost);
+    MixerModel    observer(f.pMixer);
     observer.start();
     observer.stop();
     EXPECT_TRUE(observer.takeEvents().empty());
@@ -501,8 +497,8 @@ TEST(
 )
 {
     const Fixture              f;
-    MixerModel                 observer(f.pHost);
-    vmxdeck::server::VmxBridge bridge(f.pHost);
+    MixerModel                 observer(f.pMixer);
+    vmxdeck::server::VmxBridge bridge(f.pMixer);
     std::atomic<int>           bridgeUpdates{0};
     bridge.setEventCallback(
         [&bridgeUpdates](const vmxDeckMessage_t &msg)
@@ -531,12 +527,12 @@ TEST(
     ).empty());
 
     // Peak demand is shared: the bridge leaving keeps the UI's meters.
-    observer.setPeakPeriod(40ms);
-    bridge.setActivePeakSamplingPeriod(10ms);
-    EXPECT_EQ(f.pMixer->lastPeakSamplingPeriod(), 10ms);
+    observer.setPeakPeriod(50ms);
+    bridge.setActivePeakSamplingPeriod(25ms);
+    EXPECT_EQ(f.pMixer->lastPeakSamplingPeriod(), 25ms);
     bridge.setEventCallback(nullptr);
     bridge.stop();
-    EXPECT_EQ(f.pMixer->lastPeakSamplingPeriod(), 40ms);
+    EXPECT_EQ(f.pMixer->lastPeakSamplingPeriod(), 50ms);
     observer.stop();
     EXPECT_EQ(f.pMixer->lastPeakSamplingPeriod(), 0ms);
 }
@@ -547,7 +543,7 @@ TEST(
 )
 {
     const Fixture     f;
-    MixerModel        observer(f.pHost);
+    MixerModel        observer(f.pMixer);
     std::atomic<bool> bInside{false};
     std::atomic<bool> bFinished{false};
     observer.setWakeCallback(

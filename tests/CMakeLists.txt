@@ -26,15 +26,12 @@ set(vmxdeck_unit_test_sources
   unit/MockWireClient.h
   unit/HostConfigTest.cpp
   unit/MixerModelTest.cpp
-  unit/MixerHostTest.cpp
   unit/ServerSessionTest.cpp
   unit/SerialPortWatcherTest.cpp
   unit/ServerWireGoldenTest.cpp
   unit/VmxBridgeSharingTest.cpp
   unit/ServerOptionsTest.cpp
   unit/AppCoreTest.cpp
-  unit/AppVolumeMemoryTest.cpp
-  unit/AppVolumeStoreTest.cpp
   unit/ClientCoreTest.cpp
   unit/ClientUiGoldenTest.cpp
   unit/ClientUiTest.cpp
@@ -87,11 +84,9 @@ target_include_directories(vmxdeck_unit_tests
 set(vmxdeck_unit_test_libraries
   vmxdeck::app_core
   vmxdeck_server_app
-  vmxdeck::volume_memory
   vmxdeck::mixer_model
   vmxdeck::host_service
   vmxdeck::server_core
-  vmxdeck::mixer_host
   vmx::mock
   vmxdeck::web_client
   vmxdeck::client_core

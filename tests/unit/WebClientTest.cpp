@@ -9,7 +9,6 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/server/ServerSession.h>
 #include <vmxdeck/server/VmxBridge.h>
 #include <vmxdeck/server_transport/InMemoryTransport.h>
@@ -78,11 +77,7 @@ class WebClientHarness
         cfg.defaultPeakPeriod = 0ms;
         cfg.heartbeatTimeout  = 0ms;
         m_pServer             = std::make_unique<ServerSession>(
-            pServerSide,
-            std::make_shared<VmxBridge>(
-                std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
-            ),
-            cfg
+            pServerSide, std::make_shared<VmxBridge>(pMixer), cfg
         );
         m_pLink->setCallbacks(
             TransportCallbacks{
@@ -318,7 +313,7 @@ TEST(
 
     EXPECT_TRUE(vmxDeckWebClientSetPeakPeriod(pClient, 40U));
     h.flushTx();
-    ASSERT_TRUE(h.pMixer->waitPeakSamplingPeriod(40ms));
+    ASSERT_TRUE(h.pMixer->waitPeakSamplingPeriod(50ms)); // 40 ms samples at 50
 
     h.pDevice->emitPeak(0.8F);
     EXPECT_TRUE(h.pumpUntil(

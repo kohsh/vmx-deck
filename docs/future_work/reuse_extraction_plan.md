@@ -1,6 +1,7 @@
 # Reuse Extraction Plan: Generic Code into Embr and VMX
 
-**Status:** proposed. Each milestone waits for a go-ahead.
+**Status:** in progress. Milestones 1 (VMX 0.4.0) and 2 (VMX 0.5.0) are
+done; each later milestone waits for a go-ahead.
 
 ## Goal
 
@@ -141,7 +142,10 @@ and location, so a user's remembered volumes survive.
   firmware works unchanged; `VmxBridge` rounds it to the nearest rate (the
   firmware's 20 ms becomes 25, the test client's 125 becomes 100).
 - `app_core` and the CLI server turn on volume memory through the mixer's
-  option instead of `AppVolumeMemory`.
+  option instead of `AppVolumeMemory`. VMX takes the file when the mixer is
+  made, so the apps pass it to `AppCore::create()` and
+  `AppSettings::appVolumesFile` is gone; the server keeps
+  `--app-volumes-file`.
 
 ## What moves to Embr
 
@@ -231,8 +235,8 @@ version.
 
 | # | Where | Work |
 | :-- | :-- | :-- |
-| 1 | VMX | 0.4.0: `vmx::mock`, from `mixer_mock` and `FakeVmx.h`. Smallest, and VMX's own tests and example can use them at once |
-| 2 | VMX | 0.5.0: peak rates on the mixer observer, and volume memory on macOS. The deck deletes `mixer_host` and `volume_memory` |
+| 1 | VMX | Done. 0.4.0: `vmx::mock`, from `mixer_mock` and `FakeVmx.h`. Smallest, and VMX's own tests and example can use them at once |
+| 2 | VMX | Done. 0.5.0: peak rates on the mixer observer, and volume memory on macOS. The deck deletes `mixer_host` and `volume_memory` |
 | 3 | Embr | `link_transport` and `link_serial`, the product identity table, and `boot_update` and `embr_boot_tool` on them. The deck's `web_service` moves onto `ITransport` from Embr |
 | 4 | Embr | `link_secure` (with its wasm build) and `link_pairing` |
 | 5 | Embr | `gfx_core` and the golden-frame helper |

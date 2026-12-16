@@ -40,7 +40,10 @@ MixerModelState::MixerModelState
 }
 
 void
-MixerModelState::start()
+MixerModelState::start
+(
+    vmx::PeakRate peakRate
+)
 {
     std::shared_ptr<MixerAdapter> pAdapter;
     {
@@ -55,7 +58,7 @@ MixerModelState::start()
     }
     // Attach first so no arrival is missed, then seed what is already there;
     // onDeviceAdded() ignores a device it already knows.
-    m_pMixer->addObserver(pAdapter, false);
+    m_pMixer->addObserver(pAdapter, false, peakRate);
     for (const auto &[deviceId, pWeakDevice] : m_pMixer->getDevices())
     {
         onDeviceAdded(deviceId, pWeakDevice);
@@ -104,6 +107,23 @@ MixerModelState::stop()
         {
             pSession->removeObserver(entry.pAdapter);
         }
+    }
+}
+
+void
+MixerModelState::setPeakRate
+(
+    vmx::PeakRate peakRate
+)
+{
+    std::shared_ptr<MixerAdapter> pAdapter;
+    {
+        const std::scoped_lock lock(m_mutex);
+        pAdapter = m_pMixerAdapter;
+    }
+    if (pAdapter)
+    {
+        m_pMixer->setPeakRate(pAdapter, peakRate);
     }
 }
 

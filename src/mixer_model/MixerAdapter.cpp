@@ -50,4 +50,27 @@ MixerAdapter::onAudioDeviceRemoved
     }
 }
 
+void
+MixerAdapter::onPeakSample
+(
+    const std::string &audioDeviceId,
+    const std::string &audioSessionId,
+    float              peak
+)
+{
+    const auto pState = m_pState.lock();
+    if (!pState)
+    {
+        return;
+    }
+    if (audioSessionId.empty())
+    {
+        pState->onDevicePeak(audioDeviceId, peak);
+    }
+    else
+    {
+        pState->onSessionPeak({audioDeviceId, audioSessionId}, peak);
+    }
+}
+
 } // namespace vmxdeck::mixer_model

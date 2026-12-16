@@ -87,16 +87,6 @@ VmxBridge::DeviceObserver::onMuteChange
 }
 
 void
-VmxBridge::DeviceObserver::onPeakSample
-(
-    float peak
-)
-{
-    m_pLink->call([&](VmxBridge &owner)
-                  { owner.onDevicePeakSample(m_deviceHandle, peak); });
-}
-
-void
 VmxBridge::DeviceObserver::onAudioSessionAdded
 (
     const std::string               &audioSessionId,

@@ -1,7 +1,8 @@
 /**
  * @file MixerAdapter.h
  * @ingroup vmxdeck_mixer_model
- * @brief Forwards `vmx::VolumeMixer` device arrivals and removals to
+ * @brief Forwards `vmx::VolumeMixer` device arrivals and removals, and the
+ *        peaks of every device and session, to
  *        `vmxdeck::mixer_model::MixerModelState`.
  */
 #pragma once
@@ -29,6 +30,11 @@ class MixerAdapter final : public vmx::VolumeMixer::Observer
         std::weak_ptr<vmx::AudioDevice> pAudioDevice
     ) override;
     void onAudioDeviceRemoved(const std::string &audioDeviceId) override;
+    void onPeakSample(
+        const std::string &audioDeviceId,
+        const std::string &audioSessionId,
+        float              peak
+    ) override;
 
   private:
     std::weak_ptr<MixerModelState> m_pState;

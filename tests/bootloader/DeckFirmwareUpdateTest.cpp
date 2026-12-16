@@ -13,7 +13,6 @@
 #include <vmx/mock/MockVolumeMixer.h>
 #include <vmxdeck/host_service/ClientHost.h>
 #include <vmxdeck/host_service/DeckFirmwareUpdate.h>
-#include <vmxdeck/mixer_host/MixerHost.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -387,12 +386,7 @@ TEST(
         return std::make_unique<LockedSimTransport>(device, mutex);
     };
 
-    ClientHost host(
-        std::make_shared<vmxdeck::mixer_host::MixerHost>(
-            std::make_shared<vmx::mock::MockVolumeMixer>()
-        ),
-        cfg
-    );
+    ClientHost host(std::make_shared<vmx::mock::MockVolumeMixer>(), cfg);
     ASSERT_TRUE(host.start());
     ASSERT_TRUE(waitForHost(
         host, [](const ClientHostSnapshot &s) { return s.clients.size() == 1U; }

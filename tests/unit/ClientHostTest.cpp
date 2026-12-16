@@ -16,7 +16,6 @@
 #include <vmxdeck/client_core/client_proto.h>
 #include <vmxdeck/host_service/ClientHost.h>
 #include <vmxdeck/host_service/PairingLink.h>
-#include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/server_transport/ITransport.h>
 #include <vmxdeck/server_transport/SecureClientTransport.h>
 #include <vmxdeck/server_transport/TcpClientTransport.h>
@@ -62,7 +61,6 @@ using vmxdeck::host_service::TcpSourceConfig;
 using vmxdeck::host_service::TcpSourceState;
 using vmxdeck::host_service::WebSourceConfig;
 using vmxdeck::host_service::WebSourceState;
-using vmxdeck::mixer_host::MixerHost;
 using vmxdeck::server_transport::ITransport;
 using vmxdeck::server_transport::SecureClientTransport;
 using vmxdeck::server_transport::SerialPortInfo;
@@ -361,8 +359,8 @@ bool handshake(MockWireClient &client, const ITransport &transport);
 SerialPortInfo          vmxDeckPort(const std::string &path);
 uint16_t                portOf(const std::string &endpoint);
 std::optional<WebAsset> pageAssets(std::string_view path);
-std::shared_ptr<MixerHost>
-makeMixerHost(std::shared_ptr<FakeAudioDevice> &pDevice);
+std::shared_ptr<vmx::VolumeMixer>
+makeMixer(std::shared_ptr<FakeAudioDevice> &pDevice);
 
 /* ==== Static Function Implementations ===================================== */
 
@@ -480,8 +478,8 @@ pageAssets
 }
 
 /** @brief A mixer with one device. */
-std::shared_ptr<MixerHost>
-makeMixerHost
+std::shared_ptr<vmx::VolumeMixer>
+makeMixer
 (
     std::shared_ptr<FakeAudioDevice> &pDevice
 )
@@ -489,7 +487,7 @@ makeMixerHost
     const auto pMixer = std::make_shared<FakeVolumeMixer>();
     pDevice = std::make_shared<FakeAudioDevice>("Speakers", true, 0.5F);
     pMixer->addFakeDevice("d1", pDevice);
-    return std::make_shared<MixerHost>(pMixer);
+    return pMixer;
 }
 
 } // namespace
@@ -515,7 +513,7 @@ TEST(
     cfg.serial.pollInterval = 20ms;
     cfg.tcp.bEnabled        = true;
     cfg.heartbeatTimeout    = 0ms;
-    ClientHost host(makeMixerHost(pDevice), cfg);
+    ClientHost host(makeMixer(pDevice), cfg);
     ASSERT_TRUE(host.start());
 
     // The serial port opens: the source is serving, the client awaits HELLO.
@@ -618,7 +616,7 @@ TEST(
         return ports.list();
     };
     cfg.logCallback = log.callback();
-    ClientHost host(makeMixerHost(pDevice), cfg);
+    ClientHost host(makeMixer(pDevice), cfg);
     ASSERT_TRUE(host.start());
 
     auto snap = host.snapshot();
@@ -683,7 +681,7 @@ TEST(
     std::shared_ptr<FakeAudioDevice> pDevice;
     ClientHostConfig                 cfg;
     cfg.tcp.bEnabled = true;
-    ClientHost host(makeMixerHost(pDevice), cfg);
+    ClientHost host(makeMixer(pDevice), cfg);
     ASSERT_TRUE(host.start());
     const auto endpoint = host.snapshot().tcp.endpoint;
     const auto port     = static_cast<uint16_t>(
@@ -738,7 +736,7 @@ TEST(
     cfg.tcp      = {.bEnabled = true, .bindHost = "0.0.0.0"};
     cfg.pPairing = std::make_shared<vmxdeck::client_auth::PairingStore>();
     cfg.pHostKey = vmxdeck::client_auth::HostKey::fromSecret({1U, 2U, 3U});
-    ClientHost host(makeMixerHost(pDevice), cfg);
+    ClientHost host(makeMixer(pDevice), cfg);
     ASSERT_TRUE(host.start());
     const auto port = portOf(host.snapshot().tcp.endpoint);
 
@@ -895,7 +893,7 @@ TEST(
     std::shared_ptr<FakeAudioDevice> pDevice;
     ClientHostConfig                 cfg;
     cfg.tcp = {.bEnabled = true, .bindHost = "not-an-address"};
-    ClientHost       host(makeMixerHost(pDevice), cfg);
+    ClientHost       host(makeMixer(pDevice), cfg);
     std::atomic<int> wakes{0};
     host.setWakeCallback([&wakes] { wakes.fetch_add(1); });
 
@@ -936,7 +934,7 @@ TEST(
     host.setWakeCallback(nullptr);
     host.stop();
 
-    const std::shared_ptr<MixerHost> pNull;
+    const std::shared_ptr<vmx::VolumeMixer> pNull;
     EXPECT_THROW(ClientHost(pNull, {}), std::invalid_argument);
 }
 
@@ -961,7 +959,7 @@ TEST(
     {
         return ports.list();
     };
-    ClientHost host(makeMixerHost(pDevice), cfg);
+    ClientHost host(makeMixer(pDevice), cfg);
     ASSERT_TRUE(host.start());
     EXPECT_EQ(
         host.snapshot().serial.state, SerialSourceState::WaitingForDevice
@@ -1001,7 +999,7 @@ TEST(
         .bindHost = "127.0.0.1",
         .assets   = pageAssets,
     };
-    ClientHost host(makeMixerHost(pDevice), cfg);
+    ClientHost host(makeMixer(pDevice), cfg);
     ASSERT_TRUE(host.start());
     const auto web = host.snapshot().web;
     ASSERT_EQ(web.state, WebSourceState::Listening);
@@ -1074,7 +1072,7 @@ TEST(
         .bindHost = "not-an-address",
         .assets   = {},
     };
-    ClientHost host(makeMixerHost(pDevice), cfg);
+    ClientHost host(makeMixer(pDevice), cfg);
     EXPECT_FALSE(host.start()) << "the web source could not listen";
     auto snap = host.snapshot();
     EXPECT_EQ(snap.tcp.state, TcpSourceState::Listening) << "TCP still runs";

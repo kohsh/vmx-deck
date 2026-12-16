@@ -33,7 +33,6 @@ class SessionAdapter final : public vmx::AudioSession::Observer
     void onStateChange(vmx::AudioSession::State state) override;
     void onVolumeChange(float volume) override;
     void onMuteChange(bool bMuted) override;
-    void onPeakSample(float peak) override;
     void onControlCapabilityChange(
         vmx::AudioSession::ControlCapability capability
     ) override;

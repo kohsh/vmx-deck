@@ -18,8 +18,8 @@ namespace vmxdeck::server
 {
 
 /**
- * @brief Forwards `vmx::VolumeMixer` device add/remove notifications to the
- *        owning `VmxBridge`.
+ * @brief Forwards `vmx::VolumeMixer` device add/remove notifications, and
+ *        every device's and session's peaks, to the owning `VmxBridge`.
  *
  * A nested class so it may call `VmxBridge`'s private event handlers.
  */
@@ -32,6 +32,11 @@ class VmxBridge::MixerObserver final : public vmx::VolumeMixer::Observer
         std::weak_ptr<vmx::AudioDevice> pAudioDevice
     ) override;
     void onAudioDeviceRemoved(const std::string &audioDeviceId) override;
+    void onPeakSample(
+        const std::string &audioDeviceId,
+        const std::string &audioSessionId,
+        float              peak
+    ) override;
 
   private:
     std::shared_ptr<OwnerLink> m_pLink; /**< The way back to the bridge. */

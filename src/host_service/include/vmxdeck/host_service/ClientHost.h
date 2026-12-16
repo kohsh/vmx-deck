@@ -8,7 +8,7 @@
  * @brief `vmxdeck::host_service::ClientHost`: the client side of the host apps and
  *        the CLI. Runs the serial, TCP and web sources, gives every client its own
  *        `vmxdeck::server::VmxBridge` and `vmxdeck::server::ServerSession` on the
- *        shared `vmxdeck::mixer_host::MixerHost`, and exposes a status model.
+ *        shared `vmx::VolumeMixer`, and exposes a status model.
  * @{
  */
 #pragma once
@@ -23,10 +23,10 @@
 #include <string>
 #include <vector>
 
-namespace vmxdeck::mixer_host
+namespace vmx
 {
-class MixerHost;
-} // namespace vmxdeck::mixer_host
+class VolumeMixer;
+} // namespace vmx
 
 namespace vmxdeck::host_service
 {
@@ -67,11 +67,13 @@ class ClientHost
 
     /**
      * @brief Creates a stopped host.
-     * @throws std::invalid_argument if @p pMixerHost is null.
+     * @param pMixer The process's shared mixer.
+     * @param config Its sources, pairing and session settings.
+     * @throws std::invalid_argument if @p pMixer is null.
      */
     ClientHost(
-        std::shared_ptr<vmxdeck::mixer_host::MixerHost> pMixerHost,
-        ClientHostConfig                                config
+        std::shared_ptr<vmx::VolumeMixer> pMixer,
+        ClientHostConfig                  config
     );
     ~ClientHost();
 

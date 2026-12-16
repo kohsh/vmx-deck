@@ -294,9 +294,6 @@ public ref class Settings sealed
                                                    pair first. */
     property System::String ^PairingFile; /**< Where paired clients are
                                                kept; empty: memory only. */
-    property System::String ^AppVolumesFile; /**< Where each app's volume
-                                                  is remembered; empty: not
-                                                  remembered. */
 };
 
 } // namespace VmxDeck::Bridge

@@ -78,7 +78,6 @@ target_include_directories(vmxdeck_server_core
 target_link_libraries(vmxdeck_server_core
   PUBLIC vmx::core
   PUBLIC vmxdeck::client_auth
-  PUBLIC vmxdeck::mixer_host
   PUBLIC vmxdeck::wire_protocol
   PUBLIC vmxdeck::server_transport
 )
@@ -88,7 +87,6 @@ target_link_libraries(vmxdeck_server_app
   PUBLIC vmxdeck::host_service
   PUBLIC vmxdeck::web_assets
   PUBLIC vmx::mock
-  PUBLIC vmxdeck::volume_memory
   PRIVATE CLI11::CLI11
   PRIVATE fmt::fmt
 )

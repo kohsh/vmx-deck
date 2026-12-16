@@ -9,15 +9,14 @@
 #include <vmxdeck/app_core/AppCore.h>
 
 /* ==== Library Includes ==================================================== */
+#include <vmx/VolumeMixer.h>
 #include <vmx/mock/MockVolumeMixer.h>
 #include <vmxdeck/client_auth/HostKey.h>
 #include <vmxdeck/client_auth/PairingStore.h>
 #include <vmxdeck/host_service/BoardCatalog.h>
 #include <vmxdeck/host_service/ClientHost.h>
 #include <vmxdeck/host_service/PairingLink.h>
-#include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/mixer_model/MixerModel.h>
-#include <vmxdeck/volume_memory/AppVolumeMemory.h>
 #include <vmxdeck/web_assets/WebAssets.h>
 
 /* ==== Standard Library Includes =========================================== */
@@ -69,12 +68,11 @@ void         storeError(
 
 struct AppCore::Impl
 {
-    std::shared_ptr<vmxdeck::mixer_host::MixerHost>     pMixerHost;
+    std::shared_ptr<vmx::VolumeMixer>                   pMixer;
     std::shared_ptr<vmxdeck::client_auth::PairingStore> pPairing =
         std::make_shared<vmxdeck::client_auth::PairingStore>();
-    vmxdeck::mixer_model::MixerModel        observer;
-    vmxdeck::host_service::ClientHost       clientHost;
-    vmxdeck::volume_memory::AppVolumeMemory appVolumes;
+    vmxdeck::mixer_model::MixerModel  observer;
+    vmxdeck::host_service::ClientHost clientHost;
 
     mutable std::mutex mutex; /**< Guards the members below. */
     AppSettings        settings;
@@ -93,10 +91,10 @@ struct AppCore::Impl
     void      *pWakeContext = nullptr;
 
     explicit Impl(
-        const std::shared_ptr<vmxdeck::mixer_host::MixerHost> &pHost
+        const std::shared_ptr<vmx::VolumeMixer> &pSharedMixer
     )
-    : pMixerHost(pHost), observer(pHost),
-      clientHost(pHost, hostConfig(pPairing)), appVolumes(pHost)
+    : pMixer(pSharedMixer), observer(pSharedMixer),
+      clientHost(pSharedMixer, hostConfig(pPairing))
     {
         observer.setWakeCallback([this] { wake(); });
         clientHost.setWakeCallback([this] { wake(); });
@@ -138,31 +136,17 @@ struct AppCore::Impl
     {
         clientHost.setWakeCallback(nullptr);
         observer.setWakeCallback(nullptr);
-        appVolumes.stop();
         clientHost.stop();
         observer.stop();
     }
 
-    /**
-     * @brief Starts remembering app volumes in @p file, or stops when it is
-     *        empty.
-     */
-    void setAppVolumesFile(
-        const std::string &file
-    )
+    /** @brief Reports a problem with the app volume file, if there is one. */
+    void noteVolumeMemoryError()
     {
-        if (file.empty())
+        const std::string error = pMixer->volumeMemoryError();
+        if (!error.empty())
         {
-            appVolumes.stop();
-            return;
-        }
-        appVolumes.start(file);
-        if (!appVolumes.lastError().empty())
-        {
-            storeError(
-                mutex, lastError,
-                ("App volumes: " + appVolumes.lastError()).c_str()
-            );
+            storeError(mutex, lastError, ("App volumes: " + error).c_str());
         }
     }
 
@@ -217,17 +201,22 @@ AppCore::AppCore
 AppCore
 AppCore::create
 (
-    bool bMockMixer
+    bool               bMockMixer,
+    const std::string &appVolumesFile
 ) noexcept
 {
     try
     {
-        const auto pHost =
-            bMockMixer ? std::make_shared<vmxdeck::mixer_host::MixerHost>(
+        vmx::VolumeMixerOptions options;
+        options.volumeMemoryFile = appVolumesFile;
+        const std::shared_ptr<vmx::VolumeMixer> pMixer =
+            bMockMixer ? std::shared_ptr<vmx::VolumeMixer>(
                              std::make_shared<vmx::mock::MockVolumeMixer>()
                          )
-                       : vmxdeck::mixer_host::MixerHost::createSystem();
-        return AppCore(std::make_shared<Impl>(pHost));
+                       : std::shared_ptr<vmx::VolumeMixer>(
+                             vmx::createVolumeMixer(options)
+                         );
+        return AppCore(std::make_shared<Impl>(pMixer));
     }
     catch (const std::exception &e)
     {
@@ -289,7 +278,7 @@ AppCore::start
         m_pImpl->loadHostKey(settings.pairingFile);
         m_pImpl->clientHost.setRequirePairing(settings.bRequirePairing);
         m_pImpl->observer.start();
-        m_pImpl->setAppVolumesFile(settings.appVolumesFile);
+        m_pImpl->noteVolumeMemoryError();
         m_pImpl->clientHost.setSerialSource(serialConfig(settings));
         (void)m_pImpl->clientHost.setTcpSource(tcpConfig(settings));
         (void)m_pImpl->clientHost.setWebSource(webConfig(settings));
@@ -323,7 +312,6 @@ AppCore::stop() noexcept
             }
             m_pImpl->bRunning = false;
         }
-        m_pImpl->appVolumes.stop();
         m_pImpl->clientHost.stop();
         m_pImpl->observer.stop();
     }
@@ -369,10 +357,6 @@ AppCore::applySettings
         {
             m_pImpl->pPairing->setFile(settings.pairingFile);
             m_pImpl->loadHostKey(settings.pairingFile);
-        }
-        if (bRunning && old.appVolumesFile != settings.appVolumesFile)
-        {
-            m_pImpl->setAppVolumesFile(settings.appVolumesFile);
         }
         m_pImpl->clientHost.setRequirePairing(settings.bRequirePairing);
         if (!sameSerial(old, settings))

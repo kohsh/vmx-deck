@@ -1,6 +1,6 @@
 # Targets:
 # - vmxdeck_mixer_model (`vmxdeck::mixer_model`): MixerModel, the native app
-#   UI's own observer of the shared mixer (MixerHost), with a UI-grade model
+#   UI's own observer of the shared vmx mixer, with a UI-grade model
 #   (full names, icons, float volumes) read through a pull API. The model types
 #   (MixerModelTypes.h) are public; the state and the vmx adapters are private.
 
@@ -40,7 +40,7 @@ target_include_directories(vmxdeck_mixer_model
 # ==== Link Libraries ==========================================================
 
 target_link_libraries(vmxdeck_mixer_model
-  PUBLIC vmxdeck::mixer_host
+  PUBLIC vmx::core
 )
 
 # ==== Compile Features & Options ==============================================

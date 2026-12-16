@@ -30,8 +30,11 @@ public ref class VmxDeckCore sealed
      * @brief A core on the system mixer, or on the synthetic mock mixer
      *        when @p mockMixer is set; null (see `LastCreateError`) if the
      *        mixer cannot be created.
+     * @param appVolumesFile Where each app's volume is remembered; empty:
+     *        not remembered. Windows remembers app volumes itself, so the
+     *        mixer accepts it but needs nothing from it.
      */
-    static VmxDeckCore ^Create(bool mockMixer);
+    static VmxDeckCore ^Create(bool mockMixer, System::String ^appVolumesFile);
 
     /** @brief Why the last `Create()` returned null. */
     static property System::String ^LastCreateError {

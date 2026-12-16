@@ -95,18 +95,6 @@ SessionAdapter::onMuteChange
 }
 
 void
-SessionAdapter::onPeakSample
-(
-    float peak
-)
-{
-    if (const auto pState = m_pState.lock())
-    {
-        pState->onSessionPeak(m_key, peak);
-    }
-}
-
-void
 SessionAdapter::onControlCapabilityChange
 (
     vmx::AudioSession::ControlCapability capability
