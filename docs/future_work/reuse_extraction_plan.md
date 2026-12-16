@@ -68,8 +68,8 @@ host-side libraries in the deck.
 
 ## What moves to VMX
 
-Three things, released together as VMX 0.4.0 (breaking, as 0.x allows),
-except the test doubles, which can come first.
+Three things in two releases: the test doubles in VMX 0.4.0, then peak
+rates and volume memory together in 0.5.0 (breaking, as 0.x allows).
 
 ### Test doubles (`vmx::mock`)
 
@@ -231,8 +231,8 @@ version.
 
 | # | Where | Work |
 | :-- | :-- | :-- |
-| 1 | VMX | `vmx::mock`: `mixer_mock` and `FakeVmx.h`. Smallest, and VMX's own tests and example can use them at once |
-| 2 | VMX | 0.4.0: peak rates on the mixer observer, and volume memory on macOS. The deck deletes `mixer_host` and `volume_memory` |
+| 1 | VMX | 0.4.0: `vmx::mock`, from `mixer_mock` and `FakeVmx.h`. Smallest, and VMX's own tests and example can use them at once |
+| 2 | VMX | 0.5.0: peak rates on the mixer observer, and volume memory on macOS. The deck deletes `mixer_host` and `volume_memory` |
 | 3 | Embr | `link_transport` and `link_serial`, the product identity table, and `boot_update` and `embr_boot_tool` on them. The deck's `web_service` moves onto `ITransport` from Embr |
 | 4 | Embr | `link_secure` (with its wasm build) and `link_pairing` |
 | 5 | Embr | `gfx_core` and the golden-frame helper |
