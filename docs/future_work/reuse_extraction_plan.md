@@ -132,8 +132,8 @@ and location, so a user's remembered volumes survive.
 
 ### In the deck
 
-- Deletes `mixer_mock`, `mixer_host` and `volume_memory`, and links
-  `vmx::mock` in its tests.
+- Deletes `mixer_mock`, `mixer_host` and `volume_memory`. Its tests, the
+  server (`--mock-mixer`) and `app_core` (`--mock`) link `vmx::mock`.
 - `mixer_model` (`MixerModel`, formerly `local_mixer`) and `VmxBridge`
   register their one mixer observer with a rate, and take peaks from its
   `onPeakSample`.
