@@ -143,7 +143,7 @@ class MixerModel
 
   private:
     std::shared_ptr<vmx::VolumeMixer> m_pMixer;
-    std::shared_ptr<MixerModelState>                m_pState;
+    std::shared_ptr<MixerModelState>  m_pState;
 
     mutable std::mutex        m_controlMutex; /**< Guards the rest. */
     bool                      m_bRunning = false;

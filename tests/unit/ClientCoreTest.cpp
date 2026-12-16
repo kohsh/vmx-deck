@@ -922,9 +922,7 @@ TEST(
     auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
     pClientTransport->setMaxReceiveChunkSize(1U);
 
-    const auto pBridge = std::make_shared<VmxBridge>(
-        pMixer
-    );
+    const auto          pBridge = std::make_shared<VmxBridge>(pMixer);
     ServerSessionConfig srvCfg;
     srvCfg.defaultPeakPeriod = 0ms;
     srvCfg.heartbeatTimeout  = 0ms;
@@ -1061,9 +1059,7 @@ TEST(
 
     auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
 
-    const auto pBridge = std::make_shared<VmxBridge>(
-        pMixer
-    );
+    const auto          pBridge = std::make_shared<VmxBridge>(pMixer);
     ServerSessionConfig srvCfg;
     srvCfg.defaultPeakPeriod = 0ms;
     srvCfg.heartbeatTimeout  = 300ms;
@@ -1217,9 +1213,7 @@ TEST(
         auto [pServerTransport, pClientTransport] =
             InMemoryTransport::createPair();
 
-        const auto pBridge = std::make_shared<VmxBridge>(
-            pMixer
-        );
+        const auto          pBridge = std::make_shared<VmxBridge>(pMixer);
         ServerSessionConfig srvCfg;
         srvCfg.defaultPeakPeriod = 0ms;
         srvCfg.heartbeatTimeout  = 300ms;

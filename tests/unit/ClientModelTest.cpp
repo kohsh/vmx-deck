@@ -266,9 +266,7 @@ TEST(
     pServerTransport->setMaxReceiveChunkSize(1U);
     pClientTransport->setMaxReceiveChunkSize(1U);
 
-    const auto pBridge = std::make_shared<VmxBridge>(
-        pMixer
-    );
+    const auto pBridge = std::make_shared<VmxBridge>(pMixer);
 
     ServerSessionConfig srvCfg;
     srvCfg.defaultPeakPeriod = 30ms;

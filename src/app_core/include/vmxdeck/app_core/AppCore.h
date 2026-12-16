@@ -63,10 +63,8 @@ class AppCore
      *                       Windows remembers app volumes itself. A problem
      *                       with the file shows in `lastError()` on `start()`.
      */
-    static AppCore create(
-        bool               bMockMixer,
-        const std::string &appVolumesFile = {}
-    ) noexcept;
+    static AppCore
+    create(bool bMockMixer, const std::string &appVolumesFile = {}) noexcept;
 
     /** @brief Why the last `create()` failed. */
     static std::string lastCreateError() noexcept;

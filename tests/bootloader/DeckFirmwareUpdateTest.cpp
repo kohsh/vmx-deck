@@ -386,10 +386,7 @@ TEST(
         return std::make_unique<LockedSimTransport>(device, mutex);
     };
 
-    ClientHost host(
-        std::make_shared<vmx::mock::MockVolumeMixer>(),
-        cfg
-    );
+    ClientHost host(std::make_shared<vmx::mock::MockVolumeMixer>(), cfg);
     ASSERT_TRUE(host.start());
     ASSERT_TRUE(waitForHost(
         host, [](const ClientHostSnapshot &s) { return s.clients.size() == 1U; }

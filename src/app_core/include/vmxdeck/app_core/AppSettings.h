@@ -35,7 +35,7 @@ struct AppSettings
     uint16_t    webPort        = 8080U;     /**< Web port (0: ephemeral). */
     bool bRequirePairing       = true; /**< Network clients (not this computer's
                                       own) must pair before they connect. */
-    std::string pairingFile;    /**< Where paired clients are kept; empty keeps
+    std::string pairingFile; /**< Where paired clients are kept; empty keeps
                                   them in memory only. */
 };
 

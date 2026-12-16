@@ -77,11 +77,7 @@ class WebClientHarness
         cfg.defaultPeakPeriod = 0ms;
         cfg.heartbeatTimeout  = 0ms;
         m_pServer             = std::make_unique<ServerSession>(
-            pServerSide,
-            std::make_shared<VmxBridge>(
-                pMixer
-            ),
-            cfg
+            pServerSide, std::make_shared<VmxBridge>(pMixer), cfg
         );
         m_pLink->setCallbacks(
             TransportCallbacks{

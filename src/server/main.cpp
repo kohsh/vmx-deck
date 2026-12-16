@@ -159,13 +159,12 @@ runServer
     vmx::VolumeMixerOptions mixerOptions;
     mixerOptions.volumeMemoryFile = opts.appVolumesFile;
     const std::shared_ptr<vmx::VolumeMixer> pMixer =
-        opts.bMockMixer
-            ? std::shared_ptr<vmx::VolumeMixer>(
-                  std::make_shared<vmx::mock::MockVolumeMixer>()
-              )
-            : std::shared_ptr<vmx::VolumeMixer>(
-                  vmx::createVolumeMixer(mixerOptions)
-              );
+        opts.bMockMixer ? std::shared_ptr<vmx::VolumeMixer>(
+                              std::make_shared<vmx::mock::MockVolumeMixer>()
+                          )
+                        : std::shared_ptr<vmx::VolumeMixer>(
+                              vmx::createVolumeMixer(mixerOptions)
+                          );
     if (!pMixer->volumeMemoryError().empty())
     {
         fmt::print(stderr, "App volumes: {}\n", pMixer->volumeMemoryError());

@@ -210,13 +210,12 @@ AppCore::create
         vmx::VolumeMixerOptions options;
         options.volumeMemoryFile = appVolumesFile;
         const std::shared_ptr<vmx::VolumeMixer> pMixer =
-            bMockMixer
-                ? std::shared_ptr<vmx::VolumeMixer>(
-                      std::make_shared<vmx::mock::MockVolumeMixer>()
-                  )
-                : std::shared_ptr<vmx::VolumeMixer>(
-                      vmx::createVolumeMixer(options)
-                  );
+            bMockMixer ? std::shared_ptr<vmx::VolumeMixer>(
+                             std::make_shared<vmx::mock::MockVolumeMixer>()
+                         )
+                       : std::shared_ptr<vmx::VolumeMixer>(
+                             vmx::createVolumeMixer(options)
+                         );
         return AppCore(std::make_shared<Impl>(pMixer));
     }
     catch (const std::exception &e)

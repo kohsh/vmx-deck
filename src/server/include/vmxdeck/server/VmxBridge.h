@@ -241,8 +241,8 @@ class VmxBridge
     std::shared_ptr<vmx::VolumeMixer> m_pMixer;
 
     std::mutex m_peakMutex; /**< Orders peak rate changes; guards m_peakRate. */
-    vmx::PeakRate m_peakRate = vmx::PeakRate::Off;
-    std::shared_ptr<MixerObserver>       m_pMixerObserver;
+    vmx::PeakRate                  m_peakRate = vmx::PeakRate::Off;
+    std::shared_ptr<MixerObserver> m_pMixerObserver;
     /** The observers' way back to this bridge; guarded by m_mutex, created by
      *  start() and cut by stop(). */
     std::shared_ptr<OwnerLink> m_pLink;

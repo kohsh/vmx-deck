@@ -369,9 +369,7 @@ TEST(
         std::make_shared<FakeAudioDevice>("Speakers", true, 0.5F, false);
     pMixer->addFakeDevice("d1", pDev);
 
-    const auto pBridge = std::make_shared<VmxBridge>(
-        pMixer
-    );
+    const auto pBridge = std::make_shared<VmxBridge>(pMixer);
     pBridge->start();
 
     std::mutex              gateMutex;
@@ -450,9 +448,7 @@ TEST(
         1U
     ); // Stress streaming COBS RX on server
 
-    const auto pBridge = std::make_shared<VmxBridge>(
-        pMixer
-    );
+    const auto          pBridge = std::make_shared<VmxBridge>(pMixer);
     ServerSessionConfig cfg;
     cfg.defaultPeakPeriod = 80ms;
     cfg.heartbeatTimeout  = 0ms;
@@ -475,7 +471,8 @@ TEST(
 
     EXPECT_TRUE(session.isSessionConnected());
     EXPECT_EQ(session.sessionEpoch(), 1U);
-    EXPECT_TRUE(pMixer->waitPeakSamplingPeriod(100ms)) << "80 ms samples at 100";
+    EXPECT_TRUE(pMixer->waitPeakSamplingPeriod(100ms))
+        << "80 ms samples at 100";
 
     const auto msgs = client.takeMessages();
     ASSERT_EQ(msgs.size(),
@@ -524,9 +521,7 @@ TEST(
     pMixer->addFakeDevice("spk", pDev);
 
     auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
-    const auto pBridge                        = std::make_shared<VmxBridge>(
-        pMixer
-    );
+    const auto          pBridge = std::make_shared<VmxBridge>(pMixer);
     ServerSessionConfig cfg;
     cfg.defaultPeakPeriod = 0ms;
     cfg.heartbeatTimeout  = 0ms;
@@ -584,9 +579,7 @@ TEST(
     pMixer->addFakeDevice("d1", pDev);
 
     auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
-    const auto pBridge                        = std::make_shared<VmxBridge>(
-        pMixer
-    );
+    const auto pBridge = std::make_shared<VmxBridge>(pMixer);
 
     ServerSessionConfig cfg;
     cfg.defaultPeakPeriod = 30ms;
@@ -635,9 +628,7 @@ TEST(
     pMixer->addFakeDevice("dac", pDev);
 
     auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
-    const auto pBridge                        = std::make_shared<VmxBridge>(
-        pMixer
-    );
+    const auto pBridge = std::make_shared<VmxBridge>(pMixer);
 
     ServerSessionConfig cfg;
     cfg.defaultPeakPeriod = 60ms;
@@ -707,7 +698,8 @@ TEST(
         EXPECT_EQ(msgs[0].header.msgType, VMXDECK_MSG_SERVER_HELLO);
         EXPECT_EQ(msgs[0].body.serverHello.sessionEpoch, 2U);
         EXPECT_EQ(msgs[0].body.serverHello.activePeakPeriodMs, 40U);
-        EXPECT_TRUE(pMixer->waitPeakSamplingPeriod(50ms)) << "40 ms samples at 50";
+        EXPECT_TRUE(pMixer->waitPeakSamplingPeriod(50ms))
+            << "40 ms samples at 50";
     }
 
     // Go silent -> heartbeat timeout transitions server to Disconnected and
@@ -748,9 +740,7 @@ TEST(
     pMixer->addFakeDevice("spk", pDev1);
 
     auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
-    const auto pBridge                        = std::make_shared<VmxBridge>(
-        pMixer
-    );
+    const auto          pBridge = std::make_shared<VmxBridge>(pMixer);
     ServerSessionConfig cfg;
     cfg.defaultPeakPeriod = 0ms;
     cfg.heartbeatTimeout  = 0ms;
@@ -880,9 +870,7 @@ TEST(
 {
     const auto pMixer = std::make_shared<FakeVolumeMixer>();
     auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
-    const auto pBridge                        = std::make_shared<VmxBridge>(
-        pMixer
-    );
+    const auto pBridge = std::make_shared<VmxBridge>(pMixer);
 
     StatusLog           statusLog;
     ServerSessionConfig cfg;
@@ -939,9 +927,7 @@ TEST(
         "d1", std::make_shared<FakeAudioDevice>("Speakers", true)
     );
     auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
-    const auto pBridge                        = std::make_shared<VmxBridge>(
-        pMixer
-    );
+    const auto pBridge = std::make_shared<VmxBridge>(pMixer);
 
     StatusLog           statusLog;
     ServerSessionConfig cfg;
@@ -1037,11 +1023,7 @@ struct AuthFixture
         cfg.maxAuthFailures  = 2U;
         cfg.statusCallback   = statusLog.callback();
         pSession             = std::make_unique<ServerSession>(
-            pServerTransport,
-            std::make_shared<VmxBridge>(
-                pMixer
-            ),
-            cfg
+            pServerTransport, std::make_shared<VmxBridge>(pMixer), cfg
         );
         pClient = std::make_unique<MockWireClient>(pClientTransport);
         EXPECT_TRUE(pSession->start());

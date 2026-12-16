@@ -321,11 +321,7 @@ TEST(
     cfg.defaultPeakPeriod = 40ms;
     cfg.heartbeatTimeout  = 0ms;
     ServerSession session(
-        pServerTransport,
-        std::make_shared<VmxBridge>(
-            pMixer
-        ),
-        cfg
+        pServerTransport, std::make_shared<VmxBridge>(pMixer), cfg
     );
     MockWireClient client(pClientTransport);
     ASSERT_TRUE(session.start());

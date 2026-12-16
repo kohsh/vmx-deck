@@ -759,7 +759,7 @@ VmxBridge::onPeakSample
     uint16_t sessionHandle = 0U;
     {
         const std::scoped_lock lock(m_mutex);
-        const auto devIt = m_deviceIdToHandle.find(deviceId);
+        const auto             devIt = m_deviceIdToHandle.find(deviceId);
         if (devIt == m_deviceIdToHandle.end())
         {
             return;

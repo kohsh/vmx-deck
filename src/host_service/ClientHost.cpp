@@ -11,8 +11,8 @@
 #include <vmxdeck/host_service/ClientHost.h>
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/host_service/DeckFirmwareUpdate.h>
 #include <vmx/VolumeMixer.h>
+#include <vmxdeck/host_service/DeckFirmwareUpdate.h>
 #include <vmxdeck/server/ServerSession.h>
 #include <vmxdeck/server/VmxBridge.h>
 #include <vmxdeck/server_transport/SecureHostTransport.h>
@@ -58,11 +58,11 @@ uint8_t            firmwareUpdatePercent(const DeckUpdateProgress &progress);
 
 struct ClientHost::Impl
 {
-    std::shared_ptr<vmx::VolumeMixer> pMixer;
-    ClientHostConfig                                config; // worker-owned
-    const std::function<void(const std::string &)>  logFn;
-    HostStatusModel                                 model{kMaxQueuedEvents};
-    std::atomic<bool>                               bRunning{false};
+    std::shared_ptr<vmx::VolumeMixer>              pMixer;
+    ClientHostConfig                               config; // worker-owned
+    const std::function<void(const std::string &)> logFn;
+    HostStatusModel                                model{kMaxQueuedEvents};
+    std::atomic<bool>                              bRunning{false};
     /** Shared by every session, so epochs never repeat while the host
         lives (a client can tell a new session from an old one). */
     std::atomic<uint32_t> epochCounter{0U};
