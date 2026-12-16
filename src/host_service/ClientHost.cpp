@@ -12,7 +12,7 @@
 
 /* ==== Library Includes ==================================================== */
 #include <vmxdeck/host_service/DeckFirmwareUpdate.h>
-#include <vmxdeck/mixer_host/MixerHost.h>
+#include <vmx/VolumeMixer.h>
 #include <vmxdeck/server/ServerSession.h>
 #include <vmxdeck/server/VmxBridge.h>
 #include <vmxdeck/server_transport/SecureHostTransport.h>
@@ -58,7 +58,7 @@ uint8_t            firmwareUpdatePercent(const DeckUpdateProgress &progress);
 
 struct ClientHost::Impl
 {
-    std::shared_ptr<vmxdeck::mixer_host::MixerHost> pMixerHost;
+    std::shared_ptr<vmx::VolumeMixer> pMixer;
     ClientHostConfig                                config; // worker-owned
     const std::function<void(const std::string &)>  logFn;
     HostStatusModel                                 model{kMaxQueuedEvents};
@@ -90,10 +90,10 @@ struct ClientHost::Impl
     std::atomic<bool> bUpdating{false};
 
     Impl(
-        std::shared_ptr<vmxdeck::mixer_host::MixerHost> pHost,
-        ClientHostConfig                                cfg
+        std::shared_ptr<vmx::VolumeMixer> pSharedMixer,
+        ClientHostConfig                  cfg
     )
-    : pMixerHost(std::move(pHost)), config(std::move(cfg)),
+    : pMixer(std::move(pSharedMixer)), config(std::move(cfg)),
       logFn(config.logCallback)
     {
     }
@@ -159,15 +159,15 @@ vmxDeckDeviceCriteria()
 
 ClientHost::ClientHost
 (
-    std::shared_ptr<vmxdeck::mixer_host::MixerHost> pMixerHost,
-    ClientHostConfig                                config
+    std::shared_ptr<vmx::VolumeMixer> pMixer,
+    ClientHostConfig                  config
 )
 {
-    if (!pMixerHost)
+    if (!pMixer)
     {
-        throw std::invalid_argument("ClientHost needs a MixerHost");
+        throw std::invalid_argument("ClientHost needs a mixer");
     }
-    m_pImpl = std::make_unique<Impl>(std::move(pMixerHost), std::move(config));
+    m_pImpl = std::make_unique<Impl>(std::move(pMixer), std::move(config));
     if (m_pImpl->config.pPairing)
     {
         m_pImpl->config.pPairing->setChangeCallback(
@@ -1048,7 +1048,7 @@ ClientHost::Impl::addClient
     };
     auto pSession = std::make_unique<vmxdeck::server::ServerSession>(
         std::move(pTransport),
-        std::make_shared<vmxdeck::server::VmxBridge>(pMixerHost),
+        std::make_shared<vmxdeck::server::VmxBridge>(pMixer),
         std::move(sessionCfg)
     );
 

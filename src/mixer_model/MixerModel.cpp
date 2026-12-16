@@ -28,16 +28,15 @@ bool clampVolume(float &volume);
 
 MixerModel::MixerModel
 (
-    std::shared_ptr<vmxdeck::mixer_host::MixerHost> pHost
+    std::shared_ptr<vmx::VolumeMixer> pMixer
 )
-: m_pHost(std::move(pHost))
+: m_pMixer(std::move(pMixer))
 {
-    if (!m_pHost)
+    if (!m_pMixer)
     {
-        throw std::invalid_argument("MixerModel needs a mixer host");
+        throw std::invalid_argument("MixerModel needs a mixer");
     }
-    m_pState =
-        std::make_shared<MixerModelState>(m_pHost->mixer(), kMaxQueuedEvents);
+    m_pState = std::make_shared<MixerModelState>(m_pMixer, kMaxQueuedEvents);
 }
 
 MixerModel::~MixerModel()
@@ -56,16 +55,13 @@ MixerModel::~MixerModel()
 void
 MixerModel::start()
 {
+    const std::scoped_lock lock(m_controlMutex);
+    if (m_bRunning)
     {
-        const std::scoped_lock lock(m_controlMutex);
-        if (m_bRunning)
-        {
-            return;
-        }
-        m_bRunning    = true;
-        m_peakRequest = m_pHost->requestPeakPeriod(m_peakPeriod);
+        return;
     }
-    m_pState->start();
+    m_bRunning = true;
+    m_pState->start(vmx::nearestPeakRate(m_peakPeriod));
 }
 
 void
@@ -78,7 +74,6 @@ MixerModel::stop()
             return;
         }
         m_bRunning = false;
-        m_peakRequest.reset();
     }
     m_pState->stop();
 }
@@ -125,7 +120,10 @@ MixerModel::setPeakPeriod
 {
     const std::scoped_lock lock(m_controlMutex);
     m_peakPeriod = std::max(period, std::chrono::milliseconds(0));
-    m_peakRequest.update(m_peakPeriod); // no-op while stopped
+    if (m_bRunning)
+    {
+        m_pState->setPeakRate(vmx::nearestPeakRate(m_peakPeriod));
+    }
 }
 
 CommandStatus

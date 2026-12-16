@@ -102,7 +102,7 @@ public final class VmxDeckModel {
         self.pairingFile = pairingFile?.path ?? ""
         self.appVolumesFile =
             pairingFile?.deletingLastPathComponent().appendingPathComponent("app-volumes.txt").path ?? ""
-        let core = vmxdeck.app_core.AppCore.create(mockMixer)
+        let core = vmxdeck.app_core.AppCore.create(mockMixer, vmxDeckString(appVolumesFile))
         if core.isValid() {
             handle = CoreHandle(core)
             handle?.relay.model = self
@@ -155,7 +155,6 @@ public final class VmxDeckModel {
     private func coreSettings(_ settings: HostSettings) -> vmxdeck.app_core.AppSettings {
         var s = settings.cxx
         s.pairingFile = vmxDeckString(pairingFile)
-        s.appVolumesFile = vmxDeckString(appVolumesFile)
         return s
     }
 

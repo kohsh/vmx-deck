@@ -3,7 +3,7 @@
  * @ingroup vmxdeck_server
  * @brief Host daemon entry point: parses options, runs a
  *        `vmxdeck::host_service::ClientHost` on the shared
- *        `vmxdeck::mixer_host::MixerHost` (real or mock), then runs until a
+ *        `vmx::VolumeMixer` (real or mock), then runs until a
  *        termination signal arrives.
  */
 
@@ -17,12 +17,11 @@
 
 /* ==== Library Includes ==================================================== */
 #include <fmt/core.h>
+#include <vmx/VolumeMixer.h>
 #include <vmx/mock/MockVolumeMixer.h>
 #include <vmxdeck/client_auth/PairingStore.h>
 #include <vmxdeck/host_service/ClientHost.h>
 #include <vmxdeck/host_service/PairingLink.h>
-#include <vmxdeck/mixer_host/MixerHost.h>
-#include <vmxdeck/volume_memory/AppVolumeMemory.h>
 #include <vmxdeck/web_assets/WebAssets.h>
 
 /* ==== Standard Library Includes =========================================== */
@@ -154,11 +153,23 @@ runServer
         installVmxLogHandler(logMutex, opts.bVerbose);
     }
 
-    const auto pMixerHost =
-        opts.bMockMixer ? std::make_shared<vmxdeck::mixer_host::MixerHost>(
-                              std::make_shared<vmx::mock::MockVolumeMixer>()
-                          )
-                        : vmxdeck::mixer_host::MixerHost::createSystem();
+    // One mixer for the process, shared by every client's bridge. With
+    // --app-volumes-file it remembers each app's volume (on macOS; Windows
+    // does so itself).
+    vmx::VolumeMixerOptions mixerOptions;
+    mixerOptions.volumeMemoryFile = opts.appVolumesFile;
+    const std::shared_ptr<vmx::VolumeMixer> pMixer =
+        opts.bMockMixer
+            ? std::shared_ptr<vmx::VolumeMixer>(
+                  std::make_shared<vmx::mock::MockVolumeMixer>()
+              )
+            : std::shared_ptr<vmx::VolumeMixer>(
+                  vmx::createVolumeMixer(mixerOptions)
+              );
+    if (!pMixer->volumeMemoryError().empty())
+    {
+        fmt::print(stderr, "App volumes: {}\n", pMixer->volumeMemoryError());
+    }
 
     std::function<void(const std::string &)> logFn;
     if (!opts.bQuiet)
@@ -171,17 +182,7 @@ runServer
     auto       hostConfig = makeClientHostConfig(opts, std::move(logFn));
     const auto pPairing   = hostConfig.pPairing;
     const auto pHostKey   = hostConfig.pHostKey;
-    vmxdeck::host_service::ClientHost host(pMixerHost, std::move(hostConfig));
-
-    vmxdeck::volume_memory::AppVolumeMemory appVolumes(pMixerHost);
-    if (!opts.appVolumesFile.empty())
-    {
-        appVolumes.start(opts.appVolumesFile);
-        if (!appVolumes.lastError().empty())
-        {
-            fmt::print(stderr, "App volumes: {}\n", appVolumes.lastError());
-        }
-    }
+    vmxdeck::host_service::ClientHost host(pMixer, std::move(hostConfig));
 
     installShutdownHandlers();
     const bool bStarted = host.start();
@@ -244,7 +245,6 @@ runServer
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
 
-    appVolumes.stop();
     host.stop();
     removeShutdownHandlers();
     return EXIT_SUCCESS;

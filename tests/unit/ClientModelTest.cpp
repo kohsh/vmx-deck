@@ -8,7 +8,6 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/server/ServerSession.h>
 #include <vmxdeck/server/VmxBridge.h>
 #include <vmxdeck/server_test_client/ClientModel.h>
@@ -268,7 +267,7 @@ TEST(
     pClientTransport->setMaxReceiveChunkSize(1U);
 
     const auto pBridge = std::make_shared<VmxBridge>(
-        std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
+        pMixer
     );
 
     ServerSessionConfig srvCfg;

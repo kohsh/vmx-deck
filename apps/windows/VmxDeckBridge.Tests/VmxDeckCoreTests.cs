@@ -13,7 +13,7 @@ public sealed class VmxDeckCoreTests : IDisposable
 
     public VmxDeckCoreTests()
     {
-        var core = VmxDeckCore.Create(true);
+        var core = VmxDeckCore.Create(true, "");
         Assert.True(core is not null, VmxDeckCore.LastCreateError);
         _core = core!;
     }
@@ -186,7 +186,7 @@ public sealed class VmxDeckCoreTests : IDisposable
     [Fact]
     public void ADisposedCoreAnswersHarmlessly()
     {
-        var core = VmxDeckCore.Create(true)!;
+        var core = VmxDeckCore.Create(true, "")!;
         Assert.True(core.Start(Quiet()));
         core.Dispose();
         Assert.False(core.IsRunning);

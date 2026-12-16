@@ -1,7 +1,7 @@
 # Targets:
 # - vmxdeck_app_core (`vmxdeck::app_core`): AppCore, the one binding-friendly object
 #   the native host apps (macOS Swift, Windows C++/CLI) bind to. It owns the
-#   shared MixerHost, the app UI's MixerModel and the ClientHost.
+#   shared vmx mixer, the app UI's MixerModel and the ClientHost.
 # - vmxdeck_app_core_sdk (macOS, VMXDECK_BUILD_APP_SDK): libvmxdeck_app_core.dylib, the
 #   same sources as one dylib so CMake resolves every dependency (vmx's
 #   frameworks included), plus one merged tree of the headers AppCore.h
@@ -48,7 +48,6 @@ target_include_directories(vmxdeck_app_core
 # ==== Link Libraries ==========================================================
 
 target_link_libraries(vmxdeck_app_core
-  PRIVATE vmxdeck::volume_memory # Before what it links, for Apple's ld.
   PUBLIC vmxdeck::mixer_model
   PUBLIC vmxdeck::host_service
   PRIVATE vmx::mock
@@ -61,8 +60,7 @@ if (TARGET vmxdeck_app_core_sdk)
     PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
   )
   target_link_libraries(vmxdeck_app_core_sdk
-    PRIVATE vmxdeck::volume_memory # Before what it links, for Apple's ld.
-    PUBLIC vmxdeck::mixer_model
+      PUBLIC vmxdeck::mixer_model
     PUBLIC vmxdeck::host_service
     PRIVATE vmx::mock
     PRIVATE vmxdeck::web_assets

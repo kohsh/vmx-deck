@@ -37,9 +37,6 @@ struct AppSettings
                                       own) must pair before they connect. */
     std::string pairingFile;    /**< Where paired clients are kept; empty keeps
                                   them in memory only. */
-    std::string appVolumesFile; /**< Where each app's volume is remembered,
-                                     to restore when it plays again; empty
-                                     doesn't remember them. */
 };
 
 } // namespace vmxdeck::app_core

@@ -13,8 +13,6 @@
 
 /* ==== Library Includes ==================================================== */
 #include <vmx/VolumeMixer.h>
-#include <vmxdeck/mixer_host/MixerHost.h>
-#include <vmxdeck/mixer_host/PeakRateRequest.h>
 #include <vmxdeck/wire_protocol/vmx_serial_if.h>
 
 /* ==== Standard Library Includes =========================================== */
@@ -58,17 +56,17 @@ class VmxBridge
     using EventCallback = std::function<void(const vmxDeckMessage_t &msg)>;
 
     /**
-     * @brief Constructs a bridge on @p pHost's shared mixer (does not attach
+     * @brief Constructs a bridge on the shared @p pMixer (does not attach
      *        observers until start()).
      *
      * Several bridges (one per client) and other observers may share one
-     * host. The bridge registers its own `vmxdeck::mixer_host::PeakRateRequest`
-     * (initially 0 ms) and never sets the mixer's peak period directly.
-     * @param pHost Host owning the
-     *              [`vmx::VolumeMixer`](https://kohsh.github.io/vmx/classvmx_1_1VolumeMixer.html)
-     *              (OS or mock).
+     * mixer. Each asks for peaks at its own rate through its mixer observer
+     * (none until setActivePeakSamplingPeriod()).
+     * @param pMixer The process's shared
+     *               [`vmx::VolumeMixer`](https://kohsh.github.io/vmx/classvmx_1_1VolumeMixer.html)
+     *               (OS or mock); null makes a bridge with nothing to show.
      */
-    explicit VmxBridge(std::shared_ptr<vmxdeck::mixer_host::MixerHost> pHost);
+    explicit VmxBridge(std::shared_ptr<vmx::VolumeMixer> pMixer);
     ~VmxBridge();
 
     VmxBridge(const VmxBridge &)            = delete;
@@ -101,11 +99,15 @@ class VmxBridge
     void stop();
 
     /**
-     * @brief Sets this bridge's peak rate request on the shared
-     *        `vmxdeck::mixer_host::MixerHost`.
-     * @param period Wanted peak sampling interval; `0ms` withdraws this
-     *               bridge's demand (e.g. while no client is connected). The
-     *               mixer runs at the shortest period any consumer requests.
+     * @brief Sets the rate this bridge wants peaks at.
+     *
+     * Rounded to the nearest `vmx::PeakRate` (20 ms gives 25 ms, 125 ms gives
+     * 100 ms) and asked of the mixer through this bridge's mixer observer,
+     * from start() on. The mixer samples at the fastest rate any of its
+     * observers wants; this bridge gets the loudest level of each of its own
+     * periods. stop() withdraws it.
+     * @param period Wanted peak interval; `0ms` wants none (e.g. while no
+     *               client is connected).
      */
     void setActivePeakSamplingPeriod(std::chrono::milliseconds period);
 
@@ -203,6 +205,11 @@ class VmxBridge
     void onDeviceVolumeChanged(uint16_t deviceHandle, float volume);
     void onDeviceMuteChanged(uint16_t deviceHandle, bool bIsMuted);
     void onDevicePeakSample(uint16_t deviceHandle, float peak);
+    void onPeakSample(
+        const std::string &deviceId,
+        const std::string &sessionId,
+        float              peak
+    );
 
     void onSessionAdded(
         uint16_t                         deviceHandle,
@@ -231,11 +238,10 @@ class VmxBridge
     static vmxDeckMessage_t makeDeviceAddedMsg(const DeviceRecord &rec);
     static vmxDeckMessage_t makeSessionAddedMsg(const SessionRecord &rec);
 
-    std::shared_ptr<vmxdeck::mixer_host::MixerHost> m_pHost;
-    std::shared_ptr<vmx::VolumeMixer>               m_pMixer;
+    std::shared_ptr<vmx::VolumeMixer> m_pMixer;
 
-    std::mutex m_peakMutex; /**< Guards m_peakRequest across threads. */
-    vmxdeck::mixer_host::PeakRateRequest m_peakRequest;
+    std::mutex m_peakMutex; /**< Orders peak rate changes; guards m_peakRate. */
+    vmx::PeakRate m_peakRate = vmx::PeakRate::Off;
     std::shared_ptr<MixerObserver>       m_pMixerObserver;
     /** The observers' way back to this bridge; guarded by m_mutex, created by
      *  start() and cut by stop(). */

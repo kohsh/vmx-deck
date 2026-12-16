@@ -3,7 +3,7 @@
  * @brief The desktop apps' model of the mixer: their UI state.
  *
  * @defgroup vmxdeck_mixer_model Mixer Model (C++20)
- * @brief UI-grade model of the shared `vmxdeck::mixer_host::MixerHost` mixer for
+ * @brief UI-grade model of the process's shared `vmx::VolumeMixer` for
  * the native menu bar / tray apps: full names, icons and plain floats, read
  * through a pull API that suits language bindings and main-thread UIs.
  * @{
@@ -11,8 +11,7 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/mixer_host/MixerHost.h>
-#include <vmxdeck/mixer_host/PeakRateRequest.h>
+#include <vmx/VolumeMixer.h>
 #include <vmxdeck/mixer_model/MixerModelTypes.h>
 
 /* ==== Standard Library Includes =========================================== */
@@ -32,9 +31,9 @@ class MixerModelState;
  * @brief Observes the shared mixer and keeps a model a native UI can show and
  *        drive.
  *
- * It is one consumer of the `vmxdeck::mixer_host::MixerHost` among others (such as
- * one `vmxdeck::server::VmxBridge` per connected client); all of them see every
- * change, whoever made it.
+ * It is one observer of the shared mixer among others (such as one
+ * `vmxdeck::server::VmxBridge` per connected client); all of them see every
+ * change, whoever made it, and each gets peaks at its own rate.
  *
  * **Pull API.** The UI reads changes when it is ready instead of being called
  * back on vmx's thread:
@@ -65,10 +64,11 @@ class MixerModel
     static constexpr size_t kMaxQueuedEvents = 1024U;
 
     /**
-     * @brief Binds to @p pHost's mixer; nothing is observed until `start()`.
-     * @param pHost The process's shared mixer host. Must not be null.
+     * @brief Binds to @p pMixer; nothing is observed until `start()`.
+     * @param pMixer The process's shared mixer. Must not be null.
+     * @throws std::invalid_argument when @p pMixer is null.
      */
-    explicit MixerModel(std::shared_ptr<vmxdeck::mixer_host::MixerHost> pHost);
+    explicit MixerModel(std::shared_ptr<vmx::VolumeMixer> pMixer);
     ~MixerModel();
 
     MixerModel(const MixerModel &)            = delete;
@@ -112,9 +112,10 @@ class MixerModel
     /**
      * @brief Sets how often peaks are wanted; 0 (the default) wants none.
      *
-     * Applied through a `vmxdeck::mixer_host::PeakRateRequest` while running, so
-     * the mixer samples at the fastest rate any consumer wants. Set it while
-     * the meters are on screen and back to 0 when they are not.
+     * Rounded to the nearest `vmx::PeakRate` and asked of the mixer with this
+     * model's mixer observer while running; the mixer samples at the fastest
+     * rate any of its observers wants. Set it while the meters are on screen
+     * and back to 0 when they are not.
      */
     void setPeakPeriod(std::chrono::milliseconds period);
 
@@ -141,13 +142,12 @@ class MixerModel
     );
 
   private:
-    std::shared_ptr<vmxdeck::mixer_host::MixerHost> m_pHost;
+    std::shared_ptr<vmx::VolumeMixer> m_pMixer;
     std::shared_ptr<MixerModelState>                m_pState;
 
     mutable std::mutex        m_controlMutex; /**< Guards the rest. */
     bool                      m_bRunning = false;
     std::chrono::milliseconds m_peakPeriod{0};
-    vmxdeck::mixer_host::PeakRateRequest m_peakRequest;
 };
 
 } // namespace vmxdeck::mixer_model

@@ -46,4 +46,16 @@ VmxBridge::MixerObserver::onAudioDeviceRemoved
                   { owner.onDeviceRemoved(audioDeviceId); });
 }
 
+void
+VmxBridge::MixerObserver::onPeakSample
+(
+    const std::string &audioDeviceId,
+    const std::string &audioSessionId,
+    float              peak
+)
+{
+    m_pLink->call([&](VmxBridge &owner)
+                  { owner.onPeakSample(audioDeviceId, audioSessionId, peak); });
+}
+
 } // namespace vmxdeck::server

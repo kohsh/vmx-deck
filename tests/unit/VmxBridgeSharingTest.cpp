@@ -1,7 +1,7 @@
 /**
  * @file VmxBridgeSharingTest.cpp
  * @brief Several `vmxdeck::server::VmxBridge`s observing one shared
- *        `vmxdeck::mixer_host::MixerHost`, as the multi-client host runs them.
+ *        `vmx::VolumeMixer`, as the multi-client host runs them.
  */
 
 /* ==== Application Includes ================================================ */
@@ -9,7 +9,6 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/server/VmxBridge.h>
 #include <vmxdeck/wire_protocol/vmx_serial_if.h>
 
@@ -30,7 +29,6 @@ namespace
 using namespace std::chrono_literals;
 using vmx::mock::FakeAudioDevice;
 using vmx::mock::FakeVolumeMixer;
-using vmxdeck::mixer_host::MixerHost;
 using vmxdeck::server::VmxBridge;
 
 /* ==== Internal Types ====================================================== */
@@ -115,10 +113,9 @@ TEST(
     const auto pSpeakers =
         std::make_shared<FakeAudioDevice>("Speakers", true, 0.5F, false);
     pMixer->addFakeDevice("d1", pSpeakers);
-    const auto pHost = std::make_shared<MixerHost>(pMixer);
 
-    VmxBridge first(pHost);
-    VmxBridge second(pHost);
+    VmxBridge first(pMixer);
+    VmxBridge second(pMixer);
     EventSink firstSink;
     EventSink secondSink;
     firstSink.attach(first);
@@ -147,15 +144,14 @@ TEST(
     const auto pSpeakers =
         std::make_shared<FakeAudioDevice>("Speakers", true, 0.5F, false);
     pMixer->addFakeDevice("d1", pSpeakers);
-    const auto pHost = std::make_shared<MixerHost>(pMixer);
 
-    VmxBridge staying(pHost);
-    VmxBridge leaving(pHost);
+    VmxBridge staying(pMixer);
+    VmxBridge leaving(pMixer);
     staying.start();
     leaving.start();
     staying.setActivePeakSamplingPeriod(50ms);
-    leaving.setActivePeakSamplingPeriod(20ms);
-    EXPECT_EQ(pMixer->lastPeakSamplingPeriod(), 20ms)
+    leaving.setActivePeakSamplingPeriod(20ms); // rounds to 25 ms
+    EXPECT_EQ(pMixer->lastPeakSamplingPeriod(), 25ms)
         << "the mixer runs at the shortest requested period";
 
     leaving.stop();
@@ -175,24 +171,23 @@ TEST(
 )
 {
     const auto pMixer = std::make_shared<FakeVolumeMixer>();
-    const auto pHost  = std::make_shared<MixerHost>(pMixer);
 
-    VmxBridge first(pHost);
-    VmxBridge second(pHost);
+    VmxBridge first(pMixer);
+    VmxBridge second(pMixer);
     first.start();
     second.start();
-    first.setActivePeakSamplingPeriod(40ms);
+    first.setActivePeakSamplingPeriod(50ms);
 
     vmxDeckMessage_t cmd{};
     cmd.header.msgType              = VMXDECK_MSG_SET_PEAK_PERIOD;
     cmd.body.setPeakPeriod.periodMs = 0U;
     EXPECT_EQ(second.executeCommand(cmd), VMXDECK_STATUS_OK);
-    EXPECT_EQ(pMixer->lastPeakSamplingPeriod(), 40ms)
+    EXPECT_EQ(pMixer->lastPeakSamplingPeriod(), 50ms)
         << "a client asking for no peaks must not stop another's";
 
-    cmd.body.setPeakPeriod.periodMs = 10U;
+    cmd.body.setPeakPeriod.periodMs = 10U; // the fastest rate: 25 ms
     EXPECT_EQ(second.executeCommand(cmd), VMXDECK_STATUS_OK);
-    EXPECT_EQ(pMixer->lastPeakSamplingPeriod(), 10ms);
+    EXPECT_EQ(pMixer->lastPeakSamplingPeriod(), 25ms);
 
     first.stop();
     second.stop();

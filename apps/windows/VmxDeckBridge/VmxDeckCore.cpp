@@ -53,12 +53,13 @@ Settings::Settings()
     WebPort        = defaults.webPort;
     RequirePairing = defaults.bRequirePairing;
     PairingFile    = VmxDeck::Bridge::toManaged(defaults.pairingFile);
-    AppVolumesFile = VmxDeck::Bridge::toManaged(defaults.appVolumesFile);
 }
 
-VmxDeckCore ^VmxDeckCore::Create(bool mockMixer)
+VmxDeckCore ^VmxDeckCore::Create(bool mockMixer, System::String ^appVolumesFile)
 {
-    auto core = vmxdeck::app_core::AppCore::create(mockMixer);
+    auto core = vmxdeck::app_core::AppCore::create(
+        mockMixer, VmxDeck::Bridge::toNative(appVolumesFile)
+    );
     if (!core.isValid())
     {
         return nullptr;
@@ -455,8 +456,6 @@ toNative(Settings ^settings)
     native.webPort        = settings->WebPort;
     native.bRequirePairing = settings->RequirePairing;
     native.pairingFile     = VmxDeck::Bridge::toNative(settings->PairingFile);
-    native.appVolumesFile =
-        VmxDeck::Bridge::toNative(settings->AppVolumesFile);
     return native;
 }
 
@@ -475,8 +474,6 @@ Settings ^toManaged(const vmxdeck::app_core::AppSettings &settings)
     managed->WebPort        = settings.webPort;
     managed->RequirePairing = settings.bRequirePairing;
     managed->PairingFile    = VmxDeck::Bridge::toManaged(settings.pairingFile);
-    managed->AppVolumesFile =
-        VmxDeck::Bridge::toManaged(settings.appVolumesFile);
     return managed;
 }
 

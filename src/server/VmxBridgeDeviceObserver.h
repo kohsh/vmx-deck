@@ -38,7 +38,6 @@ class VmxBridge::DeviceObserver final : public vmx::AudioDevice::Observer
     void onDefaultChange(bool bIsDefaultDevice) override;
     void onVolumeChange(float volume) override;
     void onMuteChange(bool bMuted) override;
-    void onPeakSample(float peak) override;
     void onAudioSessionAdded(
         const std::string               &audioSessionId,
         std::weak_ptr<vmx::AudioSession> pAudioSession

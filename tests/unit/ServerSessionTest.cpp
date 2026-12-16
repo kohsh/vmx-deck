@@ -11,7 +11,6 @@
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
 #include <vmxdeck/client_auth/PairingStore.h>
-#include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/server/ServerSession.h>
 #include <vmxdeck/server/VmxBridge.h>
 #include <vmxdeck/server_transport/InMemoryTransport.h>
@@ -371,7 +370,7 @@ TEST(
     pMixer->addFakeDevice("d1", pDev);
 
     const auto pBridge = std::make_shared<VmxBridge>(
-        std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
+        pMixer
     );
     pBridge->start();
 
@@ -452,7 +451,7 @@ TEST(
     ); // Stress streaming COBS RX on server
 
     const auto pBridge = std::make_shared<VmxBridge>(
-        std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
+        pMixer
     );
     ServerSessionConfig cfg;
     cfg.defaultPeakPeriod = 80ms;
@@ -476,7 +475,7 @@ TEST(
 
     EXPECT_TRUE(session.isSessionConnected());
     EXPECT_EQ(session.sessionEpoch(), 1U);
-    EXPECT_TRUE(pMixer->waitPeakSamplingPeriod(80ms));
+    EXPECT_TRUE(pMixer->waitPeakSamplingPeriod(100ms)) << "80 ms samples at 100";
 
     const auto msgs = client.takeMessages();
     ASSERT_EQ(msgs.size(),
@@ -526,7 +525,7 @@ TEST(
 
     auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
     const auto pBridge                        = std::make_shared<VmxBridge>(
-        std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
+        pMixer
     );
     ServerSessionConfig cfg;
     cfg.defaultPeakPeriod = 0ms;
@@ -586,7 +585,7 @@ TEST(
 
     auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
     const auto pBridge                        = std::make_shared<VmxBridge>(
-        std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
+        pMixer
     );
 
     ServerSessionConfig cfg;
@@ -637,7 +636,7 @@ TEST(
 
     auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
     const auto pBridge                        = std::make_shared<VmxBridge>(
-        std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
+        pMixer
     );
 
     ServerSessionConfig cfg;
@@ -708,7 +707,7 @@ TEST(
         EXPECT_EQ(msgs[0].header.msgType, VMXDECK_MSG_SERVER_HELLO);
         EXPECT_EQ(msgs[0].body.serverHello.sessionEpoch, 2U);
         EXPECT_EQ(msgs[0].body.serverHello.activePeakPeriodMs, 40U);
-        EXPECT_TRUE(pMixer->waitPeakSamplingPeriod(40ms));
+        EXPECT_TRUE(pMixer->waitPeakSamplingPeriod(50ms)) << "40 ms samples at 50";
     }
 
     // Go silent -> heartbeat timeout transitions server to Disconnected and
@@ -750,7 +749,7 @@ TEST(
 
     auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
     const auto pBridge                        = std::make_shared<VmxBridge>(
-        std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
+        pMixer
     );
     ServerSessionConfig cfg;
     cfg.defaultPeakPeriod = 0ms;
@@ -882,7 +881,7 @@ TEST(
     const auto pMixer = std::make_shared<FakeVolumeMixer>();
     auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
     const auto pBridge                        = std::make_shared<VmxBridge>(
-        std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
+        pMixer
     );
 
     StatusLog           statusLog;
@@ -941,7 +940,7 @@ TEST(
     );
     auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
     const auto pBridge                        = std::make_shared<VmxBridge>(
-        std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
+        pMixer
     );
 
     StatusLog           statusLog;
@@ -1040,7 +1039,7 @@ struct AuthFixture
         pSession             = std::make_unique<ServerSession>(
             pServerTransport,
             std::make_shared<VmxBridge>(
-                std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
+                pMixer
             ),
             cfg
         );

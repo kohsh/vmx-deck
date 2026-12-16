@@ -41,9 +41,9 @@ Network clients must also encrypt (the
 the host key, printed as `HOST KEY <fingerprint>`, across runs (a new one
 every run otherwise, which makes clients pair again).
 
-`--app-volumes-file <path>` remembers each app's volume in that file and sets
-it again when the app next plays ([Volume Memory](../volume_memory/README.md));
-off without it.
+`--app-volumes-file <path>` makes the mixer remember each app's volume in that
+file and set it again when the app next plays (VMX's volume memory, which only
+macOS needs: Windows remembers app volumes itself); off without it.
 
 ## Inside
 

@@ -46,8 +46,12 @@ class MixerModelState : public std::enable_shared_from_this<MixerModelState>
 
     MixerModelState(std::shared_ptr<vmx::VolumeMixer> pMixer, size_t maxEvents);
 
-    void start();
+    /** @brief Observes the mixer, asking for peaks at @p peakRate. */
+    void start(vmx::PeakRate peakRate);
     void stop();
+
+    /** @brief Changes the peak rate asked for (applies while running). */
+    void setPeakRate(vmx::PeakRate peakRate);
 
     void                   setWakeCallback(std::function<void()> callback);
     [[nodiscard]] Snapshot snapshot() const;

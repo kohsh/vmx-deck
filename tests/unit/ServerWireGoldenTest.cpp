@@ -21,7 +21,6 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/server/ServerSession.h>
 #include <vmxdeck/server/VmxBridge.h>
 #include <vmxdeck/server_transport/InMemoryTransport.h>
@@ -324,7 +323,7 @@ TEST(
     ServerSession session(
         pServerTransport,
         std::make_shared<VmxBridge>(
-            std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
+            pMixer
         ),
         cfg
     );

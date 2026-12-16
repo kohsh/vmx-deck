@@ -115,18 +115,6 @@ DeviceAdapter::onMuteChange
 }
 
 void
-DeviceAdapter::onPeakSample
-(
-    float peak
-)
-{
-    if (const auto pState = m_pState.lock())
-    {
-        pState->onDevicePeak(m_deviceId, peak);
-    }
-}
-
-void
 DeviceAdapter::onAudioSessionAdded
 (
     const std::string               &audioSessionId,

@@ -35,16 +35,10 @@ thread_local size_t emitDepthOnThread = 0U;
 
 VmxBridge::VmxBridge
 (
-    std::shared_ptr<vmxdeck::mixer_host::MixerHost> pHost
+    std::shared_ptr<vmx::VolumeMixer> pMixer
 )
-: m_pHost(std::move(pHost))
+: m_pMixer(std::move(pMixer))
 {
-    if (m_pHost)
-    {
-        m_pMixer = m_pHost->mixer();
-        m_peakRequest =
-            m_pHost->requestPeakPeriod(std::chrono::milliseconds(0));
-    }
 }
 
 VmxBridge::~VmxBridge()
@@ -100,7 +94,10 @@ VmxBridge::start()
     // Attach observer first so no device arrivals are missed, then seed
     // synchronously so buildSnapshot() has immediate access to existing devices
     // and sessions.
-    m_pMixer->addObserver(pMixerObs, false);
+    {
+        const std::scoped_lock peakLock(m_peakMutex);
+        m_pMixer->addObserver(pMixerObs, false, m_peakRate);
+    }
 
     const auto devices = m_pMixer->getDevices();
     for (const auto &[deviceId, pWeakDevice] : devices)
@@ -151,10 +148,13 @@ VmxBridge::stop()
         m_dirtyPeaks.clear();
     }
 
-    setActivePeakSamplingPeriod(std::chrono::milliseconds(0));
-    if (m_pMixer && pMixerObs)
     {
-        m_pMixer->removeObserver(pMixerObs);
+        const std::scoped_lock peakLock(m_peakMutex);
+        m_peakRate = vmx::PeakRate::Off;
+        if (m_pMixer && pMixerObs)
+        {
+            m_pMixer->removeObserver(pMixerObs); // withdraws its rate
+        }
     }
 
     for (auto &[pWeakDev, pObs] : devObservers)
@@ -186,8 +186,17 @@ VmxBridge::setActivePeakSamplingPeriod
     std::chrono::milliseconds period
 )
 {
-    const std::scoped_lock lock(m_peakMutex);
-    m_peakRequest.update(period);
+    const std::scoped_lock peakLock(m_peakMutex);
+    m_peakRate = vmx::nearestPeakRate(period);
+    std::shared_ptr<MixerObserver> pMixerObs;
+    {
+        const std::scoped_lock lock(m_mutex);
+        pMixerObs = m_pMixerObserver;
+    }
+    if (m_pMixer && pMixerObs)
+    {
+        m_pMixer->setPeakRate(pMixerObs, m_peakRate);
+    }
 }
 
 std::vector<vmxDeckMessage_t>
@@ -373,7 +382,7 @@ VmxBridge::executeCommand
 
         case VMXDECK_MSG_SET_PEAK_PERIOD:
         {
-            if (!m_pHost)
+            if (!m_pMixer)
             {
                 return VMXDECK_STATUS_ERR_BACKEND_FAILED;
             }
@@ -736,6 +745,45 @@ VmxBridge::onDeviceMuteChanged
         msg.body.deviceUpdated.bIsMuted     = wireMuted;
     }
     emitEvent(msg);
+}
+
+void
+VmxBridge::onPeakSample
+(
+    const std::string &deviceId,
+    const std::string &sessionId,
+    float              peak
+)
+{
+    uint16_t deviceHandle  = 0U;
+    uint16_t sessionHandle = 0U;
+    {
+        const std::scoped_lock lock(m_mutex);
+        const auto devIt = m_deviceIdToHandle.find(deviceId);
+        if (devIt == m_deviceIdToHandle.end())
+        {
+            return;
+        }
+        deviceHandle = devIt->second;
+        if (!sessionId.empty())
+        {
+            const auto sessIt =
+                m_sessionKeyToHandle.find({deviceHandle, sessionId});
+            if (sessIt == m_sessionKeyToHandle.end())
+            {
+                return;
+            }
+            sessionHandle = sessIt->second;
+        }
+    }
+    if (sessionId.empty())
+    {
+        onDevicePeakSample(deviceHandle, peak);
+    }
+    else
+    {
+        onSessionPeakSample(sessionHandle, peak);
+    }
 }
 
 void

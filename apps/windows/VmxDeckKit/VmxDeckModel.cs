@@ -65,7 +65,7 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
         _appVolumesFile = string.IsNullOrEmpty(pairingFile)
             ? ""
             : Path.Combine(Path.GetDirectoryName(pairingFile) ?? "", "app-volumes.txt");
-        _core = VmxDeckCore.Create(mockMixer);
+        _core = VmxDeckCore.Create(mockMixer, _appVolumesFile);
         if (_core is null)
         {
             _lastError = VmxDeckCore.LastCreateError;
@@ -292,7 +292,6 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
     {
         var bridge = settings.ToBridge();
         bridge.PairingFile = _pairingFile;
-        bridge.AppVolumesFile = _appVolumesFile;
         return bridge;
     }
 

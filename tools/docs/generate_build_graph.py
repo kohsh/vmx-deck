@@ -84,7 +84,6 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     hal_if = add(Box("hal_if", 780, 1086, 232, 84, "embr::hal", "gpio | pwm | qtim | spi | uart | usb", "INTERFACE (C11)", "shared"))
     wp = add(Box("wp", 1048, 1086, 255, 84, "vmxdeck::wire_protocol", "frame (embr::codec) · codec · vmx_if", "STATIC (C11)", "shared"))
     transport = add(Box("transport", 1518, 1086, 250, 84, "vmxdeck::server_transport", "TcpListener · Serial · PortWatcher", "STATIC (C++20)", "host"))
-    mixer_host = add(Box("mixer_host", 2280, 1086, 230, 84, "vmxdeck::mixer_host", "MixerHost · PeakRateRequest", "STATIC (C++20)", "host"))
     vmx_mock = add(Box("vmx_mock", 2530, 1086, 220, 84, "vmx::mock (from vmx)", "MockVolumeMixer · fakes", "EXT (HOST)", "external", True))
 
     # ---- Tier 2: Concrete Backends & Core Libraries (y = 854, h = 84) -------
@@ -94,7 +93,6 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     server_core = add(Box("server_core", 1482, 854, 280, 84, "vmxdeck::server_core", "VmxBridge · ServerSession", "STATIC (C++20)", "host"))
     test_cli_core = add(Box("test_cli_core", 1824, 854, 305, 84, "vmxdeck::server_test_client", "vmxdeck_server_test_client_core (ClientModel)", "STATIC (C++20)", "host"))
     mixer_model = add(Box("mixer_model", 2280, 854, 190, 84, "vmxdeck::mixer_model", "MixerModel (apps)", "STATIC (C++20)", "host"))
-    volume_memory = add(Box("volume_memory", 2820, 854, 250, 84, "vmxdeck::volume_memory", "AppVolumeMemory · AppVolumeStore", "STATIC (C++20)", "host"))
 
     # ---- Tier 3: BSP, Drivers & Headless Sim Core (y = 622, h = 84) ---------
     board = add(Box("board", 482, 622, 248, 84, "vmxdeck::board (BSP OBJECT)", "stm32f411ce_blackpill (IRQs via hook)", "OBJECT (FW)", "firmware"))
@@ -144,10 +142,10 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_stm_hal = new_net("stm32_to_hal", "private")
     n_stm_hal.route_trunk_up((648, ext_stm.top), 758, 1244, 1244, (758, client_hal.bottom))
 
-    # vmx::core -> vmxdeck::server_core (PUBLIC, clean left of transport)
+    # vmx::core -> vmxdeck::server_core & vmxdeck::mixer_model (PUBLIC, clean left of transport)
     n_vmx = new_net("vmx_to_server_core", "public")
     n_vmx.connect_up((1496, ext_vmx.top), (1496, server_core.bottom))
-    n_vmx.connect_up((1600, ext_vmx.top), (2300, mixer_host.bottom), bus_y=1262)
+    n_vmx.connect_up((1600, ext_vmx.top), (2300, mixer_model.bottom), bus_y=1262)
     n_vmx.dots.append((2300, 1262))
     n_vmx.add_seg(2300, 1262, 2640, 1262)
     n_vmx.add_seg(2640, 1262, 2640, vmx_mock.bottom)
@@ -249,20 +247,6 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_tr_hs.add_seg(1735, 780, 1735, host_service.bottom)
     n_tr_hs.up_arrows.append((1735, host_service.bottom))
 
-    # vmxdeck::mixer_host -> mixer_model, server_core & host_service (PUBLIC)
-    n_mh = new_net("mixer_host_pub", "public")
-    n_mh.connect_up((2300, mixer_host.top), (2300, mixer_model.bottom))
-    n_mh.dots.append((2300, 1050))
-    n_mh.add_seg(2300, 1050, 1740, 1050)
-    n_mh.add_seg(1740, 1050, 1740, server_core.bottom)
-    n_mh.up_arrows.append((1740, server_core.bottom))
-    n_mh.dots.append((2300, 1006))
-    n_mh.add_seg(2300, 1006, 1812, 1006)
-    n_mh.add_seg(1812, 1006, 1812, 760)
-    n_mh.add_seg(1812, 760, 1752, 760)
-    n_mh.add_seg(1752, 760, 1752, host_service.bottom)
-    n_mh.up_arrows.append((1752, host_service.bottom))
-
     # vmxdeck::host_service -> server EXE (PRIVATE, straight up)
     n_hs_exe = new_net("host_service_to_exe", "private")
     n_hs_exe.connect_up((1650, host_service.top), (1650, server_exe.bottom))
@@ -306,12 +290,12 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_ut_gtest.left_arrows.append((unit_tests.right, unit_tests.cy))
 
     # --- 6. Muted vmxdeck_unit_tests Bus (unit_test, painted behind prod lines) ---
-    # Explicitly collects all 17 testable core libs (volume_memory and app_core join in
-    # section 7; the crypto, auth and web libraries in section 8; Embr's drivers are
-    # tested in Embr):
+    # Explicitly collects all 15 testable core libs (app_core joins in section 7;
+    # the crypto, auth and web libraries in section 8; Embr's drivers are tested
+    # in Embr):
     #   wire_protocol, client_core, client_front_panel_sim,
     #   server_transport, server_core, server_test_client, host_service,
-    #   mixer_model, mixer_host, and vmx::mock (from VMX)
+    #   mixer_model, and vmx::mock (from VMX)
     # Merged along y=546, rising up far-right gutter x=2158 (outside ALL Tier 4->5 lines!).
     n_ut = new_net("unit_tests_bus", "unit_test")
     n_ut.route_trunk_up((1076, wp.top), 1042, 1044, 546, (1042, 546), with_arrow=False)  # wire_protocol
@@ -329,20 +313,12 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_ut.dots.append((1590, 546))
     n_ut.add_seg(2440, mixer_model.top, 2440, 546)  # mixer_model
     n_ut.dots.append((2440, 546))
-    n_ut.add_seg(2490, mixer_host.top, 2490, 546)  # mixer_host
-    n_ut.dots.append((2490, 546))
     n_ut.add_seg(2560, vmx_mock.top, 2560, 546)  # vmx::mock
     n_ut.dots.append((2182, 546))
     n_ut.add_seg(1042, 546, 2560, 546)
     n_ut.route_trunk_up((2182, 546), 2182, 546, 256, (1940, unit_tests.bottom))
 
     # --- 7. Desktop apps (right-hand column, clear of every other gutter) ---
-    # vmxdeck::mixer_model & vmxdeck::mixer_host -> vmxdeck::volume_memory (PUBLIC)
-    n_vm = new_net("volume_memory_pub", "public")
-    n_vm.add_seg(mixer_model.right, 920, volume_memory.left, 920)
-    n_vm.right_arrows.append((volume_memory.left, 920))
-    n_vm.connect_up((2400, mixer_host.top), (2860, volume_memory.bottom), bus_y=1034)
-
     # vmxdeck::mixer_model & vmxdeck::host_service -> vmxdeck::app_core (PUBLIC)
     n_ac = new_net("app_core_pub", "public")
     n_ac.connect_up((2360, mixer_model.top), (2860, app_core.bottom), bus_y=790)
@@ -351,14 +327,6 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_ac.add_seg(3320 - SHIFT_DX, 580, 3320 - SHIFT_DX, 650)
     n_ac.add_seg(3320 - SHIFT_DX, 650, app_core.left, 650)
     n_ac.right_arrows.append((app_core.left, 650))
-
-    # vmxdeck::volume_memory -> vmxdeck::app_core (PRIVATE, straight up)
-    n_vm_ac = new_net("volume_memory_to_app_core", "private")
-    n_vm_ac.connect_up((2980, volume_memory.top), (2980, app_core.bottom))
-
-    # vmxdeck::volume_memory -> server EXE (via vmxdeck_server_app, PUBLIC)
-    n_vm_srv = new_net("volume_memory_to_server", "public")
-    n_vm_srv.route_trunk_up((3040, volume_memory.top), 3150, 820, 532, (1700, server_exe.bottom))
 
     # vmxdeck::app_core -> the apps (PRIVATE: the _sdk dylib on macOS, VmxDeckBridge on Windows)
     n_ac_apps = new_net("app_core_to_apps", "private")
@@ -370,12 +338,10 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_app_t.connect_up((2945, mac_app.top), (2945, app_tests.bottom))
     n_app_t.connect_up((3250, win_app.top), (3250, app_tests.bottom))
 
-    # vmxdeck_unit_tests also links volume_memory and app_core: join the bus
-    # from their left sides, clear of the app column's own wires.
-    n_ut.add_seg(volume_memory.left, 880, 2790, 880)
+    # vmxdeck_unit_tests also links app_core: join the bus from its left
+    # side, clear of the app column's own wires.
     n_ut.add_seg(app_core.left, 690, 2790, 690)
-    n_ut.dots.append((2790, 690))
-    n_ut.add_seg(2790, 880, 2790, 546)
+    n_ut.add_seg(2790, 690, 2790, 546)
     n_ut.dots.append((2560, 546))
     n_ut.add_seg(2560, 546, 2790, 546)
 
@@ -473,8 +439,11 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_ws.left_arrows.append((host_service.right, 676))
 
     # vmxdeck::web_assets -> server (PUBLIC, via vmxdeck_server_app) & app_core (PRIVATE)
-    n_vm_srv.add_seg(1880, web_assets.top, 1880, 532)
-    n_vm_srv.dots.append((1880, 532))
+    n_wa_srv = new_net("web_assets_to_server", "public")
+    n_wa_srv.add_seg(1880, web_assets.top, 1880, 532)
+    n_wa_srv.add_seg(1880, 532, 1700, 532)
+    n_wa_srv.add_seg(1700, 532, 1700, server_exe.bottom)
+    n_wa_srv.up_arrows.append((1700, server_exe.bottom))
     n_wa_ac = new_net("web_assets_to_app_core", "private")
     n_wa_ac.add_seg(2050, web_assets.top, 2050, 596)
     n_wa_ac.add_seg(2050, 596, 3300, 596)

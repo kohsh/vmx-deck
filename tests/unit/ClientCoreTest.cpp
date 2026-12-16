@@ -12,7 +12,6 @@
 #include <vmxdeck/client_core/client_app.h>
 #include <vmxdeck/client_core/client_proto.h>
 #include <vmxdeck/client_core/client_state.h>
-#include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/server/ServerSession.h>
 #include <vmxdeck/server/VmxBridge.h>
 #include <vmxdeck/server_transport/InMemoryTransport.h>
@@ -924,7 +923,7 @@ TEST(
     pClientTransport->setMaxReceiveChunkSize(1U);
 
     const auto pBridge = std::make_shared<VmxBridge>(
-        std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
+        pMixer
     );
     ServerSessionConfig srvCfg;
     srvCfg.defaultPeakPeriod = 0ms;
@@ -1063,7 +1062,7 @@ TEST(
     auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
 
     const auto pBridge = std::make_shared<VmxBridge>(
-        std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
+        pMixer
     );
     ServerSessionConfig srvCfg;
     srvCfg.defaultPeakPeriod = 0ms;
@@ -1219,7 +1218,7 @@ TEST(
             InMemoryTransport::createPair();
 
         const auto pBridge = std::make_shared<VmxBridge>(
-            std::make_shared<vmxdeck::mixer_host::MixerHost>(pMixer)
+            pMixer
         );
         ServerSessionConfig srvCfg;
         srvCfg.defaultPeakPeriod = 0ms;

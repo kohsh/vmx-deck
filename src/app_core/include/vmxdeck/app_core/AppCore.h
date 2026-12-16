@@ -55,8 +55,18 @@ class AppCore
      * @brief Creates a core on the system mixer, or on the synthetic mock
      *        mixer when @p bMockMixer is set. Returns an empty handle (and
      *        sets `lastCreateError()`) if the mixer cannot be created.
+     * @param bMockMixer     Use the synthetic mock mixer.
+     * @param appVolumesFile Where the system mixer remembers each app's volume,
+     *                       to restore when the app plays again
+     *                       (`vmx::VolumeMixerOptions::volumeMemoryFile`);
+     *                       empty doesn't remember them. Only macOS needs it:
+     *                       Windows remembers app volumes itself. A problem
+     *                       with the file shows in `lastError()` on `start()`.
      */
-    static AppCore create(bool bMockMixer) noexcept;
+    static AppCore create(
+        bool               bMockMixer,
+        const std::string &appVolumesFile = {}
+    ) noexcept;
 
     /** @brief Why the last `create()` failed. */
     static std::string lastCreateError() noexcept;

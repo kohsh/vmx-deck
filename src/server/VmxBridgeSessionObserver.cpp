@@ -73,16 +73,6 @@ VmxBridge::SessionObserver::onMuteChange
 }
 
 void
-VmxBridge::SessionObserver::onPeakSample
-(
-    float peak
-)
-{
-    m_pLink->call([&](VmxBridge &owner)
-                  { owner.onSessionPeakSample(m_sessionHandle, peak); });
-}
-
-void
 VmxBridge::SessionObserver::onControlCapabilityChange
 (
     vmx::AudioSession::ControlCapability capability
