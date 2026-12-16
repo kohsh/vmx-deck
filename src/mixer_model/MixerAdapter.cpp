@@ -1,25 +1,25 @@
 /**
  * @file MixerAdapter.cpp
- * @ingroup vmxdeck_local_mixer
- * @brief vmx mixer observer for `vmxdeck::local_mixer::LocalMixerState`.
+ * @ingroup vmxdeck_mixer_model
+ * @brief vmx mixer observer for `vmxdeck::mixer_model::MixerModelState`.
  */
 
 /* ==== Application Includes ================================================ */
 #include "MixerAdapter.h"
 
-#include "LocalMixerState.h"
+#include "MixerModelState.h"
 
 /* ==== Standard Library Includes =========================================== */
 #include <utility>
 
-namespace vmxdeck::local_mixer
+namespace vmxdeck::mixer_model
 {
 
 /* ==== Public Function Implementations ===================================== */
 
 MixerAdapter::MixerAdapter
 (
-    std::weak_ptr<LocalMixerState> pState
+    std::weak_ptr<MixerModelState> pState
 )
 : m_pState(std::move(pState))
 {
@@ -50,4 +50,4 @@ MixerAdapter::onAudioDeviceRemoved
     }
 }
 
-} // namespace vmxdeck::local_mixer
+} // namespace vmxdeck::mixer_model

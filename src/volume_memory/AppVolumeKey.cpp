@@ -25,7 +25,7 @@ std::string oneLine(std::string_view prefix, std::string_view text);
 std::string
 appVolumeKey
 (
-    const vmxdeck::local_mixer::LocalSession &session
+    const vmxdeck::mixer_model::Session &session
 )
 {
     if (session.bIsSystemSounds)

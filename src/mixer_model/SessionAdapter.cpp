@@ -1,23 +1,23 @@
 /**
  * @file SessionAdapter.cpp
- * @ingroup vmxdeck_local_mixer
- * @brief vmx session observer for `vmxdeck::local_mixer::LocalMixerState`.
+ * @ingroup vmxdeck_mixer_model
+ * @brief vmx session observer for `vmxdeck::mixer_model::MixerModelState`.
  */
 
 /* ==== Application Includes ================================================ */
 #include "SessionAdapter.h"
 
-#include "LocalMixerConversions.h"
-#include "LocalMixerState.h"
+#include "MixerModelConversions.h"
+#include "MixerModelState.h"
 
-namespace vmxdeck::local_mixer
+namespace vmxdeck::mixer_model
 {
 
 /* ==== Public Function Implementations ===================================== */
 
 SessionAdapter::SessionAdapter
 (
-    std::weak_ptr<LocalMixerState>      pState,
+    std::weak_ptr<MixerModelState>      pState,
     std::pair<std::string, std::string> key
 )
 : m_pState(std::move(pState)), m_key(std::move(key))
@@ -33,7 +33,7 @@ SessionAdapter::onNameChange
     if (const auto pState = m_pState.lock())
     {
         pState->updateSession(
-            m_key, [&name](LocalSession &s) { s.name = std::move(name); }
+            m_key, [&name](Session &s) { s.name = std::move(name); }
         );
     }
 }
@@ -47,8 +47,7 @@ SessionAdapter::onIconPathChange
     if (const auto pState = m_pState.lock())
     {
         pState->updateSession(
-            m_key,
-            [&iconPath](LocalSession &s) { s.iconPath = std::move(iconPath); }
+            m_key, [&iconPath](Session &s) { s.iconPath = std::move(iconPath); }
         );
     }
 }
@@ -62,8 +61,7 @@ SessionAdapter::onStateChange
     if (const auto pState = m_pState.lock())
     {
         pState->updateSession(
-            m_key,
-            [state](LocalSession &s) { s.state = toLocalSessionState(state); }
+            m_key, [state](Session &s) { s.state = toLocalSessionState(state); }
         );
     }
 }
@@ -77,7 +75,7 @@ SessionAdapter::onVolumeChange
     if (const auto pState = m_pState.lock())
     {
         pState->updateSession(
-            m_key, [volume](LocalSession &s) { s.volume = volume; }
+            m_key, [volume](Session &s) { s.volume = volume; }
         );
     }
 }
@@ -91,7 +89,7 @@ SessionAdapter::onMuteChange
     if (const auto pState = m_pState.lock())
     {
         pState->updateSession(
-            m_key, [bMuted](LocalSession &s) { s.bIsMuted = bMuted; }
+            m_key, [bMuted](Session &s) { s.bIsMuted = bMuted; }
         );
     }
 }
@@ -117,10 +115,10 @@ SessionAdapter::onControlCapabilityChange
     if (const auto pState = m_pState.lock())
     {
         pState->updateSession(
-            m_key, [capability](LocalSession &s)
+            m_key, [capability](Session &s)
             { s.controlCapability = toLocalControlCapability(capability); }
         );
     }
 }
 
-} // namespace vmxdeck::local_mixer
+} // namespace vmxdeck::mixer_model

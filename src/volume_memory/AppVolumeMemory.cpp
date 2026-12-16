@@ -5,7 +5,7 @@
  */
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/local_mixer/LocalMixerObserver.h>
+#include <vmxdeck/mixer_model/MixerModel.h>
 #include <vmxdeck/volume_memory/AppVolumeKey.h>
 #include <vmxdeck/volume_memory/AppVolumeMemory.h>
 #include <vmxdeck/volume_memory/AppVolumeStore.h>
@@ -58,10 +58,10 @@ struct AppVolumeMemory::Impl
         float lastVolume = 0.0F; /**< Only a change from this is remembered. */
     };
 
-    vmxdeck::local_mixer::LocalMixerObserver observer;
-    AppVolumeStore                           store;
-    std::filesystem::path                    file;
-    std::chrono::milliseconds                saveDelay;
+    vmxdeck::mixer_model::MixerModel observer;
+    AppVolumeStore                   store;
+    std::filesystem::path            file;
+    std::chrono::milliseconds        saveDelay;
 
     mutable std::mutex      mutex; /**< Guards the members below. */
     std::condition_variable cv;
@@ -168,7 +168,7 @@ struct AppVolumeMemory::Impl
             observer.takePeaks(); // Not wanted; drained so they don't pile up.
         for (const auto &event : observer.takeEvents())
         {
-            using Kind = vmxdeck::local_mixer::LocalMixerEventKind;
+            using Kind = vmxdeck::mixer_model::EventKind;
             switch (event.kind)
             {
                 case Kind::SessionAdded:
@@ -205,13 +205,12 @@ struct AppVolumeMemory::Impl
 
     /** @brief Restores or remembers one session's volume. */
     void onSession(
-        const vmxdeck::local_mixer::LocalSession &session
+        const vmxdeck::mixer_model::Session &session
     )
     {
-        using vmxdeck::local_mixer::LocalControlCapability;
+        using vmxdeck::mixer_model::ControlCapability;
         const std::string key = appVolumeKey(session);
-        if (key.empty() ||
-            session.controlCapability != LocalControlCapability::Full)
+        if (key.empty() || session.controlCapability != ControlCapability::Full)
         {
             return;
         }
@@ -254,9 +253,9 @@ struct AppVolumeMemory::Impl
 
     /** @brief Sets a newly seen session to its app's remembered volume. */
     void restore(
-        const vmxdeck::local_mixer::LocalSession &session,
-        const std::string                        &key,
-        Tracked                                  &entry
+        const vmxdeck::mixer_model::Session &session,
+        const std::string                   &key,
+        Tracked                             &entry
     )
     {
         const auto remembered = store.find(key);
@@ -267,7 +266,7 @@ struct AppVolumeMemory::Impl
         const auto status = observer.setSessionVolume(
             session.deviceId, session.id, *remembered
         );
-        if (status == vmxdeck::local_mixer::LocalCommandStatus::Ok)
+        if (status == vmxdeck::mixer_model::CommandStatus::Ok)
         {
             entry.expected      = remembered;
             entry.expectedUntil = Clock::now() + kRestoreSettle;

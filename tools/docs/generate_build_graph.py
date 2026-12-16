@@ -93,7 +93,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     client_core = add(Box("client_core", 1048, 854, 255, 84, "vmxdeck::client_core", "state · proto · app · gfx · ui", "STATIC (C11)", "shared"))
     server_core = add(Box("server_core", 1482, 854, 280, 84, "vmxdeck::server_core", "VmxBridge · ServerSession", "STATIC (C++20)", "host"))
     test_cli_core = add(Box("test_cli_core", 1824, 854, 305, 84, "vmxdeck::server_test_client", "vmxdeck_server_test_client_core (ClientModel)", "STATIC (C++20)", "host"))
-    local_mixer = add(Box("local_mixer", 2280, 854, 190, 84, "vmxdeck::local_mixer", "LocalMixerObserver (apps)", "STATIC (C++20)", "host"))
+    mixer_model = add(Box("mixer_model", 2280, 854, 190, 84, "vmxdeck::mixer_model", "MixerModel (apps)", "STATIC (C++20)", "host"))
     volume_memory = add(Box("volume_memory", 2820, 854, 250, 84, "vmxdeck::volume_memory", "AppVolumeMemory · AppVolumeStore", "STATIC (C++20)", "host"))
 
     # ---- Tier 3: BSP, Drivers & Headless Sim Core (y = 622, h = 84) ---------
@@ -249,9 +249,9 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_tr_hs.add_seg(1735, 780, 1735, host_service.bottom)
     n_tr_hs.up_arrows.append((1735, host_service.bottom))
 
-    # vmxdeck::mixer_host -> local_mixer, server_core & host_service (PUBLIC)
+    # vmxdeck::mixer_host -> mixer_model, server_core & host_service (PUBLIC)
     n_mh = new_net("mixer_host_pub", "public")
-    n_mh.connect_up((2300, mixer_host.top), (2300, local_mixer.bottom))
+    n_mh.connect_up((2300, mixer_host.top), (2300, mixer_model.bottom))
     n_mh.dots.append((2300, 1050))
     n_mh.add_seg(2300, 1050, 1740, 1050)
     n_mh.add_seg(1740, 1050, 1740, server_core.bottom)
@@ -311,7 +311,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     # tested in Embr):
     #   wire_protocol, client_core, client_front_panel_sim,
     #   server_transport, server_core, server_test_client, host_service,
-    #   local_mixer, mixer_host, mixer_mock
+    #   mixer_model, mixer_host, mixer_mock
     # Merged along y=546, rising up far-right gutter x=2158 (outside ALL Tier 4->5 lines!).
     n_ut = new_net("unit_tests_bus", "unit_test")
     n_ut.route_trunk_up((1076, wp.top), 1042, 1044, 546, (1042, 546), with_arrow=False)  # wire_protocol
@@ -327,7 +327,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_ut.dots.append((2056, 546))
     n_ut.add_seg(1590, host_service.top, 1590, 546)  # host_service
     n_ut.dots.append((1590, 546))
-    n_ut.add_seg(2440, local_mixer.top, 2440, 546)  # local_mixer
+    n_ut.add_seg(2440, mixer_model.top, 2440, 546)  # mixer_model
     n_ut.dots.append((2440, 546))
     n_ut.add_seg(2490, mixer_host.top, 2490, 546)  # mixer_host
     n_ut.dots.append((2490, 546))
@@ -337,15 +337,15 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_ut.route_trunk_up((2182, 546), 2182, 546, 256, (1940, unit_tests.bottom))
 
     # --- 7. Desktop apps (right-hand column, clear of every other gutter) ---
-    # vmxdeck::local_mixer & vmxdeck::mixer_host -> vmxdeck::volume_memory (PUBLIC)
+    # vmxdeck::mixer_model & vmxdeck::mixer_host -> vmxdeck::volume_memory (PUBLIC)
     n_vm = new_net("volume_memory_pub", "public")
-    n_vm.add_seg(local_mixer.right, 920, volume_memory.left, 920)
+    n_vm.add_seg(mixer_model.right, 920, volume_memory.left, 920)
     n_vm.right_arrows.append((volume_memory.left, 920))
     n_vm.connect_up((2400, mixer_host.top), (2860, volume_memory.bottom), bus_y=1034)
 
-    # vmxdeck::local_mixer & vmxdeck::host_service -> vmxdeck::app_core (PUBLIC)
+    # vmxdeck::mixer_model & vmxdeck::host_service -> vmxdeck::app_core (PUBLIC)
     n_ac = new_net("app_core_pub", "public")
-    n_ac.connect_up((2360, local_mixer.top), (2860, app_core.bottom), bus_y=790)
+    n_ac.connect_up((2360, mixer_model.top), (2860, app_core.bottom), bus_y=790)
     n_ac.add_seg(1710, host_service.top, 1710, 580)
     n_ac.add_seg(1710, 580, 3320 - SHIFT_DX, 580)
     n_ac.add_seg(3320 - SHIFT_DX, 580, 3320 - SHIFT_DX, 650)

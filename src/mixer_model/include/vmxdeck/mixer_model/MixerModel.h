@@ -1,8 +1,8 @@
 /**
- * @file LocalMixerObserver.h
- * @brief The native app UI's observer of the shared mixer.
+ * @file MixerModel.h
+ * @brief The desktop apps' model of the mixer: their UI state.
  *
- * @defgroup vmxdeck_local_mixer Local Mixer Observer (C++20)
+ * @defgroup vmxdeck_mixer_model Mixer Model (C++20)
  * @brief UI-grade model of the shared `vmxdeck::mixer_host::MixerHost` mixer for
  * the native menu bar / tray apps: full names, icons and plain floats, read
  * through a pull API that suits language bindings and main-thread UIs.
@@ -11,9 +11,9 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/local_mixer/LocalMixerTypes.h>
 #include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/mixer_host/PeakRateRequest.h>
+#include <vmxdeck/mixer_model/MixerModelTypes.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
@@ -23,10 +23,10 @@
 #include <string>
 #include <vector>
 
-namespace vmxdeck::local_mixer
+namespace vmxdeck::mixer_model
 {
 
-class LocalMixerState;
+class MixerModelState;
 
 /**
  * @brief Observes the shared mixer and keeps a model a native UI can show and
@@ -39,7 +39,7 @@ class LocalMixerState;
  * **Pull API.** The UI reads changes when it is ready instead of being called
  * back on vmx's thread:
  * - `snapshot()` returns the full current model (on start, or after a
- *   `LocalMixerEventKind::Resync`).
+ *   `EventKind::Resync`).
  * - `takeEvents()` returns the ordered changes since the last call, each
  *   carrying the complete new record.
  * - `takePeaks()` returns the latest level per device and session; poll it at
@@ -55,7 +55,7 @@ class LocalMixerState;
  *
  * Thread-safe.
  */
-class LocalMixerObserver
+class MixerModel
 {
   public:
     /** @brief Called when events or peaks become available. */
@@ -68,15 +68,13 @@ class LocalMixerObserver
      * @brief Binds to @p pHost's mixer; nothing is observed until `start()`.
      * @param pHost The process's shared mixer host. Must not be null.
      */
-    explicit LocalMixerObserver(
-        std::shared_ptr<vmxdeck::mixer_host::MixerHost> pHost
-    );
-    ~LocalMixerObserver();
+    explicit MixerModel(std::shared_ptr<vmxdeck::mixer_host::MixerHost> pHost);
+    ~MixerModel();
 
-    LocalMixerObserver(const LocalMixerObserver &)            = delete;
-    LocalMixerObserver &operator=(const LocalMixerObserver &) = delete;
-    LocalMixerObserver(LocalMixerObserver &&)                 = delete;
-    LocalMixerObserver &operator=(LocalMixerObserver &&)      = delete;
+    MixerModel(const MixerModel &)            = delete;
+    MixerModel &operator=(const MixerModel &) = delete;
+    MixerModel(MixerModel &&)                 = delete;
+    MixerModel &operator=(MixerModel &&)      = delete;
 
     /**
      * @brief Attaches to the mixer and queues a `DeviceAdded` / `SessionAdded`
@@ -103,13 +101,13 @@ class LocalMixerObserver
     void setWakeCallback(WakeCallback callback);
 
     /** @brief The full current model. */
-    [[nodiscard]] LocalMixerSnapshot snapshot() const;
+    [[nodiscard]] Snapshot snapshot() const;
 
     /** @brief Takes the queued changes, oldest first. */
-    [[nodiscard]] std::vector<LocalMixerEvent> takeEvents();
+    [[nodiscard]] std::vector<Event> takeEvents();
 
     /** @brief Takes the latest peak per device and session since last call. */
-    [[nodiscard]] std::vector<LocalPeak> takePeaks();
+    [[nodiscard]] std::vector<Peak> takePeaks();
 
     /**
      * @brief Sets how often peaks are wanted; 0 (the default) wants none.
@@ -121,22 +119,22 @@ class LocalMixerObserver
     void setPeakPeriod(std::chrono::milliseconds period);
 
     /** @brief Sets a device's volume (clamped to 0.0 to 1.0). */
-    [[nodiscard]] LocalCommandStatus
+    [[nodiscard]] CommandStatus
     setDeviceVolume(const std::string &deviceId, float volume);
 
     /** @brief Mutes or unmutes a device. */
-    [[nodiscard]] LocalCommandStatus
+    [[nodiscard]] CommandStatus
     setDeviceMute(const std::string &deviceId, bool bMuted);
 
     /** @brief Sets an app's volume (clamped to 0.0 to 1.0). */
-    [[nodiscard]] LocalCommandStatus setSessionVolume(
+    [[nodiscard]] CommandStatus setSessionVolume(
         const std::string &deviceId,
         const std::string &sessionId,
         float              volume
     );
 
     /** @brief Mutes or unmutes an app. */
-    [[nodiscard]] LocalCommandStatus setSessionMute(
+    [[nodiscard]] CommandStatus setSessionMute(
         const std::string &deviceId,
         const std::string &sessionId,
         bool               bMuted
@@ -144,7 +142,7 @@ class LocalMixerObserver
 
   private:
     std::shared_ptr<vmxdeck::mixer_host::MixerHost> m_pHost;
-    std::shared_ptr<LocalMixerState>                m_pState;
+    std::shared_ptr<MixerModelState>                m_pState;
 
     mutable std::mutex        m_controlMutex; /**< Guards the rest. */
     bool                      m_bRunning = false;
@@ -152,6 +150,6 @@ class LocalMixerObserver
     vmxdeck::mixer_host::PeakRateRequest m_peakRequest;
 };
 
-} // namespace vmxdeck::local_mixer
+} // namespace vmxdeck::mixer_model
 
-/** @} */ /* end of vmxdeck_local_mixer */
+/** @} */ /* end of vmxdeck_mixer_model */

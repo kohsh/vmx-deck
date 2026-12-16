@@ -1,8 +1,8 @@
 /**
  * @file SessionAdapter.h
- * @ingroup vmxdeck_local_mixer
+ * @ingroup vmxdeck_mixer_model
  * @brief Forwards one `vmx::AudioSession`'s changes to
- *        `vmxdeck::local_mixer::LocalMixerState`.
+ *        `vmxdeck::mixer_model::MixerModelState`.
  */
 #pragma once
 
@@ -14,17 +14,17 @@
 #include <string>
 #include <utility>
 
-namespace vmxdeck::local_mixer
+namespace vmxdeck::mixer_model
 {
 
-class LocalMixerState;
+class MixerModelState;
 
 /** @brief vmx session observer reporting into a weakly held state. */
 class SessionAdapter final : public vmx::AudioSession::Observer
 {
   public:
     SessionAdapter(
-        std::weak_ptr<LocalMixerState>      pState,
+        std::weak_ptr<MixerModelState>      pState,
         std::pair<std::string, std::string> key
     );
 
@@ -39,8 +39,8 @@ class SessionAdapter final : public vmx::AudioSession::Observer
     ) override;
 
   private:
-    std::weak_ptr<LocalMixerState>      m_pState;
+    std::weak_ptr<MixerModelState>      m_pState;
     std::pair<std::string, std::string> m_key; /**< Device id, session id. */
 };
 
-} // namespace vmxdeck::local_mixer
+} // namespace vmxdeck::mixer_model

@@ -51,7 +51,7 @@ vmxdeck::server_transport::SerialMatchCriteria vmxDeckDeviceCriteria();
  * Sources switch on and off at run time (`setSerialSource()`,
  * `setTcpSource()`, `setWebSource()`); turning one off disconnects only its own clients.
  *
- * Status is read like `vmxdeck::local_mixer::LocalMixerObserver`'s model:
+ * Status is read like `vmxdeck::mixer_model::MixerModel`'s model:
  * `snapshot()`, `takeEvents()` and an optional wake callback.
  *
  * All sources and clients are created and destroyed on the host's own worker

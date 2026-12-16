@@ -30,7 +30,7 @@ using vmxdeck::app_core::AppSettings;
 using vmxdeck::host_service::SerialSourceState;
 using vmxdeck::host_service::TcpSourceState;
 using vmxdeck::host_service::WebSourceState;
-using vmxdeck::local_mixer::LocalCommandStatus;
+using vmxdeck::mixer_model::CommandStatus;
 using vmxdeck::testing::httpGet;
 
 /* ==== Forward Declarations ================================================ */
@@ -85,9 +85,7 @@ TEST(
     EXPECT_FALSE(core.isRunning());
     EXPECT_TRUE(core.mixerSnapshot().devices.empty());
     EXPECT_TRUE(core.takeMixerEvents().empty());
-    EXPECT_EQ(
-        core.setDeviceVolume("d", 0.5F), LocalCommandStatus::UnknownTarget
-    );
+    EXPECT_EQ(core.setDeviceVolume("d", 0.5F), CommandStatus::UnknownTarget);
     core.setWakeHandler(nullptr, nullptr);
     EXPECT_FALSE(core.beginPairing().bValid);
     EXPECT_TRUE(core.pairedClients().empty());
@@ -118,7 +116,7 @@ TEST(
     EXPECT_FALSE(core.takeMixerEvents().empty());
 
     const auto &device = mixer.devices.front();
-    EXPECT_EQ(core.setDeviceVolume(device.id, 0.3F), LocalCommandStatus::Ok);
+    EXPECT_EQ(core.setDeviceVolume(device.id, 0.3F), CommandStatus::Ok);
     EXPECT_TRUE(waitUntil(
         [&core, &device]
         {

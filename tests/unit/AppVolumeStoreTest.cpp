@@ -19,7 +19,7 @@
 namespace
 {
 
-using vmxdeck::local_mixer::LocalSession;
+using vmxdeck::mixer_model::Session;
 using vmxdeck::volume_memory::appVolumeKey;
 using vmxdeck::volume_memory::AppVolumeStore;
 
@@ -77,7 +77,7 @@ TEST(
     NamesAppsBySystemSoundsThenIconPathThenName
 )
 {
-    LocalSession session;
+    Session session;
     session.name     = "Music";
     session.iconPath = "/System/Applications/Music.app";
     EXPECT_EQ(appVolumeKey(session), "icon:/System/Applications/Music.app");
@@ -95,7 +95,7 @@ TEST(
     NothingToRememberWithoutANameOrIcon
 )
 {
-    EXPECT_EQ(appVolumeKey(LocalSession{}), "");
+    EXPECT_EQ(appVolumeKey(Session{}), "");
 }
 
 TEST(
@@ -103,7 +103,7 @@ TEST(
     KeysAreAlwaysOneLine
 )
 {
-    LocalSession session;
+    Session session;
     session.name = "Bad\nName\twith\rcontrols\x7F";
     EXPECT_EQ(appVolumeKey(session), "name:Bad Name with controls ");
 }

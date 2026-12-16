@@ -1,12 +1,12 @@
 /**
- * @file LocalMixerObserver.cpp
- * @ingroup vmxdeck_local_mixer
- * @brief The native app UI's observer of the shared mixer.
+ * @file MixerModel.cpp
+ * @ingroup vmxdeck_mixer_model
+ * @brief The desktop apps' model of the mixer: their UI state.
  */
 
 /* ==== Application Includes ================================================ */
-#include "LocalMixerState.h"
-#include <vmxdeck/local_mixer/LocalMixerObserver.h>
+#include "MixerModelState.h"
+#include <vmxdeck/mixer_model/MixerModel.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -14,7 +14,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace vmxdeck::local_mixer
+namespace vmxdeck::mixer_model
 {
 
 /* ==== Forward Declarations ================================================ */
@@ -26,7 +26,7 @@ bool clampVolume(float &volume);
 
 /* ==== Public Function Implementations ===================================== */
 
-LocalMixerObserver::LocalMixerObserver
+MixerModel::MixerModel
 (
     std::shared_ptr<vmxdeck::mixer_host::MixerHost> pHost
 )
@@ -34,13 +34,13 @@ LocalMixerObserver::LocalMixerObserver
 {
     if (!m_pHost)
     {
-        throw std::invalid_argument("LocalMixerObserver needs a mixer host");
+        throw std::invalid_argument("MixerModel needs a mixer host");
     }
     m_pState =
-        std::make_shared<LocalMixerState>(m_pHost->mixer(), kMaxQueuedEvents);
+        std::make_shared<MixerModelState>(m_pHost->mixer(), kMaxQueuedEvents);
 }
 
-LocalMixerObserver::~LocalMixerObserver()
+MixerModel::~MixerModel()
 {
     try
     {
@@ -54,7 +54,7 @@ LocalMixerObserver::~LocalMixerObserver()
 }
 
 void
-LocalMixerObserver::start()
+MixerModel::start()
 {
     {
         const std::scoped_lock lock(m_controlMutex);
@@ -69,7 +69,7 @@ LocalMixerObserver::start()
 }
 
 void
-LocalMixerObserver::stop()
+MixerModel::stop()
 {
     {
         const std::scoped_lock lock(m_controlMutex);
@@ -84,14 +84,14 @@ LocalMixerObserver::stop()
 }
 
 bool
-LocalMixerObserver::isRunning() const
+MixerModel::isRunning() const
 {
     const std::scoped_lock lock(m_controlMutex);
     return m_bRunning;
 }
 
 void
-LocalMixerObserver::setWakeCallback
+MixerModel::setWakeCallback
 (
     WakeCallback callback
 )
@@ -99,26 +99,26 @@ LocalMixerObserver::setWakeCallback
     m_pState->setWakeCallback(std::move(callback));
 }
 
-LocalMixerSnapshot
-LocalMixerObserver::snapshot() const
+Snapshot
+MixerModel::snapshot() const
 {
     return m_pState->snapshot();
 }
 
-std::vector<LocalMixerEvent>
-LocalMixerObserver::takeEvents()
+std::vector<Event>
+MixerModel::takeEvents()
 {
     return m_pState->takeEvents();
 }
 
-std::vector<LocalPeak>
-LocalMixerObserver::takePeaks()
+std::vector<Peak>
+MixerModel::takePeaks()
 {
     return m_pState->takePeaks();
 }
 
 void
-LocalMixerObserver::setPeakPeriod
+MixerModel::setPeakPeriod
 (
     std::chrono::milliseconds period
 )
@@ -128,8 +128,8 @@ LocalMixerObserver::setPeakPeriod
     m_peakRequest.update(m_peakPeriod); // no-op while stopped
 }
 
-LocalCommandStatus
-LocalMixerObserver::setDeviceVolume
+CommandStatus
+MixerModel::setDeviceVolume
 (
     const std::string &deviceId,
     float              volume
@@ -137,19 +137,19 @@ LocalMixerObserver::setDeviceVolume
 {
     if (!clampVolume(volume))
     {
-        return LocalCommandStatus::InvalidValue;
+        return CommandStatus::InvalidValue;
     }
     const auto pDevice = m_pState->lockDevice(deviceId);
     if (!pDevice)
     {
-        return LocalCommandStatus::UnknownTarget;
+        return CommandStatus::UnknownTarget;
     }
-    return pDevice->changeVolume(volume) ? LocalCommandStatus::Ok
-                                         : LocalCommandStatus::BackendFailed;
+    return pDevice->changeVolume(volume) ? CommandStatus::Ok
+                                         : CommandStatus::BackendFailed;
 }
 
-LocalCommandStatus
-LocalMixerObserver::setDeviceMute
+CommandStatus
+MixerModel::setDeviceMute
 (
     const std::string &deviceId,
     bool               bMuted
@@ -158,14 +158,14 @@ LocalMixerObserver::setDeviceMute
     const auto pDevice = m_pState->lockDevice(deviceId);
     if (!pDevice)
     {
-        return LocalCommandStatus::UnknownTarget;
+        return CommandStatus::UnknownTarget;
     }
-    return pDevice->changeMute(bMuted) ? LocalCommandStatus::Ok
-                                       : LocalCommandStatus::BackendFailed;
+    return pDevice->changeMute(bMuted) ? CommandStatus::Ok
+                                       : CommandStatus::BackendFailed;
 }
 
-LocalCommandStatus
-LocalMixerObserver::setSessionVolume
+CommandStatus
+MixerModel::setSessionVolume
 (
     const std::string &deviceId,
     const std::string &sessionId,
@@ -174,24 +174,24 @@ LocalMixerObserver::setSessionVolume
 {
     if (!clampVolume(volume))
     {
-        return LocalCommandStatus::InvalidValue;
+        return CommandStatus::InvalidValue;
     }
     const auto [pSession, capability] =
         m_pState->lockSession({deviceId, sessionId});
     if (!pSession)
     {
-        return LocalCommandStatus::UnknownTarget;
+        return CommandStatus::UnknownTarget;
     }
-    if (capability != LocalControlCapability::Full)
+    if (capability != ControlCapability::Full)
     {
-        return LocalCommandStatus::NotControllable;
+        return CommandStatus::NotControllable;
     }
-    return pSession->changeVolume(volume) ? LocalCommandStatus::Ok
-                                          : LocalCommandStatus::BackendFailed;
+    return pSession->changeVolume(volume) ? CommandStatus::Ok
+                                          : CommandStatus::BackendFailed;
 }
 
-LocalCommandStatus
-LocalMixerObserver::setSessionMute
+CommandStatus
+MixerModel::setSessionMute
 (
     const std::string &deviceId,
     const std::string &sessionId,
@@ -202,14 +202,14 @@ LocalMixerObserver::setSessionMute
         m_pState->lockSession({deviceId, sessionId});
     if (!pSession)
     {
-        return LocalCommandStatus::UnknownTarget;
+        return CommandStatus::UnknownTarget;
     }
-    if (capability != LocalControlCapability::Full)
+    if (capability != ControlCapability::Full)
     {
-        return LocalCommandStatus::NotControllable;
+        return CommandStatus::NotControllable;
     }
-    return pSession->changeMute(bMuted) ? LocalCommandStatus::Ok
-                                        : LocalCommandStatus::BackendFailed;
+    return pSession->changeMute(bMuted) ? CommandStatus::Ok
+                                        : CommandStatus::BackendFailed;
 }
 
 /* ==== Static Function Implementations ===================================== */
@@ -234,4 +234,4 @@ clampVolume
 
 } // namespace
 
-} // namespace vmxdeck::local_mixer
+} // namespace vmxdeck::mixer_model

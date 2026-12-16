@@ -54,7 +54,7 @@ embr_boot_tool) are documented there.
 - @subpage target_src_server_transport
 - @subpage target_src_mixer_host
 - @subpage target_src_mixer_mock
-- @subpage target_src_local_mixer
+- @subpage target_src_mixer_model
 - @subpage target_src_volume_memory
 - @subpage target_src_secure_channel
 - @subpage target_src_client_auth
