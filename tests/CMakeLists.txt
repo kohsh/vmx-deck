@@ -26,7 +26,7 @@ set(vmxdeck_unit_test_sources
   unit/FakeVmx.h
   unit/MockWireClient.h
   unit/HostConfigTest.cpp
-  unit/LocalMixerObserverTest.cpp
+  unit/MixerModelTest.cpp
   unit/MixerHostTest.cpp
   unit/MockVolumeMixerTest.cpp
   unit/ServerSessionTest.cpp
@@ -90,7 +90,7 @@ set(vmxdeck_unit_test_libraries
   vmxdeck::app_core
   vmxdeck_server_app
   vmxdeck::volume_memory
-  vmxdeck::local_mixer
+  vmxdeck::mixer_model
   vmxdeck::host_service
   vmxdeck::server_core
   vmxdeck::mixer_host

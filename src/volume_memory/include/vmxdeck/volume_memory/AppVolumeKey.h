@@ -6,7 +6,7 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/local_mixer/LocalMixerTypes.h>
+#include <vmxdeck/mixer_model/MixerModelTypes.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <string>
@@ -23,12 +23,12 @@ namespace vmxdeck::volume_memory
  * one, else its display name. Control characters are replaced with spaces, so
  * a key is always one line.
  *
- * @param session The session, as `vmxdeck::local_mixer::LocalMixerObserver`
+ * @param session The session, as `vmxdeck::mixer_model::MixerModel`
  *                reports it.
  * @return The key, or an empty string for a session with neither an icon path
  *         nor a name (it is not remembered).
  */
 [[nodiscard]] std::string
-appVolumeKey(const vmxdeck::local_mixer::LocalSession &session);
+appVolumeKey(const vmxdeck::mixer_model::Session &session);
 
 } // namespace vmxdeck::volume_memory

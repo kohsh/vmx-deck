@@ -767,8 +767,8 @@
   <rect x="2800" y="854" width="190" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
   <rect x="2879" y="861" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
   <text x="2930" y="873" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
-  <text x="2895" y="898" text-anchor="middle" class="box-title" fill="#bfdbfe">vmxdeck::local_mixer</text>
-  <text x="2895" y="920" text-anchor="middle" class="box-sub">LocalMixerObserver (apps)</text>
+  <text x="2895" y="898" text-anchor="middle" class="box-title" fill="#bfdbfe">vmxdeck::mixer_model</text>
+  <text x="2895" y="920" text-anchor="middle" class="box-sub">MixerModel (apps)</text>
   <rect x="3340" y="854" width="250" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
   <rect x="3479" y="861" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
   <text x="3530" y="873" text-anchor="middle" class="box-meta">STATIC (C++20)</text>

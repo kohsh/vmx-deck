@@ -27,7 +27,7 @@ INPUT                  = docs/index.md \
                          src/server_test_client \
                          src/mixer_mock \
                          src/mixer_host \
-                         src/local_mixer \
+                         src/mixer_model \
                          src/volume_memory \
                          src/secure_channel \
                          src/client_auth \

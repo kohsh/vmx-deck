@@ -1,26 +1,26 @@
 /**
  * @file DeviceAdapter.cpp
- * @ingroup vmxdeck_local_mixer
- * @brief vmx device observer for `vmxdeck::local_mixer::LocalMixerState`.
+ * @ingroup vmxdeck_mixer_model
+ * @brief vmx device observer for `vmxdeck::mixer_model::MixerModelState`.
  */
 
 /* ==== Application Includes ================================================ */
 #include "DeviceAdapter.h"
 
-#include "LocalMixerConversions.h"
-#include "LocalMixerState.h"
+#include "MixerModelConversions.h"
+#include "MixerModelState.h"
 
 /* ==== Standard Library Includes =========================================== */
 #include <utility>
 
-namespace vmxdeck::local_mixer
+namespace vmxdeck::mixer_model
 {
 
 /* ==== Public Function Implementations ===================================== */
 
 DeviceAdapter::DeviceAdapter
 (
-    std::weak_ptr<LocalMixerState> pState,
+    std::weak_ptr<MixerModelState> pState,
     std::string                    deviceId
 )
 : m_pState(std::move(pState)), m_deviceId(std::move(deviceId))
@@ -36,7 +36,7 @@ DeviceAdapter::onNameChange
     if (const auto pState = m_pState.lock())
     {
         pState->updateDevice(
-            m_deviceId, [&name](LocalDevice &d) { d.name = std::move(name); }
+            m_deviceId, [&name](Device &d) { d.name = std::move(name); }
         );
     }
 }
@@ -51,7 +51,7 @@ DeviceAdapter::onIconPathChange
     {
         pState->updateDevice(
             m_deviceId,
-            [&iconPath](LocalDevice &d) { d.iconPath = std::move(iconPath); }
+            [&iconPath](Device &d) { d.iconPath = std::move(iconPath); }
         );
     }
 }
@@ -66,7 +66,7 @@ DeviceAdapter::onStateChange
     {
         pState->updateDevice(
             m_deviceId,
-            [state](LocalDevice &d) { d.state = toLocalDeviceState(state); }
+            [state](Device &d) { d.state = toLocalDeviceState(state); }
         );
     }
 }
@@ -80,8 +80,8 @@ DeviceAdapter::onDefaultChange
     if (const auto pState = m_pState.lock())
     {
         pState->updateDevice(
-            m_deviceId, [bIsDefaultDevice](LocalDevice &d)
-            { d.bIsDefault = bIsDefaultDevice; }
+            m_deviceId,
+            [bIsDefaultDevice](Device &d) { d.bIsDefault = bIsDefaultDevice; }
         );
     }
 }
@@ -95,7 +95,7 @@ DeviceAdapter::onVolumeChange
     if (const auto pState = m_pState.lock())
     {
         pState->updateDevice(
-            m_deviceId, [volume](LocalDevice &d) { d.volume = volume; }
+            m_deviceId, [volume](Device &d) { d.volume = volume; }
         );
     }
 }
@@ -109,7 +109,7 @@ DeviceAdapter::onMuteChange
     if (const auto pState = m_pState.lock())
     {
         pState->updateDevice(
-            m_deviceId, [bMuted](LocalDevice &d) { d.bIsMuted = bMuted; }
+            m_deviceId, [bMuted](Device &d) { d.bIsMuted = bMuted; }
         );
     }
 }
@@ -151,4 +151,4 @@ DeviceAdapter::onAudioSessionRemoved
     }
 }
 
-} // namespace vmxdeck::local_mixer
+} // namespace vmxdeck::mixer_model

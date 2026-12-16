@@ -14,7 +14,7 @@ starts at 100% every time it launches.
   clients file, and the `server` takes `--app-volumes-file`.
 - Mute is not remembered.
 
-It runs its own `vmxdeck::local_mixer::LocalMixerObserver` on its own thread,
+It runs its own `vmxdeck::mixer_model::MixerModel` on its own thread,
 so it works whatever else is watching the mixer.
 
 Used by [App Core](../app_core/README.md) and the [server](../server/README.md).

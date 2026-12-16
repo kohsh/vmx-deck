@@ -1,23 +1,23 @@
 /**
- * @file LocalMixerState.cpp
- * @ingroup vmxdeck_local_mixer
+ * @file MixerModelState.cpp
+ * @ingroup vmxdeck_mixer_model
  * @brief Model, event queue and vmx bookkeeping behind
- *        `vmxdeck::local_mixer::LocalMixerObserver`.
+ *        `vmxdeck::mixer_model::MixerModel`.
  */
 
 /* ==== Application Includes ================================================ */
-#include "LocalMixerState.h"
+#include "MixerModelState.h"
 
 #include "DeviceAdapter.h"
-#include "LocalMixerConversions.h"
 #include "MixerAdapter.h"
+#include "MixerModelConversions.h"
 #include "SessionAdapter.h"
 
 /* ==== Standard Library Includes =========================================== */
 #include <iterator>
 #include <utility>
 
-namespace vmxdeck::local_mixer
+namespace vmxdeck::mixer_model
 {
 
 /* ==== Internal Types ====================================================== */
@@ -30,7 +30,7 @@ thread_local size_t wakeDepthOnThread = 0U;
 
 /* ==== Public Function Implementations ===================================== */
 
-LocalMixerState::LocalMixerState
+MixerModelState::MixerModelState
 (
     std::shared_ptr<vmx::VolumeMixer> pMixer,
     size_t                            maxEvents
@@ -40,7 +40,7 @@ LocalMixerState::LocalMixerState
 }
 
 void
-LocalMixerState::start()
+MixerModelState::start()
 {
     std::shared_ptr<MixerAdapter> pAdapter;
     {
@@ -63,7 +63,7 @@ LocalMixerState::start()
 }
 
 void
-LocalMixerState::stop()
+MixerModelState::stop()
 {
     std::shared_ptr<MixerAdapter>      pMixerAdapter;
     std::map<std::string, DeviceEntry> devices;
@@ -108,7 +108,7 @@ LocalMixerState::stop()
 }
 
 void
-LocalMixerState::setWakeCallback
+MixerModelState::setWakeCallback
 (
     std::function<void()> callback
 )
@@ -122,10 +122,10 @@ LocalMixerState::setWakeCallback
     );
 }
 
-LocalMixerSnapshot
-LocalMixerState::snapshot() const
+Snapshot
+MixerModelState::snapshot() const
 {
-    LocalMixerSnapshot     snap;
+    Snapshot               snap;
     const std::scoped_lock lock(m_mutex);
     for (const auto &[deviceId, entry] : m_devices)
     {
@@ -146,11 +146,11 @@ LocalMixerState::snapshot() const
     return snap;
 }
 
-std::vector<LocalMixerEvent>
-LocalMixerState::takeEvents()
+std::vector<Event>
+MixerModelState::takeEvents()
 {
-    const std::scoped_lock       lock(m_mutex);
-    std::vector<LocalMixerEvent> out(
+    const std::scoped_lock lock(m_mutex);
+    std::vector<Event>     out(
         std::make_move_iterator(m_events.begin()),
         std::make_move_iterator(m_events.end())
     );
@@ -160,11 +160,11 @@ LocalMixerState::takeEvents()
     return out;
 }
 
-std::vector<LocalPeak>
-LocalMixerState::takePeaks()
+std::vector<Peak>
+MixerModelState::takePeaks()
 {
     const std::scoped_lock lock(m_mutex);
-    std::vector<LocalPeak> out;
+    std::vector<Peak>      out;
     out.reserve(m_peaks.size());
     for (auto &[key, peak] : m_peaks)
     {
@@ -177,7 +177,7 @@ LocalMixerState::takePeaks()
 }
 
 std::shared_ptr<vmx::AudioDevice>
-LocalMixerState::lockDevice
+MixerModelState::lockDevice
 (
     const std::string &deviceId
 ) const
@@ -195,14 +195,14 @@ LocalMixerState::lockDevice
     return pWeak.lock();
 }
 
-std::pair<std::shared_ptr<vmx::AudioSession>, LocalControlCapability>
-LocalMixerState::lockSession
+std::pair<std::shared_ptr<vmx::AudioSession>, ControlCapability>
+MixerModelState::lockSession
 (
     const SessionKey &key
 ) const
 {
     std::weak_ptr<vmx::AudioSession> pWeak;
-    LocalControlCapability capability = LocalControlCapability::Unsupported;
+    ControlCapability capability = ControlCapability::Unsupported;
     {
         const std::scoped_lock lock(m_mutex);
         const auto             it = m_sessions.find(key);
@@ -219,7 +219,7 @@ LocalMixerState::lockSession
 /* ---- Devices ------------------------------------------------------------- */
 
 void
-LocalMixerState::onDeviceAdded
+MixerModelState::onDeviceAdded
 (
     const std::string                     &deviceId,
     const std::weak_ptr<vmx::AudioDevice> &pWeakDevice
@@ -247,7 +247,7 @@ LocalMixerState::onDeviceAdded
     // Attach before reading, so a change made meanwhile is either read here or
     // delivered afterwards.
     pDevice->addObserver(pAdapter, false);
-    LocalDevice record;
+    Device record;
     record.id         = deviceId;
     record.name       = pDevice->getName();
     record.iconPath   = pDevice->getIconPath();
@@ -271,7 +271,7 @@ LocalMixerState::onDeviceAdded
             it->second.bAnnounced = true;
             bWake                 = pushEventLocked(
                 {
-                    .kind    = LocalMixerEventKind::DeviceAdded,
+                    .kind    = EventKind::DeviceAdded,
                     .device  = record,
                     .session = {},
                 }
@@ -294,7 +294,7 @@ LocalMixerState::onDeviceAdded
 }
 
 void
-LocalMixerState::onDeviceRemoved
+MixerModelState::onDeviceRemoved
 (
     const std::string &deviceId
 )
@@ -318,8 +318,8 @@ LocalMixerState::onDeviceRemoved
             }
             if (sit->second.bAnnounced)
             {
-                LocalMixerEvent event{
-                    .kind    = LocalMixerEventKind::SessionRemoved,
+                Event event{
+                    .kind    = EventKind::SessionRemoved,
                     .device  = {},
                     .session = {},
                 };
@@ -333,8 +333,8 @@ LocalMixerState::onDeviceRemoved
         }
         if (it->second.bAnnounced)
         {
-            LocalMixerEvent event{
-                .kind    = LocalMixerEventKind::DeviceRemoved,
+            Event event{
+                .kind    = EventKind::DeviceRemoved,
                 .device  = {},
                 .session = {},
             };
@@ -363,10 +363,10 @@ LocalMixerState::onDeviceRemoved
 }
 
 void
-LocalMixerState::updateDevice
+MixerModelState::updateDevice
 (
-    const std::string                        &deviceId,
-    const std::function<void(LocalDevice &)> &apply
+    const std::string                   &deviceId,
+    const std::function<void(Device &)> &apply
 )
 {
     bool bWake = false;
@@ -382,7 +382,7 @@ LocalMixerState::updateDevice
         {
             bWake = pushEventLocked(
                 {
-                    .kind    = LocalMixerEventKind::DeviceUpdated,
+                    .kind    = EventKind::DeviceUpdated,
                     .device  = it->second.record,
                     .session = {},
                 }
@@ -396,7 +396,7 @@ LocalMixerState::updateDevice
 }
 
 void
-LocalMixerState::onDevicePeak
+MixerModelState::onDevicePeak
 (
     const std::string &deviceId,
     float              peak
@@ -409,8 +409,8 @@ LocalMixerState::onDevicePeak
         {
             return;
         }
-        m_peaks[{deviceId, std::string()}] = LocalPeak{
-            .target    = LocalPeakTarget::Device,
+        m_peaks[{deviceId, std::string()}] = Peak{
+            .target    = PeakTarget::Device,
             .deviceId  = deviceId,
             .sessionId = {},
             .level     = peak,
@@ -426,7 +426,7 @@ LocalMixerState::onDevicePeak
 /* ---- Sessions ------------------------------------------------------------ */
 
 void
-LocalMixerState::onSessionAdded
+MixerModelState::onSessionAdded
 (
     const SessionKey                       &key,
     const std::weak_ptr<vmx::AudioSession> &pWeakSession
@@ -453,7 +453,7 @@ LocalMixerState::onSessionAdded
     }
 
     pSession->addObserver(pAdapter, false);
-    LocalSession record;
+    Session record;
     record.deviceId  = key.first;
     record.id        = key.second;
     record.processId = pSession->getProcessId();
@@ -481,7 +481,7 @@ LocalMixerState::onSessionAdded
             it->second.bAnnounced = true;
             bWake                 = pushEventLocked(
                 {
-                    .kind    = LocalMixerEventKind::SessionAdded,
+                    .kind    = EventKind::SessionAdded,
                     .device  = {},
                     .session = record,
                 }
@@ -500,7 +500,7 @@ LocalMixerState::onSessionAdded
 }
 
 void
-LocalMixerState::onSessionRemoved
+MixerModelState::onSessionRemoved
 (
     const SessionKey &key
 )
@@ -516,8 +516,8 @@ LocalMixerState::onSessionRemoved
         }
         if (it->second.bAnnounced)
         {
-            LocalMixerEvent event{
-                .kind    = LocalMixerEventKind::SessionRemoved,
+            Event event{
+                .kind    = EventKind::SessionRemoved,
                 .device  = {},
                 .session = {},
             };
@@ -540,10 +540,10 @@ LocalMixerState::onSessionRemoved
 }
 
 void
-LocalMixerState::updateSession
+MixerModelState::updateSession
 (
-    const SessionKey                          &key,
-    const std::function<void(LocalSession &)> &apply
+    const SessionKey                     &key,
+    const std::function<void(Session &)> &apply
 )
 {
     bool bWake = false;
@@ -559,7 +559,7 @@ LocalMixerState::updateSession
         {
             bWake = pushEventLocked(
                 {
-                    .kind    = LocalMixerEventKind::SessionUpdated,
+                    .kind    = EventKind::SessionUpdated,
                     .device  = {},
                     .session = it->second.record,
                 }
@@ -573,7 +573,7 @@ LocalMixerState::updateSession
 }
 
 void
-LocalMixerState::onSessionPeak
+MixerModelState::onSessionPeak
 (
     const SessionKey &key,
     float             peak
@@ -586,8 +586,8 @@ LocalMixerState::onSessionPeak
         {
             return;
         }
-        m_peaks[key] = LocalPeak{
-            .target    = LocalPeakTarget::Session,
+        m_peaks[key] = Peak{
+            .target    = PeakTarget::Session,
             .deviceId  = key.first,
             .sessionId = key.second,
             .level     = peak,
@@ -603,9 +603,9 @@ LocalMixerState::onSessionPeak
 /* ==== Private Function Implementations ==================================== */
 
 bool
-LocalMixerState::pushEventLocked
+MixerModelState::pushEventLocked
 (
-    LocalMixerEvent event
+    Event event
 )
 {
     if (m_bResyncPending)
@@ -617,7 +617,7 @@ LocalMixerState::pushEventLocked
         m_events.clear();
         m_events.push_back(
             {
-                .kind    = LocalMixerEventKind::Resync,
+                .kind    = EventKind::Resync,
                 .device  = {},
                 .session = {},
             }
@@ -630,7 +630,7 @@ LocalMixerState::pushEventLocked
 }
 
 bool
-LocalMixerState::armWakeLocked()
+MixerModelState::armWakeLocked()
 {
     if (!m_bWakeArmed)
     {
@@ -641,7 +641,7 @@ LocalMixerState::armWakeLocked()
 }
 
 void
-LocalMixerState::wake()
+MixerModelState::wake()
 {
     std::function<void()> callback;
     {
@@ -670,4 +670,4 @@ LocalMixerState::wake()
     m_wakeIdleCv.notify_all();
 }
 
-} // namespace vmxdeck::local_mixer
+} // namespace vmxdeck::mixer_model

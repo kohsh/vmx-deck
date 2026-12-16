@@ -26,7 +26,7 @@ namespace vmxdeck::volume_memory
  *        session appears again.
  *
  * It watches the shared mixer with its own
- * `vmxdeck::local_mixer::LocalMixerObserver` on a thread of its own:
+ * `vmxdeck::mixer_model::MixerModel` on a thread of its own:
  *
  * - When a session first appears with full control (or gains it later, as
  *   macOS sessions do once audio recording is allowed), the volume remembered

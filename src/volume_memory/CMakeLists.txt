@@ -2,7 +2,7 @@
 # - vmxdeck_volume_memory (`vmxdeck::volume_memory`): AppVolumeMemory, which
 #   remembers each app's volume (AppVolumeStore, a small text file, keyed by
 #   appVolumeKey()) and restores it when the app's session appears again.
-#   It watches the shared mixer with its own LocalMixerObserver.
+#   It watches the shared mixer with its own MixerModel.
 
 # ==== Sources =================================================================
 
@@ -30,7 +30,7 @@ target_include_directories(vmxdeck_volume_memory
 # ==== Link Libraries ==========================================================
 
 target_link_libraries(vmxdeck_volume_memory
-  PUBLIC vmxdeck::local_mixer vmxdeck::mixer_host
+  PUBLIC vmxdeck::mixer_model vmxdeck::mixer_host
 )
 
 # ==== Compile Features & Options ==============================================

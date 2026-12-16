@@ -13,7 +13,7 @@ namespace VmxDeck::Bridge
 
 /* ==== Mixer =============================================================== */
 
-/** @brief `vmxdeck::local_mixer::LocalDeviceState`. */
+/** @brief `vmxdeck::mixer_model::DeviceState`. */
 public enum class DeviceState
 {
     Active,
@@ -23,7 +23,7 @@ public enum class DeviceState
     Unknown,
 };
 
-/** @brief `vmxdeck::local_mixer::LocalSessionState`. */
+/** @brief `vmxdeck::mixer_model::SessionState`. */
 public enum class SessionState
 {
     Active,
@@ -32,7 +32,7 @@ public enum class SessionState
     Unknown,
 };
 
-/** @brief `vmxdeck::local_mixer::LocalControlCapability`. */
+/** @brief `vmxdeck::mixer_model::ControlCapability`. */
 public enum class ControlCapability
 {
     Full,
@@ -40,7 +40,7 @@ public enum class ControlCapability
     Unsupported,
 };
 
-/** @brief `vmxdeck::local_mixer::LocalCommandStatus`. */
+/** @brief `vmxdeck::mixer_model::CommandStatus`. */
 public enum class CommandStatus
 {
     Ok,
@@ -50,14 +50,14 @@ public enum class CommandStatus
     BackendFailed,
 };
 
-/** @brief `vmxdeck::local_mixer::LocalPeakTarget`. */
+/** @brief `vmxdeck::mixer_model::PeakTarget`. */
 public enum class PeakTarget
 {
     Device,
     Session,
 };
 
-/** @brief `vmxdeck::local_mixer::LocalDevice`. */
+/** @brief `vmxdeck::mixer_model::Device`. */
 public ref class Device sealed
 {
   public:
@@ -70,7 +70,7 @@ public ref class Device sealed
     property bool        IsMuted;
 };
 
-/** @brief `vmxdeck::local_mixer::LocalSession`. */
+/** @brief `vmxdeck::mixer_model::Session`. */
 public ref class Session sealed
 {
   public:
@@ -86,7 +86,7 @@ public ref class Session sealed
     property bool              IsMuted;
 };
 
-/** @brief `vmxdeck::local_mixer::LocalPeak`. */
+/** @brief `vmxdeck::mixer_model::Peak`. */
 public ref class Peak sealed
 {
   public:
@@ -96,7 +96,7 @@ public ref class Peak sealed
     property float           Level;     /**< 0.0 to 1.0. */
 };
 
-/** @brief `vmxdeck::local_mixer::LocalMixerSnapshot`. */
+/** @brief `vmxdeck::mixer_model::Snapshot`. */
 public ref class MixerSnapshot sealed
 {
   public:

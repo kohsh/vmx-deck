@@ -48,15 +48,15 @@ These libraries include nothing from the deck but each other, and link only
 | :-- | --: | :-- | :-- |
 | `mixer_mock`, and `tests/unit/FakeVmx.h` | ~400 + fakes | `MockVolumeMixer`: a synthetic mixer with animated devices and apps (behind `server --mock-mixer` and the apps' `--mock`); `FakeVmx.h`: deterministic in-memory fakes for unit tests | `vmx::core` |
 | `mixer_host` | ~480 | `MixerHost`: one mixer shared by several observers; `PeakRateArbiter` and `PeakRateRequest` settle the mixer-wide peak-meter rate between them | `vmx::core` |
-| `local_mixer` | ~1,860 | `LocalMixerObserver`: the apps' view of the mixer (full names, icons, float volumes) through a pull API and one change callback | `mixer_host` |
-| `volume_memory` | ~900 | `AppVolumeMemory` and `AppVolumeStore`: remember each app's volume and put it back when it plays again (macOS otherwise forgets it) | `local_mixer`, `mixer_host` |
+| `mixer_model` | ~1,860 | `MixerModel`: the apps' view of the mixer (full names, icons, float volumes) through a pull API and one change callback | `mixer_host` |
+| `volume_memory` | ~900 | `AppVolumeMemory` and `AppVolumeStore`: remember each app's volume and put it back when it plays again (macOS otherwise forgets it) | `mixer_model`, `mixer_host` |
 
 What changes in VMX:
 
 - New targets beside `vmx::core`, each in VMX's install export
   (`vmxConfig.cmake.in`).
 - The unit tests move with the code: `MockVolumeMixerTest`, `MixerHostTest`,
-  `LocalMixerObserverTest`, `AppVolumeMemoryTest` and `AppVolumeStoreTest`.
+  `MixerModelTest`, `AppVolumeMemoryTest` and `AppVolumeStoreTest`.
 - VMX's CI already runs Ubuntu, macOS and Windows, so the deck's Linux build
   stays covered.
 - The FTXUI example can use `MockVolumeMixer` to run without audio
@@ -65,7 +65,7 @@ What changes in VMX:
   an architecture section for sharing a mixer.
 
 What changes in the deck: it links `vmx::…` instead of `vmxdeck::mixer_*`,
-`vmxdeck::local_mixer` and `vmxdeck::volume_memory`, and deletes them. The
+`vmxdeck::mixer_model` and `vmxdeck::volume_memory`, and deletes them. The
 deck's tests that use `FakeVmx.h` (`ClientHostTest`, `ServerSessionTest`,
 `ClientModelTest` and others) include it from VMX. `app-volumes.txt` keeps
 its format and location, so a user's remembered volumes survive.
@@ -159,7 +159,7 @@ version.
 | # | Where | Work |
 | :-- | :-- | :-- |
 | 1 | VMX | `mixer_mock` and `FakeVmx.h` as VMX's test doubles. Smallest, and VMX's own tests and example can use them at once |
-| 2 | VMX | `mixer_host`, `local_mixer`, `volume_memory` |
+| 2 | VMX | `mixer_host`, `mixer_model`, `volume_memory` |
 | 3 | Embr | `link_transport` and `link_serial`, the product identity table, and `boot_update` and `embr_boot_tool` on them. The deck's `web_service` moves onto `ITransport` from Embr |
 | 4 | Embr | `link_secure` (with its wasm build) and `link_pairing` |
 | 5 | Embr | `gfx_core` and the golden-frame helper |
