@@ -1,6 +1,6 @@
 /**
- * @file LocalMixerObserverTest.cpp
- * @brief Unit tests for `vmxdeck::local_mixer::LocalMixerObserver`.
+ * @file MixerModelTest.cpp
+ * @brief Unit tests for `vmxdeck::mixer_model::MixerModel`.
  */
 
 /* ==== Application Includes ================================================ */
@@ -8,8 +8,8 @@
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
-#include <vmxdeck/local_mixer/LocalMixerObserver.h>
 #include <vmxdeck/mixer_host/MixerHost.h>
+#include <vmxdeck/mixer_model/MixerModel.h>
 #include <vmxdeck/server/VmxBridge.h>
 
 /* ==== Standard Library Includes =========================================== */
@@ -30,14 +30,14 @@ namespace
 {
 
 using namespace std::chrono_literals;
-using vmxdeck::local_mixer::LocalCommandStatus;
-using vmxdeck::local_mixer::LocalControlCapability;
-using vmxdeck::local_mixer::LocalMixerEvent;
-using vmxdeck::local_mixer::LocalMixerEventKind;
-using vmxdeck::local_mixer::LocalMixerObserver;
-using vmxdeck::local_mixer::LocalPeak;
-using vmxdeck::local_mixer::LocalPeakTarget;
 using vmxdeck::mixer_host::MixerHost;
+using vmxdeck::mixer_model::CommandStatus;
+using vmxdeck::mixer_model::ControlCapability;
+using vmxdeck::mixer_model::Event;
+using vmxdeck::mixer_model::EventKind;
+using vmxdeck::mixer_model::MixerModel;
+using vmxdeck::mixer_model::Peak;
+using vmxdeck::mixer_model::PeakTarget;
 using vmxdeck::testing::FakeAudioDevice;
 using vmxdeck::testing::FakeAudioSession;
 using vmxdeck::testing::FakeVolumeMixer;
@@ -91,32 +91,32 @@ struct Fixture
 
 /* ==== Forward Declarations ================================================ */
 
-std::vector<LocalMixerEvent> collectEventsUntil(
-    LocalMixerObserver                                              &observer,
-    const std::function<bool(const std::vector<LocalMixerEvent> &)> &done
+std::vector<Event> collectEventsUntil(
+    MixerModel                                            &observer,
+    const std::function<bool(const std::vector<Event> &)> &done
 );
 bool hasEvent(
-    const std::vector<LocalMixerEvent> &events,
-    LocalMixerEventKind                 kind,
-    const std::string                  &id
+    const std::vector<Event> &events,
+    EventKind                 kind,
+    const std::string        &id
 );
-std::vector<LocalPeak> collectPeaksUntil(
-    LocalMixerObserver                                        &observer,
-    const std::function<bool(const std::vector<LocalPeak> &)> &done
+std::vector<Peak> collectPeaksUntil(
+    MixerModel                                           &observer,
+    const std::function<bool(const std::vector<Peak> &)> &done
 );
 
 /* ==== Static Function Implementations ===================================== */
 
 /** @brief Drains events until @p done holds (or 2 s pass). */
-std::vector<LocalMixerEvent>
+std::vector<Event>
 collectEventsUntil
 (
-    LocalMixerObserver                                              &observer,
-    const std::function<bool(const std::vector<LocalMixerEvent> &)> &done
+    MixerModel                                            &observer,
+    const std::function<bool(const std::vector<Event> &)> &done
 )
 {
-    std::vector<LocalMixerEvent> all;
-    const auto deadline = std::chrono::steady_clock::now() + 2s;
+    std::vector<Event> all;
+    const auto         deadline = std::chrono::steady_clock::now() + 2s;
     while (std::chrono::steady_clock::now() < deadline)
     {
         auto batch = observer.takeEvents();
@@ -134,14 +134,14 @@ collectEventsUntil
 bool
 hasEvent
 (
-    const std::vector<LocalMixerEvent> &events,
-    LocalMixerEventKind                 kind,
-    const std::string                  &id
+    const std::vector<Event> &events,
+    EventKind                 kind,
+    const std::string        &id
 )
 {
     return std::ranges::any_of(
         events,
-        [kind, &id](const LocalMixerEvent &e)
+        [kind, &id](const Event &e)
         {
             return (e.kind == kind) &&
                    ((e.device.id == id) || (e.session.id == id));
@@ -150,15 +150,15 @@ hasEvent
 }
 
 /** @brief Drains peaks until @p done holds (or 2 s pass). */
-std::vector<LocalPeak>
+std::vector<Peak>
 collectPeaksUntil
 (
-    LocalMixerObserver                                        &observer,
-    const std::function<bool(const std::vector<LocalPeak> &)> &done
+    MixerModel                                           &observer,
+    const std::function<bool(const std::vector<Peak> &)> &done
 )
 {
-    std::vector<LocalPeak> all;
-    const auto             deadline = std::chrono::steady_clock::now() + 2s;
+    std::vector<Peak> all;
+    const auto        deadline = std::chrono::steady_clock::now() + 2s;
     while (std::chrono::steady_clock::now() < deadline)
     {
         auto batch = observer.takePeaks();
@@ -177,12 +177,12 @@ collectPeaksUntil
 /* ==== Tests =============================================================== */
 
 TEST(
-    LocalMixerObserverTest,
+    MixerModelTest,
     StartAnnouncesEverythingWithFullRecords
 )
 {
-    const Fixture      f;
-    LocalMixerObserver observer(f.pHost);
+    const Fixture f;
+    MixerModel    observer(f.pHost);
     EXPECT_FALSE(observer.isRunning());
     EXPECT_TRUE(observer.snapshot().devices.empty());
 
@@ -190,7 +190,7 @@ TEST(
     EXPECT_TRUE(observer.isRunning());
     const auto events = observer.takeEvents();
     ASSERT_EQ(events.size(), 5U); // 2 devices + 3 sessions
-    EXPECT_EQ(events.front().kind, LocalMixerEventKind::DeviceAdded);
+    EXPECT_EQ(events.front().kind, EventKind::DeviceAdded);
 
     const auto snap = observer.snapshot();
     ASSERT_EQ(snap.devices.size(), 2U);
@@ -206,21 +206,21 @@ TEST(
     EXPECT_EQ(music.id, "s1");
     EXPECT_EQ(music.name, kLongName) << "names are not truncated";
     EXPECT_EQ(music.processId, 4242U);
-    EXPECT_EQ(music.controlCapability, LocalControlCapability::Full);
+    EXPECT_EQ(music.controlCapability, ControlCapability::Full);
     EXPECT_EQ(
-        snap.sessions[1].controlCapability, LocalControlCapability::Unsupported
+        snap.sessions[1].controlCapability, ControlCapability::Unsupported
     );
     EXPECT_EQ(snap.sessions[2].deviceId, "d2");
     observer.stop();
 }
 
 TEST(
-    LocalMixerObserverTest,
+    MixerModelTest,
     MixerChangesArriveInOrder
 )
 {
-    const Fixture      f;
-    LocalMixerObserver observer(f.pHost);
+    const Fixture f;
+    MixerModel    observer(f.pHost);
     observer.start();
     (void)observer.takeEvents();
 
@@ -231,10 +231,10 @@ TEST(
         observer, [](const auto &all) { return all.size() >= 3U; }
     );
     ASSERT_EQ(events.size(), 3U);
-    EXPECT_EQ(events[0].kind, LocalMixerEventKind::DeviceUpdated);
+    EXPECT_EQ(events[0].kind, EventKind::DeviceUpdated);
     EXPECT_FLOAT_EQ(events[0].device.volume, 0.25F);
     EXPECT_EQ(events[0].device.name, "Speakers") << "the full record is sent";
-    EXPECT_EQ(events[1].kind, LocalMixerEventKind::SessionUpdated);
+    EXPECT_EQ(events[1].kind, EventKind::SessionUpdated);
     EXPECT_TRUE(events[1].session.bIsMuted);
     EXPECT_EQ(events[2].session.name, "Renamed");
     EXPECT_TRUE(events[2].session.bIsMuted);
@@ -242,12 +242,12 @@ TEST(
 }
 
 TEST(
-    LocalMixerObserverTest,
+    MixerModelTest,
     DevicesAndSessionsComeAndGo
 )
 {
-    const Fixture      f;
-    LocalMixerObserver observer(f.pHost);
+    const Fixture f;
+    MixerModel    observer(f.pHost);
     observer.start();
     (void)observer.takeEvents();
 
@@ -256,16 +256,16 @@ TEST(
     );
     auto events = collectEventsUntil(
         observer, [](const auto &all)
-        { return hasEvent(all, LocalMixerEventKind::SessionAdded, "s4"); }
+        { return hasEvent(all, EventKind::SessionAdded, "s4"); }
     );
-    EXPECT_TRUE(hasEvent(events, LocalMixerEventKind::SessionAdded, "s4"));
+    EXPECT_TRUE(hasEvent(events, EventKind::SessionAdded, "s4"));
 
     f.pSpeakers->removeFakeSession("s2");
     events = collectEventsUntil(
         observer, [](const auto &all)
-        { return hasEvent(all, LocalMixerEventKind::SessionRemoved, "s2"); }
+        { return hasEvent(all, EventKind::SessionRemoved, "s2"); }
     );
-    EXPECT_TRUE(hasEvent(events, LocalMixerEventKind::SessionRemoved, "s2"));
+    EXPECT_TRUE(hasEvent(events, EventKind::SessionRemoved, "s2"));
 
     const auto pHdmi =
         std::make_shared<FakeAudioDevice>("HDMI", false, 0.9F, false);
@@ -275,17 +275,17 @@ TEST(
     f.pMixer->addFakeDevice("d3", pHdmi);
     events = collectEventsUntil(
         observer, [](const auto &all)
-        { return hasEvent(all, LocalMixerEventKind::SessionAdded, "s5"); }
+        { return hasEvent(all, EventKind::SessionAdded, "s5"); }
     );
-    EXPECT_TRUE(hasEvent(events, LocalMixerEventKind::DeviceAdded, "d3"));
+    EXPECT_TRUE(hasEvent(events, EventKind::DeviceAdded, "d3"));
 
     f.pMixer->removeFakeDevice("d3");
     events = collectEventsUntil(
         observer, [](const auto &all)
-        { return hasEvent(all, LocalMixerEventKind::DeviceRemoved, "d3"); }
+        { return hasEvent(all, EventKind::DeviceRemoved, "d3"); }
     );
     ASSERT_GE(events.size(), 2U);
-    EXPECT_TRUE(hasEvent(events, LocalMixerEventKind::SessionRemoved, "s5"))
+    EXPECT_TRUE(hasEvent(events, EventKind::SessionRemoved, "s5"))
         << "a removed device's sessions are removed first";
 
     const auto snap = observer.snapshot();
@@ -295,67 +295,61 @@ TEST(
 }
 
 TEST(
-    LocalMixerObserverTest,
+    MixerModelTest,
     CommandsReportTheirOutcome
 )
 {
-    const Fixture      f;
-    LocalMixerObserver observer(f.pHost);
+    const Fixture f;
+    MixerModel    observer(f.pHost);
     observer.start();
     (void)observer.takeEvents();
 
-    EXPECT_EQ(observer.setDeviceVolume("d1", 1.5F), LocalCommandStatus::Ok);
+    EXPECT_EQ(observer.setDeviceVolume("d1", 1.5F), CommandStatus::Ok);
     EXPECT_FLOAT_EQ(f.pSpeakers->getVolume(), 1.0F) << "volume is clamped";
-    EXPECT_EQ(observer.setDeviceMute("d2", false), LocalCommandStatus::Ok);
+    EXPECT_EQ(observer.setDeviceMute("d2", false), CommandStatus::Ok);
     EXPECT_FALSE(f.pHeadphones->isMuted());
-    EXPECT_EQ(
-        observer.setSessionVolume("d1", "s1", 0.75F), LocalCommandStatus::Ok
-    );
+    EXPECT_EQ(observer.setSessionVolume("d1", "s1", 0.75F), CommandStatus::Ok);
     EXPECT_FLOAT_EQ(f.pMusic->getVolume(), 0.75F);
-    EXPECT_EQ(
-        observer.setSessionMute("d2", "s3", false), LocalCommandStatus::Ok
-    );
+    EXPECT_EQ(observer.setSessionMute("d2", "s3", false), CommandStatus::Ok);
 
     EXPECT_EQ(
-        observer.setDeviceVolume("nope", 0.5F),
-        LocalCommandStatus::UnknownTarget
+        observer.setDeviceVolume("nope", 0.5F), CommandStatus::UnknownTarget
     );
     EXPECT_EQ(
-        observer.setSessionMute("d2", "s1", true),
-        LocalCommandStatus::UnknownTarget
+        observer.setSessionMute("d2", "s1", true), CommandStatus::UnknownTarget
     ) << "sessions are keyed by device too";
     EXPECT_EQ(
         observer.setSessionVolume("d1", "s2", 0.5F),
-        LocalCommandStatus::NotControllable
+        CommandStatus::NotControllable
     );
     EXPECT_EQ(
         observer.setDeviceVolume("d1", std::numeric_limits<float>::quiet_NaN()),
-        LocalCommandStatus::InvalidValue
+        CommandStatus::InvalidValue
     );
     f.pSpeakers->setFailBackend(true);
     EXPECT_EQ(
-        observer.setDeviceVolume("d1", 0.2F), LocalCommandStatus::BackendFailed
+        observer.setDeviceVolume("d1", 0.2F), CommandStatus::BackendFailed
     );
     f.pSpeakers->setFailBackend(false);
 
     const auto events = collectEventsUntil(
         observer, [](const auto &all) { return all.size() >= 4U; }
     );
-    EXPECT_TRUE(hasEvent(events, LocalMixerEventKind::DeviceUpdated, "d1"));
-    EXPECT_TRUE(hasEvent(events, LocalMixerEventKind::SessionUpdated, "s1"));
+    EXPECT_TRUE(hasEvent(events, EventKind::DeviceUpdated, "d1"));
+    EXPECT_TRUE(hasEvent(events, EventKind::SessionUpdated, "s1"));
     observer.stop();
     EXPECT_EQ(
-        observer.setDeviceVolume("d1", 0.5F), LocalCommandStatus::UnknownTarget
+        observer.setDeviceVolume("d1", 0.5F), CommandStatus::UnknownTarget
     ) << "nothing is controllable while stopped";
 }
 
 TEST(
-    LocalMixerObserverTest,
+    MixerModelTest,
     PeaksFollowThePeakPeriodAndKeepTheLatestLevel
 )
 {
-    const Fixture      f;
-    LocalMixerObserver observer(f.pHost);
+    const Fixture f;
+    MixerModel    observer(f.pHost);
     observer.setPeakPeriod(20ms);
     EXPECT_EQ(f.pMixer->lastPeakSamplingPeriod(), 0ms) << "not before start";
 
@@ -371,20 +365,20 @@ TEST(
         {
             return std::ranges::any_of(
                        all,
-                       [](const LocalPeak &p)
+                       [](const Peak &p)
                        {
                            return (p.deviceId == "d1") && p.sessionId.empty() &&
                                   (p.level == 0.4F);
                        }
                    ) &&
                    std::ranges::any_of(
-                       all, [](const LocalPeak &p)
-                       { return p.target == LocalPeakTarget::Session; }
+                       all, [](const Peak &p)
+                       { return p.target == PeakTarget::Session; }
                    );
         }
     );
     const auto music = std::ranges::find_if(
-        peaks, [](const LocalPeak &p) { return p.sessionId == "s1"; }
+        peaks, [](const Peak &p) { return p.sessionId == "s1"; }
     );
     ASSERT_NE(music, peaks.end());
     EXPECT_EQ(music->deviceId, "d1");
@@ -402,13 +396,13 @@ TEST(
 }
 
 TEST(
-    LocalMixerObserverTest,
+    MixerModelTest,
     WakesOncePerBatch
 )
 {
-    const Fixture      f;
-    LocalMixerObserver observer(f.pHost);
-    std::atomic<int>   wakes{0};
+    const Fixture    f;
+    MixerModel       observer(f.pHost);
+    std::atomic<int> wakes{0};
     observer.setWakeCallback([&wakes] { wakes.fetch_add(1); });
     observer.start();
     EXPECT_EQ(wakes.load(), 1) << "the start-up announcements wake once";
@@ -440,16 +434,16 @@ TEST(
 }
 
 TEST(
-    LocalMixerObserverTest,
+    MixerModelTest,
     UndrainedEventsCollapseIntoOneResync
 )
 {
-    const Fixture      f;
-    LocalMixerObserver observer(f.pHost);
+    const Fixture f;
+    MixerModel    observer(f.pHost);
     observer.start();
     (void)observer.takeEvents();
 
-    const size_t overflow = LocalMixerObserver::kMaxQueuedEvents + 10U;
+    const size_t overflow = MixerModel::kMaxQueuedEvents + 10U;
     for (size_t i = 0U; i < overflow; ++i)
     {
         // 0.00 to 0.49, never the 0.99 end marker below.
@@ -465,7 +459,7 @@ TEST(
     }
     const auto events = observer.takeEvents();
     ASSERT_EQ(events.size(), 1U);
-    EXPECT_EQ(events[0].kind, LocalMixerEventKind::Resync);
+    EXPECT_EQ(events[0].kind, EventKind::Resync);
     EXPECT_FLOAT_EQ(observer.snapshot().devices[0].volume, 0.99F);
 
     f.pSpeakers->emitVolume(0.5F);
@@ -473,18 +467,18 @@ TEST(
         observer, [](const auto &all) { return !all.empty(); }
     );
     ASSERT_EQ(after.size(), 1U);
-    EXPECT_EQ(after[0].kind, LocalMixerEventKind::DeviceUpdated)
+    EXPECT_EQ(after[0].kind, EventKind::DeviceUpdated)
         << "normal events resume after the resync is taken";
     observer.stop();
 }
 
 TEST(
-    LocalMixerObserverTest,
+    MixerModelTest,
     StopEmptiesTheModelAndStartReseeds
 )
 {
-    const Fixture      f;
-    LocalMixerObserver observer(f.pHost);
+    const Fixture f;
+    MixerModel    observer(f.pHost);
     observer.start();
     observer.stop();
     EXPECT_TRUE(observer.takeEvents().empty());
@@ -498,16 +492,16 @@ TEST(
     EXPECT_EQ(observer.takeEvents().size(), 5U);
     EXPECT_FLOAT_EQ(observer.snapshot().devices[0].volume, 0.33F);
     observer.stop();
-    EXPECT_THROW(LocalMixerObserver(nullptr), std::invalid_argument);
+    EXPECT_THROW(MixerModel(nullptr), std::invalid_argument);
 }
 
 TEST(
-    LocalMixerObserverTest,
+    MixerModelTest,
     RunsBesideAWireBridgeOnTheSameHost
 )
 {
     const Fixture              f;
-    LocalMixerObserver         observer(f.pHost);
+    MixerModel                 observer(f.pHost);
     vmxdeck::server::VmxBridge bridge(f.pHost);
     std::atomic<int>           bridgeUpdates{0};
     bridge.setEventCallback(
@@ -524,7 +518,7 @@ TEST(
     (void)observer.takeEvents();
 
     // A change made from the UI reaches the wire client too.
-    EXPECT_EQ(observer.setDeviceVolume("d1", 0.1F), LocalCommandStatus::Ok);
+    EXPECT_EQ(observer.setDeviceVolume("d1", 0.1F), CommandStatus::Ok);
     const auto deadline = std::chrono::steady_clock::now() + 2s;
     while ((bridgeUpdates.load() == 0) &&
            (std::chrono::steady_clock::now() < deadline))
@@ -548,14 +542,14 @@ TEST(
 }
 
 TEST(
-    LocalMixerObserverTest,
+    MixerModelTest,
     ClearingTheWakeCallbackWaitsForACallInFlight
 )
 {
-    const Fixture      f;
-    LocalMixerObserver observer(f.pHost);
-    std::atomic<bool>  bInside{false};
-    std::atomic<bool>  bFinished{false};
+    const Fixture     f;
+    MixerModel        observer(f.pHost);
+    std::atomic<bool> bInside{false};
+    std::atomic<bool> bFinished{false};
     observer.setWakeCallback(
         [&]
         {

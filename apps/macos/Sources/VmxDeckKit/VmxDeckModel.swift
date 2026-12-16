@@ -330,7 +330,7 @@ public final class VmxDeckModel {
         lastError = swiftString(handle.core.lastError())
     }
 
-    private func readMixer(_ snapshot: vmxdeck.local_mixer.LocalMixerSnapshot) {
+    private func readMixer(_ snapshot: vmxdeck.mixer_model.Snapshot) {
         var nextDevices: [MixerDevice] = []
         for i in 0..<snapshot.devices.size() { nextDevices.append(MixerDevice(snapshot.devices[i])) }
         nextDevices.sort { ($0.isDefault ? 0 : 1, $0.name) < ($1.isDefault ? 0 : 1, $1.name) }
@@ -369,7 +369,7 @@ public final class VmxDeckModel {
         if nextClients != clients { clients = nextClients }
     }
 
-    private func check(_ status: vmxdeck.local_mixer.LocalCommandStatus?) throws(MixerCommandError) {
+    private func check(_ status: vmxdeck.mixer_model.CommandStatus?) throws(MixerCommandError) {
         guard let status else { throw .backendFailed }
         if let error = MixerCommandError(status) { throw error }
     }

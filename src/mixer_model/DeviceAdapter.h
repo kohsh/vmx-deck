@@ -1,8 +1,8 @@
 /**
  * @file DeviceAdapter.h
- * @ingroup vmxdeck_local_mixer
+ * @ingroup vmxdeck_mixer_model
  * @brief Forwards one `vmx::AudioDevice`'s changes to
- *        `vmxdeck::local_mixer::LocalMixerState`.
+ *        `vmxdeck::mixer_model::MixerModelState`.
  */
 #pragma once
 
@@ -13,16 +13,16 @@
 #include <memory>
 #include <string>
 
-namespace vmxdeck::local_mixer
+namespace vmxdeck::mixer_model
 {
 
-class LocalMixerState;
+class MixerModelState;
 
 /** @brief vmx device observer reporting into a weakly held state. */
 class DeviceAdapter final : public vmx::AudioDevice::Observer
 {
   public:
-    DeviceAdapter(std::weak_ptr<LocalMixerState> pState, std::string deviceId);
+    DeviceAdapter(std::weak_ptr<MixerModelState> pState, std::string deviceId);
 
     void onNameChange(std::string name) override;
     void onIconPathChange(std::string iconPath) override;
@@ -38,8 +38,8 @@ class DeviceAdapter final : public vmx::AudioDevice::Observer
     void onAudioSessionRemoved(const std::string &audioSessionId) override;
 
   private:
-    std::weak_ptr<LocalMixerState> m_pState;
+    std::weak_ptr<MixerModelState> m_pState;
     std::string                    m_deviceId;
 };
 
-} // namespace vmxdeck::local_mixer
+} // namespace vmxdeck::mixer_model

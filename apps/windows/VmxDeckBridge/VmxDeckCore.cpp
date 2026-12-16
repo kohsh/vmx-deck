@@ -25,8 +25,8 @@ namespace
 void wakeThunk(void *pContext);
 vmxdeck::app_core::AppSettings toNative(Settings ^settings);
 Settings ^toManaged(const vmxdeck::app_core::AppSettings &settings);
-Device ^toManaged(const vmxdeck::local_mixer::LocalDevice &device);
-Session ^toManaged(const vmxdeck::local_mixer::LocalSession &session);
+Device ^toManaged(const vmxdeck::mixer_model::Device &device);
+Session ^toManaged(const vmxdeck::mixer_model::Session &session);
 SerialSourceStatus ^toManaged(
     const vmxdeck::host_service::SerialSourceStatus &status
 );
@@ -177,7 +177,7 @@ List<Peak ^> ^VmxDeckCore::TakePeaks()
     {
         auto peak = gcnew Peak();
         peak->Target =
-            (native.target == vmxdeck::local_mixer::LocalPeakTarget::Device)
+            (native.target == vmxdeck::mixer_model::PeakTarget::Device)
                 ? PeakTarget::Device
                 : PeakTarget::Session;
         peak->DeviceId  = VmxDeck::Bridge::toManaged(native.deviceId);
@@ -480,7 +480,7 @@ Settings ^toManaged(const vmxdeck::app_core::AppSettings &settings)
     return managed;
 }
 
-Device ^toManaged(const vmxdeck::local_mixer::LocalDevice &device)
+Device ^toManaged(const vmxdeck::mixer_model::Device &device)
 {
     auto managed       = gcnew Device();
     managed->Id        = VmxDeck::Bridge::toManaged(device.id);
@@ -493,7 +493,7 @@ Device ^toManaged(const vmxdeck::local_mixer::LocalDevice &device)
     return managed;
 }
 
-Session ^toManaged(const vmxdeck::local_mixer::LocalSession &session)
+Session ^toManaged(const vmxdeck::mixer_model::Session &session)
 {
     auto managed       = gcnew Session();
     managed->DeviceId  = VmxDeck::Bridge::toManaged(session.deviceId);

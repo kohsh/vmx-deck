@@ -61,7 +61,7 @@ public func peakKey(deviceId: String, sessionId: String) -> String {
 func swiftString(_ s: std.string) -> String { String(cString: vmxDeckCStr(s)) }
 
 extension MixerDevice {
-    init(_ d: vmxdeck.local_mixer.LocalDevice) {
+    init(_ d: vmxdeck.mixer_model.Device) {
         let state: State =
             switch d.state {
             case .Active: .active
@@ -78,7 +78,7 @@ extension MixerDevice {
 }
 
 extension MixerSession {
-    init(_ s: vmxdeck.local_mixer.LocalSession) {
+    init(_ s: vmxdeck.mixer_model.Session) {
         let state: State =
             switch s.state {
             case .Active: .active
@@ -100,7 +100,7 @@ extension MixerSession {
 
 extension MixerCommandError {
     /// Nil for `Ok`.
-    init?(_ status: vmxdeck.local_mixer.LocalCommandStatus) {
+    init?(_ status: vmxdeck.mixer_model.CommandStatus) {
         switch status {
         case .Ok: return nil
         case .UnknownTarget: self = .unknownTarget

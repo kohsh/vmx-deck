@@ -4,7 +4,7 @@
  *
  * @defgroup vmxdeck_app_core App Core (C++20)
  * @brief `vmxdeck::app_core::AppCore`: the shared mixer, the app UI's
- *        `vmxdeck::local_mixer::LocalMixerObserver` and the
+ *        `vmxdeck::mixer_model::MixerModel` and the
  *        `vmxdeck::host_service::ClientHost`, behind one binding-friendly handle.
  * @{
  */
@@ -15,7 +15,7 @@
 #include <vmxdeck/app_core/AppPairing.h>
 #include <vmxdeck/app_core/AppSettings.h>
 #include <vmxdeck/host_service/ClientHostStatus.h>
-#include <vmxdeck/local_mixer/LocalMixerTypes.h>
+#include <vmxdeck/mixer_model/MixerModelTypes.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <cstdint>
@@ -97,26 +97,24 @@ class AppCore
     // ---- Mixer ----
 
     /** @brief The full mixer model. */
-    [[nodiscard]] vmxdeck::local_mixer::LocalMixerSnapshot
-    mixerSnapshot() const noexcept;
+    [[nodiscard]] vmxdeck::mixer_model::Snapshot mixerSnapshot() const noexcept;
     /** @brief Mixer changes since the last call. */
-    std::vector<vmxdeck::local_mixer::LocalMixerEvent>
-    takeMixerEvents() noexcept;
+    std::vector<vmxdeck::mixer_model::Event> takeMixerEvents() noexcept;
     /** @brief The latest peak per device and session since the last call. */
-    std::vector<vmxdeck::local_mixer::LocalPeak> takePeaks() noexcept;
+    std::vector<vmxdeck::mixer_model::Peak> takePeaks() noexcept;
     /** @brief Peak sampling for the UI; 0 stops it (e.g. panel closed). */
     void setPeakPeriodMs(uint32_t periodMs) noexcept;
 
-    vmxdeck::local_mixer::LocalCommandStatus
+    vmxdeck::mixer_model::CommandStatus
     setDeviceVolume(const std::string &deviceId, float volume) noexcept;
-    vmxdeck::local_mixer::LocalCommandStatus
+    vmxdeck::mixer_model::CommandStatus
     setDeviceMute(const std::string &deviceId, bool bMuted) noexcept;
-    vmxdeck::local_mixer::LocalCommandStatus setSessionVolume(
+    vmxdeck::mixer_model::CommandStatus setSessionVolume(
         const std::string &deviceId,
         const std::string &sessionId,
         float              volume
     ) noexcept;
-    vmxdeck::local_mixer::LocalCommandStatus setSessionMute(
+    vmxdeck::mixer_model::CommandStatus setSessionMute(
         const std::string &deviceId,
         const std::string &sessionId,
         bool               bMuted

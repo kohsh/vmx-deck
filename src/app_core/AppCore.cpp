@@ -14,9 +14,9 @@
 #include <vmxdeck/host_service/BoardCatalog.h>
 #include <vmxdeck/host_service/ClientHost.h>
 #include <vmxdeck/host_service/PairingLink.h>
-#include <vmxdeck/local_mixer/LocalMixerObserver.h>
 #include <vmxdeck/mixer_host/MixerHost.h>
 #include <vmxdeck/mixer_mock/MockVolumeMixer.h>
+#include <vmxdeck/mixer_model/MixerModel.h>
 #include <vmxdeck/volume_memory/AppVolumeMemory.h>
 #include <vmxdeck/web_assets/WebAssets.h>
 
@@ -72,9 +72,9 @@ struct AppCore::Impl
     std::shared_ptr<vmxdeck::mixer_host::MixerHost>     pMixerHost;
     std::shared_ptr<vmxdeck::client_auth::PairingStore> pPairing =
         std::make_shared<vmxdeck::client_auth::PairingStore>();
-    vmxdeck::local_mixer::LocalMixerObserver observer;
-    vmxdeck::host_service::ClientHost        clientHost;
-    vmxdeck::volume_memory::AppVolumeMemory  appVolumes;
+    vmxdeck::mixer_model::MixerModel        observer;
+    vmxdeck::host_service::ClientHost       clientHost;
+    vmxdeck::volume_memory::AppVolumeMemory appVolumes;
 
     mutable std::mutex mutex; /**< Guards the members below. */
     AppSettings        settings;
@@ -455,13 +455,13 @@ AppCore::setWakeHandler
     m_pImpl->pWakeContext = pContext;
 }
 
-vmxdeck::local_mixer::LocalMixerSnapshot
+vmxdeck::mixer_model::Snapshot
 AppCore::mixerSnapshot() const noexcept
 {
     try
     {
         return m_pImpl ? m_pImpl->observer.snapshot()
-                       : vmxdeck::local_mixer::LocalMixerSnapshot{};
+                       : vmxdeck::mixer_model::Snapshot{};
     }
     catch (...)
     {
@@ -469,13 +469,13 @@ AppCore::mixerSnapshot() const noexcept
     }
 }
 
-std::vector<vmxdeck::local_mixer::LocalMixerEvent>
+std::vector<vmxdeck::mixer_model::Event>
 AppCore::takeMixerEvents() noexcept
 {
     try
     {
         return m_pImpl ? m_pImpl->observer.takeEvents()
-                       : std::vector<vmxdeck::local_mixer::LocalMixerEvent>{};
+                       : std::vector<vmxdeck::mixer_model::Event>{};
     }
     catch (...)
     {
@@ -483,13 +483,13 @@ AppCore::takeMixerEvents() noexcept
     }
 }
 
-std::vector<vmxdeck::local_mixer::LocalPeak>
+std::vector<vmxdeck::mixer_model::Peak>
 AppCore::takePeaks() noexcept
 {
     try
     {
         return m_pImpl ? m_pImpl->observer.takePeaks()
-                       : std::vector<vmxdeck::local_mixer::LocalPeak>{};
+                       : std::vector<vmxdeck::mixer_model::Peak>{};
     }
     catch (...)
     {
@@ -518,7 +518,7 @@ AppCore::setPeakPeriodMs
     }
 }
 
-vmxdeck::local_mixer::LocalCommandStatus
+vmxdeck::mixer_model::CommandStatus
 AppCore::setDeviceVolume
 (
     const std::string &deviceId,
@@ -527,17 +527,16 @@ AppCore::setDeviceVolume
 {
     try
     {
-        return m_pImpl
-                   ? m_pImpl->observer.setDeviceVolume(deviceId, volume)
-                   : vmxdeck::local_mixer::LocalCommandStatus::UnknownTarget;
+        return m_pImpl ? m_pImpl->observer.setDeviceVolume(deviceId, volume)
+                       : vmxdeck::mixer_model::CommandStatus::UnknownTarget;
     }
     catch (...)
     {
-        return vmxdeck::local_mixer::LocalCommandStatus::BackendFailed;
+        return vmxdeck::mixer_model::CommandStatus::BackendFailed;
     }
 }
 
-vmxdeck::local_mixer::LocalCommandStatus
+vmxdeck::mixer_model::CommandStatus
 AppCore::setDeviceMute
 (
     const std::string &deviceId,
@@ -546,17 +545,16 @@ AppCore::setDeviceMute
 {
     try
     {
-        return m_pImpl
-                   ? m_pImpl->observer.setDeviceMute(deviceId, bMuted)
-                   : vmxdeck::local_mixer::LocalCommandStatus::UnknownTarget;
+        return m_pImpl ? m_pImpl->observer.setDeviceMute(deviceId, bMuted)
+                       : vmxdeck::mixer_model::CommandStatus::UnknownTarget;
     }
     catch (...)
     {
-        return vmxdeck::local_mixer::LocalCommandStatus::BackendFailed;
+        return vmxdeck::mixer_model::CommandStatus::BackendFailed;
     }
 }
 
-vmxdeck::local_mixer::LocalCommandStatus
+vmxdeck::mixer_model::CommandStatus
 AppCore::setSessionVolume
 (
     const std::string &deviceId,
@@ -566,19 +564,18 @@ AppCore::setSessionVolume
 {
     try
     {
-        return m_pImpl
-                   ? m_pImpl->observer.setSessionVolume(
-                         deviceId, sessionId, volume
-                     )
-                   : vmxdeck::local_mixer::LocalCommandStatus::UnknownTarget;
+        return m_pImpl ? m_pImpl->observer.setSessionVolume(
+                             deviceId, sessionId, volume
+                         )
+                       : vmxdeck::mixer_model::CommandStatus::UnknownTarget;
     }
     catch (...)
     {
-        return vmxdeck::local_mixer::LocalCommandStatus::BackendFailed;
+        return vmxdeck::mixer_model::CommandStatus::BackendFailed;
     }
 }
 
-vmxdeck::local_mixer::LocalCommandStatus
+vmxdeck::mixer_model::CommandStatus
 AppCore::setSessionMute
 (
     const std::string &deviceId,
@@ -588,15 +585,14 @@ AppCore::setSessionMute
 {
     try
     {
-        return m_pImpl
-                   ? m_pImpl->observer.setSessionMute(
-                         deviceId, sessionId, bMuted
-                     )
-                   : vmxdeck::local_mixer::LocalCommandStatus::UnknownTarget;
+        return m_pImpl ? m_pImpl->observer.setSessionMute(
+                             deviceId, sessionId, bMuted
+                         )
+                       : vmxdeck::mixer_model::CommandStatus::UnknownTarget;
     }
     catch (...)
     {
-        return vmxdeck::local_mixer::LocalCommandStatus::BackendFailed;
+        return vmxdeck::mixer_model::CommandStatus::BackendFailed;
     }
 }
 
