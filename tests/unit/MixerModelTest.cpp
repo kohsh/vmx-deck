@@ -4,7 +4,7 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include "FakeVmx.h"
+#include <vmx/mock/FakeVolumeMixer.h>
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
@@ -30,6 +30,9 @@ namespace
 {
 
 using namespace std::chrono_literals;
+using vmx::mock::FakeAudioDevice;
+using vmx::mock::FakeAudioSession;
+using vmx::mock::FakeVolumeMixer;
 using vmxdeck::mixer_host::MixerHost;
 using vmxdeck::mixer_model::CommandStatus;
 using vmxdeck::mixer_model::ControlCapability;
@@ -38,9 +41,6 @@ using vmxdeck::mixer_model::EventKind;
 using vmxdeck::mixer_model::MixerModel;
 using vmxdeck::mixer_model::Peak;
 using vmxdeck::mixer_model::PeakTarget;
-using vmxdeck::testing::FakeAudioDevice;
-using vmxdeck::testing::FakeAudioSession;
-using vmxdeck::testing::FakeVolumeMixer;
 using Capability = vmx::AudioSession::ControlCapability;
 
 /** @brief A name longer than the wire protocol's name field. */

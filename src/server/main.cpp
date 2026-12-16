@@ -17,11 +17,11 @@
 
 /* ==== Library Includes ==================================================== */
 #include <fmt/core.h>
+#include <vmx/mock/MockVolumeMixer.h>
 #include <vmxdeck/client_auth/PairingStore.h>
 #include <vmxdeck/host_service/ClientHost.h>
 #include <vmxdeck/host_service/PairingLink.h>
 #include <vmxdeck/mixer_host/MixerHost.h>
-#include <vmxdeck/mixer_mock/MockVolumeMixer.h>
 #include <vmxdeck/volume_memory/AppVolumeMemory.h>
 #include <vmxdeck/web_assets/WebAssets.h>
 
@@ -155,11 +155,10 @@ runServer
     }
 
     const auto pMixerHost =
-        opts.bMockMixer
-            ? std::make_shared<vmxdeck::mixer_host::MixerHost>(
-                  std::make_shared<vmxdeck::mixer_mock::MockVolumeMixer>()
-              )
-            : vmxdeck::mixer_host::MixerHost::createSystem();
+        opts.bMockMixer ? std::make_shared<vmxdeck::mixer_host::MixerHost>(
+                              std::make_shared<vmx::mock::MockVolumeMixer>()
+                          )
+                        : vmxdeck::mixer_host::MixerHost::createSystem();
 
     std::function<void(const std::string &)> logFn;
     if (!opts.bQuiet)

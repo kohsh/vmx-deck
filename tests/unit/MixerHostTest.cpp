@@ -5,7 +5,7 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include "FakeVmx.h"
+#include <vmx/mock/FakeVolumeMixer.h>
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
@@ -25,9 +25,9 @@ namespace
 {
 
 using namespace std::chrono_literals;
+using vmx::mock::FakeVolumeMixer;
 using vmxdeck::mixer_host::MixerHost;
 using vmxdeck::mixer_host::PeakRateRequest;
-using vmxdeck::testing::FakeVolumeMixer;
 
 } // namespace
 

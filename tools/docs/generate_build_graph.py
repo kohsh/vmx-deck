@@ -73,7 +73,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     ext_rtos = add(Box("ext_rtos", 196, 1304, 210, 84, "FreeRTOS-Kernel V11.3.3", "GCC_ARM_CM4F · heap_4", "EXT (FW)", "external", True))
     ext_stm = add(Box("ext_stm", 448, 1304, 222, 84, "STM32CubeF4 & CMSIS", "stm32-cmake · arm-none-eabi-gcc", "EXT (FW)", "external", True))
     ext_sdl = add(Box("ext_sdl", 1310, 1304, 148, 84, "SDL2 2.32.10", "Desktop GUI (or Sys)", "EXT (HOST)", "external", True))
-    ext_vmx = add(Box("ext_vmx", 1470, 1304, 208, 84, "vmx v0.3.0 (vmx::core)", "CoreAudio · WASAPI bridge", "EXT (HOST)", "external", True))
+    ext_vmx = add(Box("ext_vmx", 1470, 1304, 208, 84, "vmx v0.4.0 (vmx::core)", "CoreAudio · WASAPI bridge", "EXT (HOST)", "external", True))
     ext_asio = add(Box("ext_asio", 1690, 1304, 206, 84, "Standalone Asio 1.36.0", "Threads · IOKit / setupapi", "EXT (HOST)", "external", True))
     ext_cli = add(Box("ext_cli", 1908, 1304, 166, 84, "CLI11 & fmt", "v2.7.2 · 12.2.1 (shared)", "EXT (HOST)", "external", True))
     ext_ftxui = add(Box("ext_ftxui", 2086, 1304, 148, 84, "FTXUI v6.1.9", "Interactive TUI", "EXT (HOST)", "external", True))
@@ -85,7 +85,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     wp = add(Box("wp", 1048, 1086, 255, 84, "vmxdeck::wire_protocol", "frame (embr::codec) · codec · vmx_if", "STATIC (C11)", "shared"))
     transport = add(Box("transport", 1518, 1086, 250, 84, "vmxdeck::server_transport", "TcpListener · Serial · PortWatcher", "STATIC (C++20)", "host"))
     mixer_host = add(Box("mixer_host", 2280, 1086, 230, 84, "vmxdeck::mixer_host", "MixerHost · PeakRateRequest", "STATIC (C++20)", "host"))
-    mixer_mock = add(Box("mixer_mock", 2530, 1086, 220, 84, "vmxdeck::mixer_mock", "MockVolumeMixer (--mock-mixer)", "STATIC (C++20)", "host"))
+    vmx_mock = add(Box("vmx_mock", 2530, 1086, 220, 84, "vmx::mock (from vmx)", "MockVolumeMixer · fakes", "EXT (HOST)", "external", True))
 
     # ---- Tier 2: Concrete Backends & Core Libraries (y = 854, h = 84) -------
     client_os = add(Box("client_os", 196, 854, 202, 84, "embr::os_freertos", "os_freertos.c (zero HAL)", "STATIC (FW)", "firmware"))
@@ -150,8 +150,8 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_vmx.connect_up((1600, ext_vmx.top), (2300, mixer_host.bottom), bus_y=1262)
     n_vmx.dots.append((2300, 1262))
     n_vmx.add_seg(2300, 1262, 2640, 1262)
-    n_vmx.add_seg(2640, 1262, 2640, mixer_mock.bottom)
-    n_vmx.up_arrows.append((2640, mixer_mock.bottom))
+    n_vmx.add_seg(2640, 1262, 2640, vmx_mock.bottom)
+    n_vmx.up_arrows.append((2640, vmx_mock.bottom))
 
     # Standalone Asio -> vmxdeck::server_transport (PRIVATE, straight up)
     n_asio = new_net("asio_to_transport", "private")
@@ -267,9 +267,9 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_hs_exe = new_net("host_service_to_exe", "private")
     n_hs_exe.connect_up((1650, host_service.top), (1650, server_exe.bottom))
 
-    # vmxdeck::mixer_mock -> server EXE (PRIVATE, over the unit-test bus)
-    n_mock_exe = new_net("mixer_mock_to_exe", "private")
-    n_mock_exe.connect_up((2700, mixer_mock.top), (1745, server_exe.bottom), bus_y=500)
+    # vmx::mock -> server EXE (PRIVATE, over the unit-test bus)
+    n_mock_exe = new_net("vmx_mock_to_exe", "private")
+    n_mock_exe.connect_up((2700, vmx_mock.top), (1745, server_exe.bottom), bus_y=500)
 
     # vmxdeck::server_test_client -> server_test_client EXE (PRIVATE, straight up)
     n_cli_exe = new_net("test_cli_core_to_exe", "private")
@@ -311,7 +311,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     # tested in Embr):
     #   wire_protocol, client_core, client_front_panel_sim,
     #   server_transport, server_core, server_test_client, host_service,
-    #   mixer_model, mixer_host, mixer_mock
+    #   mixer_model, mixer_host, and vmx::mock (from VMX)
     # Merged along y=546, rising up far-right gutter x=2158 (outside ALL Tier 4->5 lines!).
     n_ut = new_net("unit_tests_bus", "unit_test")
     n_ut.route_trunk_up((1076, wp.top), 1042, 1044, 546, (1042, 546), with_arrow=False)  # wire_protocol
@@ -331,7 +331,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_ut.dots.append((2440, 546))
     n_ut.add_seg(2490, mixer_host.top, 2490, 546)  # mixer_host
     n_ut.dots.append((2490, 546))
-    n_ut.add_seg(2560, mixer_mock.top, 2560, 546)  # mixer_mock
+    n_ut.add_seg(2560, vmx_mock.top, 2560, 546)  # vmx::mock
     n_ut.dots.append((2182, 546))
     n_ut.add_seg(1042, 546, 2560, 546)
     n_ut.route_trunk_up((2182, 546), 2182, 546, 256, (1940, unit_tests.bottom))

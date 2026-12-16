@@ -4,9 +4,9 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include "FakeVmx.h"
 #include "MockWireClient.h"
 #include "WebSocketTestClient.h"
+#include <vmx/mock/FakeVolumeMixer.h>
 
 /* ==== Library Includes ==================================================== */
 #include <embr/sim/test_support/PseudoTerminal.h>
@@ -48,6 +48,8 @@ namespace
 
 using namespace std::chrono_literals;
 using embr::test_support::PseudoTerminal;
+using vmx::mock::FakeAudioDevice;
+using vmx::mock::FakeVolumeMixer;
 using vmxdeck::host_service::ClientHost;
 using vmxdeck::host_service::ClientHostConfig;
 using vmxdeck::host_service::ClientHostEvent;
@@ -66,8 +68,6 @@ using vmxdeck::server_transport::SecureClientTransport;
 using vmxdeck::server_transport::SerialPortInfo;
 using vmxdeck::server_transport::TcpClientTransport;
 using vmxdeck::server_transport::TransportCallbacks;
-using vmxdeck::testing::FakeAudioDevice;
-using vmxdeck::testing::FakeVolumeMixer;
 using vmxdeck::testing::httpGet;
 using vmxdeck::testing::MockWireClient;
 using vmxdeck::testing::WebSocketTestClient;

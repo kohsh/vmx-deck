@@ -44,7 +44,7 @@ class MixerHost
      * @brief Takes the mixer to share and sets its peak sampling to 0 until a
      *        consumer asks for peaks.
      * @param pMixer The mixer, e.g. from `vmx::createVolumeMixer()` or a
-     *        `vmxdeck::mixer_mock::MockVolumeMixer`. Must not be null.
+     *        `vmx::mock::MockVolumeMixer`. Must not be null.
      */
     explicit MixerHost(std::shared_ptr<vmx::VolumeMixer> pMixer);
     ~MixerHost();

@@ -51,7 +51,7 @@ target_link_libraries(vmxdeck_app_core
   PRIVATE vmxdeck::volume_memory # Before what it links, for Apple's ld.
   PUBLIC vmxdeck::mixer_model
   PUBLIC vmxdeck::host_service
-  PRIVATE vmxdeck::mixer_mock
+  PRIVATE vmx::mock
   PRIVATE vmxdeck::web_assets
 )
 
@@ -64,7 +64,7 @@ if (TARGET vmxdeck_app_core_sdk)
     PRIVATE vmxdeck::volume_memory # Before what it links, for Apple's ld.
     PUBLIC vmxdeck::mixer_model
     PUBLIC vmxdeck::host_service
-    PRIVATE vmxdeck::mixer_mock
+    PRIVATE vmx::mock
     PRIVATE vmxdeck::web_assets
   )
 endif()

@@ -25,7 +25,6 @@ INPUT                  = docs/index.md \
                          src/server_transport \
                          src/server \
                          src/server_test_client \
-                         src/mixer_mock \
                          src/mixer_host \
                          src/mixer_model \
                          src/volume_memory \

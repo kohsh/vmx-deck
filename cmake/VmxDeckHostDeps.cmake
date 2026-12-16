@@ -1,7 +1,7 @@
 # Shared external host dependencies, hoisted so no library has an implicit
 # `add_subdirectory()` ordering dependency on another:
 # - `CLI11` and `fmt`, used by both `server` and `server_test_client`
-# - `vmx`, used by `mixer_mock` and `server`
+# - `vmx` (`vmx::core`, and `vmx::mock` for `--mock-mixer`, the apps' `--mock` and tests)
 function(vmxdeck_fetch_shared_host_deps)
   include(FetchContent)
 
@@ -33,7 +33,7 @@ function(vmxdeck_fetch_shared_host_deps)
   FetchContent_Declare(
     vmx
     GIT_REPOSITORY https://github.com/kohsh/vmx.git
-    GIT_TAG        v0.3.0
+    GIT_TAG        v0.4.0
   )
   vmxdeck_make_third_party_available(vmx)
 endfunction()
