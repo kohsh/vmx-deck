@@ -615,7 +615,7 @@
   <rect x="1470" y="1534" width="208" height="84" rx="8" fill="#161b22" stroke="#6e7681" stroke-width="2" stroke-dasharray="5 4"/>
   <rect x="1592" y="1541" width="78" height="17" rx="4" fill="#334155" fill-opacity="0.9"/>
   <text x="1631" y="1553" text-anchor="middle" class="box-meta">EXT (HOST)</text>
-  <text x="1574" y="1578" text-anchor="middle" class="box-title" fill="#cbd5e1">vmx v0.4.0 (vmx::core)</text>
+  <text x="1574" y="1578" text-anchor="middle" class="box-title" fill="#cbd5e1">vmx v0.5.0 (vmx::core)</text>
   <text x="1574" y="1600" text-anchor="middle" class="box-sub">CoreAudio · WASAPI bridge</text>
   <rect x="1690" y="1534" width="206" height="84" rx="8" fill="#161b22" stroke="#6e7681" stroke-width="2" stroke-dasharray="5 4"/>
   <rect x="1810" y="1541" width="78" height="17" rx="4" fill="#334155" fill-opacity="0.9"/>
