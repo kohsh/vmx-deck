@@ -13,9 +13,10 @@ it builds on, so the next product starts with it:
   programs and tests that work with an embedded device: finding it, talking
   to it over a serial or network link, pairing with it, updating it, and
   emulating it.
-- **[VMX](https://github.com/kohsh/vmx)** takes the mixer-level code the
-  deck built on top of it: sharing one mixer, a UI-friendly view of it,
-  remembering app volumes, and test doubles.
+- **[VMX](https://github.com/kohsh/vmx)** takes what the deck built around
+  its mixer that belongs in the mixer itself: sharing one mixer's peak
+  meters between observers, remembering app volumes on macOS, and test
+  doubles.
 
 `vmx-deck` keeps what makes it the VMX Deck: its firmware app, its protocol
 and UI, its host program and apps, its web mixer, and its tooling and docs.
@@ -38,37 +39,104 @@ host-side libraries in the deck.
    `tools/cmake/embed_files.cmake` and `tests/support/WebSocketTestClient`
    (decided 2026-12-14). They build on Embr's transport interface once it
    moves (milestone 3).
+4. **Volume memory is part of VMX's mixer**, not a library on top of it
+   (decided 2026-12-16). It's opt-in, with the save file's path as its
+   argument; only the macOS backend acts on it, because Windows already
+   remembers each app's volume. Every platform accepts the option, so the
+   apps' UI code is the same on both. The deck always turns it on in its
+   apps (users have no setting for it); the CLI server keeps
+   `--app-volumes-file`.
+5. **No restore echo window.** VMX knows which volume changes it made
+   itself, so the 2-second window `AppVolumeMemory` uses to ignore the echo
+   of its own restore goes (decided 2026-12-16).
+6. **Peak rates belong to the mixer observer** (decided 2026-12-16). An
+   observer asks for a rate when it registers with the mixer and can change
+   it later; its request lives exactly as long as its registration. The
+   mixer samples at the fastest rate any live observer wants, and each
+   observer still receives peaks at the rate it asked for. Details are
+   under "What moves to VMX" below.
+7. **Peak rates are a fixed ladder** in which each rate divides the next
+   (decided 2026-12-16), so a slower observer's peaks fall on whole ticks of
+   the sampling thread.
+8. **`mixer_host` is deleted**, not moved (decided 2026-12-16): with
+   decision 6 a plain `shared_ptr` shares a mixer. **`local_mixer` stays in
+   the deck** as its apps' UI model (decided 2026-12-16).
 
 ## What moves to VMX
 
-These libraries include nothing from the deck but each other, and link only
-`vmx::core`.
+Three things, released together as VMX 0.4.0 (breaking, as 0.x allows),
+except the test doubles, which can come first.
 
-| Deck library | Lines | What it is | Depends on |
-| :-- | --: | :-- | :-- |
-| `mixer_mock`, and `tests/unit/FakeVmx.h` | ~400 + fakes | `MockVolumeMixer`: a synthetic mixer with animated devices and apps (behind `server --mock-mixer` and the apps' `--mock`); `FakeVmx.h`: deterministic in-memory fakes for unit tests | `vmx::core` |
-| `mixer_host` | ~480 | `MixerHost`: one mixer shared by several observers; `PeakRateArbiter` and `PeakRateRequest` settle the mixer-wide peak-meter rate between them | `vmx::core` |
-| `local_mixer` | ~1,860 | `LocalMixerObserver`: the apps' view of the mixer (full names, icons, float volumes) through a pull API and one change callback | `mixer_host` |
-| `volume_memory` | ~900 | `AppVolumeMemory` and `AppVolumeStore`: remember each app's volume and put it back when it plays again (macOS otherwise forgets it) | `local_mixer`, `mixer_host` |
+### Test doubles (`vmx::testing`)
 
-What changes in VMX:
+`mixer_mock` (`MockVolumeMixer`, about 400 lines: a synthetic mixer with
+animated devices and apps, behind `server --mock-mixer` and the apps'
+`--mock`) and `tests/unit/FakeVmx.h` (deterministic in-memory fakes for unit
+tests). `MockVolumeMixerTest` moves with them. VMX's own tests and its FTXUI
+example can use the mock at once (the example then runs without audio
+permissions). The deck's tests that use `FakeVmx.h` (`ClientHostTest`,
+`ServerSessionTest`, `ClientModelTest` and others) include it from VMX.
 
-- New targets beside `vmx::core`, each in VMX's install export
-  (`vmxConfig.cmake.in`).
-- The unit tests move with the code: `MockVolumeMixerTest`, `MixerHostTest`,
-  `LocalMixerObserverTest`, `AppVolumeMemoryTest` and `AppVolumeStoreTest`.
-- VMX's CI already runs Ubuntu, macOS and Windows, so the deck's Linux build
-  stays covered.
-- The FTXUI example can use `MockVolumeMixer` to run without audio
-  permissions.
-- Documentation, in VMX's style: the public pages for the new headers, and
-  an architecture section for sharing a mixer.
+### Peak rates on the mixer observer
 
-What changes in the deck: it links `vmx::…` instead of `vmxdeck::mixer_*`,
-`vmxdeck::local_mixer` and `vmxdeck::volume_memory`, and deletes them. The
-deck's tests that use `FakeVmx.h` (`ClientHostTest`, `ServerSessionTest`,
-`ClientModelTest` and others) include it from VMX. `app-volumes.txt` keeps
-its format and location, so a user's remembered volumes survive.
+Today `VolumeMixer::setPeakSamplingPeriod()` sets one period for the whole
+mixer (the last caller wins), and every device and session observer gets
+`onPeakSample` at that rate. The deck works around it with `MixerHost`'s
+`PeakRateArbiter`, whose requests aren't tied to any observer. In VMX:
+
+- **A rate per registration.** `addObserver(pObserver, bNotifyNow, rate)`
+  on `VolumeMixer`, `Off` by default, and `setPeakRate(pObserver, rate)` to
+  change it (when a meter opens or closes).
+- **Arbitration over live observers.** The sampling thread runs at the
+  fastest rate any live, registered observer wants, and stops when none
+  wants peaks. `removeObserver` recomputes it at once; an observer whose
+  `weak_ptr` has expired is pruned on the next tick.
+- **Delivery to the mixer observer.** `VolumeMixer::Observer` gains
+  `onPeakSample(deviceId, sessionId, peak)` (an empty session for a
+  device's own level), called at that observer's own rate with the loudest
+  sample since its last call, so short transients still show on slower
+  meters. `onPeakSample` leaves `AudioDevice::Observer` and
+  `AudioSession::Observer`, and `setPeakSamplingPeriod()` becomes a
+  backend-only hook.
+- **The ladder:**
+
+  | Rate | Period | Ticks at 40 Hz |
+  | :-- | --: | --: |
+  | `Hz40` | 25 ms | 1 |
+  | `Hz20` | 50 ms | 2 |
+  | `Hz10` | 100 ms | 4 |
+  | `Hz5` | 200 ms | 8 |
+  | `Hz2_5` | 400 ms | 16 |
+
+- **The one-mixer rule** (on macOS each mixer opens its own audio tap per
+  app, so a process creates one and shares it) moves from `MixerHost`'s
+  comments into `createVolumeMixer()`'s.
+
+`MixerHostTest`'s cases become VMX tests of arbitration and per-observer
+delivery, on the mock.
+
+### Volume memory (macOS)
+
+An opt-in setting with the save file's path (for example an option to
+`createVolumeMixer()`), and a getter for the last save error. The logic is
+an internal VMX class that only `MacOSVolumeMixer` uses, so shared code has
+no platform `#if`; on Windows the option does nothing. Inside the mixer it
+needs no observers: the base class already holds every session and sees
+every volume change. `AppVolumeStoreTest` moves; `AppVolumeMemoryTest`'s
+cases move without the echo-window ones. `app-volumes.txt` keeps its format
+and location, so a user's remembered volumes survive.
+
+### In the deck
+
+- Deletes `mixer_mock`, `mixer_host` and `volume_memory`, and links
+  `vmx::testing` in its tests.
+- `local_mixer` (`LocalMixerObserver`) and `VmxBridge` register their one
+  mixer observer with a rate, and take peaks from its `onPeakSample`.
+- The wire protocol keeps sending a peak period in milliseconds, so released
+  firmware works unchanged; `VmxBridge` rounds it to the nearest rate (the
+  firmware's 20 ms becomes 25, the test client's 125 becomes 100).
+- `app_core` and the CLI server turn on volume memory through the mixer's
+  option instead of `AppVolumeMemory`.
 
 ## What moves to Embr
 
@@ -141,8 +209,8 @@ and board tags (`host_service/BoardCatalog`).
 
 - The firmware app (`client`), `client_core` (state, protocol engine, UI
   layout) and `wire_protocol`'s messages.
-- `server`, `server_test_client`, `host_service` (`ClientHost`, `BoardCatalog`)
-  and `app_core`.
+- `server`, `server_test_client`, `host_service` (`ClientHost`, `BoardCatalog`),
+  `app_core`, and `local_mixer` (the apps' view of the mixer).
 - The web mixer (`web_client`, `web_service`, `web_assets`).
 - The apps, and their build and signing scripts.
 - All tooling, CI and docs (decision 2).
@@ -158,8 +226,8 @@ version.
 
 | # | Where | Work |
 | :-- | :-- | :-- |
-| 1 | VMX | `mixer_mock` and `FakeVmx.h` as VMX's test doubles. Smallest, and VMX's own tests and example can use them at once |
-| 2 | VMX | `mixer_host`, `local_mixer`, `volume_memory` |
+| 1 | VMX | `vmx::testing`: `mixer_mock` and `FakeVmx.h`. Smallest, and VMX's own tests and example can use them at once |
+| 2 | VMX | 0.4.0: peak rates on the mixer observer, and volume memory on macOS. The deck deletes `mixer_host` and `volume_memory` |
 | 3 | Embr | `link_transport` and `link_serial`, the product identity table, and `boot_update` and `embr_boot_tool` on them. The deck's `web_service` moves onto `ITransport` from Embr |
 | 4 | Embr | `link_secure` (with its wasm build) and `link_pairing` |
 | 5 | Embr | `gfx_core` and the golden-frame helper |
@@ -174,8 +242,7 @@ with each deck PR.
 
 Ask one at a time, as each milestone reaches it:
 
-1. VMX's target names and namespaces for the moved libraries (for example
-   `vmx::testing`, `vmx::host`), and whether they get one target or four.
+1. The test doubles' target and namespace (proposed: `vmx::testing`).
 2. Embr's part and module names above (`link_*`, `gfx_core`), which are
    proposals.
 3. Whether Embr's `link_*` modules sit behind an option (like
