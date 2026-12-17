@@ -15,14 +15,16 @@ SDL2 is fetched by CMake when it isn't installed.
 ## Inside
 
 `vmxdeck_client_front_panel_sim_core` (`vmxdeck::client_front_panel_sim`) is
-the testable part, without SDL2: `computePanelLayout` places the deck's LCD
-and knobs, `FrontPanelInputController` turns input into knob events, and
-`HostSidebar` lays out the sidebar and turns clicks into actions. It is
-built on Embr's
-[panel simulator engine](https://github.com/kohsh/embr/blob/main/src/sim/panel/README.md)
-(the connection to Renode's front panel bridge and the emulated computer's
-command port) and
-[firmware bench](https://github.com/kohsh/embr/blob/main/src/boot/bench/README.md)
-(updates with faults, on a worker thread).
-The window sizes itself from the [Board Spec](../board_spec/README.md). API:
+the thin, SDL2-free VMX Deck panel specification (`DeckPanelSpec.h`): the
+board's display size (`vmxdeck::board_spec`), the K1 (NAV) and K2 (VOL) knob
+definitions, sidebar labels and scripted action validation. The Renode bridge,
+layout (`computePanelLayout`), multi-knob input (`KnobController`), CLI
+scripting (`PanelCli`), USB host link (`UsbHostLink`), firmware bench
+(`FirmwareBench`), bench sidebar (`BenchSidebar`) and drop-in bench controller
+(`BenchHost`) all come from Embr's 1:1
+[digital twin](https://github.com/kohsh/embr/blob/main/docs/topics/digital_twins.md)
+drop-ins ([`embr::sim_panel`](https://github.com/kohsh/embr/blob/main/src/sim/panel/README.md)
+and [`embr::boot_bench`](https://github.com/kohsh/embr/blob/main/src/boot/bench/README.md)).
+The `client_front_panel_sim` executable adds only the SDL2 drawing and window
+loop (`SdlDraw`, `DeckPanelRenderer`, `DeckPanelApp`, thin `main.cpp`). API:
 [`vmxdeck_client_front_panel_sim`](https://kohsh.github.io/vmx-deck/group__vmxdeck__client__front__panel__sim.html).
