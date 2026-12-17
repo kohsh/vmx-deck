@@ -5,7 +5,7 @@
 deck onto Embr Boot (v1.1.0 to v1.2.1). The deck fetches Embr at a release
 tag (`cmake/VmxDeckEmbr.cmake`). Paths below such as `src/embr/` describe
 the tree before the split. The host-side libraries that come next are in
-[`../future_work/reuse_extraction_plan.md`](../future_work/reuse_extraction_plan.md).
+[`reuse_extraction_plan.md`](reuse_extraction_plan.md).
 
 ## Goal
 

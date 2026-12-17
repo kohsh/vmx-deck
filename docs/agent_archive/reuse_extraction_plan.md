@@ -1,8 +1,10 @@
 # Reuse Extraction Plan: Generic Code into Embr and VMX
 
-**Status:** in progress. Milestones 1 (VMX 0.4.0), 2 (VMX 0.5.0), 3
-(Embr 1.4.0) and 4 (Embr 1.5.0) are done; each later milestone waits for a
-go-ahead.
+**Status:** milestones 1 to 4 done, archived 2026-12-16: VMX 0.4.0 and
+0.5.0, Embr 1.4.0 and 1.5.0, deck PRs #32 to #35. Milestone 5 (graphics and
+the golden-frame helper) was dropped: the graphics stay in the deck, and
+Embr won't have a graphics library. Milestones 6 and 7 continue in
+[`../future_work/reuse_extraction_remaining.md`](../future_work/reuse_extraction_remaining.md).
 
 ## Goal
 
@@ -206,20 +208,17 @@ The tests move with the code: `TransportTest`, `TcpListenerTest` and
 `EndpointRecorder.h`), then `SecureChannelTest` and `ClientAuthTest`
 (milestone 4, as Embr's `SecureChannelTest` and `PairingTest`).
 
-### Graphics (new part: `gfx`)
+### Graphics (dropped)
 
-`client_core/gfx.c` and `font5x7.c` draw RGB565 into a strip
-(`vmxDeckGfxBeginStrip`, rectangles, rounded rectangles, text, VU bars).
-They include nothing from the deck. As `embr::gfx_core`, they pair with
-`embr::drv_st7789`, which flushes each finished strip to the panel. They build for firmware, host and
-wasm, as `client_core` does today. The deck's `client_ui` keeps its layout
-and widgets.
+Proposed as `embr::gfx_core` (the deck's `gfx.c` and `font5x7.c`). Dropped
+on 2026-12-16: the code stays in the deck's `client_core`, and Embr won't
+have a graphics library, since products are likely to use a well-known one
+such as LVGL instead.
 
 ### Test support (`embr::sim_test_support`)
 
-- A golden-frame helper: render a screen to PPM and compare it with a file
-  in the repository, with a switch to rewrite the file. It's taken from
-  `ClientUiGoldenTest`, and the deck's test then uses it.
+- A golden-frame helper, taken from `ClientUiGoldenTest`. Dropped with the
+  graphics (milestone 5); it stays in the deck's test.
 - The panel simulator: `client_front_panel_sim` (about 2,800 lines) already
   sits on `embr::sim_panel`. Review which of its window, layout and knob
   code is generic, and move that into `embr::sim_panel`. The deck keeps its
@@ -261,18 +260,14 @@ version.
 | 2 | VMX | Done. 0.5.0: peak rates on the mixer observer, and volume memory on macOS. The deck deletes `mixer_host` and `volume_memory` |
 | 3 | Embr | Done. 1.4.0: `link_transport` and `link_serial` (behind `EMBR_WITH_LINK`), the product identity as data (`SerialMatchCriteria`; `embr_boot_tool --usb-*`), and `boot_update` and `embr_boot_tool` on them. The deck's `web_service` is on Embr's `ITransport` |
 | 4 | Embr | Done. 1.5.0: `link_channel` (with its wasm build), `link_pairing` and `link_secure`, each product's protocol identity and file tags passed in (decisions 13 and 14). The deck deletes `secure_channel`, `client_auth` and `server_transport`, and keeps its names in `secure_identity` |
-| 5 | Embr | `gfx_core` and the golden-frame helper |
-| 6 | Embr | `ReleaseCatalog`, then `AppCore`, then both apps |
-| 7 | Embr | The panel simulator review |
+| 5 | Embr | Dropped (2026-12-16): `gfx_core` and the golden-frame helper stay in the deck |
+| 6 | Embr | Moved to the remaining plan: `ReleaseCatalog`, then `AppCore`, then both apps |
+| 7 | Embr | Moved to the remaining plan: the panel simulator review |
 
-The deck's build graph (`docs/build_dependency_graph.svg`), the components
-in `src/README.md`, `testing_strategy.md` and `build_architecture.md` change
+The deck's build graph (`docs/build_dependency_graph.svg`), `testing_strategy.md` and `build_architecture.md` change
 with each deck PR.
 
 ## Open decisions
 
-Ask one at a time, as each milestone reaches it:
-
-1. Embr's names for the graphics part (`gfx_core`), which is a proposal.
-2. Whether `ReleaseCatalog` assumes GitHub Releases, or takes any release
-   list in a small JSON shape that a GitHub adapter produces.
+None left here. The graphics naming question went with milestone 5; the
+`ReleaseCatalog` question moved to the remaining plan.
