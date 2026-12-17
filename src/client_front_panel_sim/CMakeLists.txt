@@ -1,9 +1,9 @@
 # Targets:
 # - vmxdeck_client_front_panel_sim_core (`vmxdeck::client_front_panel_sim`): SDL2-free
-#   core library (layout, knobs, the computer's sidebar) on Embr's
-#   embr::sim_panel and embr::boot_bench, always built on host so it is
-#   unit-tested on every OS/sanitizer preset.
-# - client_front_panel_sim: interactive SDL2 desktop application wrapping it.
+#   VMX Deck panel spec (board geometry, two-knob definitions, sidebar labels
+#   and CLI validation) on Embr's embr::sim_panel and embr::boot_bench digital
+#   twin drop-ins, always built on host so it is unit-tested on every preset.
+# - client_front_panel_sim: thin SDL2 desktop application wrapping it.
 
 # ==== Dependencies (FetchContent / find_package) ==============================
 
@@ -91,12 +91,18 @@ endif()
 # ==== Sources =================================================================
 
 set(vmxdeck_client_front_panel_sim_core_sources
-  PanelLayout.cpp
-  KnobController.cpp
-  HostSidebar.cpp
-  include/vmxdeck/client_front_panel_sim/HostSidebar.h
-  include/vmxdeck/client_front_panel_sim/KnobController.h
-  include/vmxdeck/client_front_panel_sim/PanelLayout.h
+  DeckPanelSpec.cpp
+  include/vmxdeck/client_front_panel_sim/DeckPanelSpec.h
+)
+
+set(vmxdeck_client_front_panel_sim_app_sources
+  DeckPanelApp.cpp
+  DeckPanelApp.h
+  DeckPanelRenderer.cpp
+  DeckPanelRenderer.h
+  SdlDraw.cpp
+  SdlDraw.h
+  main.cpp
 )
 
 # ==== Target Definition =======================================================
@@ -107,7 +113,7 @@ add_library(vmxdeck_client_front_panel_sim_core STATIC
 add_library(vmxdeck::client_front_panel_sim ALIAS vmxdeck_client_front_panel_sim_core)
 
 add_executable(client_front_panel_sim
-  main.cpp
+  ${vmxdeck_client_front_panel_sim_app_sources}
 )
 
 # ==== Include Directories =====================================================

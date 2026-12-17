@@ -681,7 +681,7 @@
   <rect x="1337" y="629" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
   <text x="1388" y="641" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
   <text x="1308" y="666" text-anchor="middle" class="box-title" fill="#bfdbfe">vmxdeck::client_front_panel_sim</text>
-  <text x="1308" y="688" text-anchor="middle" class="box-sub">_core: Layout · Knobs · Sidebar</text>
+  <text x="1308" y="688" text-anchor="middle" class="box-sub">_core: DeckPanelSpec (on Embr)</text>
   <rect x="1572" y="622" width="196" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
   <rect x="1657" y="629" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
   <text x="1708" y="641" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
@@ -701,7 +701,7 @@
   <rect x="1350" y="399" width="78" height="17" rx="4" fill="#0369a1" fill-opacity="0.9"/>
   <text x="1389" y="411" text-anchor="middle" class="box-meta">EXECUTABLE</text>
   <text x="1302" y="436" text-anchor="middle" class="box-title" fill="#e0f2fe">client_front_panel_sim</text>
-  <text x="1302" y="458" text-anchor="middle" class="box-sub">main.cpp (Virtual Hardware Panel GUI)</text>
+  <text x="1302" y="458" text-anchor="middle" class="box-sub">SDL2 panel shell (on Embr twins)</text>
   <rect x="1482" y="392" width="280" height="84" rx="8" fill="#132238" stroke="#38bdf8" stroke-width="2"/>
   <rect x="1676" y="399" width="78" height="17" rx="4" fill="#0369a1" fill-opacity="0.9"/>
   <text x="1715" y="411" text-anchor="middle" class="box-meta">EXECUTABLE</text>
