@@ -82,7 +82,7 @@ target_link_libraries(vmxdeck_server_test_client_core
 
 target_link_libraries(vmxdeck_server_test_client_app
   PUBLIC vmxdeck::server_test_client
-  PUBLIC vmxdeck::server_transport
+  PUBLIC embr::link_secure
   PUBLIC embr::link_serial
   PRIVATE CLI11::CLI11
   PRIVATE fmt::fmt
@@ -91,6 +91,7 @@ target_link_libraries(vmxdeck_server_test_client_app
 
 target_link_libraries(server_test_client
   PRIVATE vmxdeck_server_test_client_app
+  PRIVATE vmxdeck::secure_identity
   PRIVATE fmt::fmt
 )
 

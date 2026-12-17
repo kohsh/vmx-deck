@@ -189,7 +189,7 @@ enum class ClientHostEventKind : uint8_t
     ClientUpdated,       /**< `ClientHostEvent::client` changed. */
     ClientRemoved,       /**< `ClientHostEvent::client` is gone. */
     /** @brief The paired devices or the pairing code changed; re-read them
-     *         from the `vmxdeck::client_auth::PairingStore`. */
+     *         from the `embr::link::PairingStore`. */
     PairingChanged,
     /** @brief `ClientHostEvent::firmwareUpdate` is the update's new status. */
     FirmwareUpdateChanged,

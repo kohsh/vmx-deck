@@ -22,12 +22,10 @@ INPUT                  = docs/index.md \
                          src/wire_protocol \
                          src/client_core \
                          src/client_front_panel_sim \
-                         src/server_transport \
                          src/server \
                          src/server_test_client \
                          src/mixer_model \
-                         src/secure_channel \
-                         src/client_auth \
+                         src/secure_identity \
                          src/host_service \
                          src/app_core \
                          src/web_service \

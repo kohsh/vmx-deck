@@ -1,7 +1,8 @@
 # Reuse Extraction Plan: Generic Code into Embr and VMX
 
-**Status:** in progress. Milestones 1 (VMX 0.4.0), 2 (VMX 0.5.0) and 3
-(Embr 1.4.0) are done; each later milestone waits for a go-ahead.
+**Status:** in progress. Milestones 1 (VMX 0.4.0), 2 (VMX 0.5.0), 3
+(Embr 1.4.0) and 4 (Embr 1.5.0) are done; each later milestone waits for a
+go-ahead.
 
 ## Goal
 
@@ -73,6 +74,16 @@ host-side libraries in the deck.
     default only in Embr's own builds, like `EMBR_WITH_BOOT`, so a
     firmware-only consumer never fetches Asio. `EMBR_WITH_BOOT` builds it
     too, since the updater runs on it.
+13. **A product's protocol identity is data it passes in** (decided
+    2026-12-16): the channel's hello magic and key label
+    (`embrLinkChannelIdentity_t`), and the tags the host key and pairing
+    files start with. Embr appends its own format version to the tags. The
+    deck passes its current values (`vmxdeck::secure_identity`), so the wire
+    format, host keys and paired phones carry over unchanged.
+14. **The channel and its transports are separate modules** (decided
+    2026-12-16): `link_channel` (C11, the only Embr Link module an
+    Emscripten build gets, for the web mixer) and `link_secure` (the C++
+    transports), next to `link_pairing`.
 
 ## What moves to VMX
 
@@ -165,7 +176,8 @@ transports use `client_auth` and `secure_channel`, which move too.
 | :-- | :-- | :-- |
 | `embr::link_transport` | `ITransport`, `InMemoryTransport`, `TcpListener`, `TcpClientTransport`, `TcpServerTransport`, `TcpConnectionTransport`, `TcpStreamSession` | Byte streams for host programs on Asio behind one interface, plus an in-memory pair for tests |
 | `embr::link_serial` | `SerialTransport`, `SerialEnumerator` (macOS, Windows, Linux), `SerialPortControl`, `SerialPortWatcher`, `SerialDiscovery`, `SerialTouch` | Serial ports: listing them with their USB strings, watching them come and go, picking the device's port by a score, and the 1200-baud touch |
-| `embr::link_secure` | `secure_channel` (C11), `SecureLink`, `OrderedSender` (only the secure transports use it), `SecureHostTransport`, `SecureClientTransport` | The encrypted channel (X25519 and XChaCha20-Poly1305 on Monocypher) and the transports that wrap another transport in it |
+| `embr::link_channel` | `secure_channel` (C11) | The encrypted channel (X25519 and XChaCha20-Poly1305 on Monocypher); host and WebAssembly |
+| `embr::link_secure` | `SecureLink`, `OrderedSender` (only the secure transports use it), `SecureHostTransport`, `SecureClientTransport` | The transports that wrap another transport in the channel |
 | `embr::link_pairing` | `client_auth` (`PairingStore`, `HostKey`, `PairingTypes`, `Sha256`, `SecureRandom`, `Hex`) | Six-digit pairing codes, access tokens, the host key, and the token store |
 
 Changes on the way:
@@ -178,18 +190,21 @@ Changes on the way:
   touch (`embr::boot_update`'s `StreamTransport`, `touch1200`). It moves
   onto `embr::link_serial`, and `embr_boot_tool` can find a device by its
   identity instead of needing `--port`.
-- **`client_auth`'s one tie to the deck.** `PairingTypes.h` takes its token
-  size from `VMXDECK_TOKEN_SIZE` in the deck's message header. The size
-  becomes Embr's constant, and the deck's header checks that the two agree.
-- **The web mixer's wasm build** links `secure_channel`, so
-  `embr::link_secure`'s C part must build with Emscripten. The deck's `web`
-  preset already builds Embr code.
+- **`client_auth`'s one tie to the deck.** `PairingTypes.h` took its token
+  size from `VMXDECK_TOKEN_SIZE` in the deck's message header. The size,
+  the code's digits and the longest name are Embr's constants now
+  (`kAccessTokenSize`, `kPairingCodeDigits`, `kMaxDeviceNameLength`), and
+  the deck's `ServerSession.cpp` checks that its own agree.
+- **The web mixer's wasm build** links the channel, so `embr::link_channel`
+  builds with Emscripten (decision 14); the deck's `web` preset turns on
+  `EMBR_WITH_LINK` and gets only that module.
 - **The deck's web transport** (decision 3) implements
   `embr::link_transport`'s `ITransport` from here on.
 
 The tests move with the code: `TransportTest`, `TcpListenerTest` and
 `SerialPortWatcherTest` (moved in milestone 3, with a copy of
-`EndpointRecorder.h`), then `SecureChannelTest` and `ClientAuthTest`.
+`EndpointRecorder.h`), then `SecureChannelTest` and `ClientAuthTest`
+(milestone 4, as Embr's `SecureChannelTest` and `PairingTest`).
 
 ### Graphics (new part: `gfx`)
 
@@ -245,7 +260,7 @@ version.
 | 1 | VMX | Done. 0.4.0: `vmx::mock`, from `mixer_mock` and `FakeVmx.h`. Smallest, and VMX's own tests and example can use them at once |
 | 2 | VMX | Done. 0.5.0: peak rates on the mixer observer, and volume memory on macOS. The deck deletes `mixer_host` and `volume_memory` |
 | 3 | Embr | Done. 1.4.0: `link_transport` and `link_serial` (behind `EMBR_WITH_LINK`), the product identity as data (`SerialMatchCriteria`; `embr_boot_tool --usb-*`), and `boot_update` and `embr_boot_tool` on them. The deck's `web_service` is on Embr's `ITransport` |
-| 4 | Embr | `link_secure` (with its wasm build) and `link_pairing` |
+| 4 | Embr | Done. 1.5.0: `link_channel` (with its wasm build), `link_pairing` and `link_secure`, each product's protocol identity and file tags passed in (decisions 13 and 14). The deck deletes `secure_channel`, `client_auth` and `server_transport`, and keeps its names in `secure_identity` |
 | 5 | Embr | `gfx_core` and the golden-frame helper |
 | 6 | Embr | `ReleaseCatalog`, then `AppCore`, then both apps |
 | 7 | Embr | The panel simulator review |

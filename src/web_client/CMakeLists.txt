@@ -65,11 +65,11 @@ endif()
 
 target_link_libraries(vmxdeck_web_client
   PUBLIC vmxdeck::client_core
-  PRIVATE vmxdeck::secure_channel
+  PRIVATE vmxdeck::secure_identity
 )
 
 if (TARGET vmxdeck_web_client_wasm)
-  target_link_libraries(vmxdeck_web_client_wasm PRIVATE vmxdeck::client_core vmxdeck::secure_channel)
+  target_link_libraries(vmxdeck_web_client_wasm PRIVATE vmxdeck::client_core vmxdeck::secure_identity)
   list(TRANSFORM vmxdeck_web_client_exports PREPEND "_" OUTPUT_VARIABLE _exports)
   list(JOIN _exports "," _exports)
   target_link_options(vmxdeck_web_client_wasm PRIVATE

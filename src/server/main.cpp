@@ -16,10 +16,10 @@
 #include "ShutdownSignal.h"
 
 /* ==== Library Includes ==================================================== */
+#include <embr/link/pairing/PairingStore.h>
 #include <fmt/core.h>
 #include <vmx/VolumeMixer.h>
 #include <vmx/mock/MockVolumeMixer.h>
-#include <vmxdeck/client_auth/PairingStore.h>
 #include <vmxdeck/host_service/ClientHost.h>
 #include <vmxdeck/host_service/PairingLink.h>
 #include <vmxdeck/web_assets/WebAssets.h>
@@ -47,7 +47,7 @@ namespace
 void
 showPairingCode
 (
-    vmxdeck::client_auth::PairingStore   &pairing,
+    embr::link::PairingStore             &pairing,
     const vmxdeck::server::ServerOptions &opts,
     const std::string                    &hostFingerprint
 )
@@ -60,7 +60,7 @@ showPairingCode
     }
     fmt::print(
         "PAIRING CODE {} (valid {} minutes)\n", code->text(),
-        vmxdeck::client_auth::PairingStore::kCodeLifetime.count()
+        embr::link::PairingStore::kCodeLifetime.count()
     );
     if (opts.bServeWeb)
     {

@@ -9,6 +9,7 @@
 #include "HostConfig.h"
 
 /* ==== Library Includes ==================================================== */
+#include <vmxdeck/secure_identity/secure_identity.h>
 #include <vmxdeck/web_assets/WebAssets.h>
 
 /* ==== Standard Library Includes =========================================== */
@@ -45,12 +46,14 @@ makeClientHostConfig
         std::chrono::milliseconds(opts.peakSamplingPeriodMs);
     cfg.heartbeatTimeout = std::chrono::milliseconds(opts.heartbeatTimeoutMs);
     cfg.logCallback      = std::move(logFn);
-    cfg.pPairing =
-        std::make_shared<vmxdeck::client_auth::PairingStore>(opts.pairingFile);
+    cfg.pPairing         = std::make_shared<embr::link::PairingStore>(
+        VMXDECK_PAIRING_FILE_TAG, opts.pairingFile
+    );
     cfg.bRequirePairing = opts.bRequirePairing;
     std::string keyError;
-    cfg.pHostKey =
-        vmxdeck::client_auth::HostKey::loadOrCreate(opts.hostKeyFile, keyError);
+    cfg.pHostKey = embr::link::HostKey::loadOrCreate(
+        opts.hostKeyFile, VMXDECK_HOST_KEY_FILE_TAG, keyError
+    );
     if (!cfg.pHostKey)
     {
         throw std::runtime_error("Host key: " + keyError);

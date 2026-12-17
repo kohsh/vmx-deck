@@ -20,6 +20,6 @@ ID, [Embr Boot](https://kohsh.github.io/embr/)'s `Updater`, then the wait for
 the app), reporting progress as `FirmwareUpdateStatus`, then resumes the
 source.
 
-Built on [Client Auth](../client_auth/README.md), [Server Transport](../server_transport/README.md), Embr Link (TCP, serial ports and the port watcher), [Web Service](../web_service/README.md), VMX's shared mixer and the [Server](../server/README.md)'s session library; used by `server` and [App Core](../app_core/README.md).
+Built on Embr Link (TCP, serial ports and the port watcher, [pairing](https://github.com/kohsh/embr/blob/main/src/link/pairing/README.md) and the [secure transports](https://github.com/kohsh/embr/blob/main/src/link/secure/README.md), with VMX Deck's [Secure Identity](../secure_identity/README.md)), [Web Service](../web_service/README.md), VMX's shared mixer and the [Server](../server/README.md)'s session library; used by `server` and [App Core](../app_core/README.md).
 
 API: [`vmxdeck_host_service`](https://kohsh.github.io/vmx-deck/group__vmxdeck__host__service.html).

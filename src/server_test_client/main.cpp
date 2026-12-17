@@ -13,11 +13,12 @@
 #include "TestClientOptions.h"
 
 /* ==== Library Includes ==================================================== */
+#include <embr/link/secure/SecureClientTransport.h>
 #include <embr/link/serial/SerialTransport.h>
 #include <embr/link/transport/TcpClientTransport.h>
 #include <fmt/core.h>
+#include <vmxdeck/secure_identity/secure_identity.h>
 #include <vmxdeck/server_test_client/ClientModel.h>
-#include <vmxdeck/server_transport/SecureClientTransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
@@ -109,9 +110,8 @@ runClient
         pTransport = pTcpTransport;
         if (!opts.bPlain)
         {
-            pTransport = std::make_shared<
-                vmxdeck::server_transport::SecureClientTransport>(
-                pTcpTransport, opts.hostKey
+            pTransport = std::make_shared<embr::link::SecureClientTransport>(
+                vmxDeckSecureIdentity, pTcpTransport, opts.hostKey
             );
         }
     }

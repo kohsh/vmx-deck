@@ -9,16 +9,17 @@
 #include <vmx/mock/FakeVolumeMixer.h>
 
 /* ==== Library Includes ==================================================== */
+#include <embr/link/pairing/HostKey.h>
+#include <embr/link/pairing/PairingStore.h>
+#include <embr/link/secure/SecureClientTransport.h>
 #include <embr/link/transport/ITransport.h>
 #include <embr/link/transport/TcpClientTransport.h>
 #include <embr/sim/test_support/PseudoTerminal.h>
 #include <gtest/gtest.h>
-#include <vmxdeck/client_auth/HostKey.h>
-#include <vmxdeck/client_auth/PairingStore.h>
 #include <vmxdeck/client_core/client_proto.h>
 #include <vmxdeck/host_service/ClientHost.h>
 #include <vmxdeck/host_service/PairingLink.h>
-#include <vmxdeck/server_transport/SecureClientTransport.h>
+#include <vmxdeck/secure_identity/secure_identity.h>
 #include <vmxdeck/web_client/web_client.h>
 #include <vmxdeck/wire_protocol/codec.h>
 #include <vmxdeck/wire_protocol/usb_identity.h>
@@ -47,6 +48,7 @@ namespace
 
 using namespace std::chrono_literals;
 using embr::link::ITransport;
+using embr::link::SecureClientTransport;
 using embr::link::SerialPortInfo;
 using embr::link::TcpClientTransport;
 using embr::link::TransportCallbacks;
@@ -65,7 +67,6 @@ using vmxdeck::host_service::TcpSourceConfig;
 using vmxdeck::host_service::TcpSourceState;
 using vmxdeck::host_service::WebSourceConfig;
 using vmxdeck::host_service::WebSourceState;
-using vmxdeck::server_transport::SecureClientTransport;
 using vmxdeck::testing::httpGet;
 using vmxdeck::testing::MockWireClient;
 using vmxdeck::testing::WebSocketTestClient;
@@ -733,9 +734,10 @@ TEST(
     }
     std::shared_ptr<FakeAudioDevice> pDevice;
     ClientHostConfig                 cfg;
-    cfg.tcp      = {.bEnabled = true, .bindHost = "0.0.0.0"};
-    cfg.pPairing = std::make_shared<vmxdeck::client_auth::PairingStore>();
-    cfg.pHostKey = vmxdeck::client_auth::HostKey::fromSecret({1U, 2U, 3U});
+    cfg.tcp = {.bEnabled = true, .bindHost = "0.0.0.0"};
+    cfg.pPairing =
+        std::make_shared<embr::link::PairingStore>(VMXDECK_PAIRING_FILE_TAG);
+    cfg.pHostKey = embr::link::HostKey::fromSecret({1U, 2U, 3U});
     ClientHost host(makeMixer(pDevice), cfg);
     ASSERT_TRUE(host.start());
     const auto port = portOf(host.snapshot().tcp.endpoint);
@@ -771,6 +773,7 @@ TEST(
 
     // Encrypted, pinned to the host's key: refused until paired.
     const auto pLink = std::make_shared<SecureClientTransport>(
+        vmxDeckSecureIdentity,
         std::make_shared<TcpClientTransport>(address, port),
         cfg.pHostKey->fingerprint()
     );
@@ -816,6 +819,7 @@ TEST(
 
     // Asking to pair lists the client; approving it here lets it in.
     const auto pAsker = std::make_shared<SecureClientTransport>(
+        vmxDeckSecureIdentity,
         std::make_shared<TcpClientTransport>(address, port),
         cfg.pHostKey->fingerprint()
     );

@@ -97,7 +97,7 @@ conversions (MSVC's C4244 is an error under `/WX`).
 ## Commits and Pushing
 
 - One logical, separately testable change per commit. Use conventional-commit
-  subjects with the library as scope, e.g. `refactor(server_transport): ...`
+  subjects with the library as scope, e.g. `refactor(host_service): ...`
   or `fix(server): ...`.
 - Do **not** add AI co-author lines (`Co-Authored-By: ...`) or "Generated
   with ..." footers to commits or pull requests.

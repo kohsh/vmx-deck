@@ -31,7 +31,7 @@ EXPECTED = [
     "group__vmxdeck__client__ui.html",
     "group__vmxdeck__client__firmware.html",
     "group__vmxdeck__client__front__panel__sim.html",
-    "group__vmxdeck__server__transport.html",
+    "group__vmxdeck__secure__identity.html",
     "group__vmxdeck__server.html",
     "group__vmxdeck__server__test__client.html",
     "doxygen-awesome.css",

@@ -27,10 +27,10 @@
 #include <string>
 #include <thread>
 
-namespace vmxdeck::client_auth
+namespace embr::link
 {
 class PairingStore;
-} // namespace vmxdeck::client_auth
+} // namespace embr::link
 
 namespace vmxdeck::server
 {
@@ -130,7 +130,7 @@ struct ServerSessionConfig
                         host's sessions so epochs stay unique and increasing
                         across its clients. Empty: this session counts its
                         own, from 1. Must be thread-safe. */
-    std::shared_ptr<vmxdeck::client_auth::PairingStore>
+    std::shared_ptr<embr::link::PairingStore>
          pPairing; /**< Checks `VMXDECK_MSG_AUTH` tokens and `VMXDECK_MSG_PAIR`
                      codes; null refuses both. */
     bool bRequireAuth = false; /**< Until the client authenticates or pairs,

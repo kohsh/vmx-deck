@@ -9,9 +9,10 @@
 #include <vmx/mock/FakeVolumeMixer.h>
 
 /* ==== Library Includes ==================================================== */
+#include <embr/link/pairing/PairingStore.h>
 #include <embr/link/transport/InMemoryTransport.h>
 #include <gtest/gtest.h>
-#include <vmxdeck/client_auth/PairingStore.h>
+#include <vmxdeck/secure_identity/secure_identity.h>
 #include <vmxdeck/server/ServerSession.h>
 #include <vmxdeck/server/VmxBridge.h>
 #include <vmxdeck/wire_protocol/codec.h>
@@ -999,8 +1000,8 @@ struct AuthFixture
 {
     std::shared_ptr<FakeVolumeMixer> pMixer =
         std::make_shared<FakeVolumeMixer>();
-    std::shared_ptr<vmxdeck::client_auth::PairingStore> pStore =
-        std::make_shared<vmxdeck::client_auth::PairingStore>();
+    std::shared_ptr<embr::link::PairingStore> pStore =
+        std::make_shared<embr::link::PairingStore>(VMXDECK_PAIRING_FILE_TAG);
     StatusLog                       statusLog;
     std::unique_ptr<ServerSession>  pSession;
     std::unique_ptr<MockWireClient> pClient;
@@ -1070,7 +1071,7 @@ struct AuthFixture
     }
 
     void sendAuth(
-        const vmxdeck::client_auth::AccessToken &token
+        const embr::link::AccessToken &token
     ) const
     {
         vmxDeckMessage_t msg{};
@@ -1134,7 +1135,7 @@ TEST(
     f.sendPair(code->code);
     const auto paired = f.waitAuthResult();
     EXPECT_EQ(paired.status, VMXDECK_STATUS_OK);
-    vmxdeck::client_auth::AccessToken token{};
+    embr::link::AccessToken token{};
     std::ranges::copy(paired.token, token.begin());
     EXPECT_TRUE(f.pStore->authenticate(token).has_value());
     EXPECT_TRUE(f.sawStatus(SessionStatusKind::Authenticated));
@@ -1165,7 +1166,7 @@ TEST(
     ASSERT_TRUE(f.pSession->approvePairing());
     const auto approved = f.waitAuthResult();
     EXPECT_EQ(approved.status, VMXDECK_STATUS_OK);
-    vmxdeck::client_auth::AccessToken token{};
+    embr::link::AccessToken token{};
     std::ranges::copy(approved.token, token.begin());
     const auto device = f.pStore->authenticate(token);
     ASSERT_TRUE(device.has_value());
@@ -1209,8 +1210,8 @@ TEST(
     RepeatedWrongCredentialsRejectTheClient
 )
 {
-    AuthFixture                       f;
-    vmxdeck::client_auth::AccessToken bogus{};
+    AuthFixture             f;
+    embr::link::AccessToken bogus{};
     bogus.fill(0x5AU);
     f.sendAuth(bogus);
     EXPECT_EQ(f.waitAuthResult().status, VMXDECK_STATUS_ERR_UNAUTHORIZED);
