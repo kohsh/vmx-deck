@@ -3,6 +3,16 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## 0.5.3 - 2026-12-17
+
+### Fixed
+
+- **host:** Report the owning host app PID for macOS WebKit XPC helpers
+  (`com.apple.WebKit.GPU` / `com.apple.WebKit.WebContent`) so Safari, Mail,
+  and Safari Web Apps display their real app icon instead of the generic XPC
+  helper icon, and classify staged Cryptex system paths as transient
+  (vmx v0.5.2)
+
 ## 0.5.2 - 2026-12-16
 
 ### Changed
