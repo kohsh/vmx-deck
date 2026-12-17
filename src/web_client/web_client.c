@@ -5,12 +5,13 @@
  */
 
 /* ==== Application Includes ================================================ */
+#include <vmxdeck/secure_identity/secure_identity.h>
 #include <vmxdeck/web_client/web_client.h>
 
 /* ==== Library Includes ==================================================== */
+#include <embr/link/channel/channel.h>
 #include <vmxdeck/client_core/client_proto.h>
 #include <vmxdeck/client_core/client_state.h>
-#include <vmxdeck/secure_channel/secure_channel.h>
 #include <vmxdeck/wire_protocol/vmx_serial_if.h>
 
 /* ==== Standard Library Includes =========================================== */
@@ -32,24 +33,24 @@
 
 struct vmxDeckWebClient
 {
-    vmxDeckClientState_t   state;
-    vmxDeckClientProto_t   proto;
-    uint8_t                rx[VMXDECK_WEB_RX_CAPACITY];
-    uint8_t                tx[VMXDECK_WEB_TX_CAPACITY];
-    uint32_t               txSize;
-    uint32_t               lastTickMs;
-    bool                   bTicked;
-    uint8_t                credential[VMXDECK_TOKEN_SIZE];
-    char                   name[VMXDECK_MAX_NAME_LEN + 1U];
-    vmxDeckSecureChannel_t secure;
-    uint8_t                secureState; /**< `vmxDeckWebSecureState_t`. */
-    bool                   bPinned;     /**< `hostKey` holds the expected
+    vmxDeckClientState_t state;
+    vmxDeckClientProto_t proto;
+    uint8_t              rx[VMXDECK_WEB_RX_CAPACITY];
+    uint8_t              tx[VMXDECK_WEB_TX_CAPACITY];
+    uint32_t             txSize;
+    uint32_t             lastTickMs;
+    bool                 bTicked;
+    uint8_t              credential[VMXDECK_TOKEN_SIZE];
+    char                 name[VMXDECK_MAX_NAME_LEN + 1U];
+    embrLinkChannel_t    secure;
+    uint8_t              secureState; /**< `vmxDeckWebSecureState_t`. */
+    bool                 bPinned;     /**< `hostKey` holds the expected
                                              fingerprint. */
-    bool                   bFeedChanged;
-    uint8_t                random[VMXDECK_SECURE_KEY_SIZE];
-    uint8_t                hostKey[VMXDECK_SECURE_FINGERPRINT_SIZE];
-    uint8_t                pending[VMXDECK_WEB_PENDING_CAPACITY];
-    uint32_t               pendingSize;
+    bool                 bFeedChanged;
+    uint8_t              random[EMBR_LINK_CHANNEL_KEY_SIZE];
+    uint8_t              hostKey[EMBR_LINK_CHANNEL_FINGERPRINT_SIZE];
+    uint8_t              pending[VMXDECK_WEB_PENDING_CAPACITY];
+    uint32_t             pendingSize;
 };
 
 /* ==== Forward Declarations ================================================ */
@@ -115,7 +116,7 @@ vmxDeckWebClientLinkDown
     (void)vmxDeckClientProtoNotifyLinkDown(&pClient->proto, nowMs);
     pClient->txSize = 0U; // Nothing queued for the old link is worth sending.
     pClient->pendingSize = 0U;
-    vmxDeckSecureWipe(&pClient->secure);
+    embrLinkChannelWipe(&pClient->secure);
     pClient->secureState = (uint8_t)VMXDECK_WEB_SECURE_OFF;
 }
 
@@ -144,13 +145,15 @@ vmxDeckWebClientSecureStart
     bool                bPinned
 )
 {
-    vmxDeckSecureInitClient(&pClient->secure, pClient->random);
+    embrLinkChannelInitClient(
+        &pClient->secure, &vmxDeckSecureIdentity, pClient->random
+    );
     memset(pClient->random, 0, sizeof(pClient->random));
     pClient->bPinned     = bPinned;
     pClient->pendingSize = 0U;
     pClient->secureState = (uint8_t)VMXDECK_WEB_SECURE_HANDSHAKING;
-    uint8_t hello[VMXDECK_SECURE_CLIENT_HELLO_SIZE];
-    vmxDeckSecureClientHello(&pClient->secure, hello);
+    uint8_t hello[EMBR_LINK_CHANNEL_CLIENT_HELLO_SIZE];
+    embrLinkChannelClientHello(&pClient->secure, hello);
     (void)s_appendTx(pClient, hello, sizeof(hello));
 }
 
@@ -299,16 +302,16 @@ vmxDeckWebClientFeed
     {
         return false; // Failed: JavaScript closes the socket.
     }
-    pClient->bFeedChanged            = false;
-    pClient->lastTickMs              = nowMs;
-    const vmxDeckSecureState_t state = vmxDeckSecureFeed(
+    pClient->bFeedChanged              = false;
+    pClient->lastTickMs                = nowMs;
+    const embrLinkChannelState_t state = embrLinkChannelFeed(
         &pClient->secure, pClient->rx, len, s_onPlain, NULL, pClient
     );
-    if (state == VMXDECK_SECURE_FAILED)
+    if (state == EMBR_LINK_CHANNEL_FAILED)
     {
         pClient->secureState = (uint8_t)VMXDECK_WEB_SECURE_FAILED;
     }
-    else if ((state == VMXDECK_SECURE_ESTABLISHED) &&
+    else if ((state == EMBR_LINK_CHANNEL_ESTABLISHED) &&
              (pClient->secureState == (uint8_t)VMXDECK_WEB_SECURE_HANDSHAKING))
     {
         s_onEstablished(pClient);
@@ -673,7 +676,7 @@ s_appendTx
     return true;
 }
 
-/** @brief Seals frames (in records of at most `VMXDECK_SECURE_MAX_PLAIN`)
+/** @brief Seals frames (in records of at most `EMBR_LINK_CHANNEL_MAX_PLAIN`)
  *         onto the outgoing bytes. */
 static bool
 s_sealTx
@@ -687,12 +690,12 @@ s_sealTx
     while (at < frameLen)
     {
         size_t take = frameLen - at;
-        if (take > VMXDECK_SECURE_MAX_PLAIN)
+        if (take > EMBR_LINK_CHANNEL_MAX_PLAIN)
         {
-            take = VMXDECK_SECURE_MAX_PLAIN;
+            take = EMBR_LINK_CHANNEL_MAX_PLAIN;
         }
         const size_t room   = VMXDECK_WEB_TX_CAPACITY - pClient->txSize;
-        const size_t sealed = vmxDeckSecureSeal(
+        const size_t sealed = embrLinkChannelSeal(
             &pClient->secure, &pFrame[at], take, &pClient->tx[pClient->txSize],
             room
         );
@@ -734,14 +737,14 @@ s_onEstablished
     vmxDeckWebClient_t *pClient
 )
 {
-    uint8_t fingerprint[VMXDECK_SECURE_FINGERPRINT_SIZE];
-    vmxDeckSecureFingerprint(
-        vmxDeckSecureHostKey(&pClient->secure), fingerprint
+    uint8_t fingerprint[EMBR_LINK_CHANNEL_FINGERPRINT_SIZE];
+    embrLinkChannelFingerprint(
+        embrLinkChannelHostKey(&pClient->secure), fingerprint
     );
     if (pClient->bPinned &&
         (memcmp(fingerprint, pClient->hostKey, sizeof(fingerprint)) != 0))
     {
-        vmxDeckSecureWipe(&pClient->secure);
+        embrLinkChannelWipe(&pClient->secure);
         pClient->pendingSize = 0U;
         pClient->secureState = (uint8_t)VMXDECK_WEB_SECURE_WRONG_HOST;
         return;

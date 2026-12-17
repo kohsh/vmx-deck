@@ -83,7 +83,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     hal_start = add(Box("hal_start", 458, 1086, 300, 84, "embr::board_stm32f411ce_blackpill", "start-up · faults · syscalls · sysmem", "OBJECT (FW)", "firmware"))
     hal_if = add(Box("hal_if", 780, 1086, 232, 84, "embr::hal", "gpio | pwm | qtim | spi | uart | usb", "INTERFACE (C11)", "shared"))
     wp = add(Box("wp", 1048, 1086, 255, 84, "vmxdeck::wire_protocol", "frame (embr::codec) · codec · vmx_if", "STATIC (C11)", "shared"))
-    transport = add(Box("transport", 1518, 1086, 250, 84, "embr::link_* + secure", "TCP · serial (Embr) · server_transport", "STATIC (C++20)", "host"))
+    transport = add(Box("transport", 1518, 1086, 250, 84, "embr::link_* (Embr)", "TCP · serial · secure · pairing", "STATIC (C++20)", "host"))
     vmx_mock = add(Box("vmx_mock", 2530, 1086, 220, 84, "vmx::mock (from vmx)", "MockVolumeMixer · fakes", "EXT (HOST)", "external", True))
 
     # ---- Tier 2: Concrete Backends & Core Libraries (y = 854, h = 84) -------
@@ -199,7 +199,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_wp_pub.add_seg(2005, 1022, 2005, test_cli_core.bottom)
     n_wp_pub.up_arrows.append((2005, test_cli_core.bottom))
 
-    # vmxdeck::server_transport -> server_core & test_cli_core (PUBLIC)
+    # Embr Link -> server_core & test_cli_core (PUBLIC)
     # Note: lands LEFT of wp_pub on test_cli_core (1910 < 2005) -> 0 crossings between wp & transport!
     n_tr_pub = new_net("transport_pub", "public")
     n_tr_pub.connect_up((transport.cx, transport.top), (1682, server_core.bottom), bus_y=994)
@@ -239,7 +239,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_srv_hs = new_net("server_core_to_host_service", "public")
     n_srv_hs.connect_up((1650, server_core.top), (1650, host_service.bottom))
 
-    # vmxdeck::server_transport -> vmxdeck::host_service (PUBLIC, via the 1762..1824 gap)
+    # Embr Link -> vmxdeck::host_service (PUBLIC, via the 1762..1824 gap)
     n_tr_hs = new_net("transport_to_host_service", "public")
     n_tr_hs.dots.append((1780, 994))
     n_tr_hs.add_seg(1780, 994, 1780, 780)
@@ -294,7 +294,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     # the crypto, auth and web libraries in section 8; Embr's drivers are tested
     # in Embr):
     #   wire_protocol, client_core, client_front_panel_sim,
-    #   server_transport, server_core, server_test_client, host_service,
+    #   Embr Link, server_core, server_test_client, host_service,
     #   mixer_model, and vmx::mock (from VMX)
     # Merged along y=546, rising up far-right gutter x=2158 (outside ALL Tier 4->5 lines!).
     n_ut = new_net("unit_tests_bus", "unit_test")
@@ -303,7 +303,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_ut.dots.append((1152, 546))
     n_ut.add_seg(1240, fp_core.top, 1240, 546)  # client_front_panel_sim
     n_ut.dots.append((1240, 546))
-    n_ut.route_trunk_up((1572, transport.top), 1464, 966, 546, (1464, 546), with_arrow=False)  # server_transport
+    n_ut.route_trunk_up((1572, transport.top), 1464, 966, 546, (1464, 546), with_arrow=False)  # Embr Link
     n_ut.dots.append((1464, 546))
     n_ut.add_seg(1542, server_core.top, 1542, 546)  # server_core
     n_ut.dots.append((1542, 546))
@@ -377,8 +377,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
         n.segments = [(a[0], a[1], b[0], b[1]) for (a, b) in n.segments]
 
     board_spec = add(Box("board_spec", 480, 854, 220, 84, "vmxdeck::board_spec", "display · panel geometry", "INTERFACE (C11)", "shared"))
-    secure_channel = add(Box("secure_channel", 790, 1316, 240, 84, "vmxdeck::secure_channel", "encrypted host ↔ client channel", "STATIC (C11)", "shared"))
-    client_auth = add(Box("client_auth", 1730, 1316, 260, 84, "vmxdeck::client_auth", "pairing · who may connect", "STATIC (C++20)", "host"))
+    secure_identity = add(Box("secure_identity", 790, 1316, 240, 84, "vmxdeck::secure_identity", "channel magic · key label · files", "STATIC (C11)", "shared"))
     web_service = add(Box("web_service", 1830, 854, 240, 84, "vmxdeck::web_service", "WebListener · HTTP + WebSocket", "STATIC (C++20)", "host"))
     web_assets = add(Box("web_assets", 1830, 622, 240, 84, "vmxdeck::web_assets", "web mixer page + .wasm, embedded", "STATIC (C++20)", "host"))
     web_client = add(Box("web_client", 2110, 622, 180, 84, "vmxdeck::web_client", "web mixer client (C11)", "STATIC (C11)", "shared"))
@@ -387,44 +386,28 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     ext_mono = add(Box("ext_mono", 800, 1534, 180, 84, "Monocypher 4.0.2", "crypto primitives (C99)", "EXT (SHARED)", "external", True))
     ext_crow = add(Box("ext_crow", 1910, 1534, 190, 84, "Crow v1.3.5", "HTTP + WebSocket headers", "EXT (HOST)", "external", True))
 
-    # Monocypher -> secure_channel; Crow -> web_service (PRIVATE, straight up)
-    n_mono = new_net("monocypher_to_secure_channel", "private")
-    n_mono.connect_up((890, ext_mono.top), (890, secure_channel.bottom))
+    # Crow -> web_service (PRIVATE, straight up)
     n_crow = new_net("crow_to_web_service", "private")
     n_crow.connect_up((2000, ext_crow.top), (2000, web_service.bottom))
 
-    # vmxdeck::secure_channel -> client_auth, server_transport, web_client, the .wasm (PRIVATE)
-    n_sc = new_net("secure_channel_priv", "private")
-    n_sc.add_seg(1000, secure_channel.bottom, 1000, 1420)
+    # vmxdeck::secure_identity -> host_service, server, web_client, the .wasm (PRIVATE)
+    n_sc = new_net("secure_identity_priv", "private")
+    n_sc.add_seg(1000, secure_identity.bottom, 1000, 1420)
     n_sc.add_seg(1000, 1420, 2250, 1420)
-    n_sc.add_seg(1760, 1420, 1760, client_auth.bottom)
-    n_sc.up_arrows.append((1760, client_auth.bottom))
-    n_sc.dots.append((1760, 1420))
-    n_sc.add_seg(1700, 1420, 1700, transport.bottom)
-    n_sc.up_arrows.append((1700, transport.bottom))
-    n_sc.dots.append((1700, 1420))
+    n_sc.add_seg(1800, 1420, 1800, 532)
+    n_sc.dots.append((1800, 1420))
+    n_sc.dots.append((1800, 696))
+    n_sc.add_seg(1800, 696, host_service.right, 696)
+    n_sc.left_arrows.append((host_service.right, 696))
+    n_sc.dots.append((1800, 532))  # joins the bus into server (vmxdeck_server_app)
     n_sc.add_seg(2250, 1420, 2250, web_client.bottom)
     n_sc.up_arrows.append((2250, web_client.bottom))
-    n_sc.add_seg(1020, secure_channel.top, 1020, 1290)
+    n_sc.add_seg(1020, secure_identity.top, 1020, 1290)
     n_sc.add_seg(1020, 1290, 1033, 1290)
     n_sc.add_seg(1033, 1290, 1033, wasm.bottom)
     n_sc.up_arrows.append((1033, wasm.bottom))
 
-    # vmxdeck::wire_protocol -> client_auth (PUBLIC, along Tier 1)
-    n_wp_ca = new_net("wire_protocol_to_client_auth", "public")
-    n_wp_ca.add_seg(wp.right, 1350, client_auth.left, 1350)
-    n_wp_ca.right_arrows.append((client_auth.left, 1350))
-
-    # vmxdeck::client_auth -> server_transport, host_service, server (PUBLIC)
-    n_ca = new_net("client_auth_pub", "public")
-    n_ca.connect_up((1750, client_auth.top), (1750, transport.bottom))
-    n_ca.add_seg(1800, client_auth.top, 1800, 532)
-    n_ca.dots.append((1800, 696))
-    n_ca.add_seg(1800, 696, host_service.right, 696)
-    n_ca.left_arrows.append((host_service.right, 696))
-    n_ca.dots.append((1800, 532))  # joins the PUBLIC bus into server (vmxdeck_server_app)
-
-    # vmxdeck::server_transport -> web_service (PUBLIC)
+    # Embr Link -> web_service (PUBLIC)
     n_tr_ws = new_net("transport_to_web_service", "public")
     n_tr_ws.add_seg(transport.right, 1110, 1860, 1110)
     n_tr_ws.add_seg(1860, 1110, 1860, web_service.bottom)
@@ -467,12 +450,10 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_wasm_t = new_net("wasm_tests_if", "interface")
     n_wasm_t.connect_up((920, wasm.top), (920, wasm_tests.bottom))
 
-    # vmxdeck_unit_tests -> secure_channel, client_auth, web_service, web_assets, web_client
-    n_ut.add_seg(900, secure_channel.top, 900, 1300)
+    # vmxdeck_unit_tests -> secure_identity, web_service, web_assets, web_client
+    n_ut.add_seg(900, secure_identity.top, 900, 1300)
     n_ut.add_seg(900, 1300, 1076, 1300)
     n_ut.dots.append((1076, 1300))
-    n_ut.add_seg(1811, client_auth.top, 1811, 546)
-    n_ut.dots.append((1811, 546))
     n_ut.add_seg(1930, web_assets.top, 1930, 546)
     n_ut.dots.append((1930, 546))
     n_ut.add_seg(web_service.right, 880, 2090, 880)

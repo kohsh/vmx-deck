@@ -9,8 +9,10 @@
 #include "HostStatusModel.h"
 #include "HostWorker.h"
 #include <vmxdeck/host_service/ClientHost.h>
+#include <vmxdeck/secure_identity/secure_identity.h>
 
 /* ==== Library Includes ==================================================== */
+#include <embr/link/secure/SecureHostTransport.h>
 #include <embr/link/serial/SerialPortWatcher.h>
 #include <embr/link/serial/SerialTransport.h>
 #include <embr/link/transport/TcpListener.h>
@@ -18,7 +20,6 @@
 #include <vmxdeck/host_service/DeckFirmwareUpdate.h>
 #include <vmxdeck/server/ServerSession.h>
 #include <vmxdeck/server/VmxBridge.h>
-#include <vmxdeck/server_transport/SecureHostTransport.h>
 #include <vmxdeck/web_service/WebListener.h>
 #include <vmxdeck/wire_protocol/usb_identity.h>
 #include <vmxdeck/wire_protocol/vmx_serial_if.h>
@@ -325,7 +326,7 @@ ClientHost::setRequirePairing
 void
 ClientHost::setHostKey
 (
-    std::shared_ptr<const vmxdeck::client_auth::HostKey> pKey
+    std::shared_ptr<const embr::link::HostKey> pKey
 )
 {
     m_pImpl->worker.run([this, &pKey]
@@ -882,10 +883,10 @@ ClientHost::Impl::onNetworkAccepted
         // Encrypted unless pairing is off or the client is on this computer.
         const bool bRequireSecure =
             config.bRequirePairing && !pTransport->isLoopbackPeer();
-        pTransport =
-            std::make_shared<vmxdeck::server_transport::SecureHostTransport>(
-                std::move(pTransport), config.pHostKey, bRequireSecure
-            );
+        pTransport = std::make_shared<embr::link::SecureHostTransport>(
+            vmxDeckSecureIdentity, std::move(pTransport), config.pHostKey,
+            bRequireSecure
+        );
     }
     ClientStatus status;
     status.kind     = kind;

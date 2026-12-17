@@ -8,7 +8,7 @@ const encoder = new TextEncoder();
 /** Token length in bytes (`VMXDECK_TOKEN_SIZE`). */
 export const TOKEN_SIZE = 32;
 
-/** Host key fingerprint length in bytes (`VMXDECK_SECURE_FINGERPRINT_SIZE`). */
+/** Host key fingerprint length in bytes (`EMBR_LINK_CHANNEL_FINGERPRINT_SIZE`). */
 export const FINGERPRINT_SIZE = 16;
 
 /** Secure channel states, as `vmxDeckWebSecureState_t`. */

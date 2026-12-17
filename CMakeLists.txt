@@ -53,8 +53,9 @@ if(VMXDECK_TARGET STREQUAL "web")
 else()
   set(EMBR_WITH_BOOT ${VMXDECK_BUILD_BOOTLOADER} CACHE BOOL "" FORCE)
 endif()
-# Embr Link: the hosts' TCP and serial byte streams.
-if(VMXDECK_TARGET STREQUAL "host")
+# Embr Link: the hosts' TCP and serial byte streams, the secure channel and
+# pairing (the web build gets only the channel).
+if(VMXDECK_TARGET STREQUAL "host" OR VMXDECK_TARGET STREQUAL "web")
   set(EMBR_WITH_LINK ON CACHE BOOL "" FORCE)
 else()
   set(EMBR_WITH_LINK OFF CACHE BOOL "" FORCE)

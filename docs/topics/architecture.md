@@ -85,9 +85,9 @@ client and the browser run the same protocol code.
 | Container | Built from |
 | :-- | :-- |
 | Firmware | [wire_protocol](../../src/wire_protocol/README.md), [client_core](../../src/client_core/README.md), Embr's [drivers](https://github.com/kohsh/embr/blob/main/src/drv/README.md), [HAL](https://github.com/kohsh/embr/blob/main/src/hal/README.md) and [OS](https://github.com/kohsh/embr/blob/main/src/os/README.md), [board_spec](../../src/board_spec/README.md) |
-| Web mixer | [wire_protocol](../../src/wire_protocol/README.md), [client_core](../../src/client_core/README.md), [secure_channel](../../src/secure_channel/README.md), and its page, served by [web_service](../../src/web_service/README.md) from [web_assets](../../src/web_assets/README.md) |
-| Desktop apps | [app_core](../../src/app_core/README.md), over [host_service](../../src/host_service/README.md), [client_auth](../../src/client_auth/README.md), [mixer_model](../../src/mixer_model/README.md), VMX (`vmx::core`, with its volume memory, and `vmx::mock`) |
-| `server` | [host_service](../../src/host_service/README.md), its own session library, [client_auth](../../src/client_auth/README.md), [secure_channel](../../src/secure_channel/README.md), [server_transport](../../src/server_transport/README.md), Embr Link (`embr::link_transport`, `embr::link_serial`), VMX (`vmx::core`, with its volume memory, and `vmx::mock`) |
+| Web mixer | [wire_protocol](../../src/wire_protocol/README.md), [client_core](../../src/client_core/README.md), [secure_identity](../../src/secure_identity/README.md) with Embr's `embr::link_channel`, and its page, served by [web_service](../../src/web_service/README.md) from [web_assets](../../src/web_assets/README.md) |
+| Desktop apps | [app_core](../../src/app_core/README.md), over [host_service](../../src/host_service/README.md), Embr's `embr::link_pairing`, [mixer_model](../../src/mixer_model/README.md), VMX (`vmx::core`, with its volume memory, and `vmx::mock`) |
+| `server` | [host_service](../../src/host_service/README.md), its own session library, [secure_identity](../../src/secure_identity/README.md), Embr Link (`embr::link_transport`, `embr::link_serial`, `embr::link_channel`, `embr::link_pairing`, `embr::link_secure`), VMX (`vmx::core`, with its volume memory, and `vmx::mock`) |
 
 [Build Architecture](build_architecture.md) draws every library and test
 target with its dependencies, and lists which headers each may see.

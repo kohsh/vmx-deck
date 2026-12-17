@@ -65,7 +65,7 @@ typedef enum vmxDeckWebSecureState
 /** @brief Where JavaScript writes 32 random bytes before `SecureStart()`. */
 uint8_t *vmxDeckWebClientRandomBuffer(vmxDeckWebClient_t *pClient);
 /**
- * @brief The host key's `VMXDECK_SECURE_FINGERPRINT_SIZE`-byte fingerprint:
+ * @brief The host key's `EMBR_LINK_CHANNEL_FINGERPRINT_SIZE`-byte fingerprint:
  *        JavaScript writes the expected one here before a pinned
  *        `SecureStart()`; once established it holds the host's.
  */

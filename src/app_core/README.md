@@ -3,7 +3,7 @@
 **Component** (C++20, host). `AppCore`: the shared mixer, the apps' observer and the `ClientHost` behind
 one handle the native apps bind to, with no exceptions, plain values and a C
 wake callback. It also owns the paired devices
-([Client Auth](../client_auth/README.md)): `beginPairing()` gives the code,
+(Embr's [pairing store](https://github.com/kohsh/embr/blob/main/src/link/pairing/README.md)): `beginPairing()` gives the code,
 link and QR code the apps' **Add Device** sheet shows, and
 `pairedClients()` and `revokePairedClient()` back their **Paired Devices**
 list. The host key for the encrypted channel is kept as `host-key.txt` beside

@@ -8,7 +8,7 @@
 #include <vmxdeck/server/ServerSession.h>
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/client_auth/PairingStore.h>
+#include <embr/link/pairing/PairingStore.h>
 #include <vmxdeck/wire_protocol/codec.h>
 
 /* ==== Standard Library Includes =========================================== */
@@ -22,6 +22,11 @@
 
 namespace vmxdeck::server
 {
+
+// The wire protocol carries Embr Link Pairing's tokens, codes and names.
+static_assert(VMXDECK_TOKEN_SIZE == embr::link::kAccessTokenSize);
+static_assert(VMXDECK_PAIRING_CODE_DIGITS == embr::link::kPairingCodeDigits);
+static_assert(VMXDECK_MAX_NAME_LEN == embr::link::kMaxDeviceNameLength);
 
 /* ==== Forward Declarations ================================================ */
 
@@ -639,8 +644,8 @@ ServerSession::handleAuth
         return;
     }
 
-    std::optional<vmxdeck::client_auth::PairedDevice> device;
-    std::optional<vmxdeck::client_auth::Pairing>      pairing;
+    std::optional<embr::link::PairedDevice> device;
+    std::optional<embr::link::Pairing>      pairing;
     if (bPair)
     {
         pairing = m_config.pPairing->pair(

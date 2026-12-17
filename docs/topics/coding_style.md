@@ -21,7 +21,7 @@ This document defines the canonical formatting, linting, naming, and file layout
 - **Internal file-scope `static` functions:** `s_camelCase` (e.g., `s_adjustSelectedVolume`, `s_toggleSelectedMute`)
 - **Macros & enum constants:** `UPPER_SNAKE_CASE`
 
-### C++20 (`server_transport`, `server`, `server_test_client`, `client_front_panel_sim`, `tests`)
+### C++20 (`host_service`, `server`, `server_test_client`, `client_front_panel_sim`, `tests`)
 - **Classes, structs, enums, enum constants, type aliases, template params:** `PascalCase`
 - **Functions, methods, local variables, parameters:** `camelCase`
 - **Class members:** `m_` prefix (e.g., `m_pLink`, `m_bIsFirst`, `m_cbMutex`)
@@ -52,7 +52,7 @@ Order file sections consistently with single-line 80-column section banners (`/*
 
 ## 4. Host C++ File Organization & Platform Selection
 
-These rules apply to the C++20 host libraries and executables under `src/` and `tests/` (`server_transport`, `server`, `server_test_client`, `client_front_panel_sim`, and the rest). They keep units reviewable and unit-testable on their own, and keep incremental rebuilds cheap.
+These rules apply to the C++20 host libraries and executables under `src/` and `tests/` (`host_service`, `server`, `server_test_client`, `client_front_panel_sim`, and the rest). They keep units reviewable and unit-testable on their own, and keep incremental rebuilds cheap.
 
 The desktop front ends in `apps/` (Swift, C#, and the Windows app's C++/CLI bridge) are outside this guide's tooling and follow their own languages' conventions; see [Repository Layout: `src/` and `apps/`](build_architecture.md#repository-layout-src-and-apps) for what goes where.
 

@@ -52,6 +52,7 @@ target_link_libraries(vmxdeck_app_core
   PUBLIC vmxdeck::host_service
   PRIVATE vmx::mock
   PRIVATE vmxdeck::web_assets
+  PRIVATE vmxdeck::secure_identity
 )
 
 if (TARGET vmxdeck_app_core_sdk)
@@ -64,6 +65,7 @@ if (TARGET vmxdeck_app_core_sdk)
     PUBLIC vmxdeck::host_service
     PRIVATE vmx::mock
     PRIVATE vmxdeck::web_assets
+    PRIVATE vmxdeck::secure_identity
   )
 endif()
 

@@ -18,8 +18,6 @@ vmxdeck_make_third_party_available(googletest)
 set(vmxdeck_unit_test_sources
   unit/FrameTest.cpp
   unit/CodecTest.cpp
-  unit/ClientAuthTest.cpp
-  unit/SecureChannelTest.cpp
   unit/EndpointRecorder.h
   unit/MockWireClient.h
   unit/HostConfigTest.cpp
@@ -108,10 +106,9 @@ if (VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM)
   )
 endif()
 list(APPEND vmxdeck_unit_test_libraries
-  vmxdeck::server_transport
+  embr::link_secure
   embr::link_serial
-  vmxdeck::client_auth
-  vmxdeck::secure_channel
+  vmxdeck::secure_identity
   vmxdeck::wire_protocol
   asio_standalone
   embr::sim_test_support

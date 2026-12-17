@@ -7,12 +7,13 @@
 /* ==== Application Includes ================================================ */
 #include <embr/boot/update/Package.h>
 #include <vmxdeck/app_core/AppCore.h>
+#include <vmxdeck/secure_identity/secure_identity.h>
 
 /* ==== Library Includes ==================================================== */
+#include <embr/link/pairing/HostKey.h>
+#include <embr/link/pairing/PairingStore.h>
 #include <vmx/VolumeMixer.h>
 #include <vmx/mock/MockVolumeMixer.h>
-#include <vmxdeck/client_auth/HostKey.h>
-#include <vmxdeck/client_auth/PairingStore.h>
 #include <vmxdeck/host_service/BoardCatalog.h>
 #include <vmxdeck/host_service/ClientHost.h>
 #include <vmxdeck/host_service/PairingLink.h>
@@ -43,7 +44,7 @@ serialConfig(const AppSettings &settings);
 vmxdeck::host_service::TcpSourceConfig tcpConfig(const AppSettings &settings);
 vmxdeck::host_service::WebSourceConfig webConfig(const AppSettings &settings);
 vmxdeck::host_service::ClientHostConfig
-hostConfig(const std::shared_ptr<vmxdeck::client_auth::PairingStore> &pPairing);
+hostConfig(const std::shared_ptr<embr::link::PairingStore> &pPairing);
 uint16_t endpointPort(std::string_view endpoint);
 int64_t  unixMs(std::chrono::system_clock::time_point time);
 bool     sameSerial(const AppSettings &a, const AppSettings &b);
@@ -68,9 +69,9 @@ void         storeError(
 
 struct AppCore::Impl
 {
-    std::shared_ptr<vmx::VolumeMixer>                   pMixer;
-    std::shared_ptr<vmxdeck::client_auth::PairingStore> pPairing =
-        std::make_shared<vmxdeck::client_auth::PairingStore>();
+    std::shared_ptr<vmx::VolumeMixer>         pMixer;
+    std::shared_ptr<embr::link::PairingStore> pPairing =
+        std::make_shared<embr::link::PairingStore>(VMXDECK_PAIRING_FILE_TAG);
     vmxdeck::mixer_model::MixerModel  observer;
     vmxdeck::host_service::ClientHost clientHost;
 
@@ -81,7 +82,7 @@ struct AppCore::Impl
 
     /** @brief The host key, kept beside the pairing file (guarded by
      *         `mutex`). */
-    std::shared_ptr<const vmxdeck::client_auth::HostKey> pHostKey;
+    std::shared_ptr<const embr::link::HostKey> pHostKey;
 
     /** @brief The firmware the app offers its decks (guarded by `mutex`). */
     std::optional<embr::boot::Package> firmwarePackage;
@@ -115,11 +116,15 @@ struct AppCore::Impl
                       "host-key.txt";
         }
         std::string error;
-        auto pKey = vmxdeck::client_auth::HostKey::loadOrCreate(keyFile, error);
+        auto        pKey = embr::link::HostKey::loadOrCreate(
+            keyFile, VMXDECK_HOST_KEY_FILE_TAG, error
+        );
         if (!pKey)
         {
             // An unreadable key file is kept; this run uses its own key.
-            pKey = vmxdeck::client_auth::HostKey::loadOrCreate({}, error);
+            pKey = embr::link::HostKey::loadOrCreate(
+                {}, VMXDECK_HOST_KEY_FILE_TAG, error
+            );
         }
         if (!error.empty())
         {
@@ -1076,7 +1081,7 @@ webConfig
 vmxdeck::host_service::ClientHostConfig
 hostConfig
 (
-    const std::shared_ptr<vmxdeck::client_auth::PairingStore> &pPairing
+    const std::shared_ptr<embr::link::PairingStore> &pPairing
 )
 {
     vmxdeck::host_service::ClientHostConfig cfg;

@@ -128,7 +128,7 @@ class ClientHost
      * @brief The host's secure-channel key (see `ClientHostConfig::pHostKey`)
      *        for clients that connect from now on.
      */
-    void setHostKey(std::shared_ptr<const vmxdeck::client_auth::HostKey> pKey);
+    void setHostKey(std::shared_ptr<const embr::link::HostKey> pKey);
 
     /**
      * @brief Forgets the paired device @p deviceId and disconnects its

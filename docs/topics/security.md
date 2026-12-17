@@ -78,7 +78,7 @@ other web pages in the same browser:
 ## Encryption
 
 Network clients talk to the host through the
-[Secure Channel](../../src/secure_channel/README.md): an X25519 key agreement
+Embr's [secure channel](https://github.com/kohsh/embr/blob/main/src/link/channel/README.md): an X25519 key agreement
 with the host's long-term **host key**, then XChaCha20-Poly1305 records. The
 pairing code, the token and every volume change travel encrypted, and an
 altered or replayed record ends the connection.
@@ -112,10 +112,12 @@ altered or replayed record ends the connection.
 - **This computer.** Anything running as you can read the token and key
   files, and clients on loopback are trusted.
 
-Implemented by [Secure Channel](../../src/secure_channel/README.md)
-(encryption), [Client Auth](../../src/client_auth/README.md) (codes, tokens
-and the host key), [Server Transport](../../src/server_transport/README.md)
-(the encrypting transports), [Server](../../src/server/README.md) (the
+Implemented by Embr Link's [channel](https://github.com/kohsh/embr/blob/main/src/link/channel/README.md)
+(encryption), [pairing](https://github.com/kohsh/embr/blob/main/src/link/pairing/README.md) (codes, tokens
+and the host key) and [secure transports](https://github.com/kohsh/embr/blob/main/src/link/secure/README.md)
+(the encrypting transports), with VMX Deck's
+[Secure Identity](../../src/secure_identity/README.md) (its channel magic,
+key label and file names), [Server](../../src/server/README.md) (the
 session's check),
 [Host Service](../../src/host_service/README.md) (who must pair, links and
 QR codes) and [Web Service](../../src/web_service/README.md) (the web

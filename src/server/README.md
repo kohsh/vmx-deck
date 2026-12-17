@@ -37,7 +37,7 @@ on the terminal, making a new one when it is used or expires.
 `--pairing-file <path>` keeps paired clients across runs (in memory
 otherwise), and `--no-pairing` lets any client in, for trusted networks only.
 Network clients must also encrypt (the
-[Secure Channel](../secure_channel/README.md)); `--host-key-file <path>` keeps
+Embr's [secure channel](https://github.com/kohsh/embr/blob/main/src/link/channel/README.md)); `--host-key-file <path>` keeps
 the host key, printed as `HOST KEY <fingerprint>`, across runs (a new one
 every run otherwise, which makes clients pair again).
 
@@ -53,4 +53,4 @@ macOS needs: Windows remembers app volumes itself); off without it.
 with the apps: `vmxdeck::server::VmxBridge` adapts a vmx mixer to the
 protocol, and `vmxdeck::server::ServerSession` is one client's protocol state
 machine, which also checks a network client's token or pairing code with
-[Client Auth](../client_auth/README.md) before it lets the client in. API: [`vmxdeck_server`](https://kohsh.github.io/vmx-deck/group__vmxdeck__server.html).
+Embr's [pairing store](https://github.com/kohsh/embr/blob/main/src/link/pairing/README.md) before it lets the client in. API: [`vmxdeck_server`](https://kohsh.github.io/vmx-deck/group__vmxdeck__server.html).
