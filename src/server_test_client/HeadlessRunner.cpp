@@ -32,12 +32,11 @@ namespace
 void printList(const ClientModel &model, std::mutex &outMutex);
 void printStats(const ClientModel &model, std::mutex &outMutex);
 bool processHeadlessCommand(
-    const std::string  &cmd,
-    std::istringstream &iss,
-    ClientModel        &model,
-    const std::shared_ptr<vmxdeck::server_transport::TcpClientTransport>
-               &pTcpTransport,
-    std::mutex &outMutex
+    const std::string                                     &cmd,
+    std::istringstream                                    &iss,
+    ClientModel                                           &model,
+    const std::shared_ptr<embr::link::TcpClientTransport> &pTcpTransport,
+    std::mutex                                            &outMutex
 );
 
 } // namespace
@@ -47,9 +46,8 @@ bool processHeadlessCommand(
 int
 runHeadless
 (
-    ClientModel &model,
-    const std::shared_ptr<vmxdeck::server_transport::TcpClientTransport>
-        &pTcpTransport
+    ClientModel                                           &model,
+    const std::shared_ptr<embr::link::TcpClientTransport> &pTcpTransport
 )
 {
     std::mutex outMutex;
@@ -180,12 +178,11 @@ printStats
 bool
 processHeadlessCommand
 (
-    const std::string  &cmd,
-    std::istringstream &iss,
-    ClientModel        &model,
-    const std::shared_ptr<vmxdeck::server_transport::TcpClientTransport>
-               &pTcpTransport,
-    std::mutex &outMutex
+    const std::string                                     &cmd,
+    std::istringstream                                    &iss,
+    ClientModel                                           &model,
+    const std::shared_ptr<embr::link::TcpClientTransport> &pTcpTransport,
+    std::mutex                                            &outMutex
 )
 {
     if ((cmd == "quit") || (cmd == "exit"))

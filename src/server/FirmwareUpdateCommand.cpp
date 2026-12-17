@@ -9,9 +9,9 @@
 
 /* ==== Library Includes ==================================================== */
 #include <embr/boot/update/Package.h>
+#include <embr/link/serial/SerialDiscovery.h>
 #include <fmt/core.h>
 #include <vmxdeck/host_service/DeckFirmwareUpdate.h>
-#include <vmxdeck/server_transport/SerialDiscovery.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
@@ -129,7 +129,7 @@ std::optional<std::string>
 findDeckPort()
 {
     using vmxdeck::host_service::DeckFirmwareUpdate;
-    const auto ports = vmxdeck::server_transport::enumerateSerialPorts();
+    const auto ports = embr::link::enumerateSerialPorts();
     // A deck's app first; else one already in update mode.
     for (const bool bBootloader : {false, true})
     {

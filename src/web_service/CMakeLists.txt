@@ -54,7 +54,7 @@ target_include_directories(vmxdeck_web_service
 # ==== Link Libraries ==========================================================
 
 target_link_libraries(vmxdeck_web_service
-  PUBLIC vmxdeck::server_transport
+  PUBLIC embr::link_transport
   PRIVATE crow_headers
   PRIVATE Threads::Threads
 )

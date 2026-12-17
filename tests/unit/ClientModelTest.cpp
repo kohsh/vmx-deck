@@ -7,11 +7,11 @@
 #include <vmx/mock/FakeVolumeMixer.h>
 
 /* ==== Library Includes ==================================================== */
+#include <embr/link/transport/InMemoryTransport.h>
 #include <gtest/gtest.h>
 #include <vmxdeck/server/ServerSession.h>
 #include <vmxdeck/server/VmxBridge.h>
 #include <vmxdeck/server_test_client/ClientModel.h>
-#include <vmxdeck/server_transport/InMemoryTransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
@@ -27,6 +27,7 @@ namespace
 {
 
 using namespace std::chrono_literals;
+using embr::link::InMemoryTransport;
 using vmx::mock::FakeAudioDevice;
 using vmx::mock::FakeAudioSession;
 using vmx::mock::FakeVolumeMixer;
@@ -38,7 +39,6 @@ using vmxdeck::server_test_client::ClientModel;
 using vmxdeck::server_test_client::ClientModelConfig;
 using vmxdeck::server_test_client::ClientSnapshot;
 using vmxdeck::server_test_client::ClientState;
-using vmxdeck::server_transport::InMemoryTransport;
 
 /* ==== Internal Types ====================================================== */
 

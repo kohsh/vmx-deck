@@ -11,7 +11,7 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/server_transport/ITransport.h>
+#include <embr/link/transport/ITransport.h>
 #include <vmxdeck/wire_protocol/frame.h>
 #include <vmxdeck/wire_protocol/vmx_serial_if.h>
 
@@ -203,8 +203,8 @@ struct ClientCallbacks
  *        `server_test_client`.
  *
  * Speaks the @ref vmxdeck_wire_protocol framing and message layer over any
- * `vmxdeck::server_transport::ITransport` (TCP, serial/PTY, or
- * `vmxdeck::server_transport::InMemoryTransport`), exposing thread-safe state
+ * `embr::link::ITransport` (TCP, serial/PTY, or
+ * `embr::link::InMemoryTransport`), exposing thread-safe state
  * snapshots (`ClientSnapshot`) and control commands for both headless CLI
  * (`runHeadless()`) and interactive FTXUI (`runInteractive()`) front-ends.
  */
@@ -217,8 +217,8 @@ class ClientModel
      * @param config     Handshake, heartbeat, and protocol log settings.
      */
     explicit ClientModel(
-        std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport,
-        ClientModelConfig                                      config = {}
+        std::shared_ptr<embr::link::ITransport> pTransport,
+        ClientModelConfig                       config = {}
     );
     ~ClientModel();
 
@@ -302,9 +302,9 @@ class ClientModel
     [[nodiscard]] uint32_t        nowMillis32() const;
     [[nodiscard]] ClientCallbacks copyCallbacks() const;
 
-    std::shared_ptr<vmxdeck::server_transport::ITransport> m_pTransport;
-    ClientModelConfig                                      m_config;
-    std::chrono::steady_clock::time_point                  m_startTime;
+    std::shared_ptr<embr::link::ITransport> m_pTransport;
+    ClientModelConfig                       m_config;
+    std::chrono::steady_clock::time_point   m_startTime;
 
     std::atomic<bool>        m_bRunning{false};
     std::atomic<bool>        m_bStopping{false};

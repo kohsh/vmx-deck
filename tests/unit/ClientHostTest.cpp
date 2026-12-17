@@ -9,6 +9,8 @@
 #include <vmx/mock/FakeVolumeMixer.h>
 
 /* ==== Library Includes ==================================================== */
+#include <embr/link/transport/ITransport.h>
+#include <embr/link/transport/TcpClientTransport.h>
 #include <embr/sim/test_support/PseudoTerminal.h>
 #include <gtest/gtest.h>
 #include <vmxdeck/client_auth/HostKey.h>
@@ -16,9 +18,7 @@
 #include <vmxdeck/client_core/client_proto.h>
 #include <vmxdeck/host_service/ClientHost.h>
 #include <vmxdeck/host_service/PairingLink.h>
-#include <vmxdeck/server_transport/ITransport.h>
 #include <vmxdeck/server_transport/SecureClientTransport.h>
-#include <vmxdeck/server_transport/TcpClientTransport.h>
 #include <vmxdeck/web_client/web_client.h>
 #include <vmxdeck/wire_protocol/codec.h>
 #include <vmxdeck/wire_protocol/usb_identity.h>
@@ -46,6 +46,10 @@ namespace
 {
 
 using namespace std::chrono_literals;
+using embr::link::ITransport;
+using embr::link::SerialPortInfo;
+using embr::link::TcpClientTransport;
+using embr::link::TransportCallbacks;
 using embr::test_support::PseudoTerminal;
 using vmx::mock::FakeAudioDevice;
 using vmx::mock::FakeVolumeMixer;
@@ -61,11 +65,7 @@ using vmxdeck::host_service::TcpSourceConfig;
 using vmxdeck::host_service::TcpSourceState;
 using vmxdeck::host_service::WebSourceConfig;
 using vmxdeck::host_service::WebSourceState;
-using vmxdeck::server_transport::ITransport;
 using vmxdeck::server_transport::SecureClientTransport;
-using vmxdeck::server_transport::SerialPortInfo;
-using vmxdeck::server_transport::TcpClientTransport;
-using vmxdeck::server_transport::TransportCallbacks;
 using vmxdeck::testing::httpGet;
 using vmxdeck::testing::MockWireClient;
 using vmxdeck::testing::WebSocketTestClient;

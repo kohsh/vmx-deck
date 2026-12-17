@@ -11,14 +11,14 @@
 #include <vmxdeck/host_service/ClientHost.h>
 
 /* ==== Library Includes ==================================================== */
+#include <embr/link/serial/SerialPortWatcher.h>
+#include <embr/link/serial/SerialTransport.h>
+#include <embr/link/transport/TcpListener.h>
 #include <vmx/VolumeMixer.h>
 #include <vmxdeck/host_service/DeckFirmwareUpdate.h>
 #include <vmxdeck/server/ServerSession.h>
 #include <vmxdeck/server/VmxBridge.h>
 #include <vmxdeck/server_transport/SecureHostTransport.h>
-#include <vmxdeck/server_transport/SerialPortWatcher.h>
-#include <vmxdeck/server_transport/SerialTransport.h>
-#include <vmxdeck/server_transport/TcpListener.h>
 #include <vmxdeck/web_service/WebListener.h>
 #include <vmxdeck/wire_protocol/usb_identity.h>
 #include <vmxdeck/wire_protocol/vmx_serial_if.h>
@@ -68,9 +68,9 @@ struct ClientHost::Impl
     std::atomic<uint32_t> epochCounter{0U};
 
     // Worker-owned.
-    std::unique_ptr<vmxdeck::server_transport::SerialPortWatcher> pWatcher;
-    std::unique_ptr<vmxdeck::server_transport::TcpListener>       pListener;
-    std::unique_ptr<vmxdeck::web_service::WebListener>            pWebListener;
+    std::unique_ptr<embr::link::SerialPortWatcher>     pWatcher;
+    std::unique_ptr<embr::link::TcpListener>           pListener;
+    std::unique_ptr<vmxdeck::web_service::WebListener> pWebListener;
     uint64_t serialGeneration = 0U; /**< Bumped when the source stops, so
                                          callbacks still queued are ignored. */
     uint64_t tcpGeneration    = 0U;
@@ -117,13 +117,12 @@ struct ClientHost::Impl
     bool startWeb();
     /** @param bReportOff False when a restart follows (no passing `Off`). */
     void stopWeb(bool bReportOff = true);
-    void
-    onSerialPortAdded(const vmxdeck::server_transport::SerialPortInfo &info);
+    void onSerialPortAdded(const embr::link::SerialPortInfo &info);
     void onSerialPortRemoved(const std::string &path);
     /** @brief Adds a single-use network client (TCP or web). */
     void onNetworkAccepted(
-        ClientKind                                             kind,
-        std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport
+        ClientKind                              kind,
+        std::shared_ptr<embr::link::ITransport> pTransport
     );
     void onSessionStatus(
         uint64_t                                    id,
@@ -131,9 +130,9 @@ struct ClientHost::Impl
     );
     /** @brief Creates, registers and starts a client's session. */
     void addClient(
-        ClientStatus                                           status,
-        std::string                                            portPath,
-        std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport
+        ClientStatus                            status,
+        std::string                             portPath,
+        std::shared_ptr<embr::link::ITransport> pTransport
     );
     /** @brief Stops and forgets client @p id. */
     void removeClient(uint64_t id);
@@ -147,7 +146,7 @@ struct ClientHost::Impl
 
 /* ==== Public Function Implementations ===================================== */
 
-vmxdeck::server_transport::SerialMatchCriteria
+embr::link::SerialMatchCriteria
 vmxDeckDeviceCriteria()
 {
     return {
@@ -572,8 +571,8 @@ ClientHost::Impl::startSerial()
         {.state = SerialSourceState::WaitingForDevice, .endpoint = endpoint}
     );
 
-    pWatcher = std::make_unique<vmxdeck::server_transport::SerialPortWatcher>(
-        vmxdeck::server_transport::SerialPortWatcherConfig{
+    pWatcher = std::make_unique<embr::link::SerialPortWatcher>(
+        embr::link::SerialPortWatcherConfig{
             .criteria     = vmxDeckDeviceCriteria(),
             .fixedPort    = cfg.port,
             .pollInterval = cfg.pollInterval,
@@ -584,9 +583,7 @@ ClientHost::Impl::startSerial()
     pWatcher->setCallbacks(
         {
             .onPortAdded =
-                [this, generation](
-                    const vmxdeck::server_transport::SerialPortInfo &info
-                )
+                [this, generation](const embr::link::SerialPortInfo &info)
             {
                 worker.post(
                     // NOLINTNEXTLINE(bugprone-exception-escape): the worker catches
@@ -600,9 +597,7 @@ ClientHost::Impl::startSerial()
                 );
             },
             .onPortRemoved =
-                [this, generation](
-                    const vmxdeck::server_transport::SerialPortInfo &info
-                )
+                [this, generation](const embr::link::SerialPortInfo &info)
             {
                 worker.post(
                     [this, generation, path = info.port]
@@ -653,18 +648,15 @@ ClientHost::Impl::startTcp()
         );
         return true;
     }
-    pListener = std::make_unique<vmxdeck::server_transport::TcpListener>(
-        vmxdeck::server_transport::TcpListenerConfig{
+    pListener =
+        std::make_unique<embr::link::TcpListener>(embr::link::TcpListenerConfig{
             .bindHost       = cfg.bindHost,
             .port           = cfg.port,
             .maxConnections = cfg.maxConnections,
-        }
-    );
+        });
     const uint64_t generation = tcpGeneration;
     pListener->setAcceptHandler(
-        [this, generation](
-            std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport
-        )
+        [this, generation](std::shared_ptr<embr::link::ITransport> pTransport)
         {
             worker.post(
                 [this, generation, pTransport = std::move(pTransport)]
@@ -744,9 +736,7 @@ ClientHost::Impl::startWeb()
     );
     const uint64_t generation = webGeneration;
     pWebListener->setAcceptHandler(
-        [this, generation](
-            std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport
-        )
+        [this, generation](std::shared_ptr<embr::link::ITransport> pTransport)
         {
             worker.post(
                 [this, generation, pTransport = std::move(pTransport)]
@@ -812,21 +802,20 @@ ClientHost::Impl::stopWeb
 void
 ClientHost::Impl::onSerialPortAdded
 (
-    const vmxdeck::server_transport::SerialPortInfo &info
+    const embr::link::SerialPortInfo &info
 )
 {
     const bool bAuto = config.serial.port.empty();
     if (bAuto)
     {
         log("Auto-detected VMX Deck device: " +
-            vmxdeck::server_transport::formatSerialPortInfo(info));
+            embr::link::formatSerialPortInfo(info));
     }
-    vmxdeck::server_transport::SerialConfig serialCfg;
+    embr::link::SerialConfig serialCfg;
     serialCfg.port           = info.port;
     serialCfg.baudRate       = config.serial.baudRate;
     serialCfg.bAutoReconnect = true;
-    auto pTransport =
-        std::make_shared<vmxdeck::server_transport::SerialTransport>(serialCfg);
+    auto pTransport = std::make_shared<embr::link::SerialTransport>(serialCfg);
 
     ClientStatus status;
     status.kind     = ClientKind::Serial;
@@ -835,10 +824,9 @@ ClientHost::Impl::onSerialPortAdded
     status.port     = info.port;
     if (bAuto)
     {
-        status.deviceDescription =
-            vmxdeck::server_transport::formatSerialPortInfo(info);
-        status.usbProduct      = info.product;
-        status.usbSerialNumber = info.serialNumber;
+        status.deviceDescription = embr::link::formatSerialPortInfo(info);
+        status.usbProduct        = info.product;
+        status.usbSerialNumber   = info.serialNumber;
     }
     addClient(std::move(status), info.port, std::move(pTransport));
 }
@@ -885,8 +873,8 @@ ClientHost::Impl::onSerialPortRemoved
 void
 ClientHost::Impl::onNetworkAccepted
 (
-    ClientKind                                             kind,
-    std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport
+    ClientKind                              kind,
+    std::shared_ptr<embr::link::ITransport> pTransport
 )
 {
     if (config.pHostKey)
@@ -1018,9 +1006,9 @@ ClientHost::Impl::onSessionStatus
 void
 ClientHost::Impl::addClient
 (
-    ClientStatus                                           status,
-    std::string                                            portPath,
-    std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport
+    ClientStatus                            status,
+    std::string                             portPath,
+    std::shared_ptr<embr::link::ITransport> pTransport
 )
 {
     const uint64_t id = nextClientId++;

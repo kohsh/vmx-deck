@@ -6,7 +6,7 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/server_transport/ITransport.h>
+#include <embr/link/transport/ITransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
@@ -34,9 +34,9 @@ struct EndpointRecorder
     std::vector<uint8_t>    received;
     size_t                  receiveChunks = 0U;
 
-    vmxdeck::server_transport::TransportCallbacks makeCallbacks()
+    embr::link::TransportCallbacks makeCallbacks()
     {
-        return vmxdeck::server_transport::TransportCallbacks{
+        return embr::link::TransportCallbacks{
             .onConnected =
                 [this]
             {

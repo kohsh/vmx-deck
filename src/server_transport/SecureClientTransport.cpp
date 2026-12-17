@@ -24,10 +24,10 @@ namespace vmxdeck::server_transport
 
 struct SecureClientTransport::Impl
 {
-    std::shared_ptr<ITransport> pInner;
-    std::string                 pinned;
-    TransportCallbacks          callbacks;
-    OrderedSender               out;
+    std::shared_ptr<embr::link::ITransport> pInner;
+    std::string                             pinned;
+    embr::link::TransportCallbacks          callbacks;
+    OrderedSender                           out;
 
     mutable std::mutex mutex; /**< Guards the members below. */
     SecureLink         link;
@@ -36,8 +36,8 @@ struct SecureClientTransport::Impl
     std::string        fingerprint;
 
     Impl(
-        std::shared_ptr<ITransport> inner,
-        std::string                 pin
+        std::shared_ptr<embr::link::ITransport> inner,
+        std::string                             pin
     )
     : pInner(std::move(inner)), pinned(std::move(pin)), out(pInner),
       link(
@@ -152,8 +152,8 @@ struct SecureClientTransport::Impl
 
 SecureClientTransport::SecureClientTransport
 (
-    std::shared_ptr<ITransport> pInner,
-    std::string                 pinnedFingerprint
+    std::shared_ptr<embr::link::ITransport> pInner,
+    std::string                             pinnedFingerprint
 )
 : m_pImpl(
       std::make_shared<Impl>(std::move(pInner), std::move(pinnedFingerprint))
@@ -169,13 +169,13 @@ SecureClientTransport::~SecureClientTransport()
 void
 SecureClientTransport::setCallbacks
 (
-    TransportCallbacks callbacks
+    embr::link::TransportCallbacks callbacks
 )
 {
     m_pImpl->callbacks             = std::move(callbacks);
     const std::weak_ptr<Impl> weak = m_pImpl;
     m_pImpl->pInner->setCallbacks(
-        TransportCallbacks{
+        embr::link::TransportCallbacks{
             .onConnected =
                 [weak]
             {

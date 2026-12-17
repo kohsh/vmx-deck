@@ -8,8 +8,8 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
+#include <embr/link/transport/TcpClientTransport.h>
 #include <vmxdeck/server_test_client/ClientModel.h>
-#include <vmxdeck/server_transport/TcpClientTransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <memory>
@@ -30,18 +30,17 @@ namespace vmxdeck::server_test_client
  *
  * @param model         `ClientModel` state machine started once the FTXUI event
  *                      loop is installed.
- * @param pTcpTransport Optional `vmxdeck::server_transport::TcpClientTransport`
+ * @param pTcpTransport Optional `embr::link::TcpClientTransport`
  *                      handle enabling the interactive
- *                      `vmxdeck::server_transport::TcpClientTransport::disconnect()`
+ *                      `embr::link::TcpClientTransport::disconnect()`
  *                      /
- *                      `vmxdeck::server_transport::TcpClientTransport::reconnect()`
+ *                      `embr::link::TcpClientTransport::reconnect()`
  *                      toggle (nullptr in serial mode).
  * @return Process exit status (`0` on success, non-zero on startup failure).
  */
 int runInteractive(
-    ClientModel &model,
-    const std::shared_ptr<vmxdeck::server_transport::TcpClientTransport>
-        &pTcpTransport
+    ClientModel                                           &model,
+    const std::shared_ptr<embr::link::TcpClientTransport> &pTcpTransport
 );
 
 } // namespace vmxdeck::server_test_client

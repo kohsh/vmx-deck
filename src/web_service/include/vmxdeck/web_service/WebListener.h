@@ -7,13 +7,13 @@
  * @brief `vmxdeck::web_service::WebListener`: the browser's way in. Each
  *        WebSocket on `/ws` carries the same byte stream as a serial port
  *        or a TCP socket, so it is handed out as a
- *        `vmxdeck::server_transport::ITransport` like any other client.
+ *        `embr::link::ITransport` like any other client.
  * @{
  */
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/server_transport/ITransport.h>
+#include <embr/link/transport/ITransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <cstddef>
@@ -55,14 +55,14 @@ struct WebListenerConfig
  *
  * Binary WebSocket messages carry the wire protocol's COBS frames, in
  * either direction, split anywhere. Accepted connections are handed to the
- * accept handler unstarted, like `vmxdeck::server_transport::TcpListener`'s.
+ * accept handler unstarted, like `embr::link::TcpListener`'s.
  */
 class WebListener
 {
   public:
     /** @brief Receives each new WebSocket connection. */
-    using AcceptHandler = std::function<
-        void(std::shared_ptr<vmxdeck::server_transport::ITransport>)>;
+    using AcceptHandler =
+        std::function<void(std::shared_ptr<embr::link::ITransport>)>;
 
     explicit WebListener(WebListenerConfig config);
     ~WebListener();

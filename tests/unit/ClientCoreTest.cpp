@@ -8,13 +8,13 @@
 #include <vmx/mock/FakeVolumeMixer.h>
 
 /* ==== Library Includes ==================================================== */
+#include <embr/link/transport/InMemoryTransport.h>
 #include <gtest/gtest.h>
 #include <vmxdeck/client_core/client_app.h>
 #include <vmxdeck/client_core/client_proto.h>
 #include <vmxdeck/client_core/client_state.h>
 #include <vmxdeck/server/ServerSession.h>
 #include <vmxdeck/server/VmxBridge.h>
-#include <vmxdeck/server_transport/InMemoryTransport.h>
 #include <vmxdeck/wire_protocol/codec.h>
 
 /* ==== Standard Library Includes =========================================== */
@@ -902,14 +902,14 @@ TEST(
 )
 {
     using namespace std::chrono_literals;
+    using embr::link::InMemoryTransport;
+    using embr::link::TransportCallbacks;
     using vmx::mock::FakeAudioDevice;
     using vmx::mock::FakeAudioSession;
     using vmx::mock::FakeVolumeMixer;
     using vmxdeck::server::ServerSession;
     using vmxdeck::server::ServerSessionConfig;
     using vmxdeck::server::VmxBridge;
-    using vmxdeck::server_transport::InMemoryTransport;
-    using vmxdeck::server_transport::TransportCallbacks;
 
     const auto pMixer = std::make_shared<FakeVolumeMixer>();
     const auto pDev =
@@ -1040,14 +1040,14 @@ TEST(
 )
 {
     using namespace std::chrono_literals;
+    using embr::link::InMemoryTransport;
+    using embr::link::TransportCallbacks;
     using vmx::mock::FakeAudioDevice;
     using vmx::mock::FakeAudioSession;
     using vmx::mock::FakeVolumeMixer;
     using vmxdeck::server::ServerSession;
     using vmxdeck::server::ServerSessionConfig;
     using vmxdeck::server::VmxBridge;
-    using vmxdeck::server_transport::InMemoryTransport;
-    using vmxdeck::server_transport::TransportCallbacks;
 
     const auto pMixer = std::make_shared<FakeVolumeMixer>();
     const auto pDev =
@@ -1184,14 +1184,14 @@ TEST(
 )
 {
     using namespace std::chrono_literals;
+    using embr::link::InMemoryTransport;
+    using embr::link::TransportCallbacks;
     using vmx::mock::FakeAudioDevice;
     using vmx::mock::FakeAudioSession;
     using vmx::mock::FakeVolumeMixer;
     using vmxdeck::server::ServerSession;
     using vmxdeck::server::ServerSessionConfig;
     using vmxdeck::server::VmxBridge;
-    using vmxdeck::server_transport::InMemoryTransport;
-    using vmxdeck::server_transport::TransportCallbacks;
 
     // The deck's USB driver turns bus suspend into a link down and resume
     // (with the port still open) into an immediate hello. Whether the host's

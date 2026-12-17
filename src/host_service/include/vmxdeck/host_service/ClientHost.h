@@ -35,7 +35,7 @@ namespace vmxdeck::host_service
  * @brief The USB strings a VMX Deck device reports (from `usb_identity.h`), for
  *        matching its serial port.
  */
-vmxdeck::server_transport::SerialMatchCriteria vmxDeckDeviceCriteria();
+embr::link::SerialMatchCriteria vmxDeckDeviceCriteria();
 
 /**
  * @brief Runs the enabled client sources and one wire session per client.
@@ -43,7 +43,7 @@ vmxdeck::server_transport::SerialMatchCriteria vmxDeckDeviceCriteria();
  * - **Serial:** every port identifying itself as a VMX Deck device gets a client,
  *   added when plugged in and removed when unplugged; a fixed port gets one
  *   client that waits for the port to open.
- * - **TCP:** a `vmxdeck::server_transport::TcpListener` gives every accepted
+ * - **TCP:** a `embr::link::TcpListener` gives every accepted
  *   client its own session; the client is removed when it leaves.
  * - **Web:** a `vmxdeck::web_service::WebListener` serves the mixer page, and
  *   every WebSocket on `/ws` is a client like a TCP one.

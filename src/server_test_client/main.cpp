@@ -13,11 +13,11 @@
 #include "TestClientOptions.h"
 
 /* ==== Library Includes ==================================================== */
+#include <embr/link/serial/SerialTransport.h>
+#include <embr/link/transport/TcpClientTransport.h>
 #include <fmt/core.h>
 #include <vmxdeck/server_test_client/ClientModel.h>
 #include <vmxdeck/server_transport/SecureClientTransport.h>
-#include <vmxdeck/server_transport/SerialTransport.h>
-#include <vmxdeck/server_transport/TcpClientTransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
@@ -87,29 +87,25 @@ runClient
     const vmxdeck::server_test_client::TestClientOptions &opts
 )
 {
-    std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport;
-    std::shared_ptr<vmxdeck::server_transport::TcpClientTransport>
-        pTcpTransport;
+    std::shared_ptr<embr::link::ITransport>         pTransport;
+    std::shared_ptr<embr::link::TcpClientTransport> pTcpTransport;
 
     if (!opts.serialPort.empty())
     {
-        vmxdeck::server_transport::SerialConfig cfg;
+        embr::link::SerialConfig cfg;
         cfg.port              = opts.serialPort;
         cfg.baudRate          = opts.baudRate;
         cfg.bAutoReconnect    = !opts.bNoReconnect;
         cfg.reconnectInterval = std::chrono::milliseconds(300);
         pTransport =
-            std::make_shared<vmxdeck::server_transport::SerialTransport>(
-                std::move(cfg)
-            );
+            std::make_shared<embr::link::SerialTransport>(std::move(cfg));
     }
     else
     {
-        pTcpTransport =
-            std::make_shared<vmxdeck::server_transport::TcpClientTransport>(
-                opts.tcpHost, opts.tcpPort, !opts.bNoReconnect,
-                std::chrono::milliseconds(300)
-            );
+        pTcpTransport = std::make_shared<embr::link::TcpClientTransport>(
+            opts.tcpHost, opts.tcpPort, !opts.bNoReconnect,
+            std::chrono::milliseconds(300)
+        );
         pTransport = pTcpTransport;
         if (!opts.bPlain)
         {

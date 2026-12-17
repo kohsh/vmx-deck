@@ -1,7 +1,7 @@
 # Reuse Extraction Plan: Generic Code into Embr and VMX
 
-**Status:** in progress. Milestones 1 (VMX 0.4.0) and 2 (VMX 0.5.0) are
-done; each later milestone waits for a go-ahead.
+**Status:** in progress. Milestones 1 (VMX 0.4.0), 2 (VMX 0.5.0) and 3
+(Embr 1.4.0) are done; each later milestone waits for a go-ahead.
 
 ## Goal
 
@@ -66,6 +66,13 @@ host-side libraries in the deck.
 10. **The test doubles' target is `vmx::mock`** (decided 2026-12-16), not
     `vmx::testing`: the mock also runs in the real programs
     (`server --mock-mixer`, the apps' `--mock`).
+11. **Embr's host link part is `link`**, with modules `link_transport`,
+    `link_serial`, and later `link_secure` and `link_pairing`, in namespace
+    `embr::link` (decided 2026-12-16).
+12. **Embr Link sits behind `EMBR_WITH_LINK`** (decided 2026-12-16), on by
+    default only in Embr's own builds, like `EMBR_WITH_BOOT`, so a
+    firmware-only consumer never fetches Asio. `EMBR_WITH_BOOT` builds it
+    too, since the updater runs on it.
 
 ## What moves to VMX
 
@@ -156,9 +163,9 @@ transports use `client_auth` and `secure_channel`, which move too.
 
 | Proposed module | From the deck | What it is |
 | :-- | :-- | :-- |
-| `embr::link_transport` | `ITransport`, `InMemoryTransport`, `OrderedSender`, `TcpListener`, `TcpClientTransport`, `TcpServerTransport`, `TcpConnectionTransport`, `TcpStreamSession` | Byte streams for host programs on Asio behind one interface, plus an in-memory pair for tests |
+| `embr::link_transport` | `ITransport`, `InMemoryTransport`, `TcpListener`, `TcpClientTransport`, `TcpServerTransport`, `TcpConnectionTransport`, `TcpStreamSession` | Byte streams for host programs on Asio behind one interface, plus an in-memory pair for tests |
 | `embr::link_serial` | `SerialTransport`, `SerialEnumerator` (macOS, Windows, Linux), `SerialPortControl`, `SerialPortWatcher`, `SerialDiscovery`, `SerialTouch` | Serial ports: listing them with their USB strings, watching them come and go, picking the device's port by a score, and the 1200-baud touch |
-| `embr::link_secure` | `secure_channel` (C11), `SecureLink`, `SecureHostTransport`, `SecureClientTransport` | The encrypted channel (X25519 and XChaCha20-Poly1305 on Monocypher) and the transports that wrap another transport in it |
+| `embr::link_secure` | `secure_channel` (C11), `SecureLink`, `OrderedSender` (only the secure transports use it), `SecureHostTransport`, `SecureClientTransport` | The encrypted channel (X25519 and XChaCha20-Poly1305 on Monocypher) and the transports that wrap another transport in it |
 | `embr::link_pairing` | `client_auth` (`PairingStore`, `HostKey`, `PairingTypes`, `Sha256`, `SecureRandom`, `Hex`) | Six-digit pairing codes, access tokens, the host key, and the token store |
 
 Changes on the way:
@@ -180,9 +187,9 @@ Changes on the way:
 - **The deck's web transport** (decision 3) implements
   `embr::link_transport`'s `ITransport` from here on.
 
-The tests move with the code: `TransportTest`, `TcpListenerTest`,
-`SerialPortWatcherTest`, `SecureChannelTest`, `ClientAuthTest`, and the
-helpers `tests/unit/EndpointRecorder.h` and `InMemoryTransport`.
+The tests move with the code: `TransportTest`, `TcpListenerTest` and
+`SerialPortWatcherTest` (moved in milestone 3, with a copy of
+`EndpointRecorder.h`), then `SecureChannelTest` and `ClientAuthTest`.
 
 ### Graphics (new part: `gfx`)
 
@@ -237,7 +244,7 @@ version.
 | :-- | :-- | :-- |
 | 1 | VMX | Done. 0.4.0: `vmx::mock`, from `mixer_mock` and `FakeVmx.h`. Smallest, and VMX's own tests and example can use them at once |
 | 2 | VMX | Done. 0.5.0: peak rates on the mixer observer, and volume memory on macOS. The deck deletes `mixer_host` and `volume_memory` |
-| 3 | Embr | `link_transport` and `link_serial`, the product identity table, and `boot_update` and `embr_boot_tool` on them. The deck's `web_service` moves onto `ITransport` from Embr |
+| 3 | Embr | Done. 1.4.0: `link_transport` and `link_serial` (behind `EMBR_WITH_LINK`), the product identity as data (`SerialMatchCriteria`; `embr_boot_tool --usb-*`), and `boot_update` and `embr_boot_tool` on them. The deck's `web_service` is on Embr's `ITransport` |
 | 4 | Embr | `link_secure` (with its wasm build) and `link_pairing` |
 | 5 | Embr | `gfx_core` and the golden-frame helper |
 | 6 | Embr | `ReleaseCatalog`, then `AppCore`, then both apps |
@@ -251,10 +258,6 @@ with each deck PR.
 
 Ask one at a time, as each milestone reaches it:
 
-1. Embr's part and module names above (`link_*`, `gfx_core`), which are
-   proposals.
-2. Whether Embr's `link_*` modules sit behind an option (like
-   `EMBR_WITH_BOOT`), since they bring Asio to consumers that only want
-   firmware.
-3. Whether `ReleaseCatalog` assumes GitHub Releases, or takes any release
+1. Embr's names for the graphics part (`gfx_core`), which is a proposal.
+2. Whether `ReleaseCatalog` assumes GitHub Releases, or takes any release
    list in a small JSON shape that a GitHub adapter produces.

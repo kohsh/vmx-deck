@@ -17,7 +17,7 @@ namespace vmxdeck::server_transport
 
 OrderedSender::OrderedSender
 (
-    std::shared_ptr<ITransport> pInner
+    std::shared_ptr<embr::link::ITransport> pInner
 )
 : m_pInner(std::move(pInner))
 {

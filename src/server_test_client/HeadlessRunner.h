@@ -7,8 +7,8 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
+#include <embr/link/transport/TcpClientTransport.h>
 #include <vmxdeck/server_test_client/ClientModel.h>
-#include <vmxdeck/server_transport/TcpClientTransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <memory>
@@ -25,18 +25,17 @@ namespace vmxdeck::server_test_client
  * on stdin until EOF or quit.
  *
  * @param model         `ClientModel` state machine to start and drive.
- * @param pTcpTransport Optional `vmxdeck::server_transport::TcpClientTransport`
+ * @param pTcpTransport Optional `embr::link::TcpClientTransport`
  *                      handle enabling
- *                      `vmxdeck::server_transport::TcpClientTransport::disconnect()`
+ *                      `embr::link::TcpClientTransport::disconnect()`
  *                      and
- *                      `vmxdeck::server_transport::TcpClientTransport::reconnect()`
+ *                      `embr::link::TcpClientTransport::reconnect()`
  *                      commands (nullptr in serial mode).
  * @return Process exit status (`0` on success, non-zero on startup failure).
  */
 int runHeadless(
-    ClientModel &model,
-    const std::shared_ptr<vmxdeck::server_transport::TcpClientTransport>
-        &pTcpTransport
+    ClientModel                                           &model,
+    const std::shared_ptr<embr::link::TcpClientTransport> &pTcpTransport
 );
 
 } // namespace vmxdeck::server_test_client

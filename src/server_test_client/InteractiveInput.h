@@ -9,9 +9,9 @@
 #include "InteractiveState.h"
 
 /* ==== Library Includes ==================================================== */
+#include <embr/link/transport/TcpClientTransport.h>
 #include <ftxui/component/event.hpp>
 #include <vmxdeck/server_test_client/ClientModel.h>
-#include <vmxdeck/server_transport/TcpClientTransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <memory>
@@ -44,11 +44,10 @@ bool handleNavigationEvent(
  * @return True when @p event was consumed.
  */
 bool handleCommandEvent(
-    const ftxui::Event &event,
-    ClientModel        &model,
-    const std::shared_ptr<vmxdeck::server_transport::TcpClientTransport>
-                     &pTcpTransport,
-    InteractiveState &ui
+    const ftxui::Event                                    &event,
+    ClientModel                                           &model,
+    const std::shared_ptr<embr::link::TcpClientTransport> &pTcpTransport,
+    InteractiveState                                      &ui
 );
 
 } // namespace vmxdeck::server_test_client

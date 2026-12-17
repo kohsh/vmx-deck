@@ -6,7 +6,7 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/server_transport/ITransport.h>
+#include <embr/link/transport/ITransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <memory>
@@ -23,7 +23,7 @@ namespace vmxdeck::server_transport
  * once the host has answered, and (if pinned) proved it holds the expected
  * key; a wrong key is reported as a disconnect and nothing is sent.
  */
-class SecureClientTransport final : public ITransport
+class SecureClientTransport final : public embr::link::ITransport
 {
   public:
     /**
@@ -33,18 +33,18 @@ class SecureClientTransport final : public ITransport
      *        available to show once connected).
      */
     SecureClientTransport(
-        std::shared_ptr<ITransport> pInner,
-        std::string                 pinnedFingerprint
+        std::shared_ptr<embr::link::ITransport> pInner,
+        std::string                             pinnedFingerprint
     );
     ~SecureClientTransport() override;
     SecureClientTransport(const SecureClientTransport &)            = delete;
     SecureClientTransport &operator=(const SecureClientTransport &) = delete;
 
-    void               setCallbacks(TransportCallbacks callbacks) override;
-    bool               start() override;
-    void               stop() override;
-    bool               send(std::span<const uint8_t> data) override;
-    void               flush(std::chrono::milliseconds timeout) override;
+    void setCallbacks(embr::link::TransportCallbacks callbacks) override;
+    bool start() override;
+    void stop() override;
+    bool send(std::span<const uint8_t> data) override;
+    void flush(std::chrono::milliseconds timeout) override;
     [[nodiscard]] bool isConnected() const override;
     /** @brief The connection's, with the host key's fingerprint once up. */
     [[nodiscard]] std::string endpointDescription() const override;

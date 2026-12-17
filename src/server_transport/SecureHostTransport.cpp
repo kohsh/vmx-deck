@@ -43,10 +43,10 @@ enum class Mode : uint8_t
 
 struct SecureHostTransport::Impl
 {
-    std::shared_ptr<ITransport>                          pInner;
+    std::shared_ptr<embr::link::ITransport>              pInner;
     std::shared_ptr<const vmxdeck::client_auth::HostKey> pKey;
     bool                                                 bRequireSecure;
-    TransportCallbacks                                   callbacks;
+    embr::link::TransportCallbacks                       callbacks;
     OrderedSender                                        out;
 
     mutable std::mutex   mutex; /**< Guards the members below. */
@@ -56,7 +56,7 @@ struct SecureHostTransport::Impl
     std::vector<uint8_t> held;    /**< Sent before the mode was known. */
 
     Impl(
-        std::shared_ptr<ITransport>                          inner,
+        std::shared_ptr<embr::link::ITransport>              inner,
         std::shared_ptr<const vmxdeck::client_auth::HostKey> key,
         bool                                                 bRequire
     )
@@ -176,7 +176,7 @@ struct SecureHostTransport::Impl
 
 SecureHostTransport::SecureHostTransport
 (
-    std::shared_ptr<ITransport>                          pInner,
+    std::shared_ptr<embr::link::ITransport>              pInner,
     std::shared_ptr<const vmxdeck::client_auth::HostKey> pKey,
     bool                                                 bRequireSecure
 )
@@ -194,13 +194,13 @@ SecureHostTransport::~SecureHostTransport()
 void
 SecureHostTransport::setCallbacks
 (
-    TransportCallbacks callbacks
+    embr::link::TransportCallbacks callbacks
 )
 {
     m_pImpl->callbacks             = std::move(callbacks);
     const std::weak_ptr<Impl> weak = m_pImpl;
     m_pImpl->pInner->setCallbacks(
-        TransportCallbacks{
+        embr::link::TransportCallbacks{
             .onConnected =
                 [weak]
             {

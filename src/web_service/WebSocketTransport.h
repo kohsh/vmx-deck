@@ -6,7 +6,7 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/server_transport/ITransport.h>
+#include <embr/link/transport/ITransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <atomic>
@@ -32,7 +32,7 @@ namespace vmxdeck::web_service
  * that arrive before `start()` are kept and delivered by it. No callback
  * runs after `stop()` returns, and `onDisconnected` is reported once.
  */
-class WebSocketTransport final : public vmxdeck::server_transport::ITransport
+class WebSocketTransport final : public embr::link::ITransport
 {
   public:
     WebSocketTransport(
@@ -48,12 +48,10 @@ class WebSocketTransport final : public vmxdeck::server_transport::ITransport
     WebSocketTransport &operator=(WebSocketTransport &&)      = delete;
 
     // ---- ITransport ----
-    void setCallbacks(
-        vmxdeck::server_transport::TransportCallbacks callbacks
-    ) override;
-    bool                      start() override;
-    void                      stop() override;
-    bool                      send(std::span<const uint8_t> data) override;
+    void setCallbacks(embr::link::TransportCallbacks callbacks) override;
+    bool start() override;
+    void stop() override;
+    bool send(std::span<const uint8_t> data) override;
     [[nodiscard]] bool        isConnected() const override;
     [[nodiscard]] std::string endpointDescription() const override;
     [[nodiscard]] bool        isLoopbackPeer() const override;
@@ -85,12 +83,12 @@ class WebSocketTransport final : public vmxdeck::server_transport::ITransport
 
     /** Held while a callback runs, so stop() waits for it (recursive:
         a callback may stop or disconnect its own transport). */
-    std::recursive_mutex                          m_gateMutex;
-    vmxdeck::server_transport::TransportCallbacks m_callbacks;
-    std::vector<uint8_t> m_early; /**< Bytes before start(). */
-    bool                 m_bStarted  = false;
-    bool                 m_bStopped  = false;
-    bool                 m_bReported = false;
+    std::recursive_mutex           m_gateMutex;
+    embr::link::TransportCallbacks m_callbacks;
+    std::vector<uint8_t>           m_early; /**< Bytes before start(). */
+    bool                           m_bStarted  = false;
+    bool                           m_bStopped  = false;
+    bool                           m_bReported = false;
 
     std::atomic<bool> m_bClosed{false};
 };

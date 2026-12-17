@@ -63,6 +63,7 @@ target_link_libraries(vmxdeck_host_service
   PUBLIC vmxdeck::server_core
   PUBLIC vmxdeck::client_auth
   PUBLIC vmxdeck::server_transport
+  PUBLIC embr::link_serial
   PUBLIC vmxdeck::web_service
   PUBLIC embr::boot_update
   PRIVATE vmxdeck::wire_protocol

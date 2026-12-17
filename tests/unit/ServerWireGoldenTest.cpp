@@ -20,10 +20,10 @@
 #include <vmx/mock/FakeVolumeMixer.h>
 
 /* ==== Library Includes ==================================================== */
+#include <embr/link/transport/InMemoryTransport.h>
 #include <gtest/gtest.h>
 #include <vmxdeck/server/ServerSession.h>
 #include <vmxdeck/server/VmxBridge.h>
-#include <vmxdeck/server_transport/InMemoryTransport.h>
 #include <vmxdeck/wire_protocol/codec.h>
 #include <vmxdeck/wire_protocol/vmx_serial_if.h>
 
@@ -45,13 +45,13 @@ namespace
 {
 
 using namespace std::chrono_literals;
+using embr::link::InMemoryTransport;
 using vmx::mock::FakeAudioDevice;
 using vmx::mock::FakeAudioSession;
 using vmx::mock::FakeVolumeMixer;
 using vmxdeck::server::ServerSession;
 using vmxdeck::server::ServerSessionConfig;
 using vmxdeck::server::VmxBridge;
-using vmxdeck::server_transport::InMemoryTransport;
 using vmxdeck::testing::MockWireClient;
 
 /* ==== Internal Types ====================================================== */
