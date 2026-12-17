@@ -481,7 +481,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     bl_elf = add(Box("bl_elf", col_a, 392, 270, 84, "vmxdeck_bootloader", "sectors 0-2 · runs from RAM", "EXECUTABLE (FW)", "firmware"))
     bl_apps = add(Box("bl_apps", col_b, 392, 270, 84, "vmxdeck_test_app_*", "good · nusb · hang · crsh · late", "EXECUTABLE (FW)", "firmware"))
     fwtool = add(Box("fwtool", col_c, 392, 290, 84, "embr_boot_tool", "pack · info · update · 1200 touch", "EXECUTABLE", "host_exe"))
-    bl_tests = add(Box("bl_tests", col_a, 130, 590, 86, "vmxdeck_bootloader_tests", "sim device · strict flash · every power cut · TCP", "UNIT SUITE", "test"))
+    bl_tests = add(Box("bl_tests", col_a, 130, 590, 86, "vmxdeck_bootloader_tests", "deck identity · DeckFirmwareUpdate · ClientHost update", "UNIT SUITE", "test"))
     bl_e2e = add(Box("bl_e2e", col_c, 130, 320, 86, "Renode bootloader e2e", "run_bootloader_e2e.py (E1-E14)", "END-TO-END", "test"))
 
     # External and shared inputs, along tracks under Tier 1
