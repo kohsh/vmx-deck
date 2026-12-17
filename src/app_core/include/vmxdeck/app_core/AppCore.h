@@ -18,6 +18,7 @@
 #include <vmxdeck/mixer_model/MixerModelTypes.h>
 
 /* ==== Standard Library Includes =========================================== */
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -240,6 +241,32 @@ class AppCore
     [[nodiscard]] static std::string boardReleaseTag(uint32_t boardId) noexcept;
     /** @brief "major.minor.patch" for a packed version (0 is "unknown"). */
     static std::string formatFirmwareVersion(uint32_t version) noexcept;
+    /**
+     * @brief Parses a GitHub "list releases" JSON response for VMX Deck
+     *        firmware packages (`embr::boot::ReleaseCatalog`), newest first.
+     */
+    [[nodiscard]] static FirmwareReleaseListResult
+    parseGitHubFirmwareReleases(const std::string &releasesJson) noexcept;
+    /**
+     * @brief Returns the releases in @p releases targeting @p boardTag,
+     *        excluding @p excludeVersionCode when non-zero, preserving order.
+     */
+    [[nodiscard]] static std::vector<FirmwareReleaseInfo>
+    filterFirmwareReleasesForBoard(
+        const std::vector<FirmwareReleaseInfo> &releases,
+        const std::string                      &boardTag,
+        uint32_t                                excludeVersionCode = 0U
+    ) noexcept;
+    /**
+     * @brief Verifies downloaded package bytes against a release's
+     *        `SHA256SUMS` (`embr::boot::ReleaseCatalog::verifyDownload()`).
+     */
+    [[nodiscard]] static FirmwareChecksumStatus verifyFirmwareDownload(
+        const std::string &assetName,
+        const std::string &sumsText,
+        const uint8_t     *pPayload,
+        size_t             payloadSize
+    ) noexcept;
 
   private:
     struct Impl;

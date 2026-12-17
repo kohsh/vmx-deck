@@ -9,6 +9,7 @@
 /* ==== Standard Library Includes =========================================== */
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace vmxdeck::app_core
 {
@@ -37,6 +38,44 @@ enum class FirmwareInstallKind : uint8_t
                     deck's is unknown). */
     Reinstall, /**< The same version. */
     Downgrade, /**< The package is older: ask first. */
+};
+
+/**
+ * @brief A published deck firmware package (`embr::boot::FirmwareRelease`),
+ *        in plain values for Swift and C++/CLI.
+ */
+struct FirmwareReleaseInfo
+{
+    std::string version;          /**< `"0.5.0"`. */
+    uint32_t    versionCode = 0U; /**< `major << 24 | minor << 16 | patch`. */
+    std::string boardTag;         /**< Asset board tag (`"blackpill-f411"`). */
+    std::string tag;              /**< Release tag (`"v0.5.0"`). */
+    std::string assetName;        /**< Package asset file name. */
+    std::string assetUrl;         /**< Package download URL. */
+    std::string sumsUrl;          /**< `SHA256SUMS` download URL. */
+    std::string publishedAt;      /**< ISO-8601 timestamp, or empty. */
+};
+
+/**
+ * @brief Outcome of `AppCore::parseGitHubFirmwareReleases()`.
+ */
+struct FirmwareReleaseListResult
+{
+    bool bOk = false; /**< False if parsing failed. */
+    std::vector<FirmwareReleaseInfo>
+                releases; /**< Published packages, newest first. */
+    std::string error;    /**< Failure description when `!bOk`. */
+};
+
+/**
+ * @brief Outcome of `AppCore::verifyFirmwareDownload()`
+ *        (`embr::boot::ChecksumStatus`).
+ */
+enum class FirmwareChecksumStatus : uint8_t
+{
+    Valid,     /**< Download matches `SHA256SUMS`. */
+    NotListed, /**< The asset is not listed in `SHA256SUMS`. */
+    Mismatch,  /**< The downloaded bytes do not match `SHA256SUMS`. */
 };
 
 } // namespace vmxdeck::app_core

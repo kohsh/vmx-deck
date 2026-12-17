@@ -207,6 +207,37 @@ public ref class FirmwarePackageInfo sealed
     property unsigned int BoardId;     /**< The board it is built for. */
 };
 
+/** @brief `vmxdeck::app_core::FirmwareReleaseInfo`. */
+public ref class FirmwareReleaseInfo sealed
+{
+  public:
+    property System::String ^Version;
+    property unsigned int    VersionCode;
+    property System::String ^BoardTag;
+    property System::String ^Tag;
+    property System::String ^AssetName;
+    property System::String ^AssetUrl;
+    property System::String ^SumsUrl;
+    property System::String ^PublishedAt;
+};
+
+/** @brief `vmxdeck::app_core::FirmwareReleaseListResult`. */
+public ref class FirmwareReleaseListResult sealed
+{
+  public:
+    property bool Ok;
+    property System::Collections::Generic::List<FirmwareReleaseInfo ^> ^Releases;
+    property System::String ^Error;
+};
+
+/** @brief `vmxdeck::app_core::FirmwareChecksumStatus`. */
+public enum class FirmwareChecksumStatus
+{
+    Valid,
+    NotListed,
+    Mismatch,
+};
+
 /** @brief `vmxdeck::host_service::FirmwareUpdateStep`. */
 public enum class FirmwareUpdateStep
 {

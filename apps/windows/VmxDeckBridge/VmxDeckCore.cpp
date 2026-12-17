@@ -9,6 +9,8 @@
 #include "Utf8.h"
 
 /* ==== Standard Library Includes =========================================== */
+#include <cstddef>
+#include <cstdint>
 #include <utility>
 
 using System::Collections::Generic::List;
@@ -410,6 +412,61 @@ VmxDeckCore::InstallFirmware(
 {
     return (m_pCore != nullptr) &&
            m_pCore->installFirmware(clientId, VmxDeck::Bridge::toNative(path));
+}
+
+FirmwareReleaseListResult ^
+VmxDeckCore::ParseGitHubFirmwareReleases(System::String ^releasesJson)
+{
+    const auto native = vmxdeck::app_core::AppCore::parseGitHubFirmwareReleases(
+        VmxDeck::Bridge::toNative(releasesJson)
+    );
+    auto managed      = gcnew FirmwareReleaseListResult();
+    managed->Ok       = native.bOk;
+    managed->Error    = VmxDeck::Bridge::toManaged(native.error);
+    managed->Releases = gcnew List<FirmwareReleaseInfo ^>(
+        static_cast<int>(native.releases.size())
+    );
+    for (const auto &item : native.releases)
+    {
+        auto entry         = gcnew FirmwareReleaseInfo();
+        entry->Version     = VmxDeck::Bridge::toManaged(item.version);
+        entry->VersionCode = item.versionCode;
+        entry->BoardTag    = VmxDeck::Bridge::toManaged(item.boardTag);
+        entry->Tag         = VmxDeck::Bridge::toManaged(item.tag);
+        entry->AssetName   = VmxDeck::Bridge::toManaged(item.assetName);
+        entry->AssetUrl    = VmxDeck::Bridge::toManaged(item.assetUrl);
+        entry->SumsUrl     = VmxDeck::Bridge::toManaged(item.sumsUrl);
+        entry->PublishedAt = VmxDeck::Bridge::toManaged(item.publishedAt);
+        managed->Releases->Add(entry);
+    }
+    return managed;
+}
+
+FirmwareChecksumStatus
+VmxDeckCore::VerifyFirmwareDownload(
+    System::String ^assetName,
+    System::String ^sumsText,
+    array<unsigned char> ^payload
+)
+{
+    if ((payload == nullptr) || (payload->Length == 0))
+    {
+        return static_cast<FirmwareChecksumStatus>(
+            vmxdeck::app_core::AppCore::verifyFirmwareDownload(
+                VmxDeck::Bridge::toNative(assetName),
+                VmxDeck::Bridge::toNative(sumsText), nullptr, 0U
+            )
+        );
+    }
+    pin_ptr<unsigned char> pBytes = &payload[0];
+    return static_cast<FirmwareChecksumStatus>(
+        vmxdeck::app_core::AppCore::verifyFirmwareDownload(
+            VmxDeck::Bridge::toNative(assetName),
+            VmxDeck::Bridge::toNative(sumsText),
+            static_cast<const uint8_t *>(static_cast<unsigned char *>(pBytes)),
+            static_cast<size_t>(payload->Length)
+        )
+    );
 }
 
 void
