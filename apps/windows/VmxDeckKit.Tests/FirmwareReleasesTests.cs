@@ -1,5 +1,6 @@
-// Tests of listing deck firmware from GitHub releases, checking downloads,
-// and what an install would be.
+// Tests of downloading deck firmware from GitHub releases, model state, and
+// what an install would be. Release list parsing and SHA256SUMS rules are
+// tested in Embr (ReleaseCatalogTest) and AppCoreTest.
 
 using System.Net;
 using System.Security.Cryptography;
@@ -11,29 +12,13 @@ namespace VmxDeck.Kit.Tests;
 
 public sealed class FirmwareReleasesTests
 {
-    // A trimmed GitHub "list releases" response.
+    // A minimal GitHub "list releases" response for download and model tests.
     private const string ReleasesJson = """
         [
-          {"tag_name": "v0.6.0-rc1", "draft": false, "prerelease": true, "published_at": "2027-01-02T00:00:00Z",
-           "assets": [
-             {"name": "SHA256SUMS", "browser_download_url": "https://example.invalid/rc/SHA256SUMS"},
-             {"name": "vmxdeck-firmware-0.6.0-blackpill-f411.embr", "browser_download_url": "https://example.invalid/rc/fw.embr"}]},
-          {"tag_name": "v0.4.0", "draft": false, "prerelease": false, "published_at": "2026-12-12T00:00:00Z",
-           "assets": [
-             {"name": "SHA256SUMS", "browser_download_url": "https://example.invalid/040/SHA256SUMS"},
-             {"name": "vmxdeck-firmware-0.4.0-blackpill-f411.hex", "browser_download_url": "https://example.invalid/040/fw.hex"}]},
           {"tag_name": "v0.5.0", "draft": false, "prerelease": false, "published_at": "2027-01-01T00:00:00Z",
            "assets": [
              {"name": "SHA256SUMS", "browser_download_url": "https://example.invalid/050/SHA256SUMS"},
-             {"name": "vmxdeck-firmware-0.5.0-blackpill-f411.embr", "browser_download_url": "https://example.invalid/050/fw.embr"},
-             {"name": "vmxdeck-firmware-0.5.0-blackpill-f411-full.hex", "browser_download_url": "https://example.invalid/050/full.hex"}]},
-          {"tag_name": "v0.5.1", "draft": true, "prerelease": false, "published_at": null,
-           "assets": [
-             {"name": "SHA256SUMS", "browser_download_url": "https://example.invalid/051/SHA256SUMS"},
-             {"name": "vmxdeck-firmware-0.5.1-blackpill-f411.embr", "browser_download_url": "https://example.invalid/051/fw.embr"}]},
-          {"tag_name": "v0.4.5", "draft": false, "prerelease": false, "published_at": "2026-12-20T00:00:00Z",
-           "assets": [
-             {"name": "vmxdeck-firmware-0.4.5-blackpill-f411.embr", "browser_download_url": "https://example.invalid/045/fw.embr"}]}
+             {"name": "vmxdeck-firmware-0.5.0-blackpill-f411.embr", "browser_download_url": "https://example.invalid/050/fw.embr"}]}
         ]
         """;
 
@@ -44,33 +29,6 @@ public sealed class FirmwareReleasesTests
             BoardId = 0x0F41_1B01,
             BoardReleaseTag = "blackpill-f411",
         };
-
-    [Fact]
-    public void ListsPublishedPackagesWithSums()
-    {
-        var releases = FirmwareRelease.Parse(ReleasesJson);
-        // No pre-release, draft, release without SHA256SUMS, or release
-        // without a package (v0.4.0 came before the bootloader).
-        var release = Assert.Single(releases);
-        Assert.Equal("0.5.0", release.Version);
-        Assert.Equal("blackpill-f411", release.BoardTag);
-        Assert.Equal("v0.5.0", release.Tag);
-        Assert.Equal(0x0005_0000U, release.VersionCode);
-        Assert.Equal("https://example.invalid/050/SHA256SUMS", release.SumsUrl.ToString());
-        Assert.NotNull(release.PublishedAt);
-    }
-
-    [Fact]
-    public void ReadsVersionsAndSums()
-    {
-        Assert.Equal(0x0102_0003U, FirmwareRelease.VersionCodeOf("1.2.3"));
-        Assert.Null(FirmwareRelease.VersionCodeOf("1.2"));
-        Assert.Null(FirmwareRelease.VersionCodeOf("1.300.0"));
-        const string sums = "ab12  vmxdeck-firmware-0.5.0-blackpill-f411.elf\n"
-                            + "CD34 *vmxdeck-firmware-0.5.0-blackpill-f411.embr\n";
-        Assert.Equal("cd34", FirmwareRelease.SumFor("vmxdeck-firmware-0.5.0-blackpill-f411.embr", sums));
-        Assert.Null(FirmwareRelease.SumFor("missing.embr", sums));
-    }
 
     [Fact]
     public void SaysWhatAnInstallWouldBe()

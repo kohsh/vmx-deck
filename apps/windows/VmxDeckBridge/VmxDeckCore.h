@@ -159,6 +159,19 @@ public ref class VmxDeckCore sealed
      *         start (`AppCore::installFirmware`). */
     bool InstallFirmware(unsigned long long clientId, System::String ^path);
 
+    /** @brief Parses a GitHub "list releases" JSON response for deck firmware
+     *         packages (`AppCore::parseGitHubFirmwareReleases`). */
+    static FirmwareReleaseListResult ^
+    ParseGitHubFirmwareReleases(System::String ^releasesJson);
+
+    /** @brief Verifies downloaded package bytes against `SHA256SUMS`
+     *         (`AppCore::verifyFirmwareDownload`). */
+    static FirmwareChecksumStatus VerifyFirmwareDownload(
+        System::String ^assetName,
+        System::String ^sumsText,
+        array<unsigned char> ^payload
+    );
+
   internal:
     /** @brief Raises `Wake`; called by the native wake handler. */
     void RaiseWake();

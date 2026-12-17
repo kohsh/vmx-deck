@@ -6,6 +6,7 @@
 
 /* ==== Application Includes ================================================ */
 #include <embr/boot/update/Package.h>
+#include <embr/boot/update/ReleaseCatalog.h>
 #include <vmxdeck/app_core/AppCore.h>
 #include <vmxdeck/secure_identity/secure_identity.h>
 
@@ -24,11 +25,13 @@
 #include <algorithm>
 #include <charconv>
 #include <chrono>
+#include <cstddef>
 #include <exception>
 #include <filesystem>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -967,6 +970,156 @@ AppCore::formatFirmwareVersion
     catch (...)
     {
         return {};
+    }
+}
+
+FirmwareReleaseListResult
+AppCore::parseGitHubFirmwareReleases
+(
+    const std::string &releasesJson
+) noexcept
+{
+    FirmwareReleaseListResult result;
+    try
+    {
+        const embr::boot::ReleaseCatalog catalog("vmxdeck");
+        const auto parsed = catalog.parseGitHubReleases(releasesJson);
+        result.releases.reserve(parsed.size());
+        for (const auto &item : parsed)
+        {
+            result.releases.push_back(
+                {
+                    .version     = item.version,
+                    .versionCode = item.versionCode,
+                    .boardTag    = item.boardTag,
+                    .tag         = item.tag,
+                    .assetName   = item.assetName,
+                    .assetUrl    = item.assetUrl,
+                    .sumsUrl     = item.sumsUrl,
+                    .publishedAt = item.publishedAt,
+                }
+            );
+        }
+        result.bOk = true;
+    }
+    catch (const std::exception &err)
+    {
+        result.bOk = false;
+        result.releases.clear();
+        try
+        {
+            result.error = err.what();
+        }
+        catch (...) // NOLINT(bugprone-empty-catch)
+        {
+            // Out of memory: leave error empty rather than terminating.
+        }
+    }
+    catch (...)
+    {
+        result.bOk = false;
+        result.releases.clear();
+        try
+        {
+            result.error = "failed to parse firmware releases";
+        }
+        catch (...) // NOLINT(bugprone-empty-catch)
+        {
+            // Out of memory: leave error empty rather than terminating.
+        }
+    }
+    return result;
+}
+
+std::vector<FirmwareReleaseInfo>
+AppCore::filterFirmwareReleasesForBoard
+(
+    const std::vector<FirmwareReleaseInfo> &releases,
+    const std::string                      &boardTag,
+    uint32_t                                excludeVersionCode
+) noexcept
+{
+    try
+    {
+        std::vector<embr::boot::FirmwareRelease> input;
+        input.reserve(releases.size());
+        for (const auto &item : releases)
+        {
+            input.push_back(
+                {
+                    .version     = item.version,
+                    .versionCode = item.versionCode,
+                    .boardTag    = item.boardTag,
+                    .tag         = item.tag,
+                    .assetName   = item.assetName,
+                    .assetUrl    = item.assetUrl,
+                    .sumsUrl     = item.sumsUrl,
+                    .publishedAt = item.publishedAt,
+                }
+            );
+        }
+        const auto filtered = embr::boot::ReleaseCatalog::filterForBoard(
+            input, boardTag, excludeVersionCode
+        );
+        std::vector<FirmwareReleaseInfo> out;
+        out.reserve(filtered.size());
+        for (const auto &item : filtered)
+        {
+            out.push_back(
+                {
+                    .version     = item.version,
+                    .versionCode = item.versionCode,
+                    .boardTag    = item.boardTag,
+                    .tag         = item.tag,
+                    .assetName   = item.assetName,
+                    .assetUrl    = item.assetUrl,
+                    .sumsUrl     = item.sumsUrl,
+                    .publishedAt = item.publishedAt,
+                }
+            );
+        }
+        return out;
+    }
+    catch (...)
+    {
+        return {};
+    }
+}
+
+FirmwareChecksumStatus
+AppCore::verifyFirmwareDownload
+(
+    const std::string &assetName,
+    const std::string &sumsText,
+    const uint8_t     *pPayload,
+    size_t             payloadSize
+) noexcept
+{
+    if ((pPayload == nullptr) && (payloadSize > 0U))
+    {
+        return FirmwareChecksumStatus::Mismatch;
+    }
+    try
+    {
+        const std::span<const uint8_t> bytes =
+            (payloadSize > 0U) ? std::span<const uint8_t>(pPayload, payloadSize)
+                               : std::span<const uint8_t>{};
+        switch (embr::boot::ReleaseCatalog::verifyDownload(
+            assetName, sumsText, bytes
+        ))
+        {
+            case embr::boot::ChecksumStatus::Valid:
+                return FirmwareChecksumStatus::Valid;
+            case embr::boot::ChecksumStatus::NotListed:
+                return FirmwareChecksumStatus::NotListed;
+            case embr::boot::ChecksumStatus::Mismatch:
+                return FirmwareChecksumStatus::Mismatch;
+        }
+        return FirmwareChecksumStatus::Mismatch;
+    }
+    catch (...)
+    {
+        return FirmwareChecksumStatus::Mismatch;
     }
 }
 

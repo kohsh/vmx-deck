@@ -15,31 +15,14 @@ Embr's minor version.
 
 ## 1. Firmware release catalog (`embr::boot_update`)
 
-Formerly milestone 6.
-
-The apps find firmware on GitHub Releases with the same rules written
-twice, in `apps/macos/Sources/VmxDeckKit/FirmwareReleases.swift` and
-`apps/windows/VmxDeckKit/FirmwareReleases.cs`, each with its own tests:
-
-- the asset name `<product>-firmware-<version>-<board>.embr`
-- `SHA256SUMS`, to check a download
-- skipping drafts and prereleases
-- version order
-
-The rules move into C++ as `ReleaseCatalog` in `embr::boot_update`: parse a
-release list, pick the assets for a board, and check a download against
-`SHA256SUMS`. The deck supplies its product name and board tags
-(`host_service/BoardCatalog`).
-
-In the deck, in this order:
-
-1. `AppCore` exposes the catalog.
-2. The macOS app and the Windows app use it, keep only the download, and
-   delete their copies of the rules and those rules' tests.
-
-**Open decision:** whether `ReleaseCatalog` assumes GitHub Releases, or
-takes any release list in a small JSON shape that a GitHub adapter
-produces.
+**Done** (Embr `v1.6.0`, `embr::boot_update` `1.2.0`): `ReleaseCatalog` operates
+on a host-agnostic release list (`ReleaseEntry` / `ReleaseAsset` /
+`FirmwareRelease`, plus Embr's small JSON release list shape) with a built-in
+GitHub Releases adapter (`parseGitHubReleasesJson()` / `parseGitHubReleases()`),
+board filtering (`filterForBoard()`) and `SHA256SUMS` checks
+(`verifyDownload()`). `AppCore` exposes it for `"vmxdeck"`, and both the macOS
+and Windows apps delegate to `AppCore` and deleted their duplicated parsing,
+version and checksum rules and tests.
 
 ## 2. Panel simulator review (`embr::sim_panel`)
 

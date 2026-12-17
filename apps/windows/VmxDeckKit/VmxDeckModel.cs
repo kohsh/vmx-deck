@@ -120,8 +120,8 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
             FirmwareReleasesError = "";
             FirmwareReleasesState = FirmwareReleasesState.Loaded;
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException
-                                      or InvalidOperationException or KeyNotFoundException or UriFormatException)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or InvalidDataException
+                                      or InvalidOperationException or UriFormatException)
         {
             FirmwareReleasesError = e.Message;
             FirmwareReleasesState = FirmwareReleasesState.Failed;

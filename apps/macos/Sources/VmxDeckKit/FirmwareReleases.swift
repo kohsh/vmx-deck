@@ -1,10 +1,9 @@
 // Deck firmware from the project's GitHub releases: the versions a deck can
-// be moved to besides the one the app bundles. Each release ships
-// `vmxdeck-firmware-<version>-<board tag>.embr` and a `SHA256SUMS` listing it
-// (tools/release/package.py); a download must match that sum before the app
-// installs it, and the deck's bootloader checks the package's signature too.
+// be moved to besides the one the app bundles. The release list rules and
+// SHA256SUMS verification live in Embr's ReleaseCatalog (via AppCore); this
+// file only fetches over HTTPS and caches verified downloads.
 
-import CryptoKit
+import CVmxDeckAppCore
 import Foundation
 
 /// A deck firmware package published with a GitHub release.
@@ -28,71 +27,46 @@ public struct FirmwareRelease: Identifiable, Equatable, Sendable {
 
     public var id: String { assetName }
 
-    /// Packs "major.minor.patch"; nil if `text` isn't one.
-    public static func versionCode(_ text: String) -> UInt32? {
-        let parts = text.split(separator: ".").map { UInt32($0) }
-        guard parts.count == 3, let major = parts[0], let minor = parts[1], let patch = parts[2],
-            major <= 0xFF, minor <= 0xFF, patch <= 0xFFFF
-        else { return nil }
-        return major << 24 | minor << 16 | patch
-    }
-
-    /// The firmware packages in a GitHub "list releases" response: published
-    /// releases (no drafts or pre-releases) with a `SHA256SUMS`, newest first.
+    /// The firmware packages in a GitHub "list releases" response, parsed and
+    /// ordered by `AppCore::parseGitHubFirmwareReleases()`.
     public static func parse(releasesJSON data: Data) throws -> [FirmwareRelease] {
-        struct Asset: Decodable {
-            let name: String
-            let browser_download_url: URL
+        guard let text = String(data: data, encoding: .utf8) else {
+            throw FirmwareReleaseError.invalidCatalog("Release list is not valid UTF-8.")
         }
-        struct Release: Decodable {
-            let tag_name: String
-            let draft: Bool
-            let prerelease: Bool
-            let published_at: String?
-            let assets: [Asset]
+        let result = vmxdeck.app_core.AppCore.parseGitHubFirmwareReleases(vmxDeckString(text))
+        guard result.bOk else {
+            throw FirmwareReleaseError.invalidCatalog(swiftString(result.error))
         }
-        let releases = try JSONDecoder().decode([Release].self, from: data)
         let dates = ISO8601DateFormatter()
-        let pattern = /^vmxdeck-firmware-(\d+\.\d+\.\d+)-([a-z0-9-]+)\.embr$/
         var out: [FirmwareRelease] = []
-        for release in releases where !release.draft && !release.prerelease {
-            guard let sums = release.assets.first(where: { $0.name == "SHA256SUMS" }) else { continue }
-            for asset in release.assets {
-                guard let match = asset.name.wholeMatch(of: pattern),
-                    let code = versionCode(String(match.1))
-                else { continue }
-                out.append(
-                    FirmwareRelease(
-                        version: String(match.1), versionCode: code, boardTag: String(match.2),
-                        tag: release.tag_name, assetName: asset.name, assetURL: asset.browser_download_url,
-                        sumsURL: sums.browser_download_url,
-                        publishedAt: release.published_at.flatMap { dates.date(from: $0) }))
-            }
+        for i in 0..<result.releases.size() {
+            let item = result.releases[i]
+            guard let assetURL = URL(string: swiftString(item.assetUrl)),
+                let sumsURL = URL(string: swiftString(item.sumsUrl))
+            else { continue }
+            let publishedText = swiftString(item.publishedAt)
+            out.append(
+                FirmwareRelease(
+                    version: swiftString(item.version), versionCode: item.versionCode,
+                    boardTag: swiftString(item.boardTag), tag: swiftString(item.tag),
+                    assetName: swiftString(item.assetName), assetURL: assetURL, sumsURL: sumsURL,
+                    publishedAt: publishedText.isEmpty ? nil : dates.date(from: publishedText)))
         }
-        return out.sorted { $0.versionCode > $1.versionCode }
-    }
-
-    /// The SHA-256 `SHA256SUMS` lists for `name` (lowercase hex), if any.
-    public static func sum(for name: String, in sums: String) -> String? {
-        for line in sums.split(whereSeparator: \.isNewline) {
-            let fields = line.split(separator: " ", omittingEmptySubsequences: true)
-            guard fields.count == 2 else { continue }
-            let file = fields[1].hasPrefix("*") ? fields[1].dropFirst() : fields[1]
-            if file == name { return fields[0].lowercased() }
-        }
-        return nil
+        return out
     }
 }
 
 /// Why a firmware release couldn't be listed or downloaded.
 public enum FirmwareReleaseError: Error, Equatable, LocalizedError {
     case http(Int)
+    case invalidCatalog(String)
     case notListed(String)
     case checksumMismatch(String)
 
     public var errorDescription: String? {
         switch self {
         case .http(let status): "GitHub answered with HTTP \(status)."
+        case .invalidCatalog(let detail): "Couldn't read the release list: \(detail)"
         case .notListed(let name): "\(name) isn't listed in the release's SHA256SUMS."
         case .checksumMismatch(let name): "\(name) doesn't match the release's SHA256SUMS."
         }
@@ -125,15 +99,21 @@ public struct FirmwareReleaseSource: Sendable {
     }
 
     /// Downloads `release`'s package, checks it against the release's
-    /// `SHA256SUMS`, and returns where it is kept.
+    /// `SHA256SUMS` via `AppCore`, and returns where it is kept.
     public func download(_ release: FirmwareRelease) async throws -> URL {
         let sums = String(decoding: try await fetch(URLRequest(url: release.sumsURL)), as: UTF8.self)
-        guard let want = FirmwareRelease.sum(for: release.assetName, in: sums) else {
-            throw FirmwareReleaseError.notListed(release.assetName)
-        }
         let bytes = try await fetch(URLRequest(url: release.assetURL))
-        let got = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-        guard got == want else { throw FirmwareReleaseError.checksumMismatch(release.assetName) }
+        let status = bytes.withUnsafeBytes { raw in
+            let pData = raw.bindMemory(to: UInt8.self).baseAddress
+            return vmxdeck.app_core.AppCore.verifyFirmwareDownload(
+                vmxDeckString(release.assetName), vmxDeckString(sums), pData, raw.count)
+        }
+        switch status {
+        case .Valid: break
+        case .NotListed: throw FirmwareReleaseError.notListed(release.assetName)
+        case .Mismatch: throw FirmwareReleaseError.checksumMismatch(release.assetName)
+        @unknown default: throw FirmwareReleaseError.checksumMismatch(release.assetName)
+        }
         try FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
         let file = cacheDirectory.appending(path: release.assetName)
         try bytes.write(to: file, options: .atomic)

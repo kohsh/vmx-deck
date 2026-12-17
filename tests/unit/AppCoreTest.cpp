@@ -407,3 +407,81 @@ TEST(
     EXPECT_EQ(AppCore::boardReleaseTag(0x12345678U), "");
     std::filesystem::remove(path);
 }
+
+TEST(
+    AppCoreTest,
+    ParsesAndVerifiesDeckFirmwareReleases
+)
+{
+    using vmxdeck::app_core::FirmwareChecksumStatus;
+
+    const std::string json = R"json([
+      {"tag_name": "v0.6.0-rc1", "draft": false, "prerelease": true,
+       "published_at": "2027-01-02T00:00:00Z",
+       "assets": [
+         {"name": "SHA256SUMS", "browser_download_url": "https://example.invalid/rc/SHA256SUMS"},
+         {"name": "vmxdeck-firmware-0.6.0-blackpill-f411.embr", "browser_download_url": "https://example.invalid/rc/fw.embr"}]},
+      {"tag_name": "v0.5.0", "draft": false, "prerelease": false,
+       "published_at": "2027-01-01T00:00:00Z",
+       "assets": [
+         {"name": "SHA256SUMS", "browser_download_url": "https://example.invalid/050/SHA256SUMS"},
+         {"name": "vmxdeck-firmware-0.5.0-blackpill-f411.embr", "browser_download_url": "https://example.invalid/050/fw.embr"}]},
+      {"tag_name": "v0.5.1", "draft": true, "prerelease": false,
+       "published_at": null,
+       "assets": [
+         {"name": "SHA256SUMS", "browser_download_url": "https://example.invalid/051/SHA256SUMS"},
+         {"name": "vmxdeck-firmware-0.5.1-blackpill-f411.embr", "browser_download_url": "https://example.invalid/051/fw.embr"}]}
+    ])json";
+
+    const auto list = AppCore::parseGitHubFirmwareReleases(json);
+    ASSERT_TRUE(list.bOk) << list.error;
+    ASSERT_EQ(list.releases.size(), 1U);
+    EXPECT_EQ(list.releases[0].version, "0.5.0");
+    EXPECT_EQ(list.releases[0].versionCode, 0x00050000U);
+    EXPECT_EQ(list.releases[0].boardTag, "blackpill-f411");
+    EXPECT_EQ(
+        list.releases[0].sumsUrl, "https://example.invalid/050/SHA256SUMS"
+    );
+
+    const auto forBoard = AppCore::filterFirmwareReleasesForBoard(
+        list.releases, "blackpill-f411"
+    );
+    EXPECT_EQ(forBoard.size(), 1U);
+    EXPECT_TRUE(
+        AppCore::filterFirmwareReleasesForBoard(
+            list.releases, "blackpill-f411", 0x00050000U
+        )
+            .empty()
+    );
+
+    const auto bad = AppCore::parseGitHubFirmwareReleases("{not-an-array}");
+    EXPECT_FALSE(bad.bOk);
+    EXPECT_FALSE(bad.error.empty());
+
+    // SHA-256("abc")
+    const std::string sums =
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  "
+        "vmxdeck-firmware-0.5.0-blackpill-f411.embr\n";
+    const std::vector<uint8_t> goodBytes = {'a', 'b', 'c'};
+    const std::vector<uint8_t> badBytes  = {'a', 'b', 'd'};
+    EXPECT_EQ(
+        AppCore::verifyFirmwareDownload(
+            "vmxdeck-firmware-0.5.0-blackpill-f411.embr", sums,
+            goodBytes.data(), goodBytes.size()
+        ),
+        FirmwareChecksumStatus::Valid
+    );
+    EXPECT_EQ(
+        AppCore::verifyFirmwareDownload(
+            "vmxdeck-firmware-0.5.0-blackpill-f411.embr", sums, badBytes.data(),
+            badBytes.size()
+        ),
+        FirmwareChecksumStatus::Mismatch
+    );
+    EXPECT_EQ(
+        AppCore::verifyFirmwareDownload(
+            "missing.embr", sums, goodBytes.data(), goodBytes.size()
+        ),
+        FirmwareChecksumStatus::NotListed
+    );
+}
