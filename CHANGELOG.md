@@ -3,6 +3,15 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## 0.5.2 - 2026-12-16
+
+### Changed
+
+- **deps:** Update to Embr `v1.8.0`, delegating host firmware update
+  orchestration (`DeckFirmwareUpdate` over `embr::boot::DeviceUpdater`),
+  full-image / SWD bootloader install tooling (`embr.boot.full_image`,
+  `embr.boot.install_bootloader`), and generic Embr Boot host tests to Embr
+
 ## 0.5.1 - 2026-12-16
 
 ### Fixed
