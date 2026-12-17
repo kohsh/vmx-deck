@@ -128,21 +128,9 @@ namespace
 std::optional<std::string>
 findDeckPort()
 {
-    using vmxdeck::host_service::DeckFirmwareUpdate;
-    const auto ports = embr::link::enumerateSerialPorts();
-    // A deck's app first; else one already in update mode.
-    for (const bool bBootloader : {false, true})
-    {
-        for (const auto &info : ports)
-        {
-            if (!DeckFirmwareUpdate::deckUid(info.serialNumber).empty() &&
-                (DeckFirmwareUpdate::isBootloaderPort(info) == bBootloader))
-            {
-                return info.port;
-            }
-        }
-    }
-    return std::nullopt;
+    return vmxdeck::host_service::DeckFirmwareUpdate::findDeckPort(
+        embr::link::enumerateSerialPorts()
+    );
 }
 
 const char *

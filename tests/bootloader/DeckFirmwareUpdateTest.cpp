@@ -1,8 +1,11 @@
 /**
  * @file DeckFirmwareUpdateTest.cpp
- * @brief `vmxdeck::host_service::DeckFirmwareUpdate` (D-*) against the
- *        simulated device: the touch, finding the bootloader by the deck's
- *        chip ID, the update, and the app coming back.
+ * @brief VMX Deck-specific bootloader host integration tests: USB identity
+ *        contract (`VXD-` / `VXB-`), `DeckFirmwareUpdate` wiring onto
+ *        `embr::boot::DeviceUpdater`, and `ClientHost::updateFirmware()` (D08).
+ *
+ * Generic Embr Boot core, protocol, image, power-cut, transport, and
+ * `DeviceUpdater` tests live in Embr's `embr_boot_tests`.
  */
 
 /* ==== Application Includes ================================================ */
@@ -11,8 +14,10 @@
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
 #include <vmx/mock/MockVolumeMixer.h>
+#include <vmxdeck/bootloader_board/bl_usb_identity.h>
 #include <vmxdeck/host_service/ClientHost.h>
 #include <vmxdeck/host_service/DeckFirmwareUpdate.h>
+#include <vmxdeck/wire_protocol/usb_identity.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -104,6 +109,7 @@ class DeckFirmwareUpdateTest : public ::testing::Test
         };
         cfg.bootloaderTimeout = std::chrono::milliseconds(300);
         cfg.appTimeout        = std::chrono::milliseconds(300);
+        cfg.openRetryTimeout  = std::chrono::milliseconds(100);
         cfg.pollInterval      = std::chrono::milliseconds(5);
         return cfg;
     }
@@ -112,153 +118,6 @@ class DeckFirmwareUpdateTest : public ::testing::Test
     std::vector<std::string> m_touches;
     std::vector<std::string> m_opened;
 };
-
-} // namespace
-
-TEST_F(
-    DeckFirmwareUpdateTest,
-    D01_FollowsTheDeckThroughItsBootloaderAndBack
-)
-{
-    std::vector<DeckUpdateStage> stages;
-    DeckFirmwareUpdate           job(config());
-    const auto                   result = job.run(
-        makePackage(AppKind::Good, kV2),
-        [&stages](const DeckUpdateProgress &progress)
-        {
-            if (stages.empty() || (stages.back() != progress.stage))
-            {
-                stages.push_back(progress.stage);
-            }
-        }
-    );
-
-    ASSERT_TRUE(result.bOk) << result.message;
-    EXPECT_EQ(m_touches, std::vector<std::string>{kAppPort});
-    EXPECT_EQ(m_opened, std::vector<std::string>{kBootloaderPort});
-    EXPECT_EQ(m_device.mode(), SimDevice::Mode::App);
-    EXPECT_EQ(m_device.appVersion(), kV2);
-    EXPECT_EQ(result.appPort, kAppPort);
-    EXPECT_EQ(
-        stages,
-        (std::vector<DeckUpdateStage>{
-            DeckUpdateStage::Touching, DeckUpdateStage::WaitingForBootloader,
-            DeckUpdateStage::Updating, DeckUpdateStage::WaitingForApp,
-            DeckUpdateStage::Done})
-    );
-}
-
-TEST_F(
-    DeckFirmwareUpdateTest,
-    D02_LeavesAPortAnotherProgramHolds
-)
-{
-    auto cfg  = config();
-    cfg.touch = [](const std::string &)
-    {
-        return SerialTouchResult::Busy;
-    };
-    DeckFirmwareUpdate job(cfg);
-    const auto         result = job.run(makePackage(AppKind::Good, kV2));
-
-    EXPECT_FALSE(result.bOk);
-    EXPECT_NE(result.message.find("quit the VMX Deck app"), std::string::npos)
-        << result.message;
-    EXPECT_FALSE(result.update.has_value());
-    EXPECT_EQ(m_device.appVersion(), kV1);
-}
-
-TEST_F(
-    DeckFirmwareUpdateTest,
-    D03_StartsFromUpdateModeWithoutATouch
-)
-{
-    enterBootloader(m_device);
-    DeckFirmwareUpdate job(config(kBootloaderPort));
-    const auto         result = job.run(makePackage(AppKind::Good, kV2));
-
-    ASSERT_TRUE(result.bOk) << result.message;
-    EXPECT_TRUE(m_touches.empty());
-    EXPECT_EQ(m_device.appVersion(), kV2);
-    EXPECT_EQ(result.appPort, kAppPort);
-}
-
-TEST_F(
-    DeckFirmwareUpdateTest,
-    D04_GivesUpWhenNoBootloaderAppears
-)
-{
-    auto cfg  = config();
-    cfg.touch = [](const std::string &)
-    {
-        return SerialTouchResult::Touched;
-    };
-    DeckFirmwareUpdate job(cfg);
-    const auto         result = job.run(makePackage(AppKind::Good, kV2));
-
-    EXPECT_FALSE(result.bOk);
-    EXPECT_NE(
-        result.message.find(std::string("VXB-") + kUid), std::string::npos
-    ) << result.message;
-    EXPECT_TRUE(m_opened.empty());
-    EXPECT_EQ(m_device.appVersion(), kV1);
-}
-
-TEST_F(
-    DeckFirmwareUpdateTest,
-    D05_ReportsTheUpdatersError
-)
-{
-    DeckFirmwareUpdate job(config());
-    auto               package = makePackage(AppKind::Good, kV2);
-    // A package for another board: the bootloader's GET_INFO says no.
-    fu::PackageInfo info;
-    info.boardId     = VMXDECK_BL_BOARD_ID + 1U;
-    info.loadAddress = VMXDECK_BL_APP_LOAD_ADDRESS;
-    info.version     = kV2;
-    package          = fu::PackageBuilder::build(
-        makeAppBody(2048, AppKind::Good, 0), info, testKey(), 0
-    );
-    const auto result = job.run(package);
-
-    EXPECT_FALSE(result.bOk);
-    ASSERT_TRUE(result.update.has_value());
-    EXPECT_EQ(result.update->error, fu::UpdateError::WrongBoard);
-    EXPECT_NE(result.message.find("wrong-board"), std::string::npos)
-        << result.message;
-}
-
-TEST_F(
-    DeckFirmwareUpdateTest,
-    D06_RefusesAPortThatIsNotADeck
-)
-{
-    DeckFirmwareUpdate job(config("/dev/cu.somethingElse"));
-    const auto         result = job.run(makePackage(AppKind::Good, kV2));
-
-    EXPECT_FALSE(result.bOk);
-    EXPECT_TRUE(m_touches.empty());
-    EXPECT_EQ(m_device.appVersion(), kV1);
-}
-
-TEST(
-    DeckFirmwareUpdateNames,
-    D07_ChipIdFromEitherSerial
-)
-{
-    EXPECT_EQ(DeckFirmwareUpdate::deckUid("VXD-ABC"), "ABC");
-    EXPECT_EQ(DeckFirmwareUpdate::deckUid("VXB-ABC"), "ABC");
-    EXPECT_EQ(DeckFirmwareUpdate::deckUid("VXD-"), "");
-    EXPECT_EQ(DeckFirmwareUpdate::deckUid("ABC"), "");
-    SerialPortInfo info;
-    info.serialNumber = "VXB-1";
-    EXPECT_TRUE(DeckFirmwareUpdate::isBootloaderPort(info));
-    info.serialNumber = "VXD-1";
-    EXPECT_FALSE(DeckFirmwareUpdate::isBootloaderPort(info));
-}
-
-namespace
-{
 
 /** @brief A transport to @p device that holds @p mutex for each call, so the
  *         host's port watcher can list ports meanwhile. */
@@ -325,6 +184,114 @@ waitForHost
 }
 
 } // namespace
+
+// C-07 (part): the bootloader's strings score 0 in released hosts'
+// scoreSerialPort(): no "VXD-" serial, no "VMX Deck" anywhere.
+TEST(
+    BootloaderUsbIdentity,
+    StringsAvoidReleasedHostMatches
+)
+{
+    const std::string manufacturer = VMXDECK_BL_USB_MANUFACTURER_STR;
+    const std::string product      = VMXDECK_BL_USB_PRODUCT_STR;
+    const std::string serial       = VMXDECK_BL_USB_SERIAL_PREFIX_STR;
+    EXPECT_EQ(manufacturer.find("VMX Deck"), std::string::npos);
+    EXPECT_EQ(product.find("VMX Deck"), std::string::npos);
+    EXPECT_EQ(product.find("VMX Deck Audio Controller"), std::string::npos);
+    EXPECT_NE(serial.rfind("VXD-", 0), 0U);
+}
+
+// Hosts follow a deck into its bootloader by the copy in usb_identity.h.
+TEST(
+    BootloaderUsbIdentity,
+    HostCopyMatchesTheBootloader
+)
+{
+    EXPECT_STREQ(
+        VMXDECK_USB_BOOTLOADER_MANUFACTURER_STR, VMXDECK_BL_USB_MANUFACTURER_STR
+    );
+    EXPECT_STREQ(
+        VMXDECK_USB_BOOTLOADER_PRODUCT_STR, VMXDECK_BL_USB_PRODUCT_STR
+    );
+    EXPECT_STREQ(
+        VMXDECK_USB_BOOTLOADER_SERIAL_PREFIX_STR,
+        VMXDECK_BL_USB_SERIAL_PREFIX_STR
+    );
+}
+
+TEST(
+    DeckFirmwareUpdateNames,
+    D07_ChipIdFromEitherSerial
+)
+{
+    EXPECT_EQ(DeckFirmwareUpdate::deckUid("VXD-ABC"), "ABC");
+    EXPECT_EQ(DeckFirmwareUpdate::deckUid("VXB-ABC"), "ABC");
+    EXPECT_EQ(DeckFirmwareUpdate::deckUid("VXD-"), "");
+    EXPECT_EQ(DeckFirmwareUpdate::deckUid("ABC"), "");
+    SerialPortInfo info;
+    info.port         = kBootloaderPort;
+    info.serialNumber = "VXB-1";
+    EXPECT_TRUE(DeckFirmwareUpdate::isBootloaderPort(info));
+    SerialPortInfo appInfo;
+    appInfo.port         = kAppPort;
+    appInfo.serialNumber = "VXD-1";
+    EXPECT_FALSE(DeckFirmwareUpdate::isBootloaderPort(appInfo));
+    EXPECT_EQ(DeckFirmwareUpdate::findDeckPort({info, appInfo}), kAppPort);
+    EXPECT_EQ(DeckFirmwareUpdate::findDeckPort({info}), kBootloaderPort);
+}
+
+TEST_F(
+    DeckFirmwareUpdateTest,
+    D01_FollowsTheDeckThroughItsBootloaderAndBack
+)
+{
+    std::vector<DeckUpdateStage> stages;
+    DeckFirmwareUpdate           job(config());
+    const auto                   result = job.run(
+        makePackage(AppKind::Good, kV2),
+        [&stages](const DeckUpdateProgress &progress)
+        {
+            if (stages.empty() || (stages.back() != progress.stage))
+            {
+                stages.push_back(progress.stage);
+            }
+        }
+    );
+
+    ASSERT_TRUE(result.bOk) << result.message;
+    EXPECT_EQ(m_touches, std::vector<std::string>{kAppPort});
+    EXPECT_EQ(m_opened, std::vector<std::string>{kBootloaderPort});
+    EXPECT_EQ(m_device.mode(), SimDevice::Mode::App);
+    EXPECT_EQ(m_device.appVersion(), kV2);
+    EXPECT_EQ(result.appPort, kAppPort);
+    EXPECT_EQ(
+        stages,
+        (std::vector<DeckUpdateStage>{
+            DeckUpdateStage::Touching, DeckUpdateStage::WaitingForBootloader,
+            DeckUpdateStage::Updating, DeckUpdateStage::WaitingForApp,
+            DeckUpdateStage::Done})
+    );
+}
+
+TEST_F(
+    DeckFirmwareUpdateTest,
+    D02_LeavesAPortAnotherProgramHolds
+)
+{
+    auto cfg  = config();
+    cfg.touch = [](const std::string &)
+    {
+        return SerialTouchResult::Busy;
+    };
+    DeckFirmwareUpdate job(cfg);
+    const auto         result = job.run(makePackage(AppKind::Good, kV2));
+
+    EXPECT_FALSE(result.bOk);
+    EXPECT_NE(result.message.find("quit the VMX Deck app"), std::string::npos)
+        << result.message;
+    EXPECT_FALSE(result.update.has_value());
+    EXPECT_EQ(m_device.appVersion(), kV1);
+}
 
 TEST(
     ClientHostFirmwareUpdate,

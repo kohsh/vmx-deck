@@ -871,7 +871,7 @@
   <rect x="4484" y="137" width="78" height="17" rx="4" fill="#581c87" fill-opacity="0.9"/>
   <text x="4523" y="149" text-anchor="middle" class="box-meta">UNIT SUITE</text>
   <text x="4275" y="174" text-anchor="middle" class="box-title" fill="#e9d5ff">vmxdeck_bootloader_tests</text>
-  <text x="4275" y="196" text-anchor="middle" class="box-sub">sim device · strict flash · every power cut · TCP</text>
+  <text x="4275" y="196" text-anchor="middle" class="box-sub">deck identity · DeckFirmwareUpdate · ClientHost update</text>
   <rect x="4680" y="130" width="320" height="86" rx="8" fill="#181326" stroke="#9333ea" stroke-width="2"/>
   <rect x="4914" y="137" width="78" height="17" rx="4" fill="#581c87" fill-opacity="0.9"/>
   <text x="4953" y="149" text-anchor="middle" class="box-meta">END-TO-END</text>

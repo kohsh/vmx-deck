@@ -1,29 +1,19 @@
-# Tests of the USB bootloader set (src/bootloader/), in their own executable
-# so they stay apart from the deck's unit tests: the image format and
-# protocol (U-*, P-*), the boot decision (B-*) and the host updater (H-*)
-# on a simulated device running the real core over a strict flash model
-# (sim/), the deck hosts' update job (D-*), and power cuts at every flash
-# operation (X-*). Test IDs follow Embr's
-# docs/design/embr_boot_design.md §7.
+# VMX Deck-specific bootloader host integration tests: USB identity checks
+# (`VXD-` / `VXB-`), `DeckFirmwareUpdate` wiring onto `embr::boot::DeviceUpdater`
+# on a simulated deck (`sim/`), and `ClientHost::updateFirmware()` (D08).
+# Generic Embr Boot core, protocol, image, power-cut, transport, and
+# `DeviceUpdater` tests live in Embr (`embr_boot_tests`).
 
 # ==== Sources =================================================================
 
 set(vmxdeck_bootloader_test_sources
-  BootDecisionTest.cpp
-  BootloaderProtocolTest.cpp
   DeckFirmwareUpdateTest.cpp
-  FirmwareImageTest.cpp
-  PowerCutTest.cpp
-  StreamTransportTest.cpp
   TestKeys.h
-  UpdateFlowTest.cpp
   sim/FakeFlash.cpp
   sim/FakeFlash.h
   sim/SimDevice.cpp
   sim/SimDevice.h
   sim/SimHelpers.h
-  sim/TcpSimServer.cpp
-  sim/TcpSimServer.h
 )
 
 # ==== Target Definition =======================================================
@@ -33,14 +23,13 @@ add_executable(vmxdeck_bootloader_tests ${vmxdeck_bootloader_test_sources})
 # ==== Link Libraries ==========================================================
 
 # Monocypher's Ed25519 (signing test images) comes through
-# firmware_update, which signs packages; linking it here again would list the
+# embr::boot_update, which signs packages; linking it here again would list the
 # archive twice.
 target_link_libraries(vmxdeck_bootloader_tests
   PRIVATE vmxdeck::bootloader_board
   PRIVATE vmxdeck::host_service
   PRIVATE vmx::mock
   PRIVATE embr::boot_update
-  PRIVATE asio_standalone
   PRIVATE GTest::gtest_main
 )
 
