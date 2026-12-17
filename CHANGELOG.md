@@ -3,6 +3,18 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## 0.5.1 - 2026-12-16
+
+### Fixed
+
+- **host:** Hide built-in macOS transient system daemons and CoreServices agents
+  (e.g. `PowerChime`, `NotificationCenter`, `ControlCenter`, `avconferenced`,
+  `heard`, `QuickLookUIService`, Siri/speech daemons) from the session list while
+  keeping their audio in the device peak meter (vmx v0.5.1)
+- **host:** Resolve WebKit XPC helpers (`com.apple.WebKit.GPU`) to their host
+  app on macOS so Safari and WKWebView apps appear under their own name, icon,
+  and volume memory key (vmx v0.5.1)
+
 ## 0.5.0 - 2026-12-14
 
 ### Added
