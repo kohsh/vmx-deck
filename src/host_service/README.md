@@ -14,11 +14,10 @@ key's fingerprint) and its QR code (with
 Decks report their firmware and bootloader versions and their board ID
 (`CLIENT_INFO`), shown in each `ClientStatus` with the port and the USB
 product and serial number; `boardName()` (`BoardCatalog.h`) names the board. `ClientHost::updateFirmware()` installs a package on a
-deck: it pauses the serial source and runs `DeckFirmwareUpdate` on its own
-thread (the 1200-baud touch, the wait for the deck's bootloader by its chip
-ID, [Embr Boot](https://kohsh.github.io/embr/)'s `Updater`, then the wait for
-the app), reporting progress as `FirmwareUpdateStatus`, then resumes the
-source.
+deck: it pauses the serial source and runs `DeckFirmwareUpdate` (a thin VMX
+Deck USB-identity wrapper over [Embr Boot](https://kohsh.github.io/embr/)'s
+`DeviceUpdater`) on its own thread, reporting progress as
+`FirmwareUpdateStatus`, then resumes the source.
 
 Built on Embr Link (TCP, serial ports and the port watcher, [pairing](https://github.com/kohsh/embr/blob/main/src/link/pairing/README.md) and the [secure transports](https://github.com/kohsh/embr/blob/main/src/link/secure/README.md), with VMX Deck's [Secure Identity](../secure_identity/README.md)), [Web Service](../web_service/README.md), VMX's shared mixer and the [Server](../server/README.md)'s session library; used by `server` and [App Core](../app_core/README.md).
 
