@@ -1,6 +1,6 @@
 # Testing Strategy
 
-Layered five-tier verification strategy spanning pure C11 wire & embedded client unit tests (`vmxdeck_wire_protocol`, `vmxdeck_client_core`), Standalone Asio transports (`vmxdeck_server_transport`), in-process protocol state machines (`vmxdeck::server::ServerSession`, `vmxdeck::server_test_client::ClientModel`), two-process host integration tests, and **full-ELF STM32F411CE hardware-in-the-loop emulation in Renode** executing the exact FreeRTOS `client.elf` binary against the real host `server`.
+Layered five-tier verification strategy spanning pure C11 wire & embedded client unit tests (`vmxdeck_wire_protocol`, `vmxdeck_client_core`), the secure transports (`vmxdeck_server_transport`, over Embr Link's TCP and serial transports, which Embr tests), in-process protocol state machines (`vmxdeck::server::ServerSession`, `vmxdeck::server_test_client::ClientModel`), two-process host integration tests, and **full-ELF STM32F411CE hardware-in-the-loop emulation in Renode** executing the exact FreeRTOS `client.elf` binary against the real host `server`.
 
 ## Overview & Five-Tier Validation Pyramid
 
@@ -27,8 +27,8 @@ digraph testing_pyramid {
         style="rounded,dashed";
         color="#bd93f9";
         fontcolor="#6272a4";
-        int_tcp [label="Integration.TwoProcessTcpLifecycle\nserver --mock-mixer <-> server_test_client --headless\n(connect, commands, SIGKILL, relaunch)", fillcolor="#f3e8ff", color="#9333ea", URL="\ref vmxdeck::server_transport::TcpServerTransport"];
-        int_pty [label="Integration.TwoProcessSerialPty (macOS)\nserver --serial <-> bridged POSIX PTY <-> server_test_client --serial\n(verifies real SerialTransport end-to-end)", fillcolor="#f3e8ff", color="#9333ea", URL="\ref vmxdeck::server_transport::SerialTransport"];
+        int_tcp [label="Integration.TwoProcessTcpLifecycle\nserver --mock-mixer <-> server_test_client --headless\n(connect, commands, SIGKILL, relaunch)", fillcolor="#f3e8ff", color="#9333ea", URL="https://kohsh.github.io/embr/group__embr__link__transport.html"];
+        int_pty [label="Integration.TwoProcessSerialPty (macOS)\nserver --serial <-> bridged POSIX PTY <-> server_test_client --serial\n(verifies real SerialTransport end-to-end)", fillcolor="#f3e8ff", color="#9333ea", URL="https://kohsh.github.io/embr/group__embr__link__serial.html"];
     }
 
     subgraph cluster_l3 {
@@ -46,7 +46,7 @@ digraph testing_pyramid {
         style="rounded,dashed";
         color="#10b981";
         fontcolor="#6272a4";
-        tr_test [label="TransportTest\nInMemoryTransport (chunking) | TcpServer/Client (come-and-go, auto-reconnect)\nSerialTransport (macOS PTY bidirectional stream)", fillcolor="#d1fae5", color="#059669", URL="\ref vmxdeck_server_transport"];
+        tr_test [label="Embr Link's own tests (in Embr)\nInMemoryTransport (chunking) | TCP (come-and-go, auto-reconnect)\nSerialTransport (macOS PTY bidirectional stream) | port watcher", fillcolor="#d1fae5", color="#059669", URL="https://kohsh.github.io/embr/group__embr__link__transport.html"];
         fp_test [label="ClientFrontPanelSimTest\nPanel layout | FrontPanelInputController\nHost sidebar", fillcolor="#d1fae5", color="#059669", URL="\ref vmxdeck_client_front_panel_sim"];
     }
 
@@ -99,7 +99,7 @@ runners. To test every edge case deterministically and cleanly under **AddressSa
 and **ThreadSanitizer**, Tier 1 compiles the exact zero-allocation C11 libraries
 (`vmxdeck_wire_protocol` and `vmxdeck_client_core`) natively on host, and Tier 3 wires the real production
 `vmxdeck::server::VmxBridge`, `vmxdeck::server::ServerSession`, and `vmxdeck::server_test_client::ClientModel`
-over `vmxdeck::server_transport::InMemoryTransport` and a controllable
+over `embr::link::InMemoryTransport` and a controllable
 fake mixer from VMX's `vmx::mock` (`FakeVolumeMixer`, `FakeAudioDevice`, `FakeAudioSession`):
 
 @dot "In-Process Deterministic Test Harness"
@@ -112,7 +112,7 @@ digraph inprocess_harness {
     fake [label="vmx::mock fakes\n(Deterministic AudioDevice\n& AudioSession triggers)", fillcolor="#fef3c7", color="#d97706", URL="https://github.com/kohsh/vmx/tree/main/include/vmx/mock"];
     bridge [label="VmxBridge\n(Real handle map,\nobservers, peak batching)", fillcolor="#dbeafe", color="#2563eb", URL="\ref vmxdeck::server::VmxBridge"];
     session [label="ServerSession\n(Real handshake, snapshots,\nheartbeats, ACK/NACK)", fillcolor="#dbeafe", color="#2563eb", URL="\ref vmxdeck::server::ServerSession"];
-    mem [label="InMemoryTransport\n(Linked pair + 1-byte chunking\n+ raw fault injection)", fillcolor="#d1fae5", color="#059669", URL="\ref vmxdeck::server_transport::InMemoryTransport"];
+    mem [label="InMemoryTransport\n(Linked pair + 1-byte chunking\n+ raw fault injection)", fillcolor="#d1fae5", color="#059669", URL="https://kohsh.github.io/embr/group__embr__link__transport.html"];
     client [label="ClientModel\n(or raw frame driver\nin ServerSessionTest)", fillcolor="#f3e8ff", color="#9333ea", URL="\ref vmxdeck::server_test_client::ClientModel"];
 
     fake -> bridge [label="vmx callbacks", dir=both];
@@ -123,14 +123,14 @@ digraph inprocess_harness {
 @enddot
 
 Key fault-injection capabilities exercised by Tiers 1–3:
-- **1-byte RX fragmentation:** `vmxdeck::server_transport::InMemoryTransport::setMaxReceiveChunkSize()`
+- **1-byte RX fragmentation:** `embr::link::InMemoryTransport::setMaxReceiveChunkSize()`
   delivers every wire byte individually to verify streaming COBS + CRC-16 reassembly in
   `vmxdeck_frame_decoder_feed()`.
-- **Corrupted wire bytes & oversize bursts:** `vmxdeck::server_transport::InMemoryTransport::injectIncomingBytes()`
+- **Corrupted wire bytes & oversize bursts:** `embr::link::InMemoryTransport::injectIncomingBytes()`
   feeds flipped CRC bits and garbage streams to verify `vmxdeck_frame_decoder_t` self-synchronizes
   at the next `VMXDECK_FRAME_DELIMITER` (`0x00`) boundary.
-- **Simulated link drops & client reboots:** `vmxdeck::server_transport::InMemoryTransport::disconnect()` /
-  `vmxdeck::server_transport::InMemoryTransport::connect()` and unsolicited `VMXDECK_MSG_CLIENT_HELLO` frames
+- **Simulated link drops & client reboots:** `embr::link::InMemoryTransport::disconnect()` /
+  `embr::link::InMemoryTransport::connect()` and unsolicited `VMXDECK_MSG_CLIENT_HELLO` frames
   exercise `vmxdeck::server::ServerSession::sessionEpoch()` increments, peak-sampling gating via
   `vmxdeck::server::VmxBridge::setActivePeakSamplingPeriod()`, and atomic snapshot resynchronization.
 - **Headless framebuffer verification at several panel sizes:** `ClientUiTest` invokes
@@ -170,7 +170,7 @@ digraph twoprocess_topologies {
         fontcolor="#1d4ed8";
 
         srv_tcp [label="server process\n--mock-mixer --tcp 0\n(stays alive across client restarts)", fillcolor="#dbeafe", color="#2563eb", URL="\ref server/main.cpp"];
-        sock [label="OS Loopback TCP\n127.0.0.1:<ephemeral>", shape=ellipse, fillcolor="#e2e8f0", color="#64748b", URL="\ref vmxdeck::server_transport::TcpServerTransport"];
+        sock [label="OS Loopback TCP\n127.0.0.1:<ephemeral>", shape=ellipse, fillcolor="#e2e8f0", color="#64748b", URL="https://kohsh.github.io/embr/group__embr__link__transport.html"];
         cli_tcp [label="server_test_client --headless\n(Run 1 -> SIGKILL -> Run 2)\nstdin cmds / stdout EVENTs", fillcolor="#f3e8ff", color="#9333ea", URL="\ref vmxdeck::server_test_client::runHeadless()"];
 
         srv_tcp -> sock [dir=both];
@@ -184,7 +184,7 @@ digraph twoprocess_topologies {
         fontcolor="#047857";
 
         srv_pty [label="server process\n--mock-mixer --serial /dev/ttysA", fillcolor="#dbeafe", color="#2563eb", URL="\ref server/main.cpp"];
-        pty_bridge [label="Python PTY Bridge\nos.openpty() A <-> B\n(raw byte pump)", shape=ellipse, fillcolor="#d1fae5", color="#059669", URL="\ref vmxdeck::server_transport::SerialTransport"];
+        pty_bridge [label="Python PTY Bridge\nos.openpty() A <-> B\n(raw byte pump)", shape=ellipse, fillcolor="#d1fae5", color="#059669", URL="https://kohsh.github.io/embr/group__embr__link__serial.html"];
         cli_pty [label="server_test_client --headless\n--serial /dev/ttysB", fillcolor="#f3e8ff", color="#9333ea", URL="\ref vmxdeck::server_test_client::runHeadless()"];
 
         srv_pty -> pty_bridge [dir=both];
@@ -269,12 +269,9 @@ Both 9 and 10 fail on the firmware before the suspend fix (it forgot its configu
 | **1** | **ClientCoreTest** ([`tests/unit/ClientCoreTest.cpp`](https://github.com/kohsh/vmx-deck/blob/main/tests/unit/ClientCoreTest.cpp)) | `vmxdeck_client_core` (`client_state.h`, `client_proto.h`, `client_app.h`) | Exercises `vmxdeck_client_state_apply_message()` default-first ordering and selection cursor persistence, `vmxdeck_client_state_tick_peaks()` dwell & decay, `vmxdeck_client_proto_request_volume()` 25 Hz coalescing, the volume hold (stale host echoes don't pull a control back mid-gesture or cost encoder detents; the host's value wins after `VMXDECK_CLIENT_VOL_HOLD_MS`), link timeout reconnect, reconnecting after the host dropped the session while the computer slept, and resyncing after a USB suspend and resume whether or not the host dropped the session meanwhile (both against a real `ServerSession`), read-only session guards, Settings actions, and long-press sleep/wake. |
 | **1** | **ClientUiGoldenTest** ([`tests/unit/ClientUiGoldenTest.cpp`](https://github.com/kohsh/vmx-deck/blob/main/tests/unit/ClientUiGoldenTest.cpp)) | `vmxdeck_client_core` (`client_ui.h`) | Pins the reference 320×240 output: FNV-1a hashes of 18 full `vmxDeckUiRender()` framebuffers (all modes, pages, Settings rows, scroll offsets, mute / read-only rows, waiting overlays, sleep) and the per-mode `vmxDeckUiPeakDirtyMask()` values, so layout refactors must stay pixel-identical. |
 | **1** | **ClientUiTest** ([`tests/unit/ClientUiTest.cpp`](https://github.com/kohsh/vmx-deck/blob/main/tests/unit/ClientUiTest.cpp)) | `vmxdeck_client_core` (`gfx.h`, `client_ui.h`, `client_app.h`) | Exercises `vmxDeckUiRender()` with ping-pong strip buffers at 320×240 and, through `ClientUiReflowTest`, six other `vmxDeckUiDisplaySpec_t` sizes: bounds safety, distinct frames across all 5 `vmxDeckAppMode_t` modes, intact header/footer borders, `vmxDeckUiPeakDirtyMask()` partial redraws matching full redraws, viewport sizes fed to `vmxDeckClientAppSetViewport()`, spec validation, and all-black sleep blackout. |
-| **2** | **SerialPortWatcherTest** ([`tests/unit/SerialPortWatcherTest.cpp`](https://github.com/kohsh/vmx-deck/blob/main/tests/unit/SerialPortWatcherTest.cpp)) | `vmxdeck_server_transport` (`vmxdeck::server_transport`) | Exercises `vmxdeck::server_transport::SerialPortWatcher` over a fake port list: matching ports reported as they are plugged in and unplugged (non-VMX Deck ports ignored), ports present at start reported before `start()` returns, `stop()` reporting nothing and `start()` reporting afresh, and a fixed port present while running. |
-| **2** | **TcpListenerTest** ([`tests/unit/TcpListenerTest.cpp`](https://github.com/kohsh/vmx-deck/blob/main/tests/unit/TcpListenerTest.cpp)) | `vmxdeck_server_transport` (`vmxdeck::server_transport`) | Exercises `vmxdeck::server_transport::TcpListener` over loopback TCP: several clients served at once, each by its own single-use transport; the connection cap turning extra clients away and freeing slots when clients leave; `stop()` disconnecting every client and `start()` listening again; a server-side disconnect; and an invalid bind address. |
 | **2** | **WebListenerTest** ([`tests/unit/WebListenerTest.cpp`](https://github.com/kohsh/vmx-deck/blob/main/tests/unit/WebListenerTest.cpp)) | `vmxdeck_web_service` (`vmxdeck::web_service`) | Exercises `vmxdeck::web_service::WebListener` over loopback, using the minimal client in [`tests/support/WebSocketTestClient.h`](https://github.com/kohsh/vmx-deck/blob/main/tests/support/WebSocketTestClient.h): the page served from the asset table (and nothing outside it); several requests over one keep-alive connection, a 404 not leaking into the next response; binary messages carried both ways, including ones past the short length; bytes sent before `start()` kept for it; the connection cap refusing extra clients and freeing slots; a client close reported once; `stop()` disconnecting everyone and `start()` listening again; SIGINT still reaching the process's own handler (Crow's signal handling is off); and an invalid bind address. |
 | **1** | **WebOriginPolicyTest** ([`tests/unit/WebOriginPolicyTest.cpp`](https://github.com/kohsh/vmx-deck/blob/main/tests/unit/WebOriginPolicyTest.cpp)) | `vmxdeck_web_service` (`WebOriginPolicy.h`) | Allows IP literals, `localhost`, `.local` and one-word `Host` names and refuses public names (DNS rebinding); a WebSocket `Origin`, when sent, must match its `Host`. |
 | **1** | **WebAssetsTest** ([`tests/unit/WebAssetsTest.cpp`](https://github.com/kohsh/vmx-deck/blob/main/tests/unit/WebAssetsTest.cpp)) | `vmxdeck_web_assets` (`vmxdeck::web_assets`) | Exercises `vmxdeck::web_assets::findWebAsset()`: the page's files embedded with their content types, nothing outside the page found, and the `.wasm` module present exactly when `vmxdeck::web_assets::hasWebClientModule()` says so (skipped when the `web` preset was not built first). |
-| **2** | **TransportTest** ([`tests/unit/TransportTest.cpp`](https://github.com/kohsh/vmx-deck/blob/main/tests/unit/TransportTest.cpp)) | `vmxdeck_server_transport` (`vmxdeck::server_transport`) | Exercises `vmxdeck::server_transport::InMemoryTransport` bidirectional delivery and 1-byte chunking; `vmxdeck::server_transport::TcpServerTransport` / `vmxdeck::server_transport::TcpClientTransport` connect → send → drop → re-accept come-and-go lifecycle and auto-reconnect; and `vmxdeck::server_transport::SerialTransport` bidirectional streaming and hot-plug port resolution over a raw PTY from Embr's [`embr::sim_test_support`](https://github.com/kohsh/embr/blob/main/src/sim/test_support/README.md) (macOS today; the PTY tests `GTEST_SKIP()` where `PseudoTerminal::isSupported()` is false). |
 | **2** | **ClientFrontPanelSimTest** ([`tests/unit/ClientFrontPanelSimTest.cpp`](https://github.com/kohsh/vmx-deck/blob/main/tests/unit/ClientFrontPanelSimTest.cpp)) | `vmxdeck_client_front_panel_sim_core` (`vmxdeck::client_front_panel_sim`) | Exercises `vmxdeck::client_front_panel_sim::computePanelLayout()` (the 320×240 panel reproduces the original 700×692 enclosure; larger panels keep the LCD centred and the knobs below it, inside the window), the `vmxdeck::client_front_panel_sim::FrontPanelInputController` wheel/drag/click/long-press state machine, and `vmxdeck::client_front_panel_sim::HostSidebar` (layout, what each state enables, the package, fault and timing choices). The bridge's wire format, its client, the USB host link and the fault injection are Embr's, tested there. |
 | **3** | **ServerSessionTest** ([`tests/unit/ServerSessionTest.cpp`](https://github.com/kohsh/vmx-deck/blob/main/tests/unit/ServerSessionTest.cpp)) | `vmxdeck_server` (`vmxdeck::server`) | Exercises `vmxdeck::server::VmxBridge` and `vmxdeck::server::ServerSession` on `VMXDECK_MSG_CLIENT_HELLO` → `VMXDECK_MSG_SERVER_HELLO` + snapshot (`vmxdeck::server::VmxBridge::buildSnapshot()`) under 1-byte chunking; live deltas; client commands (`vmxdeck::server::VmxBridge::executeCommand()`) with `VMXDECK_MSG_ACK`/`VMXDECK_MSG_NACK`; `VMXDECK_MSG_PEAK_BATCH` coalescing; `VMXDECK_MSG_PING`/`VMXDECK_MSG_PONG`, heartbeat timeout, a goodbye in reply to a ping without a session, and reboot resync; pairing by code and by approval (`approvePairing()`); and the `vmxdeck::server::ServerSessionConfig::statusCallback` reports (link up, session opened with its epoch, session closed, link down). |
 | **3** | **WebClientTest** ([`tests/unit/WebClientTest.cpp`](https://github.com/kohsh/vmx-deck/blob/main/tests/unit/WebClientTest.cpp)) | `vmxdeck_web_client` (`vmxdeck::web_client`) | Drives the browser client glue (`web_client.h`) on the host against a real `vmxdeck::server::ServerSession` over `InMemoryTransport`, moving bytes as the page's WebSocket handlers do: handshake and snapshot read through the accessors (names, volumes, default device, controllable and read-only sessions); volume and mute reaching the fake mixer, clamping and NaN; peaks following the requested period and decaying as the page ticks; link down and up; and out-of-range reads and noise. |

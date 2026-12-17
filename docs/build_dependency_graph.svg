@@ -655,8 +655,8 @@
   <rect x="1518" y="1086" width="250" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
   <rect x="1657" y="1093" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
   <text x="1708" y="1105" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
-  <text x="1643" y="1130" text-anchor="middle" class="box-title" fill="#bfdbfe">vmxdeck::server_transport</text>
-  <text x="1643" y="1152" text-anchor="middle" class="box-sub">TcpListener · Serial · PortWatcher</text>
+  <text x="1643" y="1130" text-anchor="middle" class="box-title" fill="#bfdbfe">embr::link_* + secure</text>
+  <text x="1643" y="1152" text-anchor="middle" class="box-sub">TCP · serial (Embr) · server_transport</text>
   <rect x="3050" y="1086" width="220" height="84" rx="8" fill="#161b22" stroke="#6e7681" stroke-width="2" stroke-dasharray="5 4"/>
   <rect x="3184" y="1093" width="78" height="17" rx="4" fill="#334155" fill-opacity="0.9"/>
   <text x="3223" y="1105" text-anchor="middle" class="box-meta">EXT (HOST)</text>

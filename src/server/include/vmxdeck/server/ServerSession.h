@@ -2,7 +2,7 @@
  * @file ServerSession.h
  * @ingroup vmxdeck_server
  * @brief Protocol session state machine linking a
- *        `vmxdeck::server_transport::ITransport` to `vmxdeck::server::VmxBridge`.
+ *        `embr::link::ITransport` to `vmxdeck::server::VmxBridge`.
  */
 #pragma once
 
@@ -11,7 +11,7 @@
 #include <vmxdeck/server/VmxBridge.h>
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/server_transport/ITransport.h>
+#include <embr/link/transport/ITransport.h>
 #include <vmxdeck/wire_protocol/frame.h>
 #include <vmxdeck/wire_protocol/vmx_serial_if.h>
 
@@ -149,7 +149,7 @@ struct ServerSessionConfig
 
 /**
  * @brief Protocol session state machine connecting a
- *        `vmxdeck::server_transport::ITransport` to `vmxdeck::server::VmxBridge`.
+ *        `embr::link::ITransport` to `vmxdeck::server::VmxBridge`.
  *
  * Manages `VMXDECK_MSG_CLIENT_HELLO` / `VMXDECK_MSG_SERVER_HELLO` handshake, atomic
  * snapshot resyncs, heartbeat liveness timeouts, periodic `VMXDECK_MSG_PEAK_BATCH`
@@ -163,18 +163,18 @@ class ServerSession
     /**
      * @brief Constructs a session binding @p pTransport to @p pBridge.
      * @param pTransport Underlying byte transport
-     *                   (`vmxdeck::server_transport::TcpServerTransport`,
-     *                   `vmxdeck::server_transport::SerialTransport`, or
-     *                   `vmxdeck::server_transport::InMemoryTransport`).
+     *                   (`embr::link::TcpServerTransport`,
+     *                   `embr::link::SerialTransport`, or
+     *                   `embr::link::InMemoryTransport`).
      * @param pBridge    Shared `vmxdeck::server::VmxBridge` managing OS audio
      *                   observers.
      * @param config     Peak period, heartbeat timeout, and logging
      *                   configuration.
      */
     ServerSession(
-        std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport,
-        std::shared_ptr<VmxBridge>                             pBridge,
-        ServerSessionConfig                                    config = {}
+        std::shared_ptr<embr::link::ITransport> pTransport,
+        std::shared_ptr<VmxBridge>              pBridge,
+        ServerSessionConfig                     config = {}
     );
     ~ServerSession();
 
@@ -248,9 +248,9 @@ class ServerSession
         const std::string &reason
     ) const;
 
-    std::shared_ptr<vmxdeck::server_transport::ITransport> m_pTransport;
-    std::shared_ptr<VmxBridge>                             m_pBridge;
-    ServerSessionConfig                                    m_config;
+    std::shared_ptr<embr::link::ITransport> m_pTransport;
+    std::shared_ptr<VmxBridge>              m_pBridge;
+    ServerSessionConfig                     m_config;
 
     std::atomic<bool>         m_bRunning{false};
     std::atomic<bool>         m_bStopping{false};

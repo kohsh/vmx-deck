@@ -83,7 +83,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     hal_start = add(Box("hal_start", 458, 1086, 300, 84, "embr::board_stm32f411ce_blackpill", "start-up · faults · syscalls · sysmem", "OBJECT (FW)", "firmware"))
     hal_if = add(Box("hal_if", 780, 1086, 232, 84, "embr::hal", "gpio | pwm | qtim | spi | uart | usb", "INTERFACE (C11)", "shared"))
     wp = add(Box("wp", 1048, 1086, 255, 84, "vmxdeck::wire_protocol", "frame (embr::codec) · codec · vmx_if", "STATIC (C11)", "shared"))
-    transport = add(Box("transport", 1518, 1086, 250, 84, "vmxdeck::server_transport", "TcpListener · Serial · PortWatcher", "STATIC (C++20)", "host"))
+    transport = add(Box("transport", 1518, 1086, 250, 84, "embr::link_* + secure", "TCP · serial (Embr) · server_transport", "STATIC (C++20)", "host"))
     vmx_mock = add(Box("vmx_mock", 2530, 1086, 220, 84, "vmx::mock (from vmx)", "MockVolumeMixer · fakes", "EXT (HOST)", "external", True))
 
     # ---- Tier 2: Concrete Backends & Core Libraries (y = 854, h = 84) -------
@@ -151,7 +151,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_vmx.add_seg(2640, 1262, 2640, vmx_mock.bottom)
     n_vmx.up_arrows.append((2640, vmx_mock.bottom))
 
-    # Standalone Asio -> vmxdeck::server_transport (PRIVATE, straight up)
+    # Standalone Asio -> Embr Link (PRIVATE, straight up)
     n_asio = new_net("asio_to_transport", "private")
     n_asio.connect_up((1720, ext_asio.top), (1720, transport.bottom))
 

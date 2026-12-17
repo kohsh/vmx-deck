@@ -50,7 +50,7 @@ WebSocketTransport::~WebSocketTransport()
 void
 WebSocketTransport::setCallbacks
 (
-    vmxdeck::server_transport::TransportCallbacks callbacks
+    embr::link::TransportCallbacks callbacks
 )
 {
     const std::scoped_lock lock(m_gateMutex);

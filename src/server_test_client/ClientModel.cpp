@@ -161,8 +161,8 @@ msgTypeToString
 
 ClientModel::ClientModel
 (
-    std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport,
-    ClientModelConfig                                      config
+    std::shared_ptr<embr::link::ITransport> pTransport,
+    ClientModelConfig                       config
 )
 : m_pTransport(std::move(pTransport)), m_config(std::move(config)),
   m_startTime(std::chrono::steady_clock::now()), m_token(m_config.token),
@@ -215,7 +215,7 @@ ClientModel::start()
     }
 
     m_pTransport->setCallbacks(
-        vmxdeck::server_transport::TransportCallbacks{
+        embr::link::TransportCallbacks{
             .onConnected    = [this] { onTransportConnected(); },
             .onDisconnected = [this](const std::string &reason)
             { onTransportDisconnected(reason); },

@@ -77,11 +77,13 @@ target_include_directories(vmxdeck_server_test_client_core
 
 target_link_libraries(vmxdeck_server_test_client_core
   PUBLIC vmxdeck::wire_protocol
-  PUBLIC vmxdeck::server_transport
+  PUBLIC embr::link_transport
 )
 
 target_link_libraries(vmxdeck_server_test_client_app
   PUBLIC vmxdeck::server_test_client
+  PUBLIC vmxdeck::server_transport
+  PUBLIC embr::link_serial
   PRIVATE CLI11::CLI11
   PRIVATE fmt::fmt
   PRIVATE ftxui::component

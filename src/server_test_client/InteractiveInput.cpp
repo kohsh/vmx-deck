@@ -39,9 +39,8 @@ void moveSelection(const ClientModel &model, InteractiveState &ui, int delta);
 void cyclePeakPeriod(ClientModel &model, InteractiveState &ui);
 void toggleLogFreeze(const ClientModel &model, InteractiveState &ui);
 void toggleTcpConnection(
-    const std::shared_ptr<vmxdeck::server_transport::TcpClientTransport>
-                     &pTcpTransport,
-    InteractiveState &ui
+    const std::shared_ptr<embr::link::TcpClientTransport> &pTcpTransport,
+    InteractiveState                                      &ui
 );
 
 } // namespace
@@ -111,11 +110,10 @@ handleNavigationEvent
 bool
 handleCommandEvent
 (
-    const ftxui::Event &event,
-    ClientModel        &model,
-    const std::shared_ptr<vmxdeck::server_transport::TcpClientTransport>
-                     &pTcpTransport,
-    InteractiveState &ui
+    const ftxui::Event                                    &event,
+    ClientModel                                           &model,
+    const std::shared_ptr<embr::link::TcpClientTransport> &pTcpTransport,
+    InteractiveState                                      &ui
 )
 {
     if ((event == ftxui::Event::Character('r')) ||
@@ -321,9 +319,8 @@ toggleLogFreeze
 void
 toggleTcpConnection
 (
-    const std::shared_ptr<vmxdeck::server_transport::TcpClientTransport>
-                     &pTcpTransport,
-    InteractiveState &ui
+    const std::shared_ptr<embr::link::TcpClientTransport> &pTcpTransport,
+    InteractiveState                                      &ui
 )
 {
     if (!pTcpTransport)

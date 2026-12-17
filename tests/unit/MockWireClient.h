@@ -6,8 +6,8 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
+#include <embr/link/transport/ITransport.h>
 #include <gtest/gtest.h>
-#include <vmxdeck/server_transport/ITransport.h>
 #include <vmxdeck/wire_protocol/codec.h>
 #include <vmxdeck/wire_protocol/frame.h>
 #include <vmxdeck/wire_protocol/vmx_serial_if.h>
@@ -41,13 +41,13 @@ class MockWireClient
 {
   public:
     explicit MockWireClient(
-        std::shared_ptr<vmxdeck::server_transport::ITransport> pTransport
+        std::shared_ptr<embr::link::ITransport> pTransport
     )
     : m_pTransport(std::move(pTransport))
     {
         vmxDeckFrameDecoderInit(&m_decoder);
         m_pTransport->setCallbacks(
-            vmxdeck::server_transport::TransportCallbacks{
+            embr::link::TransportCallbacks{
                 .onConnected     = [] {},
                 .onDisconnected  = [](const std::string &) {},
                 .onBytesReceived = [this](std::span<const uint8_t> data)
@@ -161,12 +161,12 @@ class MockWireClient
         m_cv.notify_all();
     }
 
-    std::shared_ptr<vmxdeck::server_transport::ITransport> m_pTransport;
-    mutable std::mutex                                     m_mutex;
-    std::condition_variable                                m_cv;
-    vmxDeckFrameDecoder_t                                  m_decoder{};
-    std::vector<vmxDeckMessage_t>                          m_messages;
-    uint8_t                                                m_seq = 1U;
+    std::shared_ptr<embr::link::ITransport> m_pTransport;
+    mutable std::mutex                      m_mutex;
+    std::condition_variable                 m_cv;
+    vmxDeckFrameDecoder_t                   m_decoder{};
+    std::vector<vmxDeckMessage_t>           m_messages;
+    uint8_t                                 m_seq = 1U;
 };
 
 } // namespace vmxdeck::testing

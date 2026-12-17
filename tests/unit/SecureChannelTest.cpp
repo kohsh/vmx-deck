@@ -7,10 +7,10 @@
 /* ==== Library Includes ==================================================== */
 #include "EndpointRecorder.h"
 
+#include <embr/link/transport/InMemoryTransport.h>
 #include <gtest/gtest.h>
 #include <vmxdeck/client_auth/HostKey.h>
 #include <vmxdeck/secure_channel/secure_channel.h>
-#include <vmxdeck/server_transport/InMemoryTransport.h>
 #include <vmxdeck/server_transport/SecureClientTransport.h>
 #include <vmxdeck/server_transport/SecureHostTransport.h>
 
@@ -27,8 +27,8 @@
 namespace
 {
 
+using embr::link::InMemoryTransport;
 using vmxdeck::client_auth::HostKey;
-using vmxdeck::server_transport::InMemoryTransport;
 using vmxdeck::server_transport::SecureClientTransport;
 using vmxdeck::server_transport::SecureHostTransport;
 using vmxdeck::testing::EndpointRecorder;
@@ -129,12 +129,12 @@ struct ChannelPair
 /** @brief A host and a client, each wrapped, on an in-memory link. */
 struct SecurePair
 {
-    std::shared_ptr<InMemoryTransport>                     pHostInner;
-    std::shared_ptr<InMemoryTransport>                     pClientInner;
-    std::shared_ptr<SecureHostTransport>                   pHost;
-    std::shared_ptr<vmxdeck::server_transport::ITransport> pClient;
-    EndpointRecorder                                       hostRec;
-    EndpointRecorder                                       clientRec;
+    std::shared_ptr<InMemoryTransport>      pHostInner;
+    std::shared_ptr<InMemoryTransport>      pClientInner;
+    std::shared_ptr<SecureHostTransport>    pHost;
+    std::shared_ptr<embr::link::ITransport> pClient;
+    EndpointRecorder                        hostRec;
+    EndpointRecorder                        clientRec;
 
     SecurePair(
         const std::shared_ptr<const HostKey> &pKey,

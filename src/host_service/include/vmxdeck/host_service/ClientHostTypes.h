@@ -7,11 +7,11 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
+#include <embr/link/serial/SerialDiscovery.h>
 #include <vmxdeck/client_auth/HostKey.h>
 #include <vmxdeck/client_auth/PairingStore.h>
 #include <vmxdeck/host_service/ClientHostStatus.h>
 #include <vmxdeck/host_service/DeckFirmwareUpdate.h>
-#include <vmxdeck/server_transport/SerialDiscovery.h>
 #include <vmxdeck/web_service/WebListener.h>
 
 /* ==== Standard Library Includes =========================================== */
@@ -39,8 +39,7 @@ struct SerialSourceConfig
     /** @brief How often the port list is re-read for plugged devices. */
     std::chrono::milliseconds pollInterval = std::chrono::milliseconds(500);
     /** @brief Port lister; empty means the OS's. Tests replace it. */
-    std::function<std::vector<vmxdeck::server_transport::SerialPortInfo>()>
-        enumerator;
+    std::function<std::vector<embr::link::SerialPortInfo>()> enumerator;
 };
 
 /** @brief The TCP client source. */

@@ -6,7 +6,7 @@
 #pragma once
 
 /* ==== Library Includes ==================================================== */
-#include <vmxdeck/server_transport/ITransport.h>
+#include <embr/link/transport/ITransport.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <cstdint>
@@ -30,7 +30,7 @@ class OrderedSender
 {
   public:
     /** @brief Sends through @p pInner. */
-    explicit OrderedSender(std::shared_ptr<ITransport> pInner);
+    explicit OrderedSender(std::shared_ptr<embr::link::ITransport> pInner);
 
     /** @brief Appends @p data to the queue. Thread-safe. */
     void queue(std::span<const uint8_t> data);
@@ -40,10 +40,10 @@ class OrderedSender
     void clear();
 
   private:
-    std::shared_ptr<ITransport> m_pInner;
-    std::mutex                  m_queueMutex;
-    std::mutex                  m_drainMutex;
-    std::vector<uint8_t>        m_queue;
+    std::shared_ptr<embr::link::ITransport> m_pInner;
+    std::mutex                              m_queueMutex;
+    std::mutex                              m_drainMutex;
+    std::vector<uint8_t>                    m_queue;
 };
 
 } // namespace vmxdeck::server_transport

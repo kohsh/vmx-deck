@@ -28,7 +28,7 @@ namespace
 {
 
 using namespace std::chrono_literals;
-using vmxdeck::server_transport::ITransport;
+using embr::link::ITransport;
 using vmxdeck::testing::EndpointRecorder;
 using vmxdeck::testing::httpGet;
 using vmxdeck::testing::httpGetKeepAlive;

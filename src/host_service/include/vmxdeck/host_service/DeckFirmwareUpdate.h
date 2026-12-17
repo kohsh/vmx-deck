@@ -11,8 +11,8 @@
 #include <embr/boot/update/ByteTransport.h>
 #include <embr/boot/update/Package.h>
 #include <embr/boot/update/Updater.h>
-#include <vmxdeck/server_transport/SerialDiscovery.h>
-#include <vmxdeck/server_transport/SerialTouch.h>
+#include <embr/link/serial/SerialDiscovery.h>
+#include <embr/link/serial/SerialTouch.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
@@ -67,12 +67,9 @@ struct DeckFirmwareUpdateConfig
      */
     std::string port;
     /** @brief Port lister; empty means the OS's. Tests replace it. */
-    std::function<std::vector<vmxdeck::server_transport::SerialPortInfo>()>
-        enumerator;
+    std::function<std::vector<embr::link::SerialPortInfo>()> enumerator;
     /** @brief The touch; empty means `touchSerialPort()`. */
-    std::function<
-        vmxdeck::server_transport::SerialTouchResult(const std::string &)>
-        touch;
+    std::function<embr::link::SerialTouchResult(const std::string &)> touch;
     /** @brief Opens the bootloader's port; empty means
      *         `embr::boot::StreamTransport::open()`. */
     std::function<
@@ -115,15 +112,14 @@ class DeckFirmwareUpdate
         const ProgressCallback    &onProgress = {});
 
     /** @brief Whether @p info is a deck's bootloader (its USB serial). */
-    static bool
-    isBootloaderPort(const vmxdeck::server_transport::SerialPortInfo &info);
+    static bool isBootloaderPort(const embr::link::SerialPortInfo &info);
 
     /** @brief The chip ID in a deck's or its bootloader's USB serial, or
      *         empty if @p serialNumber is neither. */
     static std::string deckUid(const std::string &serialNumber);
 
   private:
-    std::vector<vmxdeck::server_transport::SerialPortInfo> listPorts() const;
+    std::vector<embr::link::SerialPortInfo> listPorts() const;
     std::unique_ptr<embr::boot::ByteTransport>
     openBootloader(const std::string &port, std::string &error) const;
     std::optional<std::string> waitForPort(

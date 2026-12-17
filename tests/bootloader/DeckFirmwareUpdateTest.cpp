@@ -25,12 +25,12 @@
 #include <vector>
 
 using namespace vmxdeck::bltest;
+using embr::link::SerialPortInfo;
+using embr::link::SerialTouchResult;
 using vmxdeck::host_service::DeckFirmwareUpdate;
 using vmxdeck::host_service::DeckFirmwareUpdateConfig;
 using vmxdeck::host_service::DeckUpdateProgress;
 using vmxdeck::host_service::DeckUpdateStage;
-using vmxdeck::server_transport::SerialPortInfo;
-using vmxdeck::server_transport::SerialTouchResult;
 
 namespace
 {

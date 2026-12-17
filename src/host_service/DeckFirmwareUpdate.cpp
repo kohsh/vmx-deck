@@ -45,11 +45,11 @@ DeckFirmwareUpdate::DeckFirmwareUpdate
 {
     if (!m_config.enumerator)
     {
-        m_config.enumerator = vmxdeck::server_transport::enumerateSerialPorts;
+        m_config.enumerator = embr::link::enumerateSerialPorts;
     }
     if (!m_config.touch)
     {
-        m_config.touch = vmxdeck::server_transport::touchSerialPort;
+        m_config.touch = embr::link::touchSerialPort;
     }
     if (!m_config.openTransport)
     {
@@ -89,7 +89,7 @@ DeckFirmwareUpdate::run
     {
         const auto ports = listPorts();
         const auto it    = std::ranges::find_if(
-            ports, [this](const vmxdeck::server_transport::SerialPortInfo &info)
+            ports, [this](const embr::link::SerialPortInfo &info)
             { return info.port == m_config.port; }
         );
         if (it != ports.end())
@@ -111,7 +111,7 @@ DeckFirmwareUpdate::run
                 );
             }
             report({.stage = DeckUpdateStage::Touching, .update = {}});
-            using vmxdeck::server_transport::SerialTouchResult;
+            using embr::link::SerialTouchResult;
             const SerialTouchResult touched = m_config.touch(m_config.port);
             if (touched == SerialTouchResult::Busy)
             {
@@ -205,7 +205,7 @@ DeckFirmwareUpdate::run
 bool
 DeckFirmwareUpdate::isBootloaderPort
 (
-    const vmxdeck::server_transport::SerialPortInfo &info
+    const embr::link::SerialPortInfo &info
 )
 {
     return startsWith(
@@ -235,7 +235,7 @@ DeckFirmwareUpdate::deckUid
 
 /* ==== Private Function Implementations ==================================== */
 
-std::vector<vmxdeck::server_transport::SerialPortInfo>
+std::vector<embr::link::SerialPortInfo>
 DeckFirmwareUpdate::listPorts() const
 {
     try

@@ -39,7 +39,8 @@ endif()
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/VmxDeckEmbr.cmake")
 
 # Embr's options, from the deck's. The deck builds Embr Boot for its
-# bootloader product, its firmware and its hosts' updater.
+# bootloader product, its firmware and its hosts' updater, and Embr Link for
+# its hosts.
 if(VMXDECK_TARGET STREQUAL "firmware")
   set(EMBR_TARGET "firmware" CACHE STRING "" FORCE)
   set(EMBR_HAL_BACKEND "stm32f4" CACHE STRING "HAL backend (host or stm32f4)")
@@ -51,6 +52,12 @@ if(VMXDECK_TARGET STREQUAL "web")
   set(EMBR_WITH_BOOT OFF CACHE BOOL "" FORCE)
 else()
   set(EMBR_WITH_BOOT ${VMXDECK_BUILD_BOOTLOADER} CACHE BOOL "" FORCE)
+endif()
+# Embr Link: the hosts' TCP and serial byte streams.
+if(VMXDECK_TARGET STREQUAL "host")
+  set(EMBR_WITH_LINK ON CACHE BOOL "" FORCE)
+else()
+  set(EMBR_WITH_LINK OFF CACHE BOOL "" FORCE)
 endif()
 set(EMBR_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(EMBR_FREERTOS_CONFIG_DIR "${CMAKE_CURRENT_LIST_DIR}/src/client/config" CACHE PATH "")

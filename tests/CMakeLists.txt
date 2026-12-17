@@ -20,14 +20,11 @@ set(vmxdeck_unit_test_sources
   unit/CodecTest.cpp
   unit/ClientAuthTest.cpp
   unit/SecureChannelTest.cpp
-  unit/TcpListenerTest.cpp
-  unit/TransportTest.cpp
   unit/EndpointRecorder.h
   unit/MockWireClient.h
   unit/HostConfigTest.cpp
   unit/MixerModelTest.cpp
   unit/ServerSessionTest.cpp
-  unit/SerialPortWatcherTest.cpp
   unit/ServerWireGoldenTest.cpp
   unit/VmxBridgeSharingTest.cpp
   unit/ServerOptionsTest.cpp
@@ -112,6 +109,7 @@ if (VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM)
 endif()
 list(APPEND vmxdeck_unit_test_libraries
   vmxdeck::server_transport
+  embr::link_serial
   vmxdeck::client_auth
   vmxdeck::secure_channel
   vmxdeck::wire_protocol

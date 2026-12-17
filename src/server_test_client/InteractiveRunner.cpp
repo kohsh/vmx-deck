@@ -32,9 +32,8 @@ namespace vmxdeck::server_test_client
 int
 runInteractive
 (
-    ClientModel &model,
-    const std::shared_ptr<vmxdeck::server_transport::TcpClientTransport>
-        &pTcpTransport
+    ClientModel                                           &model,
+    const std::shared_ptr<embr::link::TcpClientTransport> &pTcpTransport
 )
 {
     auto screen = ftxui::ScreenInteractive::Fullscreen();
