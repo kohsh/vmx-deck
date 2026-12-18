@@ -30,12 +30,26 @@ def embr_source_dir() -> Path:
     if env:
         return Path(env).resolve()
     src = REPO / ".embr" / "src"
+    tag = pinned_tag()
     if not (src / "renode").is_dir():
         src.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(
-            ["git", "clone", "--quiet", "--depth", "1", "--branch", pinned_tag(), EMBR_URL, str(src)],
+            ["git", "clone", "--quiet", "--depth", "1", "--branch", tag, EMBR_URL, str(src)],
             check=True,
         )
+        return src
+    cur = subprocess.run(
+        ["git", "-C", str(src), "describe", "--tags", "--exact-match"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
+    if cur.returncode != 0 or cur.stdout.strip() != tag:
+        subprocess.run(
+            ["git", "-C", str(src), "fetch", "--quiet", "--depth", "1", "origin", "tag", tag],
+            check=True,
+        )
+        subprocess.run(["git", "-C", str(src), "checkout", "--quiet", tag], check=True)
     return src
 
 
