@@ -284,7 +284,7 @@ Every component below can only `#include` headers from its own private paths plu
 
 | Dependency | Pinned Version / Tag | Resolved By | Encapsulating Target(s) | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **Embr** | `v1.8.0` (`VMXDECK_EMBR_TAG`) | `cmake/VmxDeckEmbr.cmake` | Its modules, linked by name (`embr::*`) | The deck's framework: firmware toolchain recipes, codec, OS, HAL, drivers, the bare board, Embr Boot, Renode models and Python tooling. |
+| **Embr** | `v1.9.0` (`VMXDECK_EMBR_TAG`) | `cmake/VmxDeckEmbr.cmake` | Its modules, linked by name (`embr::*`) | The deck's framework: firmware toolchain recipes, codec, OS, HAL, drivers, the bare board, Embr Boot, Renode models and Python tooling. |
 | **Asio (Standalone)** | `asio-1-36-0` | Embr's `cmake/EmbrHostDeps.cmake` (`embr_fetch_asio()`, called by Embr Link, which the deck turns on with `EMBR_WITH_LINK`) | `asio_standalone` (`PRIVATE` in `embr_link_transport`, `embr_link_serial`, `vmxdeck_host_service`, and Crow) | Asynchronous TCP, serial, and timer I/O (`ASIO_STANDALONE`, `ASIO_NO_DEPRECATED`). |
 | **Crow** | `v1.3.5` | `src/web_service/CMakeLists.txt` | `crow_headers` (`PRIVATE` in `vmxdeck_web_service`; header-only, its own CMake project not built) | HTTP server for the web mixer page and the `/ws` WebSocket endpoint, on the same standalone Asio (`CROW_DISABLE_STATIC_DIR`). |
 | **QR Code generator (Nayuki)** | `v1.8.0` | `src/host_service/CMakeLists.txt` | `qrcodegen_cpp` (`PRIVATE` in `vmxdeck_host_service`; its C++ source compiled directly, the repository's own build not used) | QR codes for pairing links: the apps' **Add Device** sheet and `server --pair`. |
