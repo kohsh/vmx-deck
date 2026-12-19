@@ -2,6 +2,7 @@
 
 PROJECT_NAME           = "VMX Deck"
 PROJECT_BRIEF          = "A volume mixer for your desk: desktop apps, a hardware deck and a web mixer"
+PROJECT_LOGO           = docs/logo.svg
 OUTPUT_DIRECTORY       = build/docs
 CREATE_SUBDIRS         = NO
 ALLOW_UNICODE_NAMES    = YES

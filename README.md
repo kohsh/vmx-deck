@@ -1,4 +1,4 @@
-# <img src="docs/app_icon.png" alt="" width="40" align="top"> VMX Deck
+# <img src="docs/logo.svg" alt="" width="40" align="top"> VMX Deck
 
 [![Ubuntu CI](https://github.com/kohsh/vmx-deck/actions/workflows/ci-ubuntu.yml/badge.svg)](https://github.com/kohsh/vmx-deck/actions/workflows/ci-ubuntu.yml)
 [![macOS CI](https://github.com/kohsh/vmx-deck/actions/workflows/ci-macos.yml/badge.svg)](https://github.com/kohsh/vmx-deck/actions/workflows/ci-macos.yml)
