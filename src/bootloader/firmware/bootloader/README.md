@@ -6,8 +6,9 @@ wired to [Embr Boot's STM32F4 port](https://github.com/kohsh/embr/blob/main/src/
 through the Black Pill's BSP, for flash sectors 0-2. It decides at the reset clock and jumps to the app from there; update
 mode starts the clocks and USB. All code but the reset handler runs from
 RAM (`bootloader.ld`), so erases never stall it. The link fails above the
-plan's 44 KB gate; the test signing key (`tests/bootloader/keys`) is
-trusted in key slot 0.
+plan's 44 KB gate; the test signing key (`tests/bootloader/keys`) is trusted in
+key slot 0 and the release signing key (`kReleasePublicKey` in `main.c`) is
+trusted in key slot 1.
 
 `VMXDECK_BL_DISPLAY` (ON) chooses the screen: `bl_screen.c` draws the
 deck's status on its LCD through `embr::boot_port_stm32f4_display`, and

@@ -21,8 +21,9 @@ python3 sim/run_emulator.py --uart         # the deck on USART1 instead of USB-C
 python3 sim/run_emulator.py --mock-mixer \
     --elf build/firmware-release/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf
                                            # the bootloader alone, to update and break by hand
-python3 sim/renode/run_e2e.py              # the 10 headless end-to-end checks
+python3 sim/renode/run_e2e.py              # the 10 headless end-to-end checks (uses embr.e2e)
 python3 sim/renode/run_e2e.py --usb-only   # only the USB-C checks (8-10)
+python3 sim/renode/run_bootloader_e2e.py   # the 14 bootloader e2e checks (E1-E14, built on embr.renode.boot_e2e)
 ```
 
 The deck runs on USB-C, as on the bench: an emulated computer enumerates it,
@@ -34,7 +35,9 @@ and opens, and drives firmware updates.
 
 ## What Is Emulated
 
-- **The chip** ([`sim/renode/stm32f411ce_vmxdeck.repl`](../../sim/renode/stm32f411ce_vmxdeck.repl)):
+- **The chip** ([`sim/renode/stm32f411ce_vmxdeck.repl`](../../sim/renode/stm32f411ce_vmxdeck.repl),
+  extending Embr's bare Black Pill [`renode/boards/stm32f411ce_blackpill.repl`](https://github.com/kohsh/embr/blob/main/renode/boards/stm32f411ce_blackpill.repl)
+  resolved via `sim/embr_paths.py`):
   a Cortex-M4F with FPU, 512 KB flash, 128 KB SRAM, the NVIC and SysTick at
   96 MHz, the `TIM11` HAL timebase, `USART1`, `SPI1` with `DMA2_Stream3`, the
   `TIM3`/`TIM4` encoder timers, `TIM2_CH2` PWM and `GPIOA`/`B`/`C`.
@@ -62,7 +65,9 @@ and opens, and drives firmware updates.
   its data port carries the CDC bytes. The newest connection to the data
   port owns it, as an updater takes a serial port over from the app that
   had it, and the one before gets it back when it closes.
-- **The rest of the board** ([`vmxdeck_board.resc`](../../sim/renode/vmxdeck_board.resc)):
+- **The rest of the board** ([`vmxdeck_board.resc`](../../sim/renode/vmxdeck_board.resc),
+  which loads Embr's [`embr_stm32f411.resc`](https://github.com/kohsh/embr/blob/main/renode/embr_stm32f411.resc)
+  and [`EmbrStm32F4Flash.cs`](https://github.com/kohsh/embr/blob/main/renode/models/EmbrStm32F4Flash.cs)):
   the flash controller (sector erase, programming and option bytes), the
   reset causes in `RCC_CSR` (software, watchdog, pin and power-on, which
   Renode doesn't keep) and the vector table at `0x08000000`, so a
@@ -106,16 +111,19 @@ interrupted one. Unsigned images ask for the knob on the deck's screen.
 (board, address, size, bootloader version), so the deck's refuse it and its
 screen says why; every reason the deck refuses an image shows there in red.
 
-`run_emulator.py` builds the packages to pick from
-(`sim/bootloader_packages.py`, into `build/bootloader-packages`): good
+`run_emulator.py` (built on Embr's `embr.emulator` and `embr.e2e`) builds the
+packages to pick from (`sim/bootloader_packages.py`, wrapping Embr's
+`embr.boot.packages`, into `build/bootloader-packages`): good
 images of three versions; apps that drop USB, hang, crash, or crash later;
 and images that are unsigned, signed by an unknown key, for another board,
-for another address, too large, or for a newer bootloader. The panel can
+for another address, too large, or for a newer bootloader. The panel (built on
+Embr's `embr::sim_panel` and `embr::boot_bench`) can
 also be scripted: `--press ACTION@MS` (`touch`, `reset`, `update`,
 `vol-knob`, ...), `--caption TEXT@MS`, `--snapshot FILE@MS` (a BMP of the
 window) and `--quit-after MS`; `run_emulator.py --panel-arg` passes them on.
 
-`sim/bootloader_tour.py` uses that for a narrated tour of every flow above,
+`sim/bootloader_tour.py` (wrapping Embr's `embr.tour`) uses that for a narrated
+tour of every flow above,
 captioned in the window, with a snapshot of each step in
 `build/bootloader-tour/` (`--list` prints the steps; `--headless` runs it
 without a window). Add a scenario there when a new one needs showing.

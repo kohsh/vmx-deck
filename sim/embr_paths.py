@@ -1,9 +1,10 @@
 """Where the deck's Embr is, for the Python tools: Renode includes Embr's
-models from it (renode_path_add()).
+models from it (renode_path_add()) and vmxdeck.py loads embr.workbench from it.
 
 EMBR_SOURCE_DIR names a local checkout; otherwise it is .embr/src, the
-directory the CMake builds fetch the pinned tag into (cmake/VmxDeckEmbr.cmake),
-cloned here first if no build has made it yet.
+directory the CMake builds fetch the pinned tag into (cmake/VmxDeckEmbr.cmake).
+embr_source_dir() clones the pinned tag on first use and auto-syncs an existing
+.embr/src checkout (git fetch + git checkout) whenever VMXDECK_EMBR_TAG changes.
 """
 
 from __future__ import annotations

@@ -41,8 +41,11 @@ On real hardware the deck's traffic and debugging use separate cables:
   unplugged so the board is powered only from its own USB-C port; always
   connect `GND`.
 
-In the emulator, where there is no USB peripheral, the same firmware
-notices and speaks the protocol over the emulated `USART1` instead.
+In the emulator, the default script (`vmxdeck_client_usb.resc`) emulates the
+`OTG_FS` controller via Embr's `EmbrUsbOtgFs.cs` so the firmware runs over
+USB-C just as on real silicon. When launched with `--uart` (`vmxdeck_client.resc`,
+without the USB peripheral), the same firmware notices and falls back to
+speaking the protocol over emulated `USART1`.
 
 | Mini Debugger | Black Pill | Notes |
 | :-- | :-- | :-- |
@@ -79,7 +82,9 @@ python3 tools/firmware/install_bootloader.py --image ... --dry-run         # pri
 ./server --update-firmware vmxdeck-firmware-<v>-blackpill-f411.embr        # later updates, or the apps' Settings > Devices
 ```
 
-`install_bootloader.py` removes any write protection, erases the chip, writes
+`install_bootloader.py` (a thin wrapper over Embr's
+`embr.boot.install_bootloader`, alongside `tools/firmware/full_image.py` over
+`embr.boot.full_image`) removes any write protection, erases the chip, writes
 the full image (the bootloader, and the app installed in its slot), then sets
 the option bytes the bootloader needs: write protection on sectors 0-2,
 brown-out reset at level 3, no read protection, and the software watchdog. It

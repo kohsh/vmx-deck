@@ -152,8 +152,8 @@ void vmxDeckBoardBindIrqTargets(const vmxDeckBoardIrqTargets_t *pTargets);
  *        bootloader counts a crash. Call after `embrHalSystemInit()`.
  * @param pBoot     Caller-owned state.
  * @param taskCount Tasks that must check in before each watchdog feed.
- * @return True when running from the slot under the bootloader; false for
- *         the standalone image, where @p pBoot does nothing.
+ * @return True when running from the slot under a valid bootloader info block;
+ *         false when no bootloader info block is present, leaving @p pBoot inert.
  */
 bool vmxDeckBoardBootInit(embrBootApp_t *pBoot, uint32_t taskCount);
 

@@ -7,8 +7,9 @@
 #   on every build.
 # - run_windows_app: builds the app, then starts it (in the tray).
 # - Tests Windows.VmxDeckBridgeTests and Windows.VmxDeckKitTests (`dotnet test`, the
-#   xUnit suites), and Windows.Snapshot.Flyout / .Settings: the published app
-#   renders each window on the mock mixer to a PNG in
+#   xUnit suites), and five snapshot smoke tests (Windows.Snapshot.Flyout,
+#   .Settings, .SettingsDevices, .SettingsNetwork, .SettingsPairing): the
+#   published app renders each window on the mock mixer to a PNG in
 #   ${CMAKE_BINARY_DIR}/snapshots, as a smoke test of the WinUI layer.
 
 # ==== Options & Cache Variables ===============================================

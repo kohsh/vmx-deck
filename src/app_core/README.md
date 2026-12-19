@@ -18,10 +18,12 @@ one. For device management, `canInstallFirmware()` says which decks can take
 a package at all (a reinstall or a downgrade too), `firmwareInstallKind()`
 says which of those it would be, `parseGitHubFirmwareReleases()`,
 `filterFirmwareReleasesForBoard()` and `verifyFirmwareDownload()` wrap Embr's
-`ReleaseCatalog` for the `"vmxdeck"` product prefix,
-`inspectFirmwarePackage()` and `firmwareFitsClient()` check a release the app
-downloaded against the deck's board, and `installFirmware()` installs it. `vmxdeck_app_core_sdk` packages it as a dynamic library for
-the macOS app.
+`embr::boot_update` (`embr::boot::ReleaseCatalog`) for the `"vmxdeck"` product
+prefix, `inspectFirmwarePackage()` and `firmwareFitsClient()` check a release
+the app downloaded against the deck's board, and `installFirmware()` installs
+it. Privately links [Secure Identity](../secure_identity/README.md),
+[Web Assets](../web_assets/README.md) and `vmx::mock`. `vmxdeck_app_core_sdk`
+packages it as a dynamic library for the macOS app.
 
 Used by the [macOS App](../../apps/macos/README.md) and the [Windows App](../../apps/windows/README.md).
 

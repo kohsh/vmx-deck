@@ -6,13 +6,15 @@ tiers and lists every suite.
 
 | Folder | What |
 | :-- | :-- |
-| `unit/` | `vmxdeck_unit_tests`: GoogleTest suites for every library, with fakes such as `MockWireClient.h` (the mixer fakes come from `vmx::mock`) |
+| `unit/` | `vmxdeck_unit_tests`: GoogleTest suites for every library, with fakes such as `MockWireClient.h` (the mixer fakes come from `vmx::mock`; generic Embr Link/Boot/Panel suites live in Embr) |
+| `bootloader/` | `vmxdeck_bootloader_tests`: VMX Deck's bootloader host integration tests (`DeckFirmwareUpdate`, `ClientHost::updateFirmware()`, USB identity; see [tests/bootloader](bootloader/README.md)) |
 | `integration/` | Two-process tests in Python and Node: server and test client over TCP and pseudo-terminals, and browsers against `server --web` |
-| `tools/` | Python tests of the repository's own tooling: the `CHANGELOG.md` upkeep in `tools/release/changelog.py` (`Tools.Changelog`) |
+| `tools/` | Python tests of the repository's own tooling: `Tools.Changelog` (`tools/release/changelog.py`) and `Tools.FirmwareTools` (`tools/firmware/full_image.py`, `install_bootloader.py` wrappers over `embr.boot.*`) |
 | `wasm/` | The C libraries' tests compiled to WebAssembly, under Node (`web` preset) |
-| `support/` | Test helpers with per-platform files (pseudo-terminals, sockets, a WebSocket client) |
+| `support/` | `WebSocketTestClient` for `WebListenerTest` (cross-platform PTY and socket test helpers come from Embr's `embr::sim_test_support`) |
 
 ```console
-ctest --preset host-debug      # also host-release, host-asan, host-tsan
-python3 sim/renode/run_e2e.py  # Tier 5: the firmware in Renode
+ctest --preset host-debug                 # also host-release, host-asan, host-tsan
+python3 sim/renode/run_e2e.py             # Tier 5: the firmware in Renode (10 checks)
+python3 sim/renode/run_bootloader_e2e.py  # Tier 5: bootloader & deck updates in Renode (E1-E14)
 ```

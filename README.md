@@ -11,8 +11,12 @@ computer and every app playing on it, each with its own volume, mute and live
 level meter, and lets you control them from a menu bar or tray app, from a
 dedicated hardware deck with a screen and two knobs, or from a phone.
 
-It is built on [`vmx`](https://github.com/kohsh/vmx), a C++ library for
-per-app volume control on macOS (CoreAudio) and Windows (WASAPI).
+It is built on [`vmx`](https://github.com/kohsh/vmx) (per-app volume control on
+macOS CoreAudio and Windows WASAPI) and [`Embr`](https://github.com/kohsh/embr)
+(the embedded firmware HAL, OS, drivers, board support, frame codec, USB
+bootloader, Embr Link encrypted networking and pairing, Renode digital-twin
+models and simulator libraries, and the `embr.workbench` Python framework
+behind `vmxdeck.py`).
 
 ## Download
 
@@ -85,10 +89,10 @@ to the same computer each time. See [Security](docs/topics/security.md).
 python3 vmxdeck.py
 ```
 
-[`vmxdeck.py`](vmxdeck.py) opens a keyboard-driven workbench for building,
-running and testing everything here. On first run it checks for these and
-offers to install what's missing (Homebrew on macOS, apt, dnf or pacman on
-Linux, winget or Chocolatey on Windows):
+[`vmxdeck.py`](vmxdeck.py) (built on Embr's `embr.workbench`) opens a
+keyboard-driven workbench for building, running and testing everything here. On
+first run it checks for these and offers to install what's missing (Homebrew on
+macOS, apt, dnf or pacman on Linux, winget or Chocolatey on Windows):
 
 - **Required:** Git, CMake 3.21 or later, a C++20 compiler
 - **Firmware:** the Arm GNU Toolchain (`arm-none-eabi-gcc`)
@@ -97,17 +101,20 @@ Linux, winget or Chocolatey on Windows):
 - **Apps:** Swift 6 (macOS), the .NET 10 SDK (Windows), Emscripten and Node (web mixer)
 - **Docs and code quality:** Doxygen and Graphviz, clang-format and clang-tidy
 
-CMake fetches the libraries itself (vmx, Asio, CLI11, fmt, FTXUI, Crow,
-GoogleTest, SDL2, FreeRTOS, the STM32 HAL and CMSIS), and the Arm toolchain
-too if it isn't installed. See [Development Workflow](docs/topics/development.md)
-for the presets and the command-line recipes.
+CMake fetches the libraries itself (Embr, vmx, Asio, Monocypher, Nayuki QR Code
+generator, CLI11, fmt, FTXUI, Crow, GoogleTest, SDL2, FreeRTOS, the STM32 HAL
+and CMSIS), and the Arm toolchain too if it isn't installed. See
+[Development Workflow](docs/topics/development.md) for the presets and the
+command-line recipes.
 
 ## Hardware Simulator
 
 The firmware runs unmodified in [Renode](https://renode.io/), an emulator of
-the STM32 chip, with a virtual front panel showing the screen and the knobs.
-It is the same firmware a deck runs, started by the same USB bootloader, with
-no simulator-only code.
+the STM32 chip, using Embr's digital-twin peripheral models (`EmbrSt7789`,
+`EmbrQuadEncoder`, `EmbrPanelBridge`, `EmbrUsbOtgFs`, `EmbrStm32F4Flash`) and
+a virtual front panel built on Embr's `embr::sim_panel` and `embr::boot_bench`
+showing the screen, knobs and host controls. It is the same firmware a deck
+runs, started by the same USB bootloader, with no simulator-only code.
 
 | Simulator | Actual hardware |
 | :---: | :---: |

@@ -20,9 +20,14 @@ To control each app's volume, allow **System Audio Recording** when macOS asks
 until then the panel shows app levels read-only and links to that setting.
 **System Sounds** (alerts and sound effects, macOS's `systemsoundserverd`) is
 always listed, last on its device with the Sound settings icon, as on
-Windows. Each app's volume is remembered (in `app-volumes.txt` in
-Application Support/VMX Deck) and set again when the app next plays, since
-macOS would otherwise start it at 100%.
+Windows. Transient built-in macOS system daemons (such as `PowerChime`,
+`NotificationCenter`, `ControlCenter`, and Siri/speech agents) are filtered out
+of the session list while still contributing to the device's peak meter, and
+WebKit XPC helpers (`com.apple.WebKit.GPU`/`WebContent`) are attributed back
+to their owning host app (Safari, Mail, Safari Web Apps) with its icon and
+volume memory key (via `vmx`). Each app's volume is remembered (in
+`app-volumes.txt` in Application Support/VMX Deck) and set again when the app
+next plays, since macOS would otherwise start it at 100%.
 The settings window has four tabs: **General** (launch at login, the serial
 port, auto-detected by default), **Devices** (each deck on USB with its board,
 serial number, port, firmware, whether that is still on trial, and bootloader;

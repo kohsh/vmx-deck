@@ -256,8 +256,8 @@ s_bootCapabilities
 
 /**
  * @brief The 1200-baud touch: the host closed the port (DTR dropped) at
- *        1200 baud, so restart into the bootloader's update mode. Under the
- *        standalone image there is no bootloader, and it does nothing.
+ *        1200 baud, so restart into the bootloader's update mode. Does nothing
+ *        if the firmware was not launched under a bootloader.
  */
 static void
 s_checkBootloaderTouch

@@ -14,14 +14,14 @@ This document defines the canonical formatting, linting, naming, and file layout
 
 ## 2. Naming Conventions
 
-### C11 (`wire_protocol`, `client_core`, `client`, and Embr's modules)
+### C11 (`wire_protocol`, `client_core`, `board_spec`, `secure_identity`, `web_client`, `client`, `bootloader`, and Embr's modules)
 - **Variables, parameters, struct/union fields, tags:** `camelCase`
 - **Typedefs:** `camelCase` with `_t` suffix (e.g., `vmxDeckFrameDecoder_t`, Embr's `embrHalGpioConfig_t`)
 - **Public functions & public `static inline` header helpers:** `camelCase` (e.g., `vmxDeckFrameEncode`, Embr's `embrHalGpioRead`)
 - **Internal file-scope `static` functions:** `s_camelCase` (e.g., `s_adjustSelectedVolume`, `s_toggleSelectedMute`)
 - **Macros & enum constants:** `UPPER_SNAKE_CASE`
 
-### C++20 (`host_service`, `server`, `server_test_client`, `client_front_panel_sim`, `tests`)
+### C++20 (`mixer_model`, `host_service`, `app_core`, `web_service`, `web_assets`, `server`, `server_test_client`, `client_front_panel_sim`, `tests`)
 - **Classes, structs, enums, enum constants, type aliases, template params:** `PascalCase`
 - **Functions, methods, local variables, parameters:** `camelCase`
 - **Class members:** `m_` prefix (e.g., `m_pLink`, `m_bIsFirst`, `m_cbMutex`)
@@ -61,18 +61,18 @@ The desktop front ends in `apps/` (Swift, C#, and the Windows app's C++/CLI brid
    - **Exception — trivial aggregates:** a small local struct (2–3 fields, no behaviour) used by a single function may stay in the `.cpp`.
 2. **`main.cpp` is thin.** It parses options, constructs objects, runs them and maps the result to an exit code. Option parsing, signal / console-control handling, logging setup and object factories each get their own unit.
 3. **Minimize includes.** A header includes only what its own declarations need. Prefer forward declarations in headers. Keep heavy includes (asio, FTXUI, CLI11, platform SDKs) in `.cpp` files, and use pImpl when a public header would otherwise pull them in. Each third-party library should be included by as few translation units as possible (e.g. CLI11 only in the options unit).
-4. **No platform `#if`s in shared sources.** Put platform-specific code behind a small interface or free-function header (e.g. `SerialEnumerator.h`) with one implementation file per platform, named with a platform suffix:
+4. **No platform `#if`s in shared sources.** Put platform-specific code behind a small interface or free-function header (e.g. `ShutdownSignal.h`) with one implementation file per platform, named with a platform suffix:
    - `_windows.cpp`, `_macos.cpp`, `_linux.cpp`, or `_posix.cpp` for code shared by macOS and Linux.
 
    CMake picks the file (`if(WIN32)` / `elseif(APPLE)` / `elseif(UNIX)`), and platform system headers and link libraries (`ws2_32`, `setupapi`, IOKit) are only used by those files. Tiny unavoidable cases inside a platform file (e.g. `WIN32_LEAN_AND_MEAN` before `<windows.h>`) are fine.
 5. **Public vs private headers.**
    - Public headers live in `include/vmxdeck/<lib>/` and are what other targets (and tests) include as `<vmxdeck/<lib>/Foo.h>`.
-   - Private headers live next to their `.cpp` in the library's source directory and are included with quotes (`"SerialEnumerator.h"`). They are never added to a `PUBLIC` include path.
+   - Private headers live next to their `.cpp` in the library's source directory and are included with quotes (`"ShutdownSignal.h"`). They are never added to a `PUBLIC` include path.
    - Tests include public headers. If a private unit needs direct unit tests, prefer making it part of the library's public interface. If that would leak heavy dependencies, `tests/CMakeLists.txt` may add the library's source directory as an explicit, commented `PRIVATE` include path.
 
 ## 5. Local Commands
 
-Use `python3 vmxdeck.py --run format` / `python3 tools/format/format_code.py` as the canonical formatter (running stock editor `clang-format` on save would collapse `funcName\n(` back onto one line, so either configure your editor's format command to pipe through `python3 tools/format/format_code.py --stdin --assume-filename <file>` or disable stock `clang-format` on save).
+Use `python3 vmxdeck.py --run format` / `python3 tools/format/format_code.py` (which wraps Embr's `embr.format_code`) as the canonical formatter (running stock editor `clang-format` on save would collapse `funcName\n(` back onto one line, so either configure your editor's format command to pipe through `python3 tools/format/format_code.py --stdin --assume-filename <file>` or disable stock `clang-format` on save).
 
 ```console
 python3 vmxdeck.py --run format-check   # Check formatting compliance (dry-run)

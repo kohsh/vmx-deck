@@ -44,7 +44,7 @@ started by hand. Nothing is released on a push.
 | `vmxdeck-server-<v>-<platform>.{zip,tar.gz}` | `host-release` preset | `server` and licenses (macOS arm64, Windows x64, Linux x64) |
 | `vmxdeck-firmware-<v>-blackpill-f411.elf` | `firmware-release` preset | The app, linked in the bootloader's slot: for its symbols (debuggers, crash addresses), not for flashing; plus a licenses archive |
 | `vmxdeck-firmware-<v>-blackpill-f411.embr` | `firmware-release` preset, with `EMBR_BOOT_TOOL` | The deck's image as an update package, signed with the release key (see Signing, below); both apps carry it too, as `client.embr`, and offer it to older decks |
-| `vmxdeck-firmware-<v>-blackpill-f411-full.hex` | the same, and the bootloader | The bootloader with that package installed in its slot, for the one-time install over SWD (`tools/firmware/install_bootloader.py`; [Hardware](hardware.md)) |
+| `vmxdeck-firmware-<v>-blackpill-f411-full.hex` | the same, and the bootloader | The bootloader with that package installed in its slot (built via `tools/firmware/full_image.py` / Embr's `embr.boot.full_image`), for the one-time install over SWD (`tools/firmware/install_bootloader.py` / `embr.boot.install_bootloader`; [Hardware](hardware.md)) |
 | `SHA256SUMS` | | Checksums of everything above |
 
 [`tools/release/package.py`](../../tools/release/package.py) does the
@@ -64,7 +64,7 @@ text of each library it links. The release notes are the version's
 Anyone can check a file came from this workflow:
 
 ```sh
-gh attestation verify VMX-Deck-0.1.0-macos.dmg -R kohsh/vmx-deck
+gh attestation verify VMX-Deck-0.5.3-macos.dmg -R kohsh/vmx-deck
 ```
 
 ## App Icon

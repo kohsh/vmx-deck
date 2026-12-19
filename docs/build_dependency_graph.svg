@@ -166,8 +166,6 @@
   <path d="M 600 854 L 600 760" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 1300 760 L 1300 706" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 920 392 L 920 216" class="wire" stroke="#f59e0b" stroke-width="2.4" stroke-dasharray="3 5"/>
-  <path d="M 1250 1400 L 1250 1440" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
-  <path d="M 4930 1440 L 4930 1400" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 960 1534 L 960 1456" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 4440 1456 L 4440 1400" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 940 1534 L 940 1510" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
@@ -312,12 +310,11 @@
   <path d="M 3320 650 L 3340 650" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 3634 560 A 6 6 0 0 1 3646 560" class="halo" stroke-width="6.0"/>
   <path d="M 3580 560 L 3634 560 A 6 6 0 0 1 3646 560 L 3720 560" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
-  <path d="M 1244 1420 A 6 6 0 0 1 1256 1420" class="halo" stroke-width="6.0"/>
   <path d="M 1442 1420 A 6 6 0 0 1 1454 1420" class="halo" stroke-width="6.0"/>
   <path d="M 1490 1420 A 6 6 0 0 1 1502 1420" class="halo" stroke-width="6.0"/>
   <path d="M 1714 1420 A 6 6 0 0 1 1726 1420" class="halo" stroke-width="6.0"/>
   <path d="M 1994 1420 A 6 6 0 0 1 2006 1420" class="halo" stroke-width="6.0"/>
-  <path d="M 1000 1420 L 1244 1420 A 6 6 0 0 1 1256 1420 L 1442 1420 A 6 6 0 0 1 1454 1420 L 1490 1420 A 6 6 0 0 1 1502 1420 L 1714 1420 A 6 6 0 0 1 1726 1420 L 1994 1420 A 6 6 0 0 1 2006 1420 L 2250 1420" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
+  <path d="M 1000 1420 L 1442 1420 A 6 6 0 0 1 1454 1420 L 1490 1420 A 6 6 0 0 1 1502 1420 L 1714 1420 A 6 6 0 0 1 1726 1420 L 1994 1420 A 6 6 0 0 1 2006 1420 L 2250 1420" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 1768 696 L 1800 696" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 1020 1290 L 1033 1290" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 1794 1110 A 6 6 0 0 1 1806 1110" class="halo" stroke-width="6.199999999999999"/>
@@ -363,16 +360,6 @@
   <path d="M 1114 760 A 6 6 0 0 1 1126 760" class="halo" stroke-width="6.199999999999999"/>
   <path d="M 1146 760 A 6 6 0 0 1 1158 760" class="halo" stroke-width="6.199999999999999"/>
   <path d="M 600 760 L 640 760 A 6 6 0 0 1 652 760 L 704 760 A 6 6 0 0 1 716 760 L 736 760 A 6 6 0 0 1 748 760 L 852 760 A 6 6 0 0 1 864 760 L 982 760 A 6 6 0 0 1 994 760 L 1027 760 A 6 6 0 0 1 1039 760 L 1036 760 A 6 6 0 0 1 1048 760 L 1084 760 A 6 6 0 0 1 1096 760 L 1114 760 A 6 6 0 0 1 1126 760 L 1146 760 A 6 6 0 0 1 1158 760 L 1300 760" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
-  <path d="M 1442 1440 A 6 6 0 0 1 1454 1440" class="halo" stroke-width="6.0"/>
-  <path d="M 1490 1440 A 6 6 0 0 1 1502 1440" class="halo" stroke-width="6.0"/>
-  <path d="M 1714 1440 A 6 6 0 0 1 1726 1440" class="halo" stroke-width="6.0"/>
-  <path d="M 1994 1440 A 6 6 0 0 1 2006 1440" class="halo" stroke-width="6.0"/>
-  <path d="M 2310 1440 A 6 6 0 0 1 2322 1440" class="halo" stroke-width="6.0"/>
-  <path d="M 2656 1440 A 6 6 0 0 1 2668 1440" class="halo" stroke-width="6.0"/>
-  <path d="M 2814 1440 A 6 6 0 0 1 2826 1440" class="halo" stroke-width="6.0"/>
-  <path d="M 3154 1440 A 6 6 0 0 1 3166 1440" class="halo" stroke-width="6.0"/>
-  <path d="M 4434 1440 A 6 6 0 0 1 4446 1440" class="halo" stroke-width="6.0"/>
-  <path d="M 1250 1440 L 1442 1440 A 6 6 0 0 1 1454 1440 L 1490 1440 A 6 6 0 0 1 1502 1440 L 1714 1440 A 6 6 0 0 1 1726 1440 L 1994 1440 A 6 6 0 0 1 2006 1440 L 2310 1440 A 6 6 0 0 1 2322 1440 L 2656 1440 A 6 6 0 0 1 2668 1440 L 2814 1440 A 6 6 0 0 1 2826 1440 L 3154 1440 A 6 6 0 0 1 3166 1440 L 4434 1440 A 6 6 0 0 1 4446 1440 L 4930 1440" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 1442 1456 A 6 6 0 0 1 1454 1456" class="halo" stroke-width="6.0"/>
   <path d="M 1490 1456 A 6 6 0 0 1 1502 1456" class="halo" stroke-width="6.0"/>
   <path d="M 1714 1456 A 6 6 0 0 1 1726 1456" class="halo" stroke-width="6.0"/>
@@ -541,7 +528,6 @@
   <polygon points="742,476 737,485 747,485" fill="#f472b6"/>
   <polygon points="1300,706 1295,715 1305,715" fill="#38bdf8"/>
   <polygon points="920,216 915,225 925,225" fill="#f59e0b"/>
-  <polygon points="4930,1400 4925,1409 4935,1409" fill="#f472b6"/>
   <polygon points="4440,1400 4435,1409 4445,1409" fill="#f472b6"/>
   <polygon points="4950,706 4945,715 4955,715" fill="#38bdf8"/>
   <circle cx="1690" cy="828" r="4.0" fill="#38bdf8" stroke="#0d1117" stroke-width="1.4"/>
@@ -628,8 +614,8 @@
   <text x="1175" y="1360" text-anchor="middle" class="box-title" fill="#fde68a">vmxdeck::wire_protocol</text>
   <text x="1175" y="1382" text-anchor="middle" class="box-sub">frame (embr::codec) · codec · vmx_if</text>
   <rect x="1518" y="1086" width="250" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
-  <rect x="1657" y="1093" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
-  <text x="1708" y="1105" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
+  <rect x="1631" y="1093" width="129" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
+  <text x="1695" y="1105" text-anchor="middle" class="box-meta">STATIC (C11/C++20)</text>
   <text x="1643" y="1130" text-anchor="middle" class="box-title" fill="#bfdbfe">embr::link_* (Embr)</text>
   <text x="1643" y="1152" text-anchor="middle" class="box-sub">TCP · serial · secure · pairing</text>
   <rect x="3050" y="1086" width="220" height="84" rx="8" fill="#161b22" stroke="#6e7681" stroke-width="2" stroke-dasharray="5 4"/>
@@ -681,7 +667,7 @@
   <rect x="1337" y="629" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
   <text x="1388" y="641" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
   <text x="1308" y="666" text-anchor="middle" class="box-title" fill="#bfdbfe">vmxdeck::client_front_panel_sim</text>
-  <text x="1308" y="688" text-anchor="middle" class="box-sub">_core: DeckPanelSpec (on Embr)</text>
+  <text x="1308" y="688" text-anchor="middle" class="box-sub">DeckPanelSpec (on embr::sim_panel)</text>
   <rect x="1572" y="622" width="196" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
   <rect x="1657" y="629" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
   <text x="1708" y="641" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
@@ -811,7 +797,7 @@
   <rect x="4872" y="1323" width="90" height="17" rx="4" fill="#78350f" fill-opacity="0.9"/>
   <text x="4917" y="1335" text-anchor="middle" class="box-meta">STATIC (C11)</text>
   <text x="4825" y="1360" text-anchor="middle" class="box-title" fill="#fde68a">embr::boot_protocol</text>
-  <text x="4825" y="1382" text-anchor="middle" class="box-sub">COBS frames · commands · INFO</text>
+  <text x="4825" y="1382" text-anchor="middle" class="box-sub">COBS (embr::codec) · INFO</text>
   <rect x="4330" y="1086" width="270" height="84" rx="8" fill="#1c1917" stroke="#d97706" stroke-width="2"/>
   <rect x="4502" y="1093" width="90" height="17" rx="4" fill="#78350f" fill-opacity="0.9"/>
   <text x="4547" y="1105" text-anchor="middle" class="box-meta">STATIC (C11)</text>
@@ -851,7 +837,7 @@
   <rect x="4859" y="629" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
   <text x="4910" y="641" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
   <text x="4825" y="666" text-anchor="middle" class="box-title" fill="#bfdbfe">embr::boot_update · bench</text>
-  <text x="4825" y="688" text-anchor="middle" class="box-sub">Updater · FirmwareBench · faults</text>
+  <text x="4825" y="688" text-anchor="middle" class="box-sub">DeviceUpdater · ReleaseCatalog · Bench</text>
   <rect x="3980" y="392" width="270" height="84" rx="8" fill="#1f1221" stroke="#db2777" stroke-width="2"/>
   <rect x="4132" y="399" width="110" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
   <text x="4187" y="411" text-anchor="middle" class="box-meta">EXECUTABLE (FW)</text>
