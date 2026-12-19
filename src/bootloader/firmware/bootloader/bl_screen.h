@@ -9,7 +9,7 @@
 
 /* ==== Library Includes ==================================================== */
 #include <embr/boot/core/bl_hal.h>
-#include <embr/boot/port/stm32f4/bsp.h>
+#include <vmxdeck/bootloader_board/bl_bsp.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <stdint.h>

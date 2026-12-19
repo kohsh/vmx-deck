@@ -88,7 +88,12 @@ from embr.workbench.tui import (  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent
 HOST_PRESETS = ("host-debug", "host-release", "host-asan", "host-tsan")
-FIRMWARE_PRESETS = ("firmware-debug", "firmware-release")
+FIRMWARE_PRESETS = (
+    "firmware-debug",
+    "firmware-release",
+    "firmware-g474-debug",
+    "firmware-g474-release",
+)
 BOARDS: tuple[BoardPresetSpec, ...] = (
     BoardPresetSpec(
         name="stm32f411ce_blackpill",
@@ -96,6 +101,14 @@ BOARDS: tuple[BoardPresetSpec, ...] = (
         firmware_debug_preset="firmware-debug",
         firmware_release_preset="firmware-release",
         bootloader_board="stm32f411ce_blackpill",
+        required_prereqs=("cmake", "arm_gcc"),
+    ),
+    BoardPresetSpec(
+        name="stm32g474ce_weact",
+        label="WeAct STM32G474CE (ARM Cortex-M4F)",
+        firmware_debug_preset="firmware-g474-debug",
+        firmware_release_preset="firmware-g474-release",
+        bootloader_board="stm32g474ce_weact",
         required_prereqs=("cmake", "arm_gcc"),
     ),
 )
@@ -374,6 +387,18 @@ def _preset_specs(host_preset: str, fw_preset: str, statuses: list[PrereqStatus]
             lambda: bool(find_built_binary("firmware-release", "src/client", "client.elf")),
             lambda: ws.has_cmake,
         ),
+        PresetSpec(
+            "firmware-g474-debug",
+            "WeAct STM32G474CE Debug ELF (FreeRTOS + vmxdeck_client_core -> client.elf)",
+            lambda: bool(find_built_binary("firmware-g474-debug", "src/client", "client.elf")),
+            lambda: ws.has_cmake,
+        ),
+        PresetSpec(
+            "firmware-g474-release",
+            "WeAct STM32G474CE Release ELF (-Os size-optimized client.elf)",
+            lambda: bool(find_built_binary("firmware-g474-release", "src/client", "client.elf")),
+            lambda: ws.has_cmake,
+        ),
     ]
     if not IS_WINDOWS:
         specs += [
@@ -424,7 +449,7 @@ def _preset_specs(host_preset: str, fw_preset: str, statuses: list[PrereqStatus]
 # ==============================================================================
 
 
-def deck_firmware_args(host_preset: str, fw_preset: str) -> Optional[list[str]]:
+def deck_firmware_args(host_preset: str, fw_preset: str, board: str = "") -> Optional[list[str]]:
     client_bin = find_built_binary(fw_preset, "src/client", "client.bin")
     bootloader = find_built_binary(fw_preset, "src/bootloader/firmware/bootloader", "vmxdeck_bootloader.elf")
     fwtool = find_built_binary(host_preset, "_embr/src/boot/tool", "embr_boot_tool")
@@ -436,11 +461,24 @@ def deck_firmware_args(host_preset: str, fw_preset: str) -> Optional[list[str]]:
             )
         )
         return None
-    return ["--client-bin", str(client_bin), "--bootloader-elf", str(bootloader), "--fwtool", str(fwtool)]
+    target_board = board or board_for_firmware_preset(fw_preset).name
+    return [
+        "--client-bin", str(client_bin),
+        "--bootloader-elf", str(bootloader),
+        "--fwtool", str(fwtool),
+        "--board", target_board,
+    ]
 
 
-def recipe_renode_gui(host_preset: str, fw_preset: str, mode: str, server_port: str = "9000") -> int:
-    deck = deck_firmware_args(host_preset, fw_preset)
+def recipe_renode_gui(
+    host_preset: str,
+    fw_preset: str,
+    mode: str,
+    server_port: str = "9000",
+    board: str = "",
+) -> int:
+    target_board = board or board_for_firmware_preset(fw_preset).name
+    deck = deck_firmware_args(host_preset, fw_preset, board=target_board)
     panel = find_built_binary(host_preset, "src/client_front_panel_sim", "client_front_panel_sim")
     if not deck or not panel:
         if not panel:
@@ -481,21 +519,19 @@ def recipe_renode_e2e(
     capture_dir: str = "",
     board: str = "",
 ) -> int:
-    deck = deck_firmware_args(host_preset, fw_preset)
+    target_board = board or board_for_firmware_preset(fw_preset).name
+    deck = deck_firmware_args(host_preset, fw_preset, board=target_board)
     srv = find_built_binary(host_preset, "src/server", "server")
     if not deck or not srv:
         if not srv:
             print(c_red("  Missing the server binary."))
         return 1
-    target_board = board or board_for_firmware_preset(fw_preset).name
     cmd = [
         sys.executable,
         str(REPO_ROOT / "sim/renode/run_e2e.py"),
         *deck,
         "--server",
         str(srv),
-        "--board",
-        target_board,
     ]
     if capture_dir:
         cmd += ["--capture-dir", capture_dir]
@@ -503,7 +539,7 @@ def recipe_renode_e2e(
 
 
 def recipe_bootloader_e2e(host_preset: str, fw_preset: str, board: str = "") -> int:
-    _ = board or board_for_firmware_preset(fw_preset).name
+    target_board = board or board_for_firmware_preset(fw_preset).name
     client_bin = find_built_binary(fw_preset, "src/client", "client.bin")
     fwtool = find_built_binary(host_preset, "_embr/src/boot/tool", "embr_boot_tool")
     srv = find_built_binary(host_preset, "src/server", "server")
@@ -519,6 +555,8 @@ def recipe_bootloader_e2e(host_preset: str, fw_preset: str, board: str = "") -> 
     cmd = [
         sys.executable,
         str(REPO_ROOT / "sim/renode/run_bootloader_e2e.py"),
+        "--board",
+        target_board,
         "--firmware-dir",
         str(fw_dir),
         "--client-bin",
@@ -723,12 +761,25 @@ def recipe_macos_test() -> int:
     return run_ctest(CONFIG, "macos-app")
 
 
-def _pack_client(host_preset: str, fw_preset: str, out: Path) -> Optional[Path]:
+def _board_flash_vars(board: str) -> dict[str, int]:
+    flash_map = REPO_ROOT / "src/bootloader/boards" / board / "flash_map.cmake"
+    text = flash_map.read_text(encoding="utf-8")
+    return {
+        name: int(val, 16)
+        for name, val in re.findall(r"set\((VMXDECK_FLASH_\w+)\s+(0x[0-9A-Fa-f]+)\)", text)
+    }
+
+
+def _pack_client(host_preset: str, fw_preset: str, out: Path, board: str = "") -> Optional[Path]:
     slot_bin = find_built_binary(fw_preset, "src/client", "client.bin")
     fwtool = find_built_binary(host_preset, "_embr/src/boot/tool", "embr_boot_tool")
     if not slot_bin or not fwtool:
         print(c_red(f"  Needs client.bin from `{fw_preset}` and embr_boot_tool from `{host_preset}`: build both first."))
         return None
+    target_board = board or board_for_firmware_preset(fw_preset).name
+    fmap = _board_flash_vars(target_board)
+    board_id = f"0x{fmap['VMXDECK_FLASH_BOARD_ID']:08X}"
+    load_addr = f"0x{fmap['VMXDECK_FLASH_SLOT_ADDRESS'] + 0x200:08X}"
     version = re.search(r"project\([^)]*VERSION\s+([0-9.]+)", (REPO_ROOT / "CMakeLists.txt").read_text())
     rc = subprocess.run(
         [
@@ -739,8 +790,8 @@ def _pack_client(host_preset: str, fw_preset: str, out: Path) -> Optional[Path]:
             "--version", version.group(1) if version else "0.0.0",
             "--key", str(REPO_ROOT / "tests/bootloader/keys/test_signing_seed.hex"),
             "--key-id", "0",
-            "--board-id", "0x0F411B01",
-            "--load-address", "0x08010200",
+            "--board-id", board_id,
+            "--load-address", load_addr,
         ],
         stdout=subprocess.DEVNULL,
     ).returncode
@@ -753,8 +804,10 @@ def recipe_flash_bootloader(
     probe: str = "cmsis-dap",
     speed_khz: str = "1000",
     dry_run: bool = False,
+    board: str = "",
 ) -> int:
     env = build_child_env()
+    target_board = board or board_for_firmware_preset(fw_preset).name
     openocd = find_flash_tools(env.get("PATH")).get("openocd")
     if not openocd and IS_WINDOWS and not dry_run:
         print(c_yellow("  `openocd` not found; installing portable xPack OpenOCD for Windows..."))
@@ -774,23 +827,25 @@ def recipe_flash_bootloader(
         print(c_red(f"  vmxdeck_bootloader.bin not found for preset `{fw_preset}`. Build `{fw_preset}` first."))
         return 1
     with tempfile.TemporaryDirectory(prefix="vmxdeck-full-") as work:
-        package = _pack_client(host_preset, fw_preset, Path(work) / "client.embr")
+        package = _pack_client(host_preset, fw_preset, Path(work) / "client.embr", board=target_board)
         if not package:
             return 1
         full_hex = Path(work) / "vmx-deck-full.hex"
         rc = run_cmd_live(
             [
                 sys.executable, "-B", str(REPO_ROOT / "tools/firmware/full_image.py"),
-                "--bootloader", str(bootloader), "--package", str(package), "--out", str(full_hex),
+                "--bootloader", str(bootloader), "--package", str(package),
+                "--out", str(full_hex), "--board", target_board,
             ]
         )
         if rc != 0:
             return rc
         print(c_cyan(f"\n  Bootloader + client over SWD ({probe} probe):"))
         print("    SWDIO(PA13), SWCLK(PA14), GND; the deck powered over USB-C.")
+        mcu = "stm32g4" if target_board == "stm32g474ce_weact" else "stm32f4"
         cmd = [
             sys.executable, "-B", str(REPO_ROOT / "tools/firmware/install_bootloader.py"),
-            "--image", str(full_hex), "--probe", probe, "--speed", str(speed_khz),
+            "--image", str(full_hex), "--mcu", mcu, "--probe", probe, "--speed", str(speed_khz),
         ]
         if openocd:
             cmd += ["--openocd", str(openocd)]
@@ -799,13 +854,14 @@ def recipe_flash_bootloader(
         return run_cmd_live(cmd, env=env)
 
 
-def recipe_update_usb(host_preset: str, fw_preset: str) -> int:
+def recipe_update_usb(host_preset: str, fw_preset: str, board: str = "") -> int:
     srv = find_built_binary(host_preset, "src/server", "server")
     if not srv:
         print(c_red(f"  server not found for preset `{host_preset}`. Build `{host_preset}` first."))
         return 1
+    target_board = board or board_for_firmware_preset(fw_preset).name
     with tempfile.TemporaryDirectory(prefix="vmxdeck-usb-") as work:
-        package = _pack_client(host_preset, fw_preset, Path(work) / "client.embr")
+        package = _pack_client(host_preset, fw_preset, Path(work) / "client.embr", board=target_board)
         if not package:
             return 1
         print(c_cyan("\n  Updating the deck over USB (quit the VMX Deck app first: it holds the port)."))
@@ -1625,17 +1681,17 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
 def deck_recipes() -> RecipeBook:
     book = RecipeBook(CONFIG.prog)
     book.add("emu-mock", "Full-ELF Renode Emulator + SDL2 Front Panel (Mock Mixer)",
-             lambda a: recipe_renode_gui(a.host_preset, a.firmware_preset, "mock"))
+             lambda a: recipe_renode_gui(a.host_preset, a.firmware_preset, "mock", board=getattr(a, "board", "")))
     book.add("emu-live", "Full-ELF Renode Emulator + SDL2 Front Panel (Live OS Audio)",
-             lambda a: recipe_renode_gui(a.host_preset, a.firmware_preset, "live"))
+             lambda a: recipe_renode_gui(a.host_preset, a.firmware_preset, "live", board=getattr(a, "board", "")))
     book.add("e2e", "Headless 10-Check Renode E2E Suite (the deck: bootloader + client)",
              lambda a: recipe_renode_e2e(a.host_preset, a.firmware_preset, board=getattr(a, "board", "")))
     book.add("boot-e2e", "Headless Renode Bootloader E2E Suite (E1-E14)",
              lambda a: recipe_bootloader_e2e(a.host_preset, a.firmware_preset, board=getattr(a, "board", "")))
     book.add("flash", "Bootloader + client over SWD, then the option bytes (one-time install / recovery)",
-             lambda a: recipe_flash_bootloader(a.host_preset, a.firmware_preset))
+             lambda a: recipe_flash_bootloader(a.host_preset, a.firmware_preset, board=getattr(a, "board", "")))
     book.add("flash-usb", "Update the deck's client over USB through its bootloader (no probe)",
-             lambda a: recipe_update_usb(a.host_preset, a.firmware_preset))
+             lambda a: recipe_update_usb(a.host_preset, a.firmware_preset, board=getattr(a, "board", "")))
     book.add("debug-uart", "Stream STM32F411CE debug logs from Mini Debugger USART1",
              lambda a: recipe_debug_uart(a.host_preset))
     book.add("paired-tcp-mock", "Paired Server (Mock Mixer) + Interactive TUI over TCP",

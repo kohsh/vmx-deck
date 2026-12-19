@@ -1,0 +1,10 @@
+#
+# vmxdeck_usb_g474.resc - Attaches Embr's STM32G4 USB_FS PMA model to the machine.
+#
+
+include @renode/models/EmbrUsbHostServer.cs
+include @renode/models/EmbrStm32UsbFs.cs
+
+machine LoadPlatformDescriptionFromString "usb_pma: Memory.ArrayMemory @ sysbus 0x40006000 { size: 0x400 }"
+machine LoadPlatformDescriptionFromString "usb: USB.EmbrStm32UsbFs @ sysbus 0x40005C00 { pma: usb_pma; -> nvic@20 }"
+sysbus.usb StartSockets $usbDataPort $usbCmdPort

@@ -1,0 +1,49 @@
+//
+// stm32g474ce_vmxdeck.repl - The VMX Deck for Renode (WeAct STM32G474CE Core):
+// Embr's bare WeAct G474 (renode/boards/stm32g474ce_weact.repl) with the deck's
+// front panel, made of Embr's models:
+//  - the GMT020-02 LCD (EmbrSt7789.cs) on SPI1, CS/DC/RST on PA2/PA3/PA4;
+//  - the two knobs (EmbrQuadEncoder.cs): K1 (NAV/SEL, encoder1) on TIM4 with
+//    its switch on PB8 (instance named knob_vol); K2 (VOL/MUTE, encoder2) on
+//    TIM3 with its switch on PB3 (instance named knob_sel);
+//  - the bridge to the panel window (EmbrPanelBridge.cs): TCP port 9100, the
+//    PC6 active-high LED, and the backlight from TIM2_CH2's duty (CCR2, 0..100%).
+//
+// Load it with Embr on Renode's path (`path add @<embr>`, sim/embr_paths.py).
+//
+using "renode/boards/stm32g474ce_weact.repl"
+
+spi1:
+    DMASend -> dmamux@11
+
+panel: Miscellaneous.EmbrSt7789 @ spi1
+    // Must match VMXDECK_BOARD_DISPLAY_WIDTH / _HEIGHT in
+    // src/client/boards/stm32g474ce_weact/include/vmxdeck/board/spec.h
+    // (run_e2e.py checks the frames Renode sends against that header).
+    width: 320
+    height: 240
+
+knob_vol: Miscellaneous.EmbrQuadEncoder @ none
+    counterAddress: 0x40000824  // TIM4->CNT
+    2 -> gpioPortB@8
+
+knob_sel: Miscellaneous.EmbrQuadEncoder @ none
+    counterAddress: 0x40000424  // TIM3->CNT
+    2 -> gpioPortB@3
+
+panel_bridge: Miscellaneous.EmbrPanelBridge @ none
+    display: panel
+    port: 9100
+    encoder1: knob_vol
+    encoder2: knob_sel
+    backlightAddress: 0x40000038  // TIM2->CCR2
+    backlightMax: 100
+    ledActiveLow: false
+
+gpioPortA:
+    2 -> panel@0
+    3 -> panel@1
+    4 -> panel@2
+
+gpioPortC:
+    6 -> panel_bridge@0

@@ -1,0 +1,78 @@
+#
+# vmxdeck_board_g474.resc - The VMX Deck board (WeAct STM32G474CE Core),
+# without its firmware or its serial connection: included by vmxdeck_client.resc
+# (USART1) and vmxdeck_client_usb.resc (USB-C), which load any ELF built for it.
+#
+# On top of stm32g474ce_vmxdeck.repl it gives the board what firmware that
+# writes flash or survives resets (the USB bootloader) needs:
+#  - Embr's EmbrStm32G4Flash.cs (strict 64-bit ECC + 256 x 2 KB dual-bank pages)
+#  - resets that restart from flash with RAM kept, and real reset causes;
+#  - option bytes and a unique device ID.
+#
+
+mach create "vmxdeck_stm32g474"
+
+include @renode/models/EmbrSt7789.cs
+include @renode/models/EmbrQuadEncoder.cs
+include @renode/models/EmbrPanelBridge.cs
+include @renode/models/EmbrStm32G4Flash.cs
+
+machine LoadPlatformDescription @sim/renode/stm32g474ce_vmxdeck.repl
+
+machine LoadPlatformDescriptionFromString "flash_ctl: MTD.EmbrStm32G4Flash @ sysbus 0x40022000 { flash: flash; cpu: cpu }"
+
+logLevel 3 sysbus.dma1
+logLevel 3 sysbus.dmamux
+logLevel 3 sysbus.flash_ctl
+logLevel 3 sysbus.rcc
+logLevel 3 sysbus.spi1
+logLevel 3 sysbus.timer2
+logLevel 3 sysbus.usart1
+
+sysbus.cpu VectorTableOffset 0x08000000
+
+# Reset causes in unused FMC scratch region (0x60000000):
+# +0: RCC_CSR flags (bits 24..31), +4: next reset cause, +8: reset happened.
+# STM32G4 RCC_CSR is at offset 0x94 (RMVF is bit 23 = 0x00800000).
+sysbus WriteDoubleWord 0x60000000 0x0C000000
+sysbus SetHookAfterPeripheralRead sysbus.rcc """
+if offset == 0x94:
+    bus = self.GetMachine().SystemBus
+    flags = bus.ReadDoubleWord(0x60000000)
+    if bus.ReadDoubleWord(0x60000008) != 0:
+        cause = bus.ReadDoubleWord(0x60000004)
+        flags = flags | 0x04000000 | (cause if cause != 0 else 0x20000000)
+        bus.WriteDoubleWord(0x60000000, flags)
+        bus.WriteDoubleWord(0x60000004, 0)
+        bus.WriteDoubleWord(0x60000008, 0)
+    value = (value & 0x00FFFFFF) | flags
+"""
+sysbus SetHookBeforePeripheralWrite sysbus.rcc """
+if offset == 0x94 and (value & 0x00800000) != 0:
+    self.GetMachine().SystemBus.WriteDoubleWord(0x60000000, 0)
+"""
+sysbus SetHookBeforePeripheralWrite sysbus.nvic """
+if offset == 0xD0C and (value >> 16) == 0x05FA and (value & 4) != 0:
+    self.GetMachine().SystemBus.WriteDoubleWord(0x60000004, 0x10000000)
+"""
+macro reset
+"""
+    sysbus.cpu VectorTableOffset 0x08000000
+    sysbus WriteDoubleWord 0x60000008 1
+"""
+
+# Option bytes matching a one-time bootloader install:
+#   FLASH_OPTR   = 0xFFEFFBAA (RDP=0xAA level 0, BOR_LEV=3 ~2.5V, IWDG_SW=1, DBANK=1)
+#   FLASH_WRP1AR = 0x00170000 (write-protect Bank 1 pages 0..23 = 48 KB)
+sysbus WriteDoubleWord 0x40022008 0x45670123
+sysbus WriteDoubleWord 0x40022008 0xCDEF89AB
+sysbus WriteDoubleWord 0x4002200C 0x08192A3B
+sysbus WriteDoubleWord 0x4002200C 0x4C5D6E7F
+sysbus WriteDoubleWord 0x40022020 0xFFEFFBAA
+sysbus WriteDoubleWord 0x4002202C 0x00170000
+sysbus WriteDoubleWord 0x40022014 0xC0020000
+
+# A unique 96-bit device ID at STM32G4 UID_BASE (0x1FFF7590).
+sysbus WriteDoubleWord 0x1FFF7590 0x00474001
+sysbus WriteDoubleWord 0x1FFF7594 0x52454E4F
+sysbus WriteDoubleWord 0x1FFF7598 0x44454734

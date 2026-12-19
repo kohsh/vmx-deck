@@ -25,18 +25,12 @@
 
 /* ==== Library Includes ==================================================== */
 #include <embr/boot/app/boot_app.h>
-#include <embr/boot/app/stm32f4/app_port.h>
 #include <embr/boot/contract/mailbox.h>
 #include <embr/boot/contract/slot_layout.h>
 #include <embr/boot/image/image_header.h>
-#include <embr/lite/stm32f4/chip.h>
-#include <embr/lite/stm32f4/clock.h>
-#include <embr/lite/stm32f4/usb_cdc.h>
+#include <vmxdeck/bootloader_board/bl_app_platform.h>
 #include <vmxdeck/bootloader_board/bl_board.h>
 #include <vmxdeck/bootloader_board/bl_bsp.h>
-
-/* ==== System Includes ===================================================== */
-#include <stm32f4xx.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <string.h>
@@ -261,7 +255,7 @@ main
         .stateWordStride     = pLayout->stateWordStride,
         .programGranuleBytes = pLayout->programGranuleBytes,
         .taskCount           = 0U,
-        .pPort               = embrBootAppStm32f4Port(),
+        .pPort               = vmxDeckBlAppPort(),
     };
     // NOLINTEND(performance-no-int-to-ptr)
     (void)embrBootAppInit(&s_bootApp, &bootCfg);

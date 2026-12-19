@@ -21,14 +21,10 @@
 #include <embr/boot/contract/mailbox.h>
 #include <embr/boot/core/bl_boot.h>
 #include <embr/boot/core/bl_session.h>
-#include <embr/boot/port/stm32f4/hal.h>
 #include <embr/boot/protocol/bl_protocol.h>
-#include <embr/lite/stm32f4/button.h>
-#include <embr/lite/stm32f4/chip.h>
-#include <embr/lite/stm32f4/clock.h>
-#include <embr/lite/stm32f4/usb_cdc.h>
 #include <vmxdeck/bootloader_board/bl_board.h>
 #include <vmxdeck/bootloader_board/bl_bsp.h>
+#include <vmxdeck/bootloader_board/bl_platform.h>
 #include <vmxdeck/bootloader_board/bl_usb_identity.h>
 
 /* ==== Application Includes ================================================ */

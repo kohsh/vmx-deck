@@ -45,9 +45,11 @@ import deck_firmware  # noqa: E402
 def main() -> int:
     repo_root = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(description="Launch STM32F411CE full-ELF Renode emulator + SDL2 front panel")
+    parser.add_argument("--board", default=deck_firmware.DEFAULT_BOARD,
+                        choices=sorted(deck_firmware.BOARD_PRESET_PREFIX))
     parser.add_argument("--elf", default="", help="Run this ELF alone instead of the deck")
-    parser.add_argument("--client-bin", default=str(deck_firmware.DEFAULT_CLIENT_BIN))
-    parser.add_argument("--bootloader-elf", default=str(deck_firmware.DEFAULT_BOOTLOADER_ELF))
+    parser.add_argument("--client-bin", default=None)
+    parser.add_argument("--bootloader-elf", default=None)
     parser.add_argument("--server", default=str(repo_root / "build/host-debug/src/server/server"))
     parser.add_argument("--panel", default=str(repo_root / "build/host-debug/src/client_front_panel_sim/client_front_panel_sim"))
     parser.add_argument("--mock-mixer", action="store_true", help="Launch server with synthetic --mock-mixer")
@@ -98,19 +100,28 @@ def main() -> int:
                 return 1
 
         if args.elf:
-            firmware = deck_firmware.plain_elf_vars(Path(args.elf))
+            firmware = deck_firmware.plain_elf_vars(Path(args.elf), board=args.board)
             print(f"[emu] Starting Renode with {args.elf}")
         else:
-            fwtool, client_bin = Path(args.fwtool), Path(args.client_bin)
-            bootloader_elf = Path(args.bootloader_elf)
+            fwtool = Path(args.fwtool)
+            client_bin = (
+                Path(args.client_bin)
+                if args.client_bin
+                else deck_firmware.default_client_bin(args.board, "debug")
+            )
+            bootloader_elf = (
+                Path(args.bootloader_elf)
+                if args.bootloader_elf
+                else deck_firmware.default_bootloader_elf(args.board, "debug")
+            )
             absent = deck_firmware.missing(fwtool, client_bin, bootloader_elf)
             if absent:
                 print(f"[emu] ERROR: not found: {', '.join(map(str, absent))}", file=sys.stderr)
                 return 1
             work = Path(args.packages)
             work.mkdir(parents=True, exist_ok=True)
-            firmware = deck_firmware.renode_vars(fwtool, client_bin, bootloader_elf, work)
-            print(f"[emu] Starting Renode: the bootloader, with {client_bin.name} in its slot")
+            firmware = deck_firmware.renode_vars(fwtool, client_bin, bootloader_elf, work, board=args.board)
+            print(f"[emu] Starting Renode ({args.board}): the bootloader, with {client_bin.name} in its slot")
         if args.uart:
             resc_cmd = (
                 f'{renode_path_add()}; {firmware}; $uartPort={args.uart_port}; '
@@ -133,7 +144,10 @@ def main() -> int:
             panel_cmd += ["--usb-port", str(args.usb_cmd_port), "--usb-data-port", str(args.usb_data_port)]
             try:
                 bootloader_packages.build(
-                    Path(args.fwtool), bootloader_packages.default_firmware(), Path(args.packages)
+                    Path(args.fwtool),
+                    bootloader_packages.default_firmware(args.board),
+                    Path(args.packages),
+                    board=args.board,
                 )
                 panel_cmd += ["--packages", args.packages]
             except (OSError, RuntimeError) as ex:
