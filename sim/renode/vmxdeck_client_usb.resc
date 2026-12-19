@@ -24,6 +24,7 @@ $usbDataPort?=19011
 $usbCmdPort?=19012
 
 include @sim/renode/vmxdeck_board.resc
+include @renode/models/EmbrUsbHostServer.cs
 include @renode/models/EmbrUsbOtgFs.cs
 
 # OTG_FS sits at 0x50000000 (IRQ 67); it takes the place of the platform's

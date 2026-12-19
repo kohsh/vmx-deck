@@ -61,7 +61,7 @@ if(VMXDECK_TARGET STREQUAL "firmware")
   target_link_libraries(vmxdeck_bootloader_bsp
     PUBLIC
       vmxdeck::bootloader_board
-      embr::boot_port_stm32f4
+      ${VMXDECK_BOOT_PORT_TARGET}
   )
   target_compile_options(vmxdeck_bootloader_bsp PRIVATE -Os)
   vmxdeck_enable_strict_c_warnings(vmxdeck_bootloader_bsp)

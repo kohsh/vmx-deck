@@ -89,7 +89,7 @@ internal sealed class DevicesPage(VmxDeckModel model, StackPanel panel)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
         var enabled = deck.CanInstallFirmware && !_downloading;
-        if (model.BundledFirmware is { } bundled)
+        if (model.BundledFirmwareFor(deck) is { } bundled)
         {
             var install = new Button
             {

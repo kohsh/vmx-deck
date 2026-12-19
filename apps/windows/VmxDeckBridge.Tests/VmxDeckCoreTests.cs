@@ -2,6 +2,7 @@
 // and commands, the wake event, peaks, and the TCP and web sources.
 
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using VmxDeck.Bridge;
 using Xunit;
 
@@ -195,5 +196,111 @@ public sealed class VmxDeckCoreTests : IDisposable
         Assert.False(core.TakeMixerChanges());
         Assert.Empty(core.TakePeaks());
         Assert.Equal(SerialSourceState.Off, core.GetClientSnapshot().Serial.State);
+        Assert.False(core.SetFirmwareDirectory(""));
+        Assert.Null(core.BundledFirmwareForBoard(0x0F411B01U));
+    }
+
+    [Fact]
+    public void LoadsMultiBoardFirmwareDirectory()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"vmxdeck-bridge-fw-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            (uint id, string tag, uint version)[] boards =
+            [
+                (0x0F41_1B01U, "blackpill-f411", 0x0006_0001U),
+                (0x0474_0B01U, "weact-g474", 0x0006_0002U),
+                (0x2350_0A01U, "pico2-rp2350-arm", 0x0006_0003U),
+                (0x2350_0501U, "pico2-rp2350-riscv", 0x0006_0004U),
+                (0xE532_9401U, "esp32p4-pico", 0x0006_0005U),
+                (0xE532_5301U, "esp32s3-feather", 0x0006_0006U),
+            ];
+            foreach (var (id, tag, version) in boards)
+            {
+                File.WriteAllBytes(Path.Combine(dir, $"{tag}.embr"), MakeTestEmbrPackage(id, version));
+            }
+            File.WriteAllText(Path.Combine(dir, "ignored.embr"), "not-a-package");
+
+            Assert.True(_core.SetFirmwareDirectory(dir));
+            foreach (var (id, _, version) in boards)
+            {
+                var pkg = _core.BundledFirmwareForBoard(id);
+                Assert.NotNull(pkg);
+                Assert.Equal(id, pkg!.BoardId);
+                Assert.Equal(version, pkg.VersionCode);
+            }
+            Assert.Null(_core.BundledFirmwareForBoard(0x1234_5678U));
+            Assert.Null(_core.BundledFirmwareForBoard(0U));
+            Assert.False(_core.SetFirmwareDirectory(Path.Combine(dir, "missing")));
+            Assert.Null(_core.BundledFirmwareForBoard(0x0F41_1B01U));
+        }
+        finally
+        {
+            if (Directory.Exists(dir))
+            {
+                Directory.Delete(dir, recursive: true);
+            }
+        }
+    }
+
+    private static byte[] MakeTestEmbrPackage(uint boardId, uint version)
+    {
+        var body = new byte[64];
+        Array.Fill(body, (byte)0x5A);
+        var header = new byte[256];
+        Array.Fill(header, (byte)0xFF);
+        static void PutU16(byte[] buf, int off, ushort v)
+        {
+            buf[off] = (byte)(v & 0xFF);
+            buf[off + 1] = (byte)((v >> 8) & 0xFF);
+        }
+        static void PutU32(byte[] buf, int off, uint v)
+        {
+            buf[off] = (byte)(v & 0xFF);
+            buf[off + 1] = (byte)((v >> 8) & 0xFF);
+            buf[off + 2] = (byte)((v >> 16) & 0xFF);
+            buf[off + 3] = (byte)((v >> 24) & 0xFF);
+        }
+        static uint Crc32Mpeg2(ReadOnlySpan<byte> bytes)
+        {
+            var crc = 0xFFFF_FFFFU;
+            for (var i = 0; i + 4 <= bytes.Length; i += 4)
+            {
+                var w = (uint)bytes[i]
+                        | ((uint)bytes[i + 1] << 8)
+                        | ((uint)bytes[i + 2] << 16)
+                        | ((uint)bytes[i + 3] << 24);
+                crc ^= w;
+                for (var b = 0; b < 32; b++)
+                {
+                    crc = (crc & 0x8000_0000U) != 0 ? ((crc << 1) ^ 0x04C1_1DB7U) : (crc << 1);
+                }
+            }
+            return crc;
+        }
+
+        PutU32(header, 0, 0x5746_4D45U);
+        PutU16(header, 4, 1);
+        PutU16(header, 6, 256);
+        PutU32(header, 8, boardId);
+        PutU32(header, 12, 0x0801_0200U);
+        PutU32(header, 16, (uint)body.Length);
+        PutU32(header, 20, Crc32Mpeg2(body));
+        SHA512.HashData(body).AsSpan(0, 32).CopyTo(header.AsSpan(24, 32));
+        PutU32(header, 56, version);
+        PutU32(header, 60, 0U);
+        PutU16(header, 64, 0);
+        PutU16(header, 66, 0);
+        Array.Clear(header, 68, 20);
+        PutU16(header, 128, 0);
+        header[130] = 0;
+        Array.Clear(header, 132, 64);
+        PutU32(header, 252, Crc32Mpeg2(header.AsSpan(4, 248)));
+
+        var outBytes = new byte[header.Length + body.Length];
+        header.CopyTo(outBytes, 0);
+        body.CopyTo(outBytes, header.Length);
+        return outBytes;
     }
 }

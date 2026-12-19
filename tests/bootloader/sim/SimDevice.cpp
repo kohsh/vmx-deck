@@ -81,18 +81,18 @@ SimDevice::SimDevice
 : m_options(std::move(options)),
   m_flash(*vmxDeckBlBoardLayout(), m_options.seed), m_rng(m_options.seed + 7U)
 {
-    m_hal.pCtx             = this;
-    m_hal.flashRead        = &SimDevice::halRead;
-    m_hal.flashProgramWord = &SimDevice::halProgram;
-    m_hal.flashEraseStart  = &SimDevice::halEraseStart;
-    m_hal.flashErasePoll   = &SimDevice::halErasePoll;
-    m_hal.flashCrc         = &SimDevice::halCrc;
-    m_hal.nowMs            = &SimDevice::halNow;
-    m_hal.watchdogKick     = &SimDevice::halKick;
-    m_hal.buttonDown       = &SimDevice::halButton;
-    m_hal.transportWrite   = &SimDevice::halWrite;
-    m_hal.display          = &SimDevice::halDisplay;
-    m_hal.optionBytes      = &SimDevice::halOptionBytes;
+    m_hal.pCtx            = this;
+    m_hal.flashRead       = &SimDevice::halRead;
+    m_hal.flashProgram    = &SimDevice::halProgram;
+    m_hal.flashEraseStart = &SimDevice::halEraseStart;
+    m_hal.flashErasePoll  = &SimDevice::halErasePoll;
+    m_hal.flashCrc        = &SimDevice::halCrc;
+    m_hal.nowMs           = &SimDevice::halNow;
+    m_hal.watchdogKick    = &SimDevice::halKick;
+    m_hal.buttonDown      = &SimDevice::halButton;
+    m_hal.transportWrite  = &SimDevice::halWrite;
+    m_hal.display         = &SimDevice::halDisplay;
+    m_hal.optionBytes     = &SimDevice::halOptionBytes;
 
     embrBootConfigDefaults(&m_config, vmxDeckBlBoardLayout());
     m_config.boardId           = VMXDECK_BL_BOARD_ID;
@@ -369,22 +369,23 @@ SimDevice::halRead
 bool
 SimDevice::halProgram
 (
-    void    *pCtx,
-    uint32_t address,
-    uint32_t value
+    void          *pCtx,
+    uint32_t       address,
+    const uint8_t *pData,
+    size_t         len
 )
 {
-    return self(pCtx).m_flash.programWord(address, value);
+    return self(pCtx).m_flash.program(address, pData, len);
 }
 
 bool
 SimDevice::halEraseStart
 (
-    void   *pCtx,
-    uint8_t sectorIndex
+    void    *pCtx,
+    uint32_t eraseUnitIndex
 )
 {
-    return self(pCtx).m_flash.eraseStart(sectorIndex);
+    return self(pCtx).m_flash.eraseStart(eraseUnitIndex);
 }
 
 embrBootEraseState_t

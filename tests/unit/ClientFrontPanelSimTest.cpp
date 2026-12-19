@@ -61,16 +61,21 @@ TEST(
     opts.host        = "127.0.0.1";
     opts.usbPort     = 9102U;
     opts.usbDataPort = 9101U;
+    opts.packageDir  = "/tmp/vmxdeck-packages";
 
     const embr::boot::BenchHostConfig cfg = makeDeckBenchConfig(opts, lay);
     EXPECT_EQ(cfg.holdButtonId, kVolKnobId);
     EXPECT_EQ(cfg.holdDurationMs, kHoldVolKnobMs);
+    EXPECT_EQ(cfg.packageDir, "/tmp/vmxdeck-packages");
     EXPECT_EQ(cfg.labels.resetHoldButton, "RESET+VOL");
     EXPECT_EQ(cfg.labels.deviceOnlyChecks, "DECK ONLY");
 
     EXPECT_EQ(
         parseDeckSidebarAction("reset-vol"),
         embr::boot::SidebarAction::ResetHoldingButton
+    );
+    EXPECT_EQ(
+        parseDeckSidebarAction("touch"), embr::boot::SidebarAction::Touch
     );
     EXPECT_EQ(
         parseDeckSidebarAction("update"), embr::boot::SidebarAction::StartUpdate
@@ -89,6 +94,11 @@ TEST(
             .atMs  = 200U,
             .kind  = embr::sim::TimedStep::Kind::Press,
             .value = "reset-vol",
+        },
+        {
+            .atMs  = 250U,
+            .kind  = embr::sim::TimedStep::Kind::Press,
+            .value = "touch",
         },
         {
             .atMs  = 300U,

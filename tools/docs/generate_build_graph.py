@@ -87,7 +87,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     vmx_mock = add(Box("vmx_mock", 2530, 1086, 220, 84, "vmx::mock (from vmx)", "MockVolumeMixer · fakes", "EXT (HOST)", "external", True))
 
     # ---- Tier 2: Concrete Backends & Core Libraries (y = 854, h = 84) -------
-    client_os = add(Box("client_os", 196, 854, 202, 84, "embr::os_freertos", "os_freertos.c (zero HAL)", "STATIC (FW)", "firmware"))
+    client_os = add(Box("client_os", 196, 854, 202, 84, "embr::os_backend", "os_freertos | os (zero HAL)", "STATIC (FW)", "firmware"))
     client_hal = add(Box("client_hal", 740, 854, 212, 84, "embr::hal_backend", "stm32f4/* | host_hal_stub", "STATIC (C11)", "shared"))
     client_core = add(Box("client_core", 1048, 854, 255, 84, "vmxdeck::client_core", "state · proto · app · gfx · ui", "STATIC (C11)", "shared"))
     server_core = add(Box("server_core", 1482, 854, 280, 84, "vmxdeck::server_core", "VmxBridge · ServerSession", "STATIC (C++20)", "host"))
@@ -95,10 +95,10 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     mixer_model = add(Box("mixer_model", 2280, 854, 190, 84, "vmxdeck::mixer_model", "MixerModel (apps)", "STATIC (C++20)", "host"))
 
     # ---- Tier 3: BSP, Drivers & Headless Sim Core (y = 622, h = 84) ---------
-    board = add(Box("board", 482, 622, 248, 84, "vmxdeck::board (BSP OBJECT)", "stm32f411ce_blackpill (IRQs via hook)", "OBJECT (FW)", "firmware"))
+    board = add(Box("board", 482, 622, 248, 84, "vmxdeck::board (BSP OBJECT)", "board.cmake · stm32f411ce · IRQs", "OBJECT (FW)", "firmware"))
     drivers = add(Box("drivers", 756, 622, 272, 84, "embr::drv (6)", "led · backlight · enc · st7789 · uart · usb", "INTERFACE (C11)", "shared"))
     fp_core = add(Box("fp_core", 1168, 622, 280, 84, "vmxdeck::client_front_panel_sim", "DeckPanelSpec (on embr::sim_panel)", "STATIC (C++20)", "host"))
-    host_service = add(Box("host_service", 1572, 622, 196, 84, "vmxdeck::host_service", "ClientHost · status", "STATIC (C++20)", "host"))
+    host_service = add(Box("host_service", 1572, 622, 196, 84, "vmxdeck::host_service", "ClientHost · BoardCatalog", "STATIC (C++20)", "host"))
     app_core = add(Box("app_core", 2820, 622, 300, 84, "vmxdeck::app_core", "AppCore · AppSettings (+ _sdk dylib on macOS)", "STATIC (C++20)", "host"))
 
     # ---- Tier 4: Runnable Executables (y = 392, h = 84) ---------------------

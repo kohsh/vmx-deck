@@ -12,6 +12,7 @@
 /* ==== Library Includes ==================================================== */
 #include <embr/board/stm32f411ce_blackpill/board.h>
 #include <embr/boot/app/stm32f4/app_port.h>
+#include <embr/boot/contract/slot_layout.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <stddef.h>
@@ -58,9 +59,12 @@ vmxDeckBoardBootInit
         .pSlot = (const void *)VMXDECK_FLASH_SLOT_ADDRESS,
         .pInfoBlock =
             (const embrBootInfoBlock_t *)VMXDECK_FLASH_INFO_BLOCK_ADDRESS,
-        .pMailbox  = (embrBootMailbox_t *)BOARD_BOOT_MAILBOX_ADDRESS,
-        .taskCount = taskCount,
-        .pPort     = embrBootAppStm32f4Port(),
+        .pMailbox     = (embrBootMailbox_t *)BOARD_BOOT_MAILBOX_ADDRESS,
+        .stateAddress = VMXDECK_FLASH_SLOT_ADDRESS + EMBR_BOOT_SLOT_OFF_STATE,
+        .stateWordStride     = 4U,
+        .programGranuleBytes = 4U,
+        .taskCount           = taskCount,
+        .pPort               = embrBootAppStm32f4Port(),
     };
     // NOLINTEND(performance-no-int-to-ptr)
 

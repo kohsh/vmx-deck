@@ -171,34 +171,51 @@ class AppCore
     // ---- Deck firmware ----
 
     /**
-     * @brief Sets the firmware package (`.embr`) the app offers its decks:
-     *        the one it bundles, matching its own version.
-     * @return False if @p path can't be read as a package (then none is
-     *         offered).
+     * @brief Loads every valid firmware package (`*.embr`) in @p dirPath,
+     *        indexed by `boardId` (clearing any previously loaded packages).
+     * @return True if at least one valid package was loaded; false if
+     *         @p dirPath does not exist or contains no valid `.embr` files.
+     */
+    bool setFirmwareDirectory(const std::string &dirPath) noexcept;
+    /**
+     * @brief Adds or replaces the firmware package (`.embr`) for its board
+     *        (`header().boardId`) in the bundled package map.
+     * @return False if @p path can't be read as a package (clearing all
+     *         bundled packages).
      */
     bool setFirmwarePackage(const std::string &path) noexcept;
-    /** @brief That package's version (major << 24 | minor << 16 | patch);
-     *         0 with none. */
+    /** @brief The sole bundled package's version (major << 24 | minor << 16 |
+     *         patch); 0 when none or multiple boards are loaded. */
     [[nodiscard]] uint32_t firmwarePackageVersion() const noexcept;
     /**
-     * @brief Whether @p client is a deck the package would update: on
-     *        serial, under its bootloader, and running older firmware than
-     *        the package, with no update running.
+     * @brief Whether @p client is a deck whose board has a bundled package
+     *        newer than its running firmware: on serial, under its bootloader,
+     *        and running older firmware than the matching package, with no
+     *        update running.
      */
     [[nodiscard]] bool canUpdateFirmware(
         const vmxdeck::host_service::ClientStatus &client
     ) const noexcept;
     /**
-     * @brief Installs the package on deck @p clientId in the background
-     *        (`vmxdeck::host_service::ClientHost::updateFirmware()`); watch
-     *        `clientSnapshot().firmwareUpdate` and
-     *        `ClientHostEventKind::FirmwareUpdateChanged`.
-     * @return False with no package, or if the host refused (not running,
-     *         an update already running, no such serial deck).
+     * @brief Installs the matching bundled package on deck @p clientId in the
+     *        background (`vmxdeck::host_service::ClientHost::updateFirmware()`);
+     *        watch `clientSnapshot().firmwareUpdate` and
+     *        `ClientHostEventKind::FirmwareUpdateChanged`. Refuses cross-board
+     *        or cross-ISA installs.
+     * @return False with no matching package, or if the host refused (not
+     *         running, an update already running, no such serial deck).
      */
     bool updateFirmware(uint64_t clientId) noexcept;
-    /** @brief The bundled package's details (`bValid` false with none). */
+    /** @brief The first or sole bundled package's details (`bValid` false with
+     *         none). */
     [[nodiscard]] FirmwarePackageInfo bundledFirmware() const noexcept;
+    /**
+     * @brief The bundled package's details for @p boardId (`bValid` false when
+     *        none matches). When @p boardId is 0 (legacy pre-board-ID deck),
+     *        returns the sole bundled package if exactly one is loaded.
+     */
+    [[nodiscard]] FirmwarePackageInfo
+    bundledFirmwareForBoard(uint32_t boardId) const noexcept;
     /**
      * @brief Whether @p client is a deck that can take a package at all: on
      *        serial and under its bootloader, with no update running. Unlike

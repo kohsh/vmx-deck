@@ -27,6 +27,7 @@ set(vmxdeck_unit_test_sources
   unit/VmxBridgeSharingTest.cpp
   unit/ServerOptionsTest.cpp
   unit/AppCoreTest.cpp
+  unit/BoardCatalogTest.cpp
   unit/ClientCoreTest.cpp
   unit/ClientUiGoldenTest.cpp
   unit/ClientUiTest.cpp

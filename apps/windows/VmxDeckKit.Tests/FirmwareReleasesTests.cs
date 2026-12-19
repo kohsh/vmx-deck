@@ -43,6 +43,16 @@ public sealed class FirmwareReleasesTests
         Assert.True(package.Fits(Deck));
         Assert.False(package.Fits(Deck with { BoardId = 0x0F40_1B01 }));
         Assert.True(package.Fits(Deck with { BoardId = 0 }), "its bootloader still checks the board");
+
+        // Cross-ISA mismatch on RP2350.
+        var armPkg = new FirmwarePackage("0.6.0", 0x0006_0000, 0x2350_0A01);
+        var riscvPkg = new FirmwarePackage("0.6.0", 0x0006_0000, 0x2350_0501);
+        var picoArm = Deck with { BoardId = 0x2350_0A01, BoardReleaseTag = "pico2-rp2350-arm" };
+        var picoRiscv = Deck with { BoardId = 0x2350_0501, BoardReleaseTag = "pico2-rp2350-riscv" };
+        Assert.True(armPkg.Fits(picoArm));
+        Assert.False(armPkg.Fits(picoRiscv));
+        Assert.True(riscvPkg.Fits(picoRiscv));
+        Assert.False(riscvPkg.Fits(picoArm));
     }
 
     [Fact]

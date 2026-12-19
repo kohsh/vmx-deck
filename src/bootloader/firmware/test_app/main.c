@@ -24,10 +24,11 @@
  */
 
 /* ==== Library Includes ==================================================== */
+#include <embr/boot/app/boot_app.h>
+#include <embr/boot/app/stm32f4/app_port.h>
 #include <embr/boot/contract/mailbox.h>
 #include <embr/boot/contract/slot_layout.h>
 #include <embr/boot/image/image_header.h>
-#include <embr/boot/port/stm32f4/hal.h>
 #include <embr/lite/stm32f4/chip.h>
 #include <embr/lite/stm32f4/clock.h>
 #include <embr/lite/stm32f4/usb_cdc.h>
@@ -90,9 +91,13 @@ __attribute__((
 /** @brief The startup file's vector table, linked at 0x08010200. */
 extern const uint32_t g_pfnVectors[];
 
+/* ==== Static Variables ==================================================== */
+
+static embrBootApp_t s_bootApp;
+
 /* ==== Private Function Implementations ==================================== */
 
-#ifdef TEST_APP_CONFIRM_MS
+#if TEST_APP_USB
 static uint32_t
 appSlotWord
 (
@@ -101,47 +106,9 @@ appSlotWord
 {
     return *(const volatile uint32_t *)(VMXDECK_BL_SLOT_ADDRESS + offset);
 }
-
-static bool
-appConfirmed
-(
-    void
-)
-{
-    return appSlotWord(EMBR_BOOT_SLOT_OFF_CONFIRMED) ==
-           EMBR_BOOT_SLOT_SET_CONFIRMED;
-}
 #endif
 
-/** @brief Changes the mailbox through @p pChange, keeping it valid. */
-static void
-appMailboxUpdate
-(
-    void (*pChange)(embrBootMailbox_t *pMailbox)
-)
-{
-    if (!embrBootMailboxIsValid(&s_mailbox))
-    {
-        embrBootMailboxReset(&s_mailbox);
-    }
-    pChange(&s_mailbox);
-    embrBootMailboxSeal(&s_mailbox);
-}
-
 #ifdef TEST_APP_CONFIRM_MS
-static void
-appMailboxOnConfirm
-(
-    embrBootMailbox_t *pMailbox
-)
-{
-    if (TEST_APP_CLEARS != 0)
-    {
-        pMailbox->crashCount = 0U;
-    }
-    pMailbox->requests &= ~EMBR_BOOT_MAILBOX_REQ_FIRST_BOOT_AFTER_UPDATE;
-}
-
 /** @brief Marks the running image good (its one flash write, plan K-10). */
 static void
 appConfirm
@@ -149,28 +116,14 @@ appConfirm
     void
 )
 {
-    if (!appConfirmed())
-    {
-        (void)embrBootPortFlashProgramWord(
-            vmxDeckBlBsp()->pLayout,
-            VMXDECK_BL_SLOT_ADDRESS + EMBR_BOOT_SLOT_OFF_CONFIRMED,
-            EMBR_BOOT_SLOT_SET_CONFIRMED
-        );
-    }
-    appMailboxUpdate(appMailboxOnConfirm);
+    (void)embrBootAppConfirm(&s_bootApp);
+#if TEST_APP_CLEARS != 0
+    embrBootAppClearCrashes(&s_bootApp);
+#endif
 }
 #endif
 
 #if TEST_APP_USB
-static void
-appMailboxRequestBootloader
-(
-    embrBootMailbox_t *pMailbox
-)
-{
-    pMailbox->requests |= EMBR_BOOT_MAILBOX_REQ_ENTER_BOOTLOADER;
-}
-
 /** @brief Appends @p pText at @p pos; returns the new end. */
 static size_t
 appPutText
@@ -236,8 +189,10 @@ appReport
     char   line[80];
     size_t pos = appPutText(line, 0U, "kind=" TEST_APP_NAME " version=");
     pos        = appPutHex(line, pos, appSlotWord(EMBR_BOOT_IMAGE_OFF_VERSION));
-    pos =
-        appPutText(line, pos, appConfirmed() ? " confirmed=1" : " confirmed=0");
+    pos        = appPutText(
+        line, pos,
+        embrBootAppIsConfirmed(&s_bootApp) ? " confirmed=1" : " confirmed=0"
+    );
     pos = appPutText(line, pos, " crashes=");
     pos = appPutDecimal(
         line, pos,
@@ -270,16 +225,6 @@ appWaitMs
 
 void HardFault_Handler(void);
 
-static void
-appMailboxRecordFault
-(
-    embrBootMailbox_t *pMailbox
-)
-{
-    pMailbox->faultRecorded = 1U;
-    pMailbox->lastFault     = SCB->CFSR;
-}
-
 /** @brief Records the fault for the bootloader's crash count, then resets. */
 void
 HardFault_Handler
@@ -287,8 +232,7 @@ HardFault_Handler
     void
 )
 {
-    appMailboxUpdate(appMailboxRecordFault);
-    embrLiteChipReset();
+    embrBootAppFaultReset(&s_bootApp, SCB->CFSR);
 }
 
 /* ==== Entry Point ========================================================= */
@@ -305,6 +249,23 @@ main
     __DSB();
     embrLiteChipWatchdogKick();
 
+    const embrBootBsp_t    *pBsp    = vmxDeckBlBsp();
+    const embrBootLayout_t *pLayout = pBsp->pLayout;
+    // NOLINTBEGIN(performance-no-int-to-ptr)
+    const embrBootAppConfig_t bootCfg = {
+        .pSlot = (const void *)VMXDECK_BL_SLOT_ADDRESS,
+        .pInfoBlock =
+            (const embrBootInfoBlock_t *)VMXDECK_BL_INFO_BLOCK_ADDRESS,
+        .pMailbox            = &s_mailbox,
+        .stateAddress        = pLayout->stateAddress,
+        .stateWordStride     = pLayout->stateWordStride,
+        .programGranuleBytes = pLayout->programGranuleBytes,
+        .taskCount           = 0U,
+        .pPort               = embrBootAppStm32f4Port(),
+    };
+    // NOLINTEND(performance-no-int-to-ptr)
+    (void)embrBootAppInit(&s_bootApp, &bootCfg);
+
 #if TEST_APP_USB
     static const embrLiteUsbIdentity_t kIdentity = {
         .vid           = 0x0483U,
@@ -314,7 +275,6 @@ main
         .pProduct      = "VMXD Test App",
         .pSerialPrefix = "VXT-",
     };
-    const embrBootBsp_t *pBsp = vmxDeckBlBsp();
     if (!embrLiteClockInit(&pBsp->clock) ||
         !embrLiteUsbStart(&pBsp->usb, &kIdentity))
     {
@@ -338,9 +298,8 @@ main
         }
         if (embrLiteUsbTakeTouch())
         {
-            appMailboxUpdate(appMailboxRequestBootloader);
             embrLiteUsbStop();
-            embrLiteChipReset();
+            embrBootAppEnterBootloader(&s_bootApp);
         }
     }
 #else

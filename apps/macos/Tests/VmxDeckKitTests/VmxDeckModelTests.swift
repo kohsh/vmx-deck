@@ -1,5 +1,6 @@
 // Tests for VmxDeckModel on AppCore's synthetic mock mixer.
 
+import CryptoKit
 import Foundation
 import Testing
 
@@ -53,12 +54,87 @@ struct VmxDeckModelTests {
     }
 
     @Test func offersNoFirmwareWithoutAPackage() async throws {
-        let model = VmxDeckModel(mockMixer: true, firmwarePackage: URL(fileURLWithPath: "/nonexistent/client.embr"))
+        let model = VmxDeckModel(
+            mockMixer: true,
+            firmwareDirectory: URL(fileURLWithPath: "/nonexistent/firmware"),
+            firmwarePackage: URL(fileURLWithPath: "/nonexistent/client.embr"))
         #expect(model.bundledFirmwareVersion.isEmpty)
+        #expect(model.bundledFirmware == nil)
         #expect(model.firmwareUpdate.step == .idle)
         model.start(tcpOnly())
         #expect(model.clients.allSatisfy { !$0.canUpdateFirmware })
         model.stop()
+    }
+
+    @Test func loadsMultiBoardFirmwareDirectoryAndMatchesPerBoard() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vmxdeck-swift-fw-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let boards: [(id: UInt32, tag: String, version: UInt32)] = [
+            (0x0F41_1B01, "blackpill-f411", 0x0006_0001),
+            (0x0474_0B01, "weact-g474", 0x0006_0002),
+            (0x2350_0A01, "pico2-rp2350-arm", 0x0006_0003),
+            (0x2350_0501, "pico2-rp2350-riscv", 0x0006_0004),
+            (0xE532_9401, "esp32p4-pico", 0x0006_0005),
+            (0xE532_5301, "esp32s3-feather", 0x0006_0006),
+        ]
+        for b in boards {
+            let pkg = makeTestEmbrPackage(boardId: b.id, version: b.version)
+            try pkg.write(to: dir.appendingPathComponent("\(b.tag).embr"))
+        }
+
+        let json = Data(
+            #"""
+            [
+              {"tag_name": "v0.6.3", "draft": false, "prerelease": false, "published_at": "2027-02-01T00:00:00Z",
+               "assets": [
+                 {"name": "SHA256SUMS", "browser_download_url": "https://example.invalid/063/SHA256SUMS"},
+                 {"name": "vmxdeck-firmware-0.6.3-pico2-rp2350-arm.embr", "browser_download_url": "https://example.invalid/063/arm.embr"},
+                 {"name": "vmxdeck-firmware-0.6.3-pico2-rp2350-riscv.embr", "browser_download_url": "https://example.invalid/063/rv.embr"}]},
+              {"tag_name": "v0.6.4", "draft": false, "prerelease": false, "published_at": "2027-02-02T00:00:00Z",
+               "assets": [
+                 {"name": "SHA256SUMS", "browser_download_url": "https://example.invalid/064/SHA256SUMS"},
+                 {"name": "vmxdeck-firmware-0.6.4-pico2-rp2350-arm.embr", "browser_download_url": "https://example.invalid/064/arm.embr"},
+                 {"name": "vmxdeck-firmware-0.6.4-pico2-rp2350-riscv.embr", "browser_download_url": "https://example.invalid/064/rv.embr"}]}
+            ]
+            """#.utf8)
+        let source = FirmwareReleaseSource(session: MockReleaseURLProtocol.session(json: json))
+        let model = VmxDeckModel(
+            mockMixer: true, firmwareDirectory: dir, firmwarePackage: nil, releaseSource: source)
+        await model.loadFirmwareReleases()
+        #expect(model.firmwareReleasesState == .loaded)
+
+        for b in boards {
+            var deck = ClientInfo(
+                id: UInt64(b.id), kind: .serial, state: .connected, endpoint: "", deviceDescription: "", epoch: 0,
+                lastReason: "")
+            deck.boardId = b.id
+            deck.boardReleaseTag = b.tag
+            let bundled = try #require(model.bundledFirmware(for: deck))
+            #expect(bundled.boardId == b.id)
+            #expect(bundled.versionCode == b.version)
+        }
+
+        // Cross-ISA release filtering: ARM excludes 0.6.3 (keeps 0.6.4); RISC-V excludes 0.6.4 (keeps 0.6.3).
+        var armDeck = ClientInfo(
+            id: 1, kind: .serial, state: .connected, endpoint: "", deviceDescription: "", epoch: 0, lastReason: "")
+        armDeck.boardId = 0x2350_0A01
+        armDeck.boardReleaseTag = "pico2-rp2350-arm"
+        var riscvDeck = armDeck
+        riscvDeck.id = 2
+        riscvDeck.boardId = 0x2350_0501
+        riscvDeck.boardReleaseTag = "pico2-rp2350-riscv"
+        #expect(model.firmwareReleases(for: armDeck).map(\.version) == ["0.6.4"])
+        #expect(model.firmwareReleases(for: riscvDeck).map(\.version) == ["0.6.3"])
+
+        // Unknown board and multi-board legacy boardId == 0 return nil.
+        var unknown = armDeck
+        unknown.boardId = 0x1234_5678
+        #expect(model.bundledFirmware(for: unknown) == nil)
+        unknown.boardId = 0
+        #expect(model.bundledFirmware(for: unknown) == nil)
     }
 
     @Test func reportsUnknownTargets() async throws {
@@ -184,6 +260,81 @@ struct VmxDeckModelTests {
         let old = try JSONDecoder().decode(HostSettings.self, from: Data("{}".utf8))
         #expect(old.requirePairing, "settings saved before pairing existed require it")
     }
+}
+
+/// Minimal `.embr` package generator for multi-board tests.
+private func makeTestEmbrPackage(boardId: UInt32, version: UInt32) -> Data {
+    let body = Data(repeating: 0x5A, count: 64)
+    var header = [UInt8](repeating: 0xFF, count: 256)
+    func putU16(_ off: Int, _ v: UInt16) {
+        header[off] = UInt8(v & 0xFF)
+        header[off + 1] = UInt8((v >> 8) & 0xFF)
+    }
+    func putU32(_ off: Int, _ v: UInt32) {
+        header[off] = UInt8(v & 0xFF)
+        header[off + 1] = UInt8((v >> 8) & 0xFF)
+        header[off + 2] = UInt8((v >> 16) & 0xFF)
+        header[off + 3] = UInt8((v >> 24) & 0xFF)
+    }
+    func crc32Mpeg2(_ bytes: [UInt8]) -> UInt32 {
+        var crc: UInt32 = 0xFFFF_FFFF
+        for i in stride(from: 0, to: bytes.count, by: 4) {
+            let w =
+                UInt32(bytes[i])
+                | (UInt32(bytes[i + 1]) << 8)
+                | (UInt32(bytes[i + 2]) << 16)
+                | (UInt32(bytes[i + 3]) << 24)
+            crc ^= w
+            for _ in 0..<32 {
+                crc = (crc & 0x8000_0000) != 0 ? ((crc << 1) ^ 0x04C1_1DB7) : (crc << 1)
+            }
+        }
+        return crc
+    }
+
+    putU32(0, 0x5746_4D45)  // "EMFW"
+    putU16(4, 1)            // headerVersion
+    putU16(6, 256)          // headerSize
+    putU32(8, boardId)
+    putU32(12, 0x0801_0200)
+    putU32(16, UInt32(body.count))
+    putU32(20, crc32Mpeg2(Array(body)))
+    let hash = Array(SHA512.hash(data: body).prefix(32))
+    header.replaceSubrange(24..<56, with: hash)
+    putU32(56, version)
+    putU32(60, 0)           // securityCounter
+    putU16(64, 0)           // minProtocolMinor
+    putU16(66, 0)           // flags
+    header.replaceSubrange(68..<88, with: [UInt8](repeating: 0, count: 20))
+    putU16(128, 0)          // sig scheme = none
+    header[130] = 0         // keyId
+    header.replaceSubrange(132..<196, with: [UInt8](repeating: 0, count: 64))
+    putU32(252, crc32Mpeg2(Array(header[4..<252])))
+    return Data(header) + body
+}
+
+private final class MockReleaseURLProtocol: URLProtocol, @unchecked Sendable {
+    nonisolated(unsafe) static var jsonData = Data()
+
+    static func session(json: Data) -> URLSession {
+        jsonData = json
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [MockReleaseURLProtocol.self]
+        return URLSession(configuration: config)
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        let response = HTTPURLResponse(
+            url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Self.jsonData)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
 }
 
 /// A blocking loopback TCP connection, for the client test.

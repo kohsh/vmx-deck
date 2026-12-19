@@ -53,6 +53,7 @@ OutputDir={#OutputDir}
 OutputBaseFilename=VMX-Deck-{#AppVersion}-windows-x64-setup
 
 [Files]
+; Includes bundled firmware\*.embr packages (recursesubdirs).
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]

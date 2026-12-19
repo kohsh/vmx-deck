@@ -34,9 +34,10 @@ class FakeFlash
     /** @brief Erased flash shaped like @p layout. */
     FakeFlash(const embrBootLayout_t &layout, uint32_t seed);
 
-    void                 read(uint32_t address, uint8_t *pOut, size_t len);
-    bool                 programWord(uint32_t address, uint32_t value);
-    bool                 eraseStart(uint8_t sectorIndex);
+    void read(uint32_t address, uint8_t *pOut, size_t len);
+    bool program(uint32_t address, const uint8_t *pData, size_t len);
+    bool programWord(uint32_t address, uint32_t value);
+    bool eraseStart(uint32_t sectorIndex);
     embrBootEraseState_t erasePoll();
 
     /** @brief Cuts the power during operation number @p op (counted from 0). */
@@ -90,7 +91,7 @@ class FakeFlash
     std::optional<uint64_t> m_cutAt;
     bool                    m_bDead      = false;
     int                     m_violations = 0;
-    std::optional<uint8_t>  m_eraseSector;
+    std::optional<uint32_t> m_eraseSector;
     int                     m_erasePollsLeft = 0;
 };
 
