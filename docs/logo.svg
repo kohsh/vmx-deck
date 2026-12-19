@@ -1,0 +1,214 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="872" height="872" viewBox="76 76 872 872" role="img" aria-label="VMX Deck logo">
+  <!-- VMX Deck documentation & README logo: tight-cropped view of the deck
+       icon (assets/icon/app_icon.svg) for Doxygen PROJECT_LOGO and GitHub. -->
+  <defs>
+    <!-- Deck chassis gradients -->
+    <linearGradient id="plate-bg" x1="0" y1="0" x2="0.15" y2="1">
+      <stop offset="0%" stop-color="#354a86"/>
+      <stop offset="48%" stop-color="#1c294f"/>
+      <stop offset="100%" stop-color="#0b1124"/>
+    </linearGradient>
+    <linearGradient id="plate-sheen" x1="0" y1="0" x2="0.85" y2="0.9">
+      <stop offset="0%" stop-color="#c7dbff" stop-opacity="0.22"/>
+      <stop offset="42%" stop-color="#93b4ff" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="plate-rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#b8d0ff" stop-opacity="0.58"/>
+      <stop offset="48%" stop-color="#5d78b0" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#7fa1e0" stop-opacity="0.30"/>
+    </linearGradient>
+
+    <!-- Recessed console faceplate well -->
+    <linearGradient id="well-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#060a17" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#0c142a" stop-opacity="0.34"/>
+    </linearGradient>
+    <linearGradient id="well-rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#03060f" stop-opacity="0.85"/>
+      <stop offset="55%" stop-color="#304473" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#9bb9f5" stop-opacity="0.26"/>
+    </linearGradient>
+
+    <!-- Fader track slot gradients -->
+    <linearGradient id="slot-bg" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#03060e"/>
+      <stop offset="55%" stop-color="#070c1b"/>
+      <stop offset="100%" stop-color="#0d152b"/>
+    </linearGradient>
+
+    <!-- Luminous audio meter level gradient (aligned with vmx palette) -->
+    <linearGradient id="level-fill" x1="0" y1="782" x2="0" y2="242" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#16a34a"/>
+      <stop offset="28%" stop-color="#22c55e"/>
+      <stop offset="62%" stop-color="#84cc16"/>
+      <stop offset="86%" stop-color="#eab308"/>
+      <stop offset="100%" stop-color="#fde047"/>
+    </linearGradient>
+    <linearGradient id="level-sheen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="35%" stop-color="#f7fee7" stop-opacity="0.16"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.46"/>
+      <stop offset="65%" stop-color="#f7fee7" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Sculpted 3D machined fader cap gradients -->
+    <linearGradient id="cap-base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#c3cfe2"/>
+      <stop offset="100%" stop-color="#8494b0"/>
+    </linearGradient>
+    <linearGradient id="cap-top" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="52%" stop-color="#edf2f9"/>
+      <stop offset="100%" stop-color="#ced8e8"/>
+    </linearGradient>
+    <linearGradient id="cap-groove" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9aa9c2"/>
+      <stop offset="55%" stop-color="#cfd8e8"/>
+      <stop offset="100%" stop-color="#ffffff"/>
+    </linearGradient>
+
+    <!-- Channel status LED gradient -->
+    <radialGradient id="led-green" cx="38%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#d9f99d"/>
+      <stop offset="48%" stop-color="#22c55e"/>
+      <stop offset="100%" stop-color="#15803d"/>
+    </radialGradient>
+
+    <!-- Filters -->
+    <filter id="plate-shadow" x="-12%" y="-10%" width="124%" height="128%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#02050f" flood-opacity="0.34"/>
+    </filter>
+    <filter id="level-glow" x="-90%" y="-20%" width="280%" height="140%">
+      <feGaussianBlur stdDeviation="20"/>
+    </filter>
+    <filter id="led-glow" x="-120%" y="-120%" width="340%" height="340%">
+      <feGaussianBlur stdDeviation="7" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="cap-shadow" x="-30%" y="-30%" width="160%" height="200%">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#020612" flood-opacity="0.58"/>
+    </filter>
+
+    <!-- Clip paths -->
+    <clipPath id="plate-clip">
+      <rect x="100" y="100" width="824" height="824" rx="188"/>
+    </clipPath>
+    <clipPath id="well-clip">
+      <rect x="160" y="160" width="704" height="704" rx="130"/>
+    </clipPath>
+    <clipPath id="track-1"><rect x="294" y="236" width="60" height="532" rx="30"/></clipPath>
+    <clipPath id="track-2"><rect x="482" y="236" width="60" height="532" rx="30"/></clipPath>
+    <clipPath id="track-3"><rect x="670" y="236" width="60" height="532" rx="30"/></clipPath>
+
+    <!-- Reusable precision dB scale ticks (centered at x=0) -->
+    <g id="scale-ticks" stroke-linecap="round">
+      <!-- Minor ticks -->
+      <g stroke="#5871a6" stroke-width="5" opacity="0.42">
+        <line x1="-54" y1="278" x2="-42" y2="278"/><line x1="42" y1="278" x2="54" y2="278"/>
+        <line x1="-54" y1="348" x2="-42" y2="348"/><line x1="42" y1="348" x2="54" y2="348"/>
+        <line x1="-54" y1="418" x2="-42" y2="418"/><line x1="42" y1="418" x2="54" y2="418"/>
+        <line x1="-54" y1="558" x2="-42" y2="558"/><line x1="42" y1="558" x2="54" y2="558"/>
+        <line x1="-54" y1="628" x2="-42" y2="628"/><line x1="42" y1="628" x2="54" y2="628"/>
+        <line x1="-54" y1="698" x2="-42" y2="698"/><line x1="42" y1="698" x2="54" y2="698"/>
+      </g>
+      <!-- Center unity (0 dB) reference tick -->
+      <g stroke="#89a6de" stroke-width="6" opacity="0.62">
+        <line x1="-60" y1="488" x2="-42" y2="488"/><line x1="42" y1="488" x2="60" y2="488"/>
+      </g>
+    </g>
+
+    <!-- Reusable sculpted 3D fader cap (centered at 0,0) -->
+    <g id="fader-cap" filter="url(#cap-shadow)">
+      <!-- Lower beveled metal body for 3D thickness -->
+      <rect x="-74" y="-36" width="148" height="78" rx="22" fill="url(#cap-base)" stroke="#0f172a" stroke-width="3"/>
+      <!-- Upper sculpted face -->
+      <rect x="-72" y="-37" width="144" height="68" rx="20" fill="url(#cap-top)"/>
+      <!-- Crisp top specular edge -->
+      <path d="M -52 -35.5 H 52" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.95"/>
+      <!-- Concave tactile finger groove -->
+      <rect x="-56" y="-12" width="112" height="18" rx="9" fill="url(#cap-groove)"/>
+      <!-- Precision dark center indicator line -->
+      <line x1="-44" y1="-3" x2="44" y2="-3" stroke="#475569" stroke-width="6.5" stroke-linecap="round"/>
+      <!-- Crisp lower catch-light under indicator -->
+      <line x1="-40" y1="3.5" x2="40" y2="3.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.78"/>
+    </g>
+  </defs>
+
+  <!-- Main anodized deck chassis -->
+  <g filter="url(#plate-shadow)">
+    <rect x="100" y="100" width="824" height="824" rx="188" fill="url(#plate-bg)"/>
+  </g>
+
+  <!-- Interior hardware details clipped cleanly to chassis -->
+  <g clip-path="url(#plate-clip)">
+    <!-- Subtle diagonal anodized sheen -->
+    <path d="M 100 100 H 924 V 440 L 100 660 Z" fill="url(#plate-sheen)"/>
+
+    <!-- Recessed console faceplate well -->
+    <rect x="160" y="160" width="704" height="704" rx="130" fill="url(#well-bg)" stroke="url(#well-rim)" stroke-width="4"/>
+
+    <!-- Ambient green/lime LED glow cast into the faceplate behind lit bars -->
+    <g clip-path="url(#well-clip)" filter="url(#level-glow)" opacity="0.34">
+      <rect x="292" y="458" width="64" height="312" rx="30" fill="url(#level-fill)"/>
+      <rect x="480" y="336" width="64" height="434" rx="30" fill="url(#level-fill)"/>
+      <rect x="668" y="574" width="64" height="196" rx="30" fill="url(#level-fill)"/>
+    </g>
+
+    <!-- Precision dB scale ticks flanking each fader -->
+    <use href="#scale-ticks" x="324"/>
+    <use href="#scale-ticks" x="512"/>
+    <use href="#scale-ticks" x="700"/>
+
+    <!-- Recessed fader tracks -->
+    <g fill="url(#slot-bg)" stroke="#1d2b4f" stroke-width="3">
+      <rect x="294" y="236" width="60" height="532" rx="30"/>
+      <rect x="482" y="236" width="60" height="532" rx="30"/>
+      <rect x="670" y="236" width="60" height="532" rx="30"/>
+    </g>
+
+    <!-- Luminous level fills inside each clipped track -->
+    <g clip-path="url(#track-1)">
+      <rect x="294" y="462" width="60" height="306" fill="url(#level-fill)"/>
+      <rect x="304" y="462" width="40" height="306" fill="url(#level-sheen)"/>
+    </g>
+    <g clip-path="url(#track-2)">
+      <rect x="482" y="340" width="60" height="428" fill="url(#level-fill)"/>
+      <rect x="492" y="340" width="40" height="428" fill="url(#level-sheen)"/>
+    </g>
+    <g clip-path="url(#track-3)">
+      <rect x="670" y="578" width="60" height="190" fill="url(#level-fill)"/>
+      <rect x="680" y="578" width="40" height="190" fill="url(#level-sheen)"/>
+    </g>
+
+    <!-- Subtle inner slot shadow lip around each track -->
+    <g fill="none" stroke="#02050d" stroke-width="5" opacity="0.55">
+      <rect x="294" y="236" width="60" height="532" rx="30"/>
+      <rect x="482" y="236" width="60" height="532" rx="30"/>
+      <rect x="670" y="236" width="60" height="532" rx="30"/>
+    </g>
+
+    <!-- Channel active LED indicator pips -->
+    <g filter="url(#led-glow)">
+      <circle cx="324" cy="814" r="9.5" fill="url(#led-green)"/>
+      <circle cx="512" cy="814" r="9.5" fill="url(#led-green)"/>
+      <circle cx="700" cy="814" r="9.5" fill="url(#led-green)"/>
+    </g>
+
+    <!-- Sculpted 3D machined fader caps -->
+    <use href="#fader-cap" transform="translate(324 462)"/>
+    <use href="#fader-cap" transform="translate(512 340)"/>
+    <use href="#fader-cap" transform="translate(700 578)"/>
+
+    <!-- Inner metallic rim highlight -->
+    <rect x="103" y="103" width="818" height="818" rx="185" fill="none" stroke="url(#plate-rim)" stroke-width="6"/>
+  </g>
+
+  <!-- Crisp outer contour for light + dark theme contrast -->
+  <rect x="100" y="100" width="824" height="824" rx="188" fill="none" stroke="#090e1d" stroke-width="6"/>
+  <rect x="97" y="97" width="830" height="830" rx="191" fill="none" stroke="#6480b8" stroke-width="1.5" opacity="0.35"/>
+</svg>

@@ -69,8 +69,9 @@ gh attestation verify VMX-Deck-0.5.3-macos.dmg -R kohsh/vmx-deck
 
 ## App Icon
 
-The icon is drawn in [`assets/icon/app_icon.svg`](../../assets/icon/app_icon.svg),
-with a simplified [`app_icon_small.svg`](../../assets/icon/app_icon_small.svg)
+The icon is drawn in [`assets/icon/app_icon.svg`](../../assets/icon/app_icon.svg)
+(with a tight-cropped [`docs/logo.svg`](../logo.svg) for the README and Doxygen
+site header) and a simplified [`app_icon_small.svg`](../../assets/icon/app_icon_small.svg)
 for 16 to 32 px. After editing either, render every format and commit them:
 
 ```sh

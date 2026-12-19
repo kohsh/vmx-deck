@@ -17,6 +17,7 @@ REPO = Path(__file__).resolve().parents[2]
 #: Pages and assets the site must have, relative to its HTML directory.
 EXPECTED = [
     "index.html",
+    "logo.svg",
     "build_dependency_graph.svg",
     "project_topics.html",
     "project_targets.html",
