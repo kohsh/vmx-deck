@@ -1,0 +1,16 @@
+# Board configuration for WeAct STM32G474CEU6 Core.
+# Included by root CMakeLists.txt before VmxDeckEmbr.cmake / toolchain setup.
+
+set(VMXDECK_BOARD_HAL_BACKEND "stm32g4")
+set(VMXDECK_BOARD_OS_BACKEND "freertos")
+set(VMXDECK_BOARD_CONFIG_DIR "${CMAKE_CURRENT_LIST_DIR}/config")
+set(VMXDECK_BOARD_ID 0x04740B01)
+set(VMXDECK_BOARD_RELEASE_TAG "weact-g474")
+set(VMXDECK_EMBR_BOARD_TARGET "embr::board_stm32g474ce_weact")
+set(VMXDECK_BOOT_APP_PORT_TARGET "embr::boot_app_stm32g4")
+set(VMXDECK_BOOT_PORT_TARGET "embr::boot_port_stm32g4")
+set(VMXDECK_BOOT_PORT_DISPLAY_TARGET "embr::boot_port_stm32g4_display")
+set(VMXDECK_MCU_LINK_TARGETS CMSIS::STM32::G474xx STM32::NoSys)
+set(VMXDECK_BOOTLOADER_LINKER_SCRIPT
+  "${CMAKE_CURRENT_LIST_DIR}/../../../bootloader/boards/stm32g474ce_weact/bootloader.ld"
+)

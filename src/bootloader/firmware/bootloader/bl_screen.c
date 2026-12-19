@@ -11,7 +11,7 @@
 
 /* ==== Library Includes ==================================================== */
 #include <embr/boot/core/bl_session.h>
-#include <embr/boot/port/stm32f4_display/display.h>
+#include <vmxdeck/bootloader_board/bl_display.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <stddef.h>

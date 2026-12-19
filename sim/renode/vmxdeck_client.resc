@@ -17,8 +17,9 @@
 
 $elf?=@build/firmware-debug/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf
 $uartPort?=9001
+$boardResc?=@sim/renode/vmxdeck_board.resc
 
-include @sim/renode/vmxdeck_board.resc
+include $boardResc
 
 emulation CreateServerSocketTerminal $uartPort "usart1_sock" false
 connector Connect sysbus.usart1 usart1_sock

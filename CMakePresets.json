@@ -92,6 +92,28 @@
       }
     },
     {
+      "name": "firmware-g474-debug",
+      "inherits": "vmxdeck-base",
+      "displayName": "Firmware Debug (WeAct STM32G474CE)",
+      "binaryDir": "${sourceDir}/build/firmware-g474-debug",
+      "cacheVariables": {
+        "VMXDECK_TARGET": "firmware",
+        "VMXDECK_BOARD": "stm32g474ce_weact",
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "firmware-g474-release",
+      "inherits": "vmxdeck-base",
+      "displayName": "Firmware Release (WeAct STM32G474CE)",
+      "binaryDir": "${sourceDir}/build/firmware-g474-release",
+      "cacheVariables": {
+        "VMXDECK_TARGET": "firmware",
+        "VMXDECK_BOARD": "stm32g474ce_weact",
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
       "name": "macos-app",
       "inherits": "vmxdeck-base",
       "displayName": "macOS menu bar app (app SDK, SwiftPM build, signed VMX Deck.app)",
@@ -169,6 +191,16 @@
     {
       "name": "firmware-release",
       "configurePreset": "firmware-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "firmware-g474-debug",
+      "configurePreset": "firmware-g474-debug",
+      "configuration": "Debug"
+    },
+    {
+      "name": "firmware-g474-release",
+      "configurePreset": "firmware-g474-release",
       "configuration": "Release"
     },
     {

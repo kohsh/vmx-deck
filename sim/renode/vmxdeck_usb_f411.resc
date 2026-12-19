@@ -1,0 +1,11 @@
+#
+# vmxdeck_usb_f411.resc - Attaches Embr's STM32F4 OTG_FS model to the machine.
+#
+
+include @renode/models/EmbrUsbHostServer.cs
+include @renode/models/EmbrUsbOtgFs.cs
+
+# OTG_FS sits at 0x50000000 (IRQ 67); it takes the place of the platform's
+# "USB:RESET" tag there.
+machine LoadPlatformDescriptionFromString "usb: Miscellaneous.EmbrUsbOtgFs @ sysbus <0x50000000, +0x40000> { -> nvic@67 }"
+sysbus.usb StartSockets $usbDataPort $usbCmdPort

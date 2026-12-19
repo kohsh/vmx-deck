@@ -85,7 +85,16 @@ def frame_hash(fb: bytes) -> str:
 
 #: Seconds a new header must hold before a check trusts it: the bridge can send a frame mid-redraw, so a slow host can show
 #: a half-drawn header that is merely "new" (EmbrPanelBridge.cs, wait_stable()).
-QUIET_S = 0.3
+QUIET_S = 0.6
+
+
+def wait_virtual(clock: RenodeClock, virtual_s: float) -> None:
+    """Wait for @p virtual_s of emulated time (falling back to wall time)."""
+    start = clock.now()
+    if start is None:
+        time.sleep(virtual_s)
+        return
+    wait_until(lambda: (clock.now() or start) - start >= virtual_s, virtual_s + 10.0, clock=clock)
 
 
 def run_usb_phase(repo: Path, renode_bin: str, firmware: str, server_path: Path) -> bool:
@@ -175,13 +184,15 @@ def run_usb_phase(repo: Path, renode_bin: str, firmware: str, server_path: Path)
 def main() -> int:
     repo = Path(__file__).resolve().parent.parent.parent
     parser = argparse.ArgumentParser(description="Headless Renode E2E test for the deck (bootloader + client)")
-    parser.add_argument("--client-bin", default=str(deck_firmware.DEFAULT_CLIENT_BIN),
+    parser.add_argument("--client-bin", default=None,
                         help="The deck's app, packed into the bootloader's slot")
     parser.add_argument("--server", default=str(repo / "build/host-debug/src/server/server"))
     parser.add_argument("--capture-dir", default="", help="Optional directory to dump PPM frames of all 5 modes")
-    parser.add_argument("--board", default=DEFAULT_BOARD, help="Board package whose spec.h sets the panel size")
+    parser.add_argument("--board", default=DEFAULT_BOARD,
+                        choices=sorted(deck_firmware.BOARD_PRESET_PREFIX),
+                        help="Board package whose spec.h and flash map drive the test")
     parser.add_argument("--usb-only", action="store_true", help="Run only the USB-C checks (8-10)")
-    parser.add_argument("--bootloader-elf", default=str(deck_firmware.DEFAULT_BOOTLOADER_ELF))
+    parser.add_argument("--bootloader-elf", default=None)
     parser.add_argument("--fwtool", default=str(deck_firmware.DEFAULT_FWTOOL))
     args = parser.parse_args()
     configure_geometry(repo, args.board)
@@ -192,14 +203,19 @@ def main() -> int:
 
     server_path = Path(args.server).resolve()
     work = tempfile.TemporaryDirectory(prefix="vmxdeck-e2e-")
-    fwtool, client_bin = Path(args.fwtool), Path(args.client_bin)
-    bootloader_elf = Path(args.bootloader_elf)
+    fwtool = Path(args.fwtool)
+    client_bin = (
+        Path(args.client_bin) if args.client_bin else deck_firmware.default_client_bin(args.board, "debug")
+    )
+    bootloader_elf = (
+        Path(args.bootloader_elf) if args.bootloader_elf else deck_firmware.default_bootloader_elf(args.board, "debug")
+    )
     absent = deck_firmware.missing(fwtool, client_bin, bootloader_elf)
     if absent:
         print(f"[e2e] ERROR: not found: {', '.join(map(str, absent))}", file=sys.stderr)
         return 1
-    firmware = deck_firmware.renode_vars(fwtool, client_bin, bootloader_elf, Path(work.name))
-    print(f"[e2e] The deck: the bootloader, with {client_bin.name} in its slot", flush=True)
+    firmware = deck_firmware.renode_vars(fwtool, client_bin, bootloader_elf, Path(work.name), board=args.board)
+    print(f"[e2e] Board {args.board}: the bootloader, with {client_bin.name} in its slot", flush=True)
     if not server_path.is_file():
         print(f"[e2e] ERROR: server binary not found: {server_path}", file=sys.stderr)
         return 1
@@ -243,7 +259,7 @@ def main() -> int:
         clock = RenodeClock(run, "renode")
         assert wait_tcp("127.0.0.1", panel_port, 60.0), "Renode panel bridge failed to bind"
 
-        panel = PanelClient("127.0.0.1", panel_port, LCD_W, LCD_H)
+        panel = PanelClient("127.0.0.1", panel_port, LCD_W, LCD_H, clock=clock)
 
         # Wait for first frame from ST7789VW
         frame_ok = panel.wait_for(lambda n, led, bl, fb: n >= 1 and bl == 100, 25.0, "initial frame + 100% BL")
@@ -263,13 +279,13 @@ def main() -> int:
         assert panel.wait_for(
             lambda n, led, bl, fb: led and hashlib.sha256(fb).hexdigest() != h_wait,
             15.0,
-            "synced Mixer List framebuffer + PC13 LED ON",
+            "synced Mixer List framebuffer + Status LED ON",
         )
-        time.sleep(0.5)  # Allow live peak bars to draw
+        wait_virtual(clock, 0.25)  # Allow all strips + live peak bars to draw
         _, _, _, fb_mode1 = panel.snapshot()
         if capture_dir:
             save_rgb565_ppm(fb_mode1, LCD_W, LCD_H, capture_dir / "mode1_mixer.ppm")
-        print("[e2e] PASS 2/10: CLIENT_HELLO -> SERVER_HELLO -> Snapshot synced (PC13 LED ON)", flush=True)
+        print("[e2e] PASS 2/10: CLIENT_HELLO -> SERVER_HELLO -> Snapshot synced (Status LED ON)", flush=True)
 
         # 4. Turn Encoder 2 (+5 detents) -> verify server receives SET_DEVICE_VOLUME
         panel.turn_encoder(2, 5)
@@ -297,7 +313,7 @@ def main() -> int:
             header_hash, lambda h: h not in mode_header_hashes, QUIET_S, 15.0,
             "Mode 2 (Focus Big VU) header transition",
         ), "Mode 2 (Focus Big VU) header never settled"
-        time.sleep(0.4)
+        wait_virtual(clock, 0.25)
         _, _, _, fb_mode2 = panel.snapshot()
         mode_header_hashes.add(header_hash(fb_mode2))
         h2 = hashlib.sha256(fb_mode2).hexdigest()
@@ -312,7 +328,7 @@ def main() -> int:
             header_hash, lambda h: h not in mode_header_hashes, QUIET_S, 15.0,
             "Mode 3 (Console Fader Bank) header transition",
         ), "Mode 3 (Console Fader Bank) header never settled"
-        time.sleep(0.4)
+        wait_virtual(clock, 0.25)
         _, _, _, fb_mode3 = panel.snapshot()
         mode_header_hashes.add(header_hash(fb_mode3))
         h3 = hashlib.sha256(fb_mode3).hexdigest()
@@ -327,7 +343,7 @@ def main() -> int:
             header_hash, lambda h: h not in mode_header_hashes, QUIET_S, 15.0,
             "Mode 4 (Settings) header transition",
         ), "Mode 4 (Settings) header never settled"
-        time.sleep(0.4)
+        wait_virtual(clock, 0.25)
         _, _, _, fb_settings_initial = panel.snapshot()
         h_settings_initial = frame_hash(fb_settings_initial)
         mode_header_hashes.add(header_hash(fb_settings_initial))
@@ -340,7 +356,7 @@ def main() -> int:
         )
         panel.turn_encoder(2, -3)
         assert panel.wait_for(lambda n, led, bl, fb: bl == 70, 15.0, "TIM2_CH2 PWM backlight == 70%")
-        time.sleep(0.4)
+        wait_virtual(clock, 0.25)
         _, _, _, fb_mode4 = panel.snapshot()
         h4 = hashlib.sha256(fb_mode4).hexdigest()
         assert h4 not in mode_full_hashes, "Mode 4 framebuffer duplicate"
@@ -355,7 +371,7 @@ def main() -> int:
             header_hash, lambda h: h not in mode_header_hashes, QUIET_S, 15.0,
             "Mode 5 (Link Diagnostics) header transition",
         ), "Mode 5 (Link Diagnostics) header never settled"
-        time.sleep(0.4)
+        wait_virtual(clock, 0.25)
         _, _, _, fb_mode5 = panel.snapshot()
         mode_header_hashes.add(header_hash(fb_mode5))
         h5 = hashlib.sha256(fb_mode5).hexdigest()
@@ -372,7 +388,7 @@ def main() -> int:
             15.0,
             "Display Sleep (BL=0% + all-black framebuffer)",
         )
-        time.sleep(0.3)
+        wait_virtual(clock, 0.25)
         panel.turn_encoder(1, 1)
         assert panel.wait_for(lambda n, led, bl, fb: bl == 70, 15.0, "Wake from Sleep (BL restored to 70%)")
         print("[e2e] PASS 7/10: Long-press Sleep (0% PWM + blackout) and Wake (70% PWM) verified!", flush=True)
