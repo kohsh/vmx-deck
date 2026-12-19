@@ -103,15 +103,35 @@ Currently the desktop apps carry only one bundled `client.embr`. Upgrading to mu
   - `vmxdeck-firmware-<v>-<tag>.elf` (debug symbols)
 - `SHA256SUMS` covers all assets; `embr::boot::ReleaseCatalog` in **Settings → Devices → Other Versions** already filters GitHub releases by `boardReleaseTag`, so multi-board downloads and SHA-256 verification work out of the box!
 
-### 3.4 Workbench (`vmxdeck.py`) & Simulator Scripts (`sim/`)
-- Adopt `embr.workbench`'s new board selector (`python3 vmxdeck.py --board <board>` and interactive `m` hotkey):
+### 3.4 Workbench (`vmxdeck.py`), Simulator Scripts (`sim/`) & Testing Infrastructure Parity
+Every new board must achieve **100% testing coverage parity with `stm32f411ce_blackpill`** across Tiers 1–5, desktop app test suites, tooling tests, and CI workflows:
+
+- **Workbench (`vmxdeck.py`):** Adopt `embr.workbench`'s new board selector (`python3 vmxdeck.py --board <board>` and interactive `m` hotkey):
   - `--build firmware --board <board>` and `--build firmware-all`
   - `--run emu-mock --board <board>` — launches `sim/run_emulator.py --board <board>` with the board's `.repl`/`.resc` (or QEMU bridge for ESP32-S3 if needed) and unmodified `client_front_panel_sim`
-  - `--run e2e --board <board>` — runs the 10-check full-ELF E2E suite on that board
-  - `--run boot-e2e --board <board>` — runs E1–E14 bootloader E2E on that board
+  - `--run e2e --board <board>` — runs the full 10-check full-ELF E2E suite on that board
+  - `--run boot-e2e --board <board>` — runs the full E1–E14 bootloader E2E suite on that board
   - `--run flash --board <board>` — dispatches to OpenOCD SWD (`blackpill-f411`, `weact-g474`), `picotool`/UF2 or OpenOCD (`pico2-rp2350-*`), or `esptool` (`esp32s3-feather`, `esp32p4-pico`)
   - `--run flash-usb --board <board>` — identical `server --update-firmware` / `embr_boot_tool` USB update flow across all 6 targets!
-  - `--run gate-all-boards` — runs build + E2E across all boards whose toolchains are installed locally.
+  - `--run gate-all-boards` — runs build + Tier 5 E2E (`e2e` + `boot-e2e`) across all boards whose toolchains are installed locally.
+- **Full Black Pill Test-Coverage Parity Matrix:**
+  - **Tiers 1–3 Host Unit Suites (`ctest` on `host-{debug,release,asan,tsan}` & `web` WASM):**
+    - `BoardCatalogTest`: validates all 6 board IDs, release tags, and display names.
+    - `AppCoreTest`: multi-board `setFirmwareDirectory()`, simultaneous multi-board decks, per-board `bundledFirmwareForBoard()`, cross-board and cross-ISA (`rp2350-arm` ↔ `rp2350-riscv`) refusal, and `ReleaseCatalog` board-tag filtering + `SHA256SUMS` verification for all 6 tags.
+    - `ClientFrontPanelSimTest`: `DeckPanelSpec` and `BenchHostConfig` validated across board specs.
+  - **Desktop App Test Suites (`macOS.VmxDeckKitTests`, `Windows.VmxDeckBridgeTests`, `Windows.VmxDeckKitTests`):**
+    - Expand Swift `FirmwareReleasesTests.swift` / `VmxDeckModelTests.swift` and C# `VmxDeckCoreTests.cs` / `FirmwareReleasesTests.cs` to cover `setFirmwareDirectory` / `SetFirmwareDirectory`, `bundledFirmwareForBoard` / `BundledFirmwareForBoard`, and cross-board/cross-ISA matching across all 6 boards.
+  - **Tier 4 Tooling Tests (`Tools.FirmwareTools` — `tests/tools/test_firmware_tools.py`):**
+    - Parameterized over **all 6 boards**: flash-map parsing, full-image assembly (`.hex` for F411/G474, `.uf2` for Pico 2 ARM/RISC-V, `-full.bin` + `partitions.csv` for ESP32-P4/S3), and `--dry-run` flashing script output.
+  - **Tier 5 Full-ELF Emulation (`sim/`):**
+    - `sim/renode/deck_firmware.py --board <board>`: assembles the exact release full image (bootloader + trial client slot) for each board.
+    - `sim/renode/run_e2e.py --board <board>`: runs **all 10 checks** (1–7: FreeRTOS boot, ST7789 SPI+DMA flush, UART handshake/snapshot + LED, encoder volume, button mute, Settings PWM backlight, 5 SHA-256 distinct modes, 700 ms long-press sleep/wake; 8–10: USB-C `VXD-<UID>` enumeration, idle suspend → open → sync, sleep > heartbeat → wake → resync) on every board.
+    - `sim/renode/run_bootloader_e2e.py --board <board>`: runs **all 14 checks (E1–E14)** on every board (bootloader splash display, 1200-baud touch, Ed25519 `.embr` flashing, power-cut resume, crash rollback, corrupt-data retry, forged signature refusal, and wrong-board / cross-ISA refusal).
+    - `sim/bootloader_packages.py --board <board>` & `sim/bootloader_tour.py --board <board>`: narrated headless/GUI bootloader fault-injection tour works for every board.
+    - `sim/run_emulator.py --board <board>`: interactive SDL2 `client_front_panel_sim` + `server` works for every board.
+  - **CI Reusable Workflows (`.github/workflows/`):**
+    - Parameterize `_reusable-firmware.yml` (`board`, building `debug`, `release`, `debug Ninja`, bootloader + test apps, `.embr`, full image, and `picotool info` / `esptool image_info` validators) and `_reusable-renode.yml` (`board`, running both `run_e2e.py` 10-check and `run_bootloader_e2e.py` E1–E14).
+    - `ci-ubuntu.yml` runs the full 6-target firmware + Tier 5 E2E matrix on every PR; `ci-macos.yml` and `ci-windows.yml` keep fast Black Pill on PRs and run the full matrix on `main` and nightly schedules.
 
 ### 3.5 Hardware Documentation & Wiring Diagrams
 - Expand [`docs/topics/hardware.md`](../topics/hardware.md) with a board comparison table and per-board wiring schematics + breadboard diagrams (`docs/wiring_<board>.svg`, `docs/breadboard_<board>.svg`), flashing steps (OpenOCD / `BOOTSEL` UF2 / `esptool`), and udev/driver notes.
