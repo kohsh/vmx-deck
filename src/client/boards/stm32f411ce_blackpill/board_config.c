@@ -28,29 +28,37 @@
 
 /* ==== Library Includes ==================================================== */
 #include <embr/drv/st7789/display_types.h>
+#include <embr/hal/stm32f4/clock.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <stddef.h>
 
 /* ==== Static Constants ==================================================== */
 
+/* 25 MHz HSE -> PLL -> 96 MHz SYSCLK; 48 MHz APB1 and USB (PLLQ). */
+static const embrHalStm32ClockConfig_t kStm32Clock = {
+    .pllM            = 25U,
+    .pllN            = 192U,
+    .pllP            = 2U,
+    .pllQ            = 4U,
+    .pllR            = 0U,
+    .ahbDiv          = 1U,
+    .apb1Div         = 2U,
+    .apb2Div         = 1U,
+    .flashWaitStates = 3U,
+    .voltageScale    = 1U,
+    .bUseHsi48Usb    = false,
+};
+
 static const vmxDeckBoardConfig_t kStm32F411BlackPillConfig = {
     .pName           = "STM32F411CE",
     .pBootBanner     = "STM32F411CE boot (96 MHz, RTOS)",
     .pDebugUartLabel = "USART1 115200",
 
-    /* 25 MHz HSE -> PLL -> 96 MHz SYSCLK; 48 MHz APB1 and USB (PLLQ). */
     .clock =
         {
-            .pllM            = 25U,
-            .pllN            = 192U,
-            .pllP            = 2U,
-            .pllQ            = 4U,
-            .ahbDiv          = 1U,
-            .apb1Div         = 2U,
-            .apb2Div         = 1U,
-            .flashWaitStates = 3U,
-            .voltageScale    = 1U,
+            .sysClkHz       = 96000000U,
+            .pBackendConfig = &kStm32Clock,
         },
     .timebase =
         {

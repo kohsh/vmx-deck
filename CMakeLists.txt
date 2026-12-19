@@ -33,9 +33,18 @@ endif()
 
 # ==== Toolchain (must precede project()) ======================================
 
-# Embr first: its recipes set the firmware toolchain (stm32-cmake, the Arm
-# GCC) before the project is declared. Visual Studio generators hand off to
-# an inner Ninja build instead (Embr's EmbrFirmwareVsBridge.cmake).
+# Board descriptor first: sets VMXDECK_BOARD_HAL_BACKEND, VMXDECK_BOARD_OS_BACKEND,
+# VMXDECK_BOARD_CONFIG_DIR, and target names before Embr's toolchain recipes run.
+if(NOT EXISTS "${CMAKE_CURRENT_LIST_DIR}/src/client/boards/${VMXDECK_BOARD}/board.cmake")
+  message(FATAL_ERROR
+    "Unsupported VMXDECK_BOARD '${VMXDECK_BOARD}' "
+    "(missing src/client/boards/${VMXDECK_BOARD}/board.cmake)")
+endif()
+include("${CMAKE_CURRENT_LIST_DIR}/src/client/boards/${VMXDECK_BOARD}/board.cmake")
+
+# Embr next: its recipes set the firmware toolchain (stm32-cmake, pico-sdk,
+# ESP-IDF, etc.) before the project is declared. Visual Studio generators hand
+# off to an inner Ninja build instead (Embr's EmbrFirmwareVsBridge.cmake).
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/VmxDeckEmbr.cmake")
 
 # Embr's options, from the deck's. The deck builds Embr Boot for its
@@ -43,8 +52,8 @@ include("${CMAKE_CURRENT_LIST_DIR}/cmake/VmxDeckEmbr.cmake")
 # its hosts.
 if(VMXDECK_TARGET STREQUAL "firmware")
   set(EMBR_TARGET "firmware" CACHE STRING "" FORCE)
-  set(EMBR_HAL_BACKEND "stm32f4" CACHE STRING "HAL backend (host or stm32f4)")
-  set(EMBR_OS_BACKEND "freertos" CACHE STRING "OS backend (none or freertos)")
+  set(EMBR_HAL_BACKEND "${VMXDECK_BOARD_HAL_BACKEND}" CACHE STRING "HAL backend" FORCE)
+  set(EMBR_OS_BACKEND "${VMXDECK_BOARD_OS_BACKEND}" CACHE STRING "OS backend" FORCE)
 else()
   set(EMBR_TARGET "host" CACHE STRING "" FORCE)
 endif()
@@ -61,8 +70,15 @@ else()
   set(EMBR_WITH_LINK OFF CACHE BOOL "" FORCE)
 endif()
 set(EMBR_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-set(EMBR_FREERTOS_CONFIG_DIR "${CMAKE_CURRENT_LIST_DIR}/src/client/config" CACHE PATH "")
-set(EMBR_STM32_HAL_CONF_DIR "${CMAKE_CURRENT_LIST_DIR}/src/client/config" CACHE PATH "")
+if(DEFINED VMXDECK_BOARD_CONFIG_DIR AND NOT VMXDECK_BOARD_CONFIG_DIR STREQUAL "")
+  if(VMXDECK_BOARD_OS_BACKEND STREQUAL "freertos" OR
+     EXISTS "${VMXDECK_BOARD_CONFIG_DIR}/FreeRTOSConfig.h")
+    set(EMBR_FREERTOS_CONFIG_DIR "${VMXDECK_BOARD_CONFIG_DIR}" CACHE PATH "" FORCE)
+  endif()
+  if(VMXDECK_BOARD_HAL_BACKEND MATCHES "^stm32")
+    set(EMBR_STM32_HAL_CONF_DIR "${VMXDECK_BOARD_CONFIG_DIR}" CACHE PATH "" FORCE)
+  endif()
+endif()
 
 if(VMXDECK_TARGET STREQUAL "firmware")
   if(CMAKE_GENERATOR MATCHES "Visual Studio")
@@ -119,6 +135,9 @@ if(MSVC AND CMAKE_GENERATOR MATCHES "Visual Studio")
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/VmxDeckWarnings.cmake")
+if(VMXDECK_TARGET STREQUAL "firmware")
+  include("${CMAKE_CURRENT_LIST_DIR}/cmake/VmxDeckFirmwareHelpers.cmake")
+endif()
 
 # ==== Subdirectories ==========================================================
 

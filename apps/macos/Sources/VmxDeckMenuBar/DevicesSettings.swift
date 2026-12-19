@@ -86,7 +86,7 @@ private struct DeckSection: View {
     /// Install the bundled firmware, or pick a published release.
     private var actions: some View {
         HStack {
-            if let bundled = model.bundledFirmware {
+            if let bundled = model.bundledFirmware(for: deck) {
                 Button(label(installing: bundled.versionCode, version: bundled.version, bundled: true)) {
                     request(PendingInstall(version: bundled.version, versionCode: bundled.versionCode, release: nil))
                 }

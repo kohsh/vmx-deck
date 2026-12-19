@@ -11,9 +11,10 @@
 # Developer ID) it signs for notarization: hardened runtime, a secure
 # timestamp, and apps/macos/Resources/VmxDeck.entitlements.
 #
-# With $VMXDECK_FIRMWARE_PACKAGE (a client.embr from the matching firmware
-# build), the app bundles it as Contents/Resources/client.embr and offers it
-# to decks running older firmware.
+# With $VMXDECK_FIRMWARE_DIR (a directory of board *.embr packages), the app
+# bundles them under Contents/Resources/firmware/. With $VMXDECK_FIRMWARE_PACKAGE
+# (a single client.embr from a local single-board build), the app also bundles
+# it as Contents/Resources/client.embr.
 set -euo pipefail
 
 bin_dir="$1"
@@ -27,7 +28,16 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resourc
 sed "s/@VERSION@/${version:-0.0.0}/g" "$repo/apps/macos/Resources/Info.plist" >"$app/Contents/Info.plist"
 cp "$bin_dir/VmxDeckMenuBar" "$app/Contents/MacOS/VmxDeckMenuBar"
 cp "$repo/apps/macos/Resources/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
-rm -f "$app/Contents/Resources/client.embr"
+rm -rf "$app/Contents/Resources/client.embr" "$app/Contents/Resources/firmware"
+if [[ -n "${VMXDECK_FIRMWARE_DIR:-}" && -d "$VMXDECK_FIRMWARE_DIR" ]]; then
+  mkdir -p "$app/Contents/Resources/firmware"
+  shopt -s nullglob
+  embr_files=("$VMXDECK_FIRMWARE_DIR"/*.embr)
+  shopt -u nullglob
+  if (( ${#embr_files[@]} > 0 )); then
+    cp "${embr_files[@]}" "$app/Contents/Resources/firmware/"
+  fi
+fi
 if [[ -n "${VMXDECK_FIRMWARE_PACKAGE:-}" ]]; then
   cp "$VMXDECK_FIRMWARE_PACKAGE" "$app/Contents/Resources/client.embr"
 fi

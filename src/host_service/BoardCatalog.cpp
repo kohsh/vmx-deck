@@ -30,6 +30,31 @@ constexpr std::array kKnownBoards{
         .name       = "Black Pill STM32F411CE",
         .releaseTag = "blackpill-f411",
     },
+    KnownBoard{
+        .id         = kBoardIdWeActG474,
+        .name       = "WeAct STM32G474CE",
+        .releaseTag = "weact-g474",
+    },
+    KnownBoard{
+        .id         = kBoardIdPico2Arm,
+        .name       = "Pico 2 RP2350 (ARM)",
+        .releaseTag = "pico2-rp2350-arm",
+    },
+    KnownBoard{
+        .id         = kBoardIdPico2Riscv,
+        .name       = "Pico 2 RP2350 (RISC-V)",
+        .releaseTag = "pico2-rp2350-riscv",
+    },
+    KnownBoard{
+        .id         = kBoardIdEsp32P4Pico,
+        .name       = "Waveshare ESP32-P4-Pico",
+        .releaseTag = "esp32p4-pico",
+    },
+    KnownBoard{
+        .id         = kBoardIdEsp32S3Feather,
+        .name       = "Feather ESP32-S3",
+        .releaseTag = "esp32s3-feather",
+    },
 };
 
 } // namespace

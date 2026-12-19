@@ -91,10 +91,12 @@ public final class VmxDeckModel {
     /// previews, demos and tests. Paired clients are kept in `pairingFile`,
     /// and each app's volume in `app-volumes.txt` beside it; without one they
     /// last until the app quits, and app volumes aren't remembered. Decks
-    /// running older firmware are offered `firmwarePackage` (by default the
-    /// `client.embr` the app bundles).
+    /// running older firmware are offered matching packages from
+    /// `firmwareDirectory` (by default `Contents/Resources/firmware/`), or
+    /// `firmwarePackage` (`client.embr`) for single-board local builds.
     public init(
         mockMixer: Bool = false, pairingFile: URL? = nil,
+        firmwareDirectory: URL? = Bundle.main.resourceURL?.appendingPathComponent("firmware"),
         firmwarePackage: URL? = Bundle.main.url(forResource: "client", withExtension: "embr"),
         releaseSource: FirmwareReleaseSource = FirmwareReleaseSource()
     ) {
@@ -106,10 +108,22 @@ public final class VmxDeckModel {
         if core.isValid() {
             handle = CoreHandle(core)
             handle?.relay.model = self
-            if let firmwarePackage, let handle, handle.core.setFirmwarePackage(vmxDeckString(firmwarePackage.path)) {
-                bundledFirmwareVersion = swiftString(
-                    vmxdeck.app_core.AppCore.formatFirmwareVersion(handle.core.firmwarePackageVersion()))
-                bundledFirmware = FirmwarePackage(handle.core.bundledFirmware())
+            if let handle {
+                var loaded = false
+                if let firmwareDirectory {
+                    loaded = handle.core.setFirmwareDirectory(vmxDeckString(firmwareDirectory.path))
+                }
+                if !loaded, let firmwarePackage {
+                    loaded = handle.core.setFirmwarePackage(vmxDeckString(firmwarePackage.path))
+                }
+                if loaded {
+                    let version = handle.core.firmwarePackageVersion()
+                    if version != 0 {
+                        bundledFirmwareVersion = swiftString(
+                            vmxdeck.app_core.AppCore.formatFirmwareVersion(version))
+                    }
+                    bundledFirmware = FirmwarePackage(handle.core.bundledFirmware())
+                }
             }
         } else {
             handle = nil
@@ -202,12 +216,20 @@ public final class VmxDeckModel {
         return bStarted
     }
 
+    /// The bundled firmware package matching `client`'s board (or the sole
+    /// bundled package when `client.boardId == 0`); nil if none matches.
+    public func bundledFirmware(for client: ClientInfo) -> FirmwarePackage? {
+        guard let handle else { return nil }
+        return FirmwarePackage(handle.core.bundledFirmwareForBoard(client.boardId))
+    }
+
     /// The releases with firmware for `client`'s board, other than the
-    /// bundled version, newest first.
+    /// bundled version for that board, newest first.
     public func firmwareReleases(for client: ClientInfo) -> [FirmwareRelease] {
         guard !client.boardReleaseTag.isEmpty else { return [] }
+        let bundledVersion = bundledFirmware(for: client)?.versionCode
         return firmwareReleases.filter {
-            $0.boardTag == client.boardReleaseTag && $0.versionCode != bundledFirmware?.versionCode
+            $0.boardTag == client.boardReleaseTag && $0.versionCode != bundledVersion
         }
     }
 

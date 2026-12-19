@@ -34,14 +34,14 @@ target_link_libraries(vmxdeck_board
   PRIVATE
     embr::hal_backend
     embr::drv
-    embr::boot_app_stm32f4
+    ${VMXDECK_BOOT_APP_PORT_TARGET}
 )
 
 # Embr's bare board (its fault hook) by its headers only: the executable links
 # its objects, and linking them here too would bring the start-up file twice.
 target_include_directories(vmxdeck_board
   PRIVATE
-    $<TARGET_PROPERTY:embr::board_stm32f411ce_blackpill,INTERFACE_INCLUDE_DIRECTORIES>
+    $<TARGET_PROPERTY:${VMXDECK_EMBR_BOARD_TARGET},INTERFACE_INCLUDE_DIRECTORIES>
 )
 
 # The bootloader board's flash map: where board_boot.c finds the slot, the

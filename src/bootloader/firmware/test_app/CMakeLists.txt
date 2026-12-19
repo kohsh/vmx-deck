@@ -16,8 +16,8 @@ foreach(kind IN LISTS _vmxdeck_test_app_kinds)
   target_link_libraries(${target}
     PRIVATE
       vmxdeck::bootloader_bsp
-      CMSIS::STM32::F411xE
-      STM32::NoSys
+      ${VMXDECK_BOOT_APP_PORT_TARGET}
+      ${VMXDECK_MCU_LINK_TARGETS}
   )
   embr_boot_app_link(${target}
     SLOT_ADDRESS ${VMXDECK_FLASH_SLOT_ADDRESS}
@@ -31,6 +31,6 @@ foreach(kind IN LISTS _vmxdeck_test_app_kinds)
   target_compile_features(${target} PRIVATE c_std_11)
   vmxdeck_enable_strict_c_warnings(${target})
   vmxdeck_enable_fatal_link_warnings(${target})
-  stm32_print_size_of_target(${target})
-  stm32_generate_binary_file(${target})
+  vmxdeck_print_size_of_target(${target})
+  vmxdeck_generate_binary_file(${target})
 endforeach()

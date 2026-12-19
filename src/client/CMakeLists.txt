@@ -52,7 +52,7 @@ function(vmxdeck_add_client_image target)
 
   # Application links ONLY against portable interfaces, the active board
   # package (`vmxdeck::board`), and factory-selected backends
-  # (`embr::hal_backend`, `embr::os_freertos`) — zero MCU vendor or RTOS
+  # (`embr::hal_backend`, `embr::os_backend`) — zero MCU vendor or RTOS
   # headers leak in.
   target_link_libraries(${target}
     PRIVATE
@@ -62,9 +62,9 @@ function(vmxdeck_add_client_image target)
       vmxdeck::client_core
       embr::drv
       embr::hal_backend
-      embr::os_freertos
+      embr::os_backend
       embr::boot_app
-      embr::board_stm32f411ce_blackpill
+      ${VMXDECK_EMBR_BOARD_TARGET}
   )
 
   target_compile_features(${target} PRIVATE c_std_11)
@@ -74,14 +74,10 @@ function(vmxdeck_add_client_image target)
   )
   vmxdeck_enable_fatal_link_warnings(${target})
 
-  if(COMMAND stm32_print_size_of_target)
-    stm32_print_size_of_target(${target})
-  endif()
+  vmxdeck_print_size_of_target(${target})
 
   # The raw .bin beside the ELF: what embr_boot_tool packs.
-  if(COMMAND stm32_generate_binary_file)
-    stm32_generate_binary_file(${target})
-  endif()
+  vmxdeck_generate_binary_file(${target})
 endfunction()
 
 vmxdeck_enable_strict_c_warnings_on_sources(${vmxdeck_client_app_sources})

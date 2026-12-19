@@ -28,6 +28,7 @@
 #include <cstddef>
 #include <exception>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -87,8 +88,26 @@ struct AppCore::Impl
      *         `mutex`). */
     std::shared_ptr<const embr::link::HostKey> pHostKey;
 
-    /** @brief The firmware the app offers its decks (guarded by `mutex`). */
-    std::optional<embr::boot::Package> firmwarePackage;
+    /** @brief Bundled firmware packages indexed by board ID (guarded by
+     *         `mutex`). */
+    std::map<uint32_t, embr::boot::Package> firmwarePackagesByBoard;
+
+    /** @brief Looks up the package for @p boardId; callers must hold
+     *         `mutex`. Falls back to the sole package when @p boardId == 0. */
+    [[nodiscard]] const embr::boot::Package *findPackageLocked(
+        uint32_t boardId
+    ) const noexcept
+    {
+        if (boardId != 0U)
+        {
+            const auto it = firmwarePackagesByBoard.find(boardId);
+            return (it != firmwarePackagesByBoard.end()) ? &it->second
+                                                         : nullptr;
+        }
+        return (firmwarePackagesByBoard.size() == 1U)
+                   ? &firmwarePackagesByBoard.begin()->second
+                   : nullptr;
+    }
 
     std::mutex wakeMutex; /**< Guards the wake handler. */
     WakeFn     pWake        = nullptr;
@@ -692,6 +711,59 @@ AppCore::hostKeyFingerprint() const noexcept
 }
 
 bool
+AppCore::setFirmwareDirectory
+(
+    const std::string &dirPath
+) noexcept
+{
+    if (!m_pImpl)
+    {
+        return false;
+    }
+    try
+    {
+        std::map<uint32_t, embr::boot::Package> loaded;
+        std::error_code                         ec;
+        if (!dirPath.empty() && std::filesystem::is_directory(dirPath, ec))
+        {
+            for (const auto &entry :
+                 std::filesystem::directory_iterator(dirPath, ec))
+            {
+                if (ec)
+                {
+                    break;
+                }
+                if (!entry.is_regular_file(ec) ||
+                    (entry.path().extension() != ".embr"))
+                {
+                    continue;
+                }
+                try
+                {
+                    auto pkg = embr::boot::Package::load(entry.path());
+                    loaded.insert_or_assign(
+                        pkg.header().boardId, std::move(pkg)
+                    );
+                }
+                catch (...) // NOLINT(bugprone-empty-catch)
+                {
+                    // Skip unreadable or invalid package files in directory.
+                }
+            }
+        }
+        const std::scoped_lock lock(m_pImpl->mutex);
+        m_pImpl->firmwarePackagesByBoard = std::move(loaded);
+        return !m_pImpl->firmwarePackagesByBoard.empty();
+    }
+    catch (...)
+    {
+        const std::scoped_lock lock(m_pImpl->mutex);
+        m_pImpl->firmwarePackagesByBoard.clear();
+        return false;
+    }
+}
+
+bool
 AppCore::setFirmwarePackage
 (
     const std::string &path
@@ -705,13 +777,15 @@ AppCore::setFirmwarePackage
     {
         auto                   package = embr::boot::Package::load(path);
         const std::scoped_lock lock(m_pImpl->mutex);
-        m_pImpl->firmwarePackage = std::move(package);
+        m_pImpl->firmwarePackagesByBoard.insert_or_assign(
+            package.header().boardId, std::move(package)
+        );
         return true;
     }
     catch (...)
     {
         const std::scoped_lock lock(m_pImpl->mutex);
-        m_pImpl->firmwarePackage.reset();
+        m_pImpl->firmwarePackagesByBoard.clear();
         return false;
     }
 }
@@ -724,8 +798,11 @@ AppCore::firmwarePackageVersion() const noexcept
         return 0U;
     }
     const std::scoped_lock lock(m_pImpl->mutex);
-    return m_pImpl->firmwarePackage ? m_pImpl->firmwarePackage->header().version
-                                    : 0U;
+    return (m_pImpl->firmwarePackagesByBoard.size() == 1U)
+               ? m_pImpl->firmwarePackagesByBoard.begin()
+                     ->second.header()
+                     .version
+               : 0U;
 }
 
 bool
@@ -737,14 +814,18 @@ AppCore::canUpdateFirmware
     using vmxdeck::host_service::ClientKind;
     try
     {
-        const uint32_t packageVersion = firmwarePackageVersion();
-        return m_pImpl && (packageVersion != 0U) &&
-               (client.kind == ClientKind::Serial) && client.bHasBootloader &&
-               (client.firmwareVersion != 0U) &&
-               (client.firmwareVersion < packageVersion) &&
-               !vmxdeck::host_service::isFirmwareUpdateRunning(
-                   m_pImpl->clientHost.snapshot().firmwareUpdate.step
-               );
+        if (!m_pImpl || (client.kind != ClientKind::Serial) ||
+            !client.bHasBootloader || (client.firmwareVersion == 0U) ||
+            vmxdeck::host_service::isFirmwareUpdateRunning(
+                m_pImpl->clientHost.snapshot().firmwareUpdate.step
+            ))
+        {
+            return false;
+        }
+        const std::scoped_lock lock(m_pImpl->mutex);
+        const auto *const pPkg = m_pImpl->findPackageLocked(client.boardId);
+        return (pPkg != nullptr) &&
+               (client.firmwareVersion < pPkg->header().version);
     }
     catch (...)
     {
@@ -764,10 +845,23 @@ AppCore::updateFirmware
     }
     try
     {
+        const auto clients = m_pImpl->clientHost.snapshot().clients;
+        const auto client  = std::ranges::find_if(
+            clients, [clientId](const auto &c) { return c.id == clientId; }
+        );
+        if (client == clients.end())
+        {
+            return false;
+        }
         std::optional<embr::boot::Package> package;
         {
             const std::scoped_lock lock(m_pImpl->mutex);
-            package = m_pImpl->firmwarePackage;
+            const auto *const      pPkg =
+                m_pImpl->findPackageLocked(client->boardId);
+            if (pPkg != nullptr)
+            {
+                package = *pPkg;
+            }
         }
         return package &&
                m_pImpl->clientHost.updateFirmware(clientId, *package);
@@ -819,8 +913,33 @@ AppCore::bundledFirmware() const noexcept
     try
     {
         const std::scoped_lock lock(m_pImpl->mutex);
-        return m_pImpl->firmwarePackage ? packageInfo(*m_pImpl->firmwarePackage)
-                                        : FirmwarePackageInfo{};
+        return !m_pImpl->firmwarePackagesByBoard.empty()
+                   ? packageInfo(
+                         m_pImpl->firmwarePackagesByBoard.begin()->second
+                     )
+                   : FirmwarePackageInfo{};
+    }
+    catch (...)
+    {
+        return {};
+    }
+}
+
+FirmwarePackageInfo
+AppCore::bundledFirmwareForBoard
+(
+    uint32_t boardId
+) const noexcept
+{
+    if (!m_pImpl)
+    {
+        return {};
+    }
+    try
+    {
+        const std::scoped_lock lock(m_pImpl->mutex);
+        const auto *const      pPkg = m_pImpl->findPackageLocked(boardId);
+        return (pPkg != nullptr) ? packageInfo(*pPkg) : FirmwarePackageInfo{};
     }
     catch (...)
     {

@@ -176,8 +176,9 @@ class SimDevice
 
     static void
     halRead(void *pCtx, uint32_t address, uint8_t *pOut, size_t len);
-    static bool halProgram(void *pCtx, uint32_t address, uint32_t value);
-    static bool halEraseStart(void *pCtx, uint8_t sectorIndex);
+    static bool
+    halProgram(void *pCtx, uint32_t address, const uint8_t *pData, size_t len);
+    static bool halEraseStart(void *pCtx, uint32_t eraseUnitIndex);
     static embrBootEraseState_t halErasePoll(void *pCtx);
     static uint32_t halCrc(void *pCtx, uint32_t address, uint32_t len);
     static uint32_t halNow(void *pCtx);

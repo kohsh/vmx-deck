@@ -626,8 +626,8 @@
   <rect x="196" y="854" width="202" height="84" rx="8" fill="#1f1221" stroke="#db2777" stroke-width="2"/>
   <rect x="306" y="861" width="84" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
   <text x="348" y="873" text-anchor="middle" class="box-meta">STATIC (FW)</text>
-  <text x="297" y="898" text-anchor="middle" class="box-title" fill="#fbcfe8">embr::os_freertos</text>
-  <text x="297" y="920" text-anchor="middle" class="box-sub">os_freertos.c (zero HAL)</text>
+  <text x="297" y="898" text-anchor="middle" class="box-title" fill="#fbcfe8">embr::os_backend</text>
+  <text x="297" y="920" text-anchor="middle" class="box-sub">os_freertos | os (zero HAL)</text>
   <rect x="740" y="854" width="212" height="84" rx="8" fill="#1c1917" stroke="#d97706" stroke-width="2"/>
   <rect x="854" y="861" width="90" height="17" rx="4" fill="#78350f" fill-opacity="0.9"/>
   <text x="899" y="873" text-anchor="middle" class="box-meta">STATIC (C11)</text>
@@ -657,7 +657,7 @@
   <rect x="638" y="629" width="84" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
   <text x="680" y="641" text-anchor="middle" class="box-meta">OBJECT (FW)</text>
   <text x="606" y="666" text-anchor="middle" class="box-title" fill="#fbcfe8">vmxdeck::board (BSP OBJECT)</text>
-  <text x="606" y="688" text-anchor="middle" class="box-sub">stm32f411ce_blackpill (IRQs via hook)</text>
+  <text x="606" y="688" text-anchor="middle" class="box-sub">board.cmake · stm32f411ce · IRQs</text>
   <rect x="756" y="622" width="272" height="84" rx="8" fill="#1c1917" stroke="#d97706" stroke-width="2"/>
   <rect x="910" y="629" width="110" height="17" rx="4" fill="#78350f" fill-opacity="0.9"/>
   <text x="965" y="641" text-anchor="middle" class="box-meta">INTERFACE (C11)</text>
@@ -672,7 +672,7 @@
   <rect x="1657" y="629" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
   <text x="1708" y="641" text-anchor="middle" class="box-meta">STATIC (C++20)</text>
   <text x="1670" y="666" text-anchor="middle" class="box-title" fill="#bfdbfe">vmxdeck::host_service</text>
-  <text x="1670" y="688" text-anchor="middle" class="box-sub">ClientHost · status</text>
+  <text x="1670" y="688" text-anchor="middle" class="box-sub">ClientHost · BoardCatalog</text>
   <rect x="3340" y="622" width="300" height="84" rx="8" fill="#0f1b2e" stroke="#2563eb" stroke-width="2"/>
   <rect x="3529" y="629" width="103" height="17" rx="4" fill="#1e3a8a" fill-opacity="0.9"/>
   <text x="3580" y="641" text-anchor="middle" class="box-meta">STATIC (C++20)</text>

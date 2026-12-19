@@ -3,6 +3,10 @@
  * @brief The STM32F411CE Black Pill's flash map for the bootloader.
  */
 
+/* ==== Library Includes ==================================================== */
+
+#include <embr/boot/contract/slot_layout.h>
+
 /* ==== Application Includes ================================================ */
 
 #include <vmxdeck/bootloader_board/bl_board.h>
@@ -34,13 +38,19 @@ static const embrBootSector_t kSectors[VMXDECK_BL_SECTOR_COUNT] = {
 };
 
 static const embrBootLayout_t kLayout = {
-    .pSectors        = kSectors,
-    .sectorCount     = VMXDECK_BL_SECTOR_COUNT,
-    .slotFirstSector = VMXDECK_BL_SLOT_FIRST_SECTOR,
-    .slotAddress     = VMXDECK_BL_SLOT_ADDRESS,
-    .slotSize        = VMXDECK_BL_SLOT_SIZE,
-    .ramStart        = VMXDECK_BL_RAM_START,
-    .mailboxAddress  = VMXDECK_BL_MAILBOX_ADDRESS,
+    .pSectors            = kSectors,
+    .sectorCount         = VMXDECK_BL_SECTOR_COUNT,
+    .slotFirstSector     = VMXDECK_BL_SLOT_FIRST_SECTOR,
+    .slotAddress         = VMXDECK_BL_SLOT_ADDRESS,
+    .slotSize            = VMXDECK_BL_SLOT_SIZE,
+    .stateAddress        = VMXDECK_BL_SLOT_ADDRESS + EMBR_BOOT_SLOT_OFF_STATE,
+    .stateSectorIndex    = UINT32_MAX,
+    .programGranuleBytes = 4U,
+    .stateWordStride     = 4U,
+    .bStrictEcc          = false,
+    .arch                = EMBR_BOOT_ARCH_ARM_CORTEX_M,
+    .ramStart            = VMXDECK_BL_RAM_START,
+    .mailboxAddress      = VMXDECK_BL_MAILBOX_ADDRESS,
 };
 
 /* ==== Public Function Implementations ===================================== */

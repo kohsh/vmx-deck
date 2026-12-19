@@ -133,6 +133,10 @@ public ref class VmxDeckCore sealed
 
     // ---- Deck firmware ----
 
+    /** @brief Loads every valid firmware package (`*.embr`) in @p dirPath,
+     *         indexed by `boardId` (`AppCore::setFirmwareDirectory`). */
+    bool SetFirmwareDirectory(System::String ^dirPath);
+
     /** @brief Sets the firmware package (.embr) offered to decks running
      *         older firmware; false if it can't be read. */
     bool SetFirmwarePackage(System::String ^path);
@@ -150,6 +154,10 @@ public ref class VmxDeckCore sealed
     property FirmwarePackageInfo ^BundledFirmware {
         FirmwarePackageInfo ^get();
     }
+
+    /** @brief The bundled package's details for @p boardId; null if none
+     *         matches (`AppCore::bundledFirmwareForBoard`). */
+    FirmwarePackageInfo ^BundledFirmwareForBoard(unsigned int boardId);
 
     /** @brief Reads the package at @p path; null if it isn't one. */
     static FirmwarePackageInfo ^InspectFirmwarePackage(System::String ^path);

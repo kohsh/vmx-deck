@@ -23,6 +23,8 @@ function(_vmxdeck_crc32_mpeg2_words out_var)
   set(${out_var} "${crc}" PARENT_SCOPE)
 endfunction()
 
+include("${PROJECT_SOURCE_DIR}/src/bootloader/boards/${VMXDECK_BOARD}/flash_map.cmake")
+
 math(EXPR _vmxdeck_bl_version
   "(${VMXDECK_BL_VERSION_MAJOR} << 24) | (${VMXDECK_BL_VERSION_MINOR} << 16) | ${VMXDECK_BL_VERSION_PATCH}"
   OUTPUT_FORMAT HEXADECIMAL)
@@ -30,7 +32,7 @@ math(EXPR _vmxdeck_bl_version
 # version, protocol 1.0, capabilities (ED25519 | RESUME | CONSENT |
 # CRASH_REPORT), board ID, two reserved words. main.c's initialiser must match.
 _vmxdeck_crc32_mpeg2_words(_vmxdeck_bl_info_crc
-  0x4C424D45 ${_vmxdeck_bl_version} 0x00010000 0x2B 0x0F411B01 0 0)
+  0x4C424D45 ${_vmxdeck_bl_version} 0x00010000 0x2B ${VMXDECK_FLASH_BOARD_ID} 0 0)
 
 # ==== Target Definition =======================================================
 
@@ -38,10 +40,10 @@ add_executable(vmxdeck_bootloader main.c bl_screen.h)
 
 # The screen, if this build has one (VMXDECK_BL_DISPLAY): the display port
 # and its text, or the same calls doing nothing, with no display code linked.
-if(VMXDECK_BL_DISPLAY)
+if(VMXDECK_BL_DISPLAY AND VMXDECK_BOOT_PORT_DISPLAY_TARGET)
   target_sources(vmxdeck_bootloader PRIVATE bl_screen.c)
   target_link_libraries(vmxdeck_bootloader
-    PRIVATE embr::boot_port_stm32f4_display)
+    PRIVATE ${VMXDECK_BOOT_PORT_DISPLAY_TARGET})
 else()
   target_sources(vmxdeck_bootloader PRIVATE bl_screen_none.c)
 endif()
@@ -51,11 +53,16 @@ endif()
 target_link_libraries(vmxdeck_bootloader
   PRIVATE
     vmxdeck::bootloader_bsp
-    CMSIS::STM32::F411xE
-    STM32::NoSys
+    ${VMXDECK_MCU_LINK_TARGETS}
 )
-stm32_add_linker_script(vmxdeck_bootloader PRIVATE
-  ${CMAKE_CURRENT_SOURCE_DIR}/bootloader.ld)
+if(VMXDECK_BOOTLOADER_LINKER_SCRIPT)
+  target_link_options(vmxdeck_bootloader PRIVATE
+    -T "${VMXDECK_BOOTLOADER_LINKER_SCRIPT}")
+  set_property(TARGET vmxdeck_bootloader APPEND PROPERTY
+    LINK_DEPENDS "${VMXDECK_BOOTLOADER_LINKER_SCRIPT}")
+  set_target_properties(vmxdeck_bootloader PROPERTIES
+    EMBR_OWN_LINKER_SCRIPT ON)
+endif()
 
 # ==== Compile Features & Options ==============================================
 
@@ -74,6 +81,6 @@ target_link_options(vmxdeck_bootloader PRIVATE -Wl,--no-warn-rwx-segments)
 
 # ==== Tests / Install / Custom Commands =======================================
 
-stm32_print_size_of_target(vmxdeck_bootloader)
-stm32_generate_binary_file(vmxdeck_bootloader)
-stm32_generate_hex_file(vmxdeck_bootloader)
+vmxdeck_print_size_of_target(vmxdeck_bootloader)
+vmxdeck_generate_binary_file(vmxdeck_bootloader)
+vmxdeck_generate_hex_file(vmxdeck_bootloader)

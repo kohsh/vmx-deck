@@ -52,12 +52,14 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
     /// <paramref name="pairingFile"/>, and each app's volume in
     /// <c>app-volumes.txt</c> beside it; without one they last until the app
     /// quits, and app volumes aren't remembered. Decks running older firmware
-    /// are offered <paramref name="firmwarePackage"/> (by default the
-    /// <c>client.embr</c> beside the app). Other versions are listed and
-    /// downloaded from GitHub releases by <paramref name="releaseSource"/>.</summary>
+    /// are offered matching packages from <paramref name="firmwareDirectory"/>
+    /// (by default <c>firmware\</c> beside the app), or
+    /// <paramref name="firmwarePackage"/> (<c>client.embr</c>). Other versions
+    /// are listed and downloaded from GitHub releases by
+    /// <paramref name="releaseSource"/>.</summary>
     public VmxDeckModel(
         bool mockMixer, Action<Action> post, string? pairingFile = null, string? firmwarePackage = null,
-        FirmwareReleaseSource? releaseSource = null)
+        FirmwareReleaseSource? releaseSource = null, string? firmwareDirectory = null)
     {
         _post = post;
         _releaseSource = releaseSource ?? new FirmwareReleaseSource(s_http.Value);
@@ -72,8 +74,22 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
             return;
         }
         _core.Wake += OnWake;
-        var package = firmwarePackage ?? Path.Combine(AppContext.BaseDirectory, "client.embr");
-        if (File.Exists(package) && _core.SetFirmwarePackage(package))
+        var loaded = false;
+        var dir = firmwareDirectory
+            ?? (firmwarePackage is null ? Path.Combine(AppContext.BaseDirectory, "firmware") : null);
+        if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
+        {
+            loaded = _core.SetFirmwareDirectory(dir);
+        }
+        if (!loaded)
+        {
+            var package = firmwarePackage ?? Path.Combine(AppContext.BaseDirectory, "client.embr");
+            if (File.Exists(package))
+            {
+                loaded = _core.SetFirmwarePackage(package);
+            }
+        }
+        if (loaded)
         {
             BundledFirmwareVersion = _core.BundledFirmwareVersion;
             BundledFirmware = FirmwarePackage.From(_core.BundledFirmware);
@@ -85,6 +101,12 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
 
     /// <summary>That package's details; null without one.</summary>
     public FirmwarePackage? BundledFirmware { get; }
+
+    /// <summary>The bundled firmware package matching <paramref name="client"/>'s
+    /// board (or the sole bundled package when <c>BoardId == 0</c>); null if
+    /// none matches.</summary>
+    public FirmwarePackage? BundledFirmwareFor(ClientInfo client) =>
+        FirmwarePackage.From(_core?.BundledFirmwareForBoard(client.BoardId));
 
     /// <summary>Deck firmware from the project's GitHub releases (every
     /// board), newest first, once <see cref="LoadFirmwareReleasesAsync"/> has
@@ -129,15 +151,16 @@ public sealed class VmxDeckModel : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>The releases with firmware for <paramref name="client"/>'s
-    /// board, other than the bundled version, newest first.</summary>
+    /// board, other than the bundled version for that board, newest first.</summary>
     public IReadOnlyList<FirmwareRelease> FirmwareReleasesFor(ClientInfo client)
     {
         if (client.BoardReleaseTag.Length == 0)
         {
             return [];
         }
+        var bundledVersion = BundledFirmwareFor(client)?.VersionCode;
         return [.. FirmwareReleases.Where(r => r.BoardTag == client.BoardReleaseTag
-                                               && r.VersionCode != BundledFirmware?.VersionCode)];
+                                               && r.VersionCode != bundledVersion)];
     }
 
     /// <summary>Installs the bundled firmware on <paramref name="client"/>

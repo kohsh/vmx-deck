@@ -367,6 +367,13 @@ VmxDeckCore::ApproveClient(unsigned long long clientId)
 }
 
 bool
+VmxDeckCore::SetFirmwareDirectory(System::String ^dirPath)
+{
+    return (m_pCore != nullptr) &&
+           m_pCore->setFirmwareDirectory(VmxDeck::Bridge::toNative(dirPath));
+}
+
+bool
 VmxDeckCore::SetFirmwarePackage(System::String ^path)
 {
     return (m_pCore != nullptr) &&
@@ -395,6 +402,13 @@ FirmwarePackageInfo ^VmxDeckCore::BundledFirmware::get()
 {
     return (m_pCore != nullptr) ? toManaged(m_pCore->bundledFirmware())
                                 : nullptr;
+}
+
+FirmwarePackageInfo ^VmxDeckCore::BundledFirmwareForBoard(unsigned int boardId)
+{
+    return (m_pCore != nullptr)
+               ? toManaged(m_pCore->bundledFirmwareForBoard(boardId))
+               : nullptr;
 }
 
 FirmwarePackageInfo ^VmxDeckCore::InspectFirmwarePackage(System::String ^path)

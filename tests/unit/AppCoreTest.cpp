@@ -4,11 +4,16 @@
  */
 
 /* ==== Library Includes ==================================================== */
+#include "MockWireClient.h"
 #include "WebSocketTestClient.h"
 
 #include <embr/boot/update/PackageBuilder.h>
+#include <embr/link/transport/ITransport.h>
+#include <embr/sim/test_support/PseudoTerminal.h>
 #include <gtest/gtest.h>
 #include <vmxdeck/app_core/AppCore.h>
+#include <vmxdeck/host_service/BoardCatalog.h>
+#include <vmxdeck/wire_protocol/vmx_serial_if.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
@@ -27,11 +32,118 @@ namespace
 using namespace std::chrono_literals;
 using vmxdeck::app_core::AppCore;
 using vmxdeck::app_core::AppSettings;
+using vmxdeck::host_service::kBoardIdBlackPillF411;
+using vmxdeck::host_service::kBoardIdEsp32P4Pico;
+using vmxdeck::host_service::kBoardIdEsp32S3Feather;
+using vmxdeck::host_service::kBoardIdPico2Arm;
+using vmxdeck::host_service::kBoardIdPico2Riscv;
+using vmxdeck::host_service::kBoardIdWeActG474;
 using vmxdeck::host_service::SerialSourceState;
 using vmxdeck::host_service::TcpSourceState;
 using vmxdeck::host_service::WebSourceState;
 using vmxdeck::mixer_model::CommandStatus;
 using vmxdeck::testing::httpGet;
+using vmxdeck::testing::MockWireClient;
+
+/* ==== Internal Types ====================================================== */
+
+class AppCorePtyTransport final : public embr::link::ITransport
+{
+  public:
+    explicit AppCorePtyTransport(
+        embr::test_support::PseudoTerminal &pty
+    )
+    : m_pty(pty)
+    {
+    }
+
+    ~AppCorePtyTransport() override
+    {
+        stop();
+    }
+
+    AppCorePtyTransport(const AppCorePtyTransport &)            = delete;
+    AppCorePtyTransport &operator=(const AppCorePtyTransport &) = delete;
+
+    void setCallbacks(
+        embr::link::TransportCallbacks callbacks
+    ) override
+    {
+        m_callbacks = std::move(callbacks);
+    }
+
+    bool start() override
+    {
+        m_bRunning = true;
+        m_reader   = std::thread(
+            [this]
+            {
+                while (m_bRunning.load())
+                {
+                    const auto bytes = m_pty.readMaster(256U, 10ms);
+                    if (!bytes.empty() && m_callbacks.onBytesReceived)
+                    {
+                        m_callbacks.onBytesReceived(bytes);
+                    }
+                }
+            }
+        );
+        return true;
+    }
+
+    void stop() override
+    {
+        if (m_bRunning.exchange(false) && m_reader.joinable())
+        {
+            m_reader.join();
+        }
+    }
+
+    bool send(
+        std::span<const uint8_t> data
+    ) override
+    {
+        return m_pty.writeMaster(data);
+    }
+
+    [[nodiscard]] bool isConnected() const override
+    {
+        return m_bRunning.load();
+    }
+
+    [[nodiscard]] std::string endpointDescription() const override
+    {
+        return "pty://" + m_pty.slavePath();
+    }
+
+  private:
+    embr::test_support::PseudoTerminal &m_pty;
+    embr::link::TransportCallbacks      m_callbacks;
+    std::atomic<bool>                   m_bRunning{false};
+    std::thread                         m_reader;
+};
+
+void
+writeTestPackage
+(
+    const std::filesystem::path &path,
+    uint32_t                     boardId,
+    uint32_t                     version
+)
+{
+    embr::boot::PackageInfo info;
+    info.boardId     = boardId;
+    info.loadAddress = 0x08010200U;
+    info.version     = version;
+    const std::vector<uint8_t> body(512U, 0x5AU);
+    const auto    package = embr::boot::PackageBuilder::build(body, info, {});
+    std::ofstream out(path, std::ios::binary);
+    const auto    bytes = package.bytes();
+    out.write(
+        reinterpret_cast<const char *>(bytes.data()),
+        static_cast<std::streamsize>(bytes.size())
+    );
+}
 
 /* ==== Forward Declarations ================================================ */
 
@@ -484,4 +596,267 @@ TEST(
         ),
         FirmwareChecksumStatus::NotListed
     );
+}
+
+TEST(
+    AppCoreTest,
+    LoadsMultiBoardFirmwareDirectoryAndRefusesCrossBoardUpdates
+)
+{
+    using vmxdeck::host_service::ClientKind;
+    using vmxdeck::host_service::ClientStatus;
+
+    AppCore core = AppCore::create(true);
+    ASSERT_TRUE(core.isValid());
+
+    const auto fwDir = std::filesystem::temp_directory_path() /
+                       "vmxdeck-appcore-multiboard-dir";
+    std::filesystem::remove_all(fwDir);
+    std::filesystem::create_directories(fwDir);
+
+    struct BoardEntry
+    {
+        uint32_t    id;
+        uint32_t    version;
+        const char *tag;
+    };
+    const std::vector<BoardEntry> boards = {
+        {
+            .id      = kBoardIdBlackPillF411,
+            .version = 0x00060001U,
+            .tag     = "blackpill-f411",
+        },
+        {
+            .id      = kBoardIdWeActG474,
+            .version = 0x00060002U,
+            .tag     = "weact-g474",
+        },
+        {
+            .id      = kBoardIdPico2Arm,
+            .version = 0x00060003U,
+            .tag     = "pico2-rp2350-arm",
+        },
+        {
+            .id      = kBoardIdPico2Riscv,
+            .version = 0x00060004U,
+            .tag     = "pico2-rp2350-riscv",
+        },
+        {
+            .id      = kBoardIdEsp32P4Pico,
+            .version = 0x00060005U,
+            .tag     = "esp32p4-pico",
+        },
+        {
+            .id      = kBoardIdEsp32S3Feather,
+            .version = 0x00060006U,
+            .tag     = "esp32s3-feather",
+        },
+    };
+    for (const auto &b : boards)
+    {
+        writeTestPackage(
+            fwDir / (std::string(b.tag) + ".embr"), b.id, b.version
+        );
+    }
+    // Non-.embr and corrupt .embr files are ignored cleanly.
+    {
+        std::ofstream(fwDir / "README.txt") << "ignored";
+        std::ofstream(fwDir / "corrupt.embr") << "not-a-package";
+    }
+
+    ASSERT_TRUE(core.setFirmwareDirectory(fwDir.string()));
+    EXPECT_EQ(core.firmwarePackageVersion(), 0U)
+        << "multi-board mode has no single package version";
+    EXPECT_FALSE(core.bundledFirmwareForBoard(0U).bValid)
+        << "boardId == 0 fallback applies only when a single package is loaded";
+    EXPECT_FALSE(core.bundledFirmwareForBoard(0x12345678U).bValid);
+
+    for (const auto &b : boards)
+    {
+        const auto pkg = core.bundledFirmwareForBoard(b.id);
+        ASSERT_TRUE(pkg.bValid);
+        EXPECT_EQ(pkg.boardId, b.id);
+        EXPECT_EQ(pkg.version, b.version);
+
+        ClientStatus olderDeck;
+        olderDeck.kind            = ClientKind::Serial;
+        olderDeck.bHasBootloader  = true;
+        olderDeck.boardId         = b.id;
+        olderDeck.firmwareVersion = 0x00050000U;
+        EXPECT_TRUE(core.canUpdateFirmware(olderDeck));
+
+        auto currentDeck            = olderDeck;
+        currentDeck.firmwareVersion = b.version;
+        EXPECT_FALSE(core.canUpdateFirmware(currentDeck));
+    }
+
+    // Reloading a directory with only Pico 2 ARM clears prior packages and
+    // enforces single-board legacy fallback + cross-board/cross-ISA refusal.
+    const auto armOnlyDir =
+        std::filesystem::temp_directory_path() / "vmxdeck-appcore-arm-only";
+    std::filesystem::remove_all(armOnlyDir);
+    std::filesystem::create_directories(armOnlyDir);
+    writeTestPackage(
+        armOnlyDir / "pico2-arm.embr", kBoardIdPico2Arm, 0x00060003U
+    );
+    ASSERT_TRUE(core.setFirmwareDirectory(armOnlyDir.string()));
+    EXPECT_EQ(core.firmwarePackageVersion(), 0x00060003U);
+    EXPECT_FALSE(core.bundledFirmwareForBoard(kBoardIdBlackPillF411).bValid);
+    EXPECT_FALSE(core.bundledFirmwareForBoard(kBoardIdPico2Riscv).bValid);
+    EXPECT_EQ(core.bundledFirmwareForBoard(0U).boardId, kBoardIdPico2Arm);
+
+    ClientStatus riscvDeck;
+    riscvDeck.kind            = ClientKind::Serial;
+    riscvDeck.bHasBootloader  = true;
+    riscvDeck.boardId         = kBoardIdPico2Riscv;
+    riscvDeck.firmwareVersion = 0x00050000U;
+    EXPECT_FALSE(core.canUpdateFirmware(riscvDeck)) << "cross-ISA refused";
+
+    ClientStatus g4Deck = riscvDeck;
+    g4Deck.boardId      = kBoardIdWeActG474;
+    EXPECT_FALSE(core.canUpdateFirmware(g4Deck)) << "cross-board refused";
+
+    // Connected serial deck over PTY: updateFirmware() & installFirmware()
+    // refuse cross-ISA / cross-board packages even while live.
+    if (embr::test_support::PseudoTerminal::isSupported())
+    {
+        embr::test_support::PseudoTerminal pty;
+        ASSERT_TRUE(pty.open());
+        const auto     pTransport = std::make_shared<AppCorePtyTransport>(pty);
+        MockWireClient client(pTransport);
+        ASSERT_TRUE(client.start());
+
+        AppSettings serialSettings;
+        serialSettings.bSerialEnabled = true;
+        serialSettings.serialPort     = pty.slavePath();
+        serialSettings.bTcpEnabled    = false;
+        serialSettings.bWebEnabled    = false;
+        ASSERT_TRUE(core.start(serialSettings)) << core.lastError();
+        ASSERT_TRUE(waitUntil(
+            [&core]
+            {
+                const auto clients = core.clientSnapshot().clients;
+                return (clients.size() == 1U) &&
+                       (clients[0].state ==
+                        vmxdeck::host_service::ClientState::LinkUp);
+            }
+        ));
+
+        client.sendHello();
+        ASSERT_TRUE(client.waitUntil(
+            [](const auto &msgs)
+            {
+                return std::ranges::any_of(
+                    msgs, [](const auto &m)
+                    { return m.header.msgType == VMXDECK_MSG_SERVER_HELLO; }
+                );
+            }
+        ));
+
+        vmxDeckMessage_t infoMsg{};
+        infoMsg.header.msgType                    = VMXDECK_MSG_CLIENT_INFO;
+        infoMsg.body.clientInfo.firmwareVersion   = 0x00050000U;
+        infoMsg.body.clientInfo.bootloaderVersion = 0x00010000U;
+        infoMsg.body.clientInfo.bHasBoardInfo     = true;
+        infoMsg.body.clientInfo.boardId           = kBoardIdPico2Riscv;
+        infoMsg.body.clientInfo.capabilities =
+            VMXDECK_CLIENT_CAP_BOOTLOADER | VMXDECK_CLIENT_CAP_CONFIRMED;
+        (void)client.send(infoMsg);
+
+        uint64_t liveId = 0U;
+        ASSERT_TRUE(waitUntil(
+            [&core, &liveId]
+            {
+                for (const auto &c : core.clientSnapshot().clients)
+                {
+                    if ((c.kind == ClientKind::Serial) &&
+                        (c.boardId == kBoardIdPico2Riscv))
+                    {
+                        liveId = c.id;
+                        return true;
+                    }
+                }
+                return false;
+            }
+        ));
+
+        EXPECT_FALSE(core.updateFirmware(liveId))
+            << "ARM-only bundle must refuse updating a connected RISC-V deck";
+        EXPECT_FALSE(core.installFirmware(
+            liveId, (armOnlyDir / "pico2-arm.embr").string()
+        )) << "explicit ARM package install on RISC-V deck must be refused";
+
+        core.stop();
+        client.stop();
+    }
+
+    EXPECT_FALSE(core.setFirmwareDirectory("/nonexistent/vmxdeck-dir"));
+    EXPECT_FALSE(core.bundledFirmwareForBoard(kBoardIdPico2Arm).bValid);
+    std::filesystem::remove_all(fwDir);
+    std::filesystem::remove_all(armOnlyDir);
+}
+
+TEST(
+    AppCoreTest,
+    FiltersReleasesAndVerifiesChecksumsAcrossAllSixBoards
+)
+{
+    using vmxdeck::app_core::FirmwareChecksumStatus;
+
+    const std::string json = R"json([
+      {"tag_name": "v0.6.0", "draft": false, "prerelease": false,
+       "published_at": "2027-02-01T00:00:00Z",
+       "assets": [
+         {"name": "SHA256SUMS", "browser_download_url": "https://example.invalid/060/SHA256SUMS"},
+         {"name": "vmxdeck-firmware-0.6.0-blackpill-f411.embr", "browser_download_url": "https://example.invalid/060/f4.embr"},
+         {"name": "vmxdeck-firmware-0.6.0-weact-g474.embr", "browser_download_url": "https://example.invalid/060/g4.embr"},
+         {"name": "vmxdeck-firmware-0.6.0-pico2-rp2350-arm.embr", "browser_download_url": "https://example.invalid/060/p2arm.embr"},
+         {"name": "vmxdeck-firmware-0.6.0-pico2-rp2350-riscv.embr", "browser_download_url": "https://example.invalid/060/p2rv.embr"},
+         {"name": "vmxdeck-firmware-0.6.0-esp32p4-pico.embr", "browser_download_url": "https://example.invalid/060/p4.embr"},
+         {"name": "vmxdeck-firmware-0.6.0-esp32s3-feather.embr", "browser_download_url": "https://example.invalid/060/s3.embr"}
+       ]}
+    ])json";
+
+    const auto parsed = AppCore::parseGitHubFirmwareReleases(json);
+    ASSERT_TRUE(parsed.bOk) << parsed.error;
+    ASSERT_EQ(parsed.releases.size(), 6U);
+
+    // SHA-256("abc") across all 6 canonical board asset names.
+    const std::string digest =
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    const std::vector<uint8_t> payload = {'a', 'b', 'c'};
+    std::string                sums;
+    for (const uint32_t id : {
+             kBoardIdBlackPillF411,
+             kBoardIdWeActG474,
+             kBoardIdPico2Arm,
+             kBoardIdPico2Riscv,
+             kBoardIdEsp32P4Pico,
+             kBoardIdEsp32S3Feather,
+         })
+    {
+        const std::string tag = AppCore::boardReleaseTag(id);
+        const auto        filtered =
+            AppCore::filterFirmwareReleasesForBoard(parsed.releases, tag);
+        ASSERT_EQ(filtered.size(), 1U) << tag;
+        EXPECT_EQ(filtered[0].boardTag, tag);
+        EXPECT_EQ(filtered[0].versionCode, 0x00060000U);
+        EXPECT_TRUE(
+            AppCore::filterFirmwareReleasesForBoard(
+                parsed.releases, tag, 0x00060000U
+            )
+                .empty()
+        );
+        sums += digest + "  " + filtered[0].assetName + "\n";
+    }
+
+    for (const auto &rel : parsed.releases)
+    {
+        EXPECT_EQ(
+            AppCore::verifyFirmwareDownload(
+                rel.assetName, sums, payload.data(), payload.size()
+            ),
+            FirmwareChecksumStatus::Valid
+        );
+    }
 }

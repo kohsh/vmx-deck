@@ -31,6 +31,7 @@ from embr_paths import import_embr  # noqa: E402
 
 import_embr()
 from embr.workbench import (  # noqa: E402
+    BoardPresetSpec,
     PresetSpec,
     PrereqRegistry,
     PrereqSpec,
@@ -88,6 +89,16 @@ from embr.workbench.tui import (  # noqa: E402
 REPO_ROOT = Path(__file__).resolve().parent
 HOST_PRESETS = ("host-debug", "host-release", "host-asan", "host-tsan")
 FIRMWARE_PRESETS = ("firmware-debug", "firmware-release")
+BOARDS: tuple[BoardPresetSpec, ...] = (
+    BoardPresetSpec(
+        name="stm32f411ce_blackpill",
+        label="Black Pill STM32F411CE (ARM Cortex-M4F)",
+        firmware_debug_preset="firmware-debug",
+        firmware_release_preset="firmware-release",
+        bootloader_board="stm32f411ce_blackpill",
+        required_prereqs=("cmake", "arm_gcc"),
+    ),
+)
 APP_PRESET = "macos-app" if IS_MACOS else ("windows-app" if IS_WINDOWS else "")
 WEB_WASM = REPO_ROOT / "build" / "web" / "src" / "web_client" / "vmxdeck_web_client.wasm"
 MACOS_APP_BUNDLE = REPO_ROOT / "build" / "macos-app" / "VMX Deck.app"
@@ -102,6 +113,8 @@ CONFIG = WorkbenchConfig(
     firmware_presets=FIRMWARE_PRESETS,
     default_host_preset="host-debug",
     default_firmware_preset="firmware-debug",
+    boards=BOARDS,
+    default_board="stm32f411ce_blackpill",
     renode_version="1.17.1",
     openocd_version="0.12.0-7",
     emsdk_version="7.0.5",  # keep in step with EMSDK_VERSION in .github/workflows/
@@ -455,16 +468,66 @@ def recipe_renode_gui(host_preset: str, fw_preset: str, mode: str, server_port: 
     return run_cmd_live(cmd, env=build_child_env())
 
 
-def recipe_renode_e2e(host_preset: str, fw_preset: str, capture_dir: str = "") -> int:
+def board_for_firmware_preset(fw_preset: str) -> BoardPresetSpec:
+    for board in BOARDS:
+        if fw_preset in (board.firmware_debug_preset, board.firmware_release_preset):
+            return board
+    return BOARDS[0]
+
+
+def recipe_renode_e2e(
+    host_preset: str,
+    fw_preset: str,
+    capture_dir: str = "",
+    board: str = "",
+) -> int:
     deck = deck_firmware_args(host_preset, fw_preset)
     srv = find_built_binary(host_preset, "src/server", "server")
     if not deck or not srv:
         if not srv:
             print(c_red("  Missing the server binary."))
         return 1
-    cmd = [sys.executable, str(REPO_ROOT / "sim/renode/run_e2e.py"), *deck, "--server", str(srv)]
+    target_board = board or board_for_firmware_preset(fw_preset).name
+    cmd = [
+        sys.executable,
+        str(REPO_ROOT / "sim/renode/run_e2e.py"),
+        *deck,
+        "--server",
+        str(srv),
+        "--board",
+        target_board,
+    ]
     if capture_dir:
         cmd += ["--capture-dir", capture_dir]
+    return run_cmd_live(cmd, env=build_child_env())
+
+
+def recipe_bootloader_e2e(host_preset: str, fw_preset: str, board: str = "") -> int:
+    _ = board or board_for_firmware_preset(fw_preset).name
+    client_bin = find_built_binary(fw_preset, "src/client", "client.bin")
+    fwtool = find_built_binary(host_preset, "_embr/src/boot/tool", "embr_boot_tool")
+    srv = find_built_binary(host_preset, "src/server", "server")
+    fw_dir = REPO_ROOT / "build" / fw_preset / "src" / "bootloader" / "firmware"
+    if not client_bin or not fwtool or not srv or not fw_dir.is_dir():
+        print(
+            c_red(
+                f"  The bootloader E2E needs `{fw_preset}` (bootloader + client.bin) "
+                f"and `{host_preset}` (server + embr_boot_tool)."
+            )
+        )
+        return 1
+    cmd = [
+        sys.executable,
+        str(REPO_ROOT / "sim/renode/run_bootloader_e2e.py"),
+        "--firmware-dir",
+        str(fw_dir),
+        "--client-bin",
+        str(client_bin),
+        "--fwtool",
+        str(fwtool),
+        "--server",
+        str(srv),
+    ]
     return run_cmd_live(cmd, env=build_child_env())
 
 
@@ -835,21 +898,22 @@ def recipe_doxygen(open_browser: bool = False) -> int:
     )
 
 
-def recipe_gate(host_preset: str, fw_preset: str, sanitizers: bool = False) -> int:
+def recipe_gate(host_preset: str, fw_preset: str, sanitizers: bool = False, board: str = "") -> int:
     env = build_child_env()
+    spec = CONFIG.find_board(board) if board else board_for_firmware_preset(fw_preset)
+    assert spec is not None
+    fw_debug = spec.firmware_debug_preset
+    fw_release = spec.firmware_release_preset
 
     def check_elfs() -> int:
-        presets = ["firmware-debug", "firmware-release"]
+        presets = [fw_debug, fw_release]
         if shutil.which("ninja", path=env.get("PATH")):
-            presets.append("firmware-debug-ninja")
+            presets.append(f"{fw_debug}-ninja")
         for preset in presets:
             if not find_built_binary(preset, "src/client", "client.elf"):
                 print(c_red(f"  client.elf missing from build/{preset}."))
                 return 1
         return 0
-
-    def bootloader_e2e() -> int:
-        return run_cmd_live([sys.executable, str(REPO_ROOT / "sim/renode/run_bootloader_e2e.py")], env=env)
 
     def web_test() -> int:
         if not find_emscripten():
@@ -859,15 +923,15 @@ def recipe_gate(host_preset: str, fw_preset: str, sanitizers: bool = False) -> i
 
     steps: list[tuple[str, Callable[[], int]]] = [
         ("format-check", lambda: run_format(CONFIG, check_only=True, formatter_script=FORMATTER_SCRIPT)),
-        ("firmware-debug", lambda: build_preset(CONFIG, "firmware-debug")),
-        ("firmware-release", lambda: build_preset(CONFIG, "firmware-release")),
-        ("firmware-debug (Ninja)", lambda: build_and_test_ninja(CONFIG, "firmware-debug", run_tests=False)),
+        (fw_debug, lambda: build_preset(CONFIG, fw_debug)),
+        (fw_release, lambda: build_preset(CONFIG, fw_release)),
+        (f"{fw_debug} (Ninja)", lambda: build_and_test_ninja(CONFIG, fw_debug, run_tests=False)),
         ("client.elf in every variant", check_elfs),
         (host_preset, lambda: build_preset(CONFIG, host_preset)),
         (f"ctest {host_preset}", lambda: run_ctest(CONFIG, host_preset)),
         (f"{host_preset} (Ninja) and its tests", lambda: build_and_test_ninja(CONFIG, host_preset, run_tests=True)),
-        ("Renode e2e", lambda: recipe_renode_e2e(host_preset, fw_preset)),
-        ("Renode bootloader e2e", bootloader_e2e),
+        ("Renode e2e", lambda: recipe_renode_e2e(host_preset, fw_debug, board=spec.name)),
+        ("Renode bootloader e2e", lambda: recipe_bootloader_e2e(host_preset, fw_release, board=spec.name)),
         ("docs", lambda: recipe_doxygen(open_browser=False)),
         ("lint", lambda: run_lint(CONFIG, host_preset)),
         ("web-test", web_test),
@@ -878,6 +942,27 @@ def recipe_gate(host_preset: str, fw_preset: str, sanitizers: bool = False) -> i
                 (preset, lambda p=preset: build_preset(CONFIG, p)),
                 (f"ctest {preset}", lambda p=preset: run_ctest(CONFIG, p)),
             ]
+    return run_gate(steps)
+
+
+def recipe_gate_all_boards(host_preset: str) -> int:
+    statuses = {s.key: s.found for s in check_all_prereqs()}
+    steps: list[tuple[str, Callable[[], int]]] = [
+        (host_preset, lambda: build_preset(CONFIG, host_preset)),
+        (f"ctest {host_preset}", lambda: run_ctest(CONFIG, host_preset)),
+    ]
+    for spec in BOARDS:
+        missing = [req for req in spec.required_prereqs if not statuses.get(req, False)]
+        if missing:
+            print(c_yellow(f"  Skipping board `{spec.name}` (missing prereqs: {', '.join(missing)})."))
+            continue
+        steps.append((f"{spec.name} ({spec.firmware_debug_preset})", lambda p=spec.firmware_debug_preset: build_preset(CONFIG, p)))
+        if spec.firmware_release_preset and spec.firmware_release_preset != spec.firmware_debug_preset:
+            steps.append((f"{spec.name} ({spec.firmware_release_preset})", lambda p=spec.firmware_release_preset: build_preset(CONFIG, p)))
+        if statuses.get("renode", False):
+            fw_rel = spec.firmware_release_preset or spec.firmware_debug_preset
+            steps.append((f"{spec.name} Renode e2e", lambda s=spec: recipe_renode_e2e(host_preset, s.firmware_debug_preset, board=s.name)))
+            steps.append((f"{spec.name} Renode bootloader e2e", lambda s=spec, fr=fw_rel: recipe_bootloader_e2e(host_preset, fr, board=s.name)))
     return run_gate(steps)
 
 
@@ -1544,7 +1629,9 @@ def deck_recipes() -> RecipeBook:
     book.add("emu-live", "Full-ELF Renode Emulator + SDL2 Front Panel (Live OS Audio)",
              lambda a: recipe_renode_gui(a.host_preset, a.firmware_preset, "live"))
     book.add("e2e", "Headless 10-Check Renode E2E Suite (the deck: bootloader + client)",
-             lambda a: recipe_renode_e2e(a.host_preset, a.firmware_preset))
+             lambda a: recipe_renode_e2e(a.host_preset, a.firmware_preset, board=getattr(a, "board", "")))
+    book.add("boot-e2e", "Headless Renode Bootloader E2E Suite (E1-E14)",
+             lambda a: recipe_bootloader_e2e(a.host_preset, a.firmware_preset, board=getattr(a, "board", "")))
     book.add("flash", "Bootloader + client over SWD, then the option bytes (one-time install / recovery)",
              lambda a: recipe_flash_bootloader(a.host_preset, a.firmware_preset))
     book.add("flash-usb", "Update the deck's client over USB through its bootloader (no probe)",
@@ -1570,9 +1657,11 @@ def deck_recipes() -> RecipeBook:
         docs_require_dot=True,
     )
     book.add("gate", "The local gate: what CI checks that this machine can (AGENTS.md)",
-             lambda a: recipe_gate(a.host_preset, a.firmware_preset))
+             lambda a: recipe_gate(a.host_preset, a.firmware_preset, board=getattr(a, "board", "")))
     book.add("gate-full", "The local gate plus the host-asan and host-tsan tests",
-             lambda a: recipe_gate(a.host_preset, a.firmware_preset, sanitizers=True))
+             lambda a: recipe_gate(a.host_preset, a.firmware_preset, sanitizers=True, board=getattr(a, "board", "")))
+    book.add("gate-all-boards", "Build + Tier 5 E2E across all boards with installed toolchains",
+             lambda a: recipe_gate_all_boards(a.host_preset))
     book.add("web-test", "Build the C libraries to WebAssembly and run their tests in Node",
              lambda _a: recipe_web_test())
     book.add("web-mixer", "Serve the web mixer page on the local network, port 8080 (Mock Mixer)",
