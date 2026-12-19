@@ -19,6 +19,6 @@ Deck USB-identity wrapper over [Embr Boot](https://kohsh.github.io/embr/)'s
 `DeviceUpdater`) on its own thread, reporting progress as
 `FirmwareUpdateStatus`, then resumes the source.
 
-Built on Embr Link (TCP, serial ports and the port watcher, [pairing](https://github.com/kohsh/embr/blob/main/src/link/pairing/README.md) and the [secure transports](https://github.com/kohsh/embr/blob/main/src/link/secure/README.md), with VMX Deck's [Secure Identity](../secure_identity/README.md)), [Web Service](../web_service/README.md), VMX's shared mixer and the [Server](../server/README.md)'s session library; used by `server` and [App Core](../app_core/README.md).
+Built on Embr Link (`embr::link_transport`, `embr::link_serial`, [pairing](https://github.com/kohsh/embr/blob/main/src/link/pairing/README.md) `embr::link_pairing`, and the [secure transports](https://github.com/kohsh/embr/blob/main/src/link/secure/README.md) `embr::link_secure`, with VMX Deck's [Secure Identity](../secure_identity/README.md)), Embr Boot's [Firmware Update](https://github.com/kohsh/embr/blob/main/src/boot/update/README.md) (`embr::boot_update`), [Web Service](../web_service/README.md), VMX's shared mixer and the [Server](../server/README.md)'s session library; used by `server` and [App Core](../app_core/README.md).
 
 API: [`vmxdeck_host_service`](https://kohsh.github.io/vmx-deck/group__vmxdeck__host__service.html).

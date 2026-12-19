@@ -41,10 +41,28 @@ What the build produces, by C4 level. Each library's API is under the
 
 @section targets_embr From Embr
 
-The deck builds on [Embr](https://kohsh.github.io/embr/) (cmake/VmxDeckEmbr.cmake):
-its OS, HAL and driver modules, the bare Black Pill, the frame codec, and
-Embr Boot (its image, protocol, contract, core, STM32F4 port, updater and
-embr_boot_tool) are documented there.
+VMX Deck builds directly on [Embr](https://kohsh.github.io/embr/) (pinned in
+`cmake/VmxDeckEmbr.cmake` and synced into `.embr/src` by `sim/embr_paths.py`):
+- **Firmware building blocks:** `embr::codec`, `embr::os` / `embr::os_freertos`,
+  `embr::hal` / `embr::hal_backend`, `embr::drv` (the six peripheral drivers),
+  and `embr::board_stm32f411ce_blackpill`.
+- **Embr Boot:** `embr::boot_image`, `embr::boot_protocol`,
+  `embr::boot_contract`, `embr::boot_core`, `embr::boot_port_stm32f4` (and
+  `_display`), `embr::boot_app` / `embr::boot_app_stm32f4`, `embr::boot_update`
+  (`DeviceUpdater`, `ReleaseCatalog`, `LinkByteTransport`), `embr::boot_bench`
+  (`FirmwareBench`, `BenchHost`, `BenchSidebar`), and `embr_boot_tool`.
+- **Embr Link:** `embr::link_transport`, `embr::link_serial`,
+  `embr::link_channel`, `embr::link_pairing`, and `embr::link_secure`.
+- **Digital twins & test support:** `embr::sim_panel` (front-panel engine),
+  `embr::sim_test_support` (cross-platform PTY/socket test helpers), and Embr's
+  Renode peripheral models (`EmbrSt7789`, `EmbrQuadEncoder`, `EmbrPanelBridge`,
+  `EmbrUsbOtgFs`, `EmbrStm32F4Flash`).
+- **CMake & Python tooling:** Embr's firmware/toolchain CMake recipes
+  (`EmbrFirmwareTarget`, `EmbrArmToolchain`, `EmbrStm32`, `EmbrBootApp`,
+  `EmbrFirmwareVsBridge`) and Python packages (`embr.workbench` powering
+  `vmxdeck.py`, `embr.e2e`, `embr.emulator`, `embr.tour`, `embr.board_spec`,
+  `embr.renode.boot_e2e`, `embr.boot.*`, `embr.docs.*`, `embr.format_code`,
+  `embr.release`).
 
 @section targets_libraries Libraries (components)
 

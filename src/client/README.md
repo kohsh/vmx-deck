@@ -43,14 +43,20 @@ A deck gets the bootloader once, over SWD, then takes updates over USB
   task that feeds the bootloader's watchdog while the other three check in,
   then confirms the image (`task_health.c`).
 - `boards/stm32f411ce_blackpill/board_boot.c`: the app's side of the
-  bootloader contract on this board (Embr's `embr::boot_app`): the flash map,
-  and the fault hook that records a crash. Inert in the standalone image.
+  bootloader contract on this board (Embr's `embr::boot_app` and
+  `embr::boot_app_stm32f4`): the flash map, and the fault hook that records a
+  crash.
 - `board.h` and `boards/stm32f411ce_blackpill/`: the board package
   (`vmxdeck::board`), the only place pins and peripherals are named.
 - Built from [Client Core](../client_core/README.md),
-  [Client Drivers](https://github.com/kohsh/embr/blob/main/src/drv/README.md),
-  [Client HAL](https://github.com/kohsh/embr/blob/main/src/hal/README.md), [Client OS](https://github.com/kohsh/embr/blob/main/src/os/README.md)
-  and the [Wire Protocol](../wire_protocol/README.md).
+  [Board Spec](../board_spec/README.md),
+  [Wire Protocol](../wire_protocol/README.md) (over Embr's `embr::codec`), and
+  Embr's firmware modules:
+  [drivers](https://github.com/kohsh/embr/blob/main/src/drv/README.md) (`embr::drv`),
+  [HAL](https://github.com/kohsh/embr/blob/main/src/hal/README.md) (`embr::hal_backend`),
+  [OS](https://github.com/kohsh/embr/blob/main/src/os/README.md) (`embr::os_freertos`),
+  [bare Black Pill board](https://github.com/kohsh/embr/blob/main/src/board/stm32f411ce_blackpill/README.md) (`embr::board_stm32f411ce_blackpill`),
+  and [Boot App](https://github.com/kohsh/embr/blob/main/src/boot/README.md) (`embr::boot_app`, `embr::boot_app_stm32f4`).
 
 The UI renders into 320×24 strips sent to the screen by DMA.
 

@@ -16,8 +16,8 @@ python3 vmxdeck.py --run paired-tcp-mock                            # or both at
 
 `--log-peaks` also logs the level batches. A host that requires pairing (a
 client from another computer) needs `--pair <code>` the first time, which
-logs the token to pass as `--token <hex>` afterwards. TCP is encrypted (the
-Embr's [secure channel](https://github.com/kohsh/embr/blob/main/src/link/channel/README.md), as VMX Deck's [Secure Identity](../secure_identity/README.md)) unless `--plain`;
+logs the token to pass as `--token <hex>` afterwards. TCP is encrypted (Embr's
+[secure channel](https://github.com/kohsh/embr/blob/main/src/link/channel/README.md), as VMX Deck's [Secure Identity](../secure_identity/README.md)) unless `--plain`;
 `--host-key <fingerprint>` (the server's `HOST KEY` line) refuses any other
 host, and the link-up line shows the host's key either way. Over a serial link instead, with a
 pair of pseudo-terminals from `socat -d -d pty,raw,echo=0 pty,raw,echo=0`:
@@ -50,6 +50,7 @@ scripts and the integration tests: `list`, `stats`, `snapshot`,
 
 `vmxdeck_server_test_client_core` (`vmxdeck::server_test_client`) is the
 client's protocol state machine and mirror, without the terminal UI:
-`ClientModel` and its `ClientSnapshot`. The unit tests use it too. The
-program adds the FTXUI interface (`runInteractive()`) and the headless mode
-(`runHeadless()`). API: [`vmxdeck_server_test_client`](https://kohsh.github.io/vmx-deck/group__vmxdeck__server__test__client.html).
+`ClientModel` and its `ClientSnapshot` over Embr Link's `embr::link_transport`.
+The unit tests use it too. The program (`vmxdeck_server_test_client_app`) adds
+Embr Link's `embr::link_secure` and `embr::link_serial` transports, the FTXUI
+interface (`runInteractive()`), and the headless mode (`runHeadless()`). API: [`vmxdeck_server_test_client`](https://kohsh.github.io/vmx-deck/group__vmxdeck__server__test__client.html).

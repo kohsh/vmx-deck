@@ -1,8 +1,14 @@
 # Development Workflow
 
-Everything is built with CMake presets. [`vmxdeck.py`](../../vmxdeck.py) is a
-convenience layer over them: a workbench that installs prerequisites, builds,
-runs and tests, with every action also available as a command-line recipe.
+Everything is built with CMake presets. [`vmxdeck.py`](../../vmxdeck.py) is
+VMX Deck's workbench built on [Embr](https://github.com/kohsh/embr)'s
+`embr.workbench` framework (`WorkbenchApp`, `PrereqRegistry`,
+`packs.cmake`, `packs.quality`): it installs prerequisites, builds, runs and
+tests, with every action also available as a command-line recipe. On startup
+(or in standalone simulator/tool scripts), `sim/embr_paths.py` ensures
+`.embr/src` is cloned and synced to the pinned `VMXDECK_EMBR_TAG` from
+`cmake/VmxDeckEmbr.cmake` (or uses `EMBR_SOURCE_DIR` when developing against a
+local Embr checkout).
 
 ## The Workbench
 
@@ -40,9 +46,12 @@ The workbench checks for these on start and installs what's missing (`p`):
 | Ninja | Optional: `--run gate` also builds and tests with it, as CI does |
 
 CMake fetches every library with `FetchContent`, using an installed copy when
-there is one: vmx, Asio, CLI11, fmt, FTXUI, Crow, GoogleTest, SDL2,
-stm32-cmake, STM32CubeF4's CMSIS and HAL, and FreeRTOS-Kernel. On Windows the
-firmware builds under the Visual Studio generator too, through a Ninja bridge.
+there is one: Embr (which supplies the firmware HAL/OS/drivers/board/codec,
+Embr Boot, Embr Link, simulator libraries, Renode models, and toolchain CMake
+recipes), vmx, Asio, Monocypher, Nayuki QR Code generator, CLI11, fmt, FTXUI,
+Crow, GoogleTest, SDL2, stm32-cmake, STM32CubeF4's CMSIS and HAL, and
+FreeRTOS-Kernel. On Windows the firmware builds under the Visual Studio
+generator too, through Embr's `EmbrFirmwareVsBridge` Ninja bridge.
 
 ## Presets
 
@@ -50,7 +59,7 @@ firmware builds under the Visual Studio generator too, through a Ninja bridge.
 | :-- | :-- |
 | `host-debug`, `host-release` | The host programs, libraries and tests |
 | `host-asan`, `host-tsan` | The same, with AddressSanitizer and UBSan, or ThreadSanitizer |
-| `firmware-debug`, `firmware-release` | `client.elf` for the STM32F411CE |
+| `firmware-debug`, `firmware-release` | `client.elf` (plus `client.embr` when `EMBR_BOOT_TOOL` is set), `vmxdeck_bootloader` (`.elf`/`.bin`/`.hex`), and `vmxdeck_test_app_*` for the STM32F411CE |
 | `web` | The web mixer's `.wasm`, and the C tests under Node (Emscripten) |
 | `macos-app` | The macOS app, through SwiftPM |
 | `windows-app` | The Windows app, through `dotnet` |

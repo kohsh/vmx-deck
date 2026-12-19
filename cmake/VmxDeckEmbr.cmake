@@ -1,6 +1,8 @@
 # Embr (https://github.com/kohsh/embr): the deck's firmware modules (codec,
-# OS, HAL, drivers, the bare board), Embr Boot, and the CMake recipes,
-# Renode models and Python they come with.
+# OS, HAL, drivers, the bare board), Embr Boot, Embr Link, digital-twin
+# simulator/test libraries (sim_panel, boot_bench, sim_test_support), and the
+# CMake recipes, Renode models, and Python tooling (including embr.workbench)
+# they come with.
 #
 # Included before project(): Embr's source is fetched (populated, not yet
 # added) so its toolchain recipes can run first; src/CMakeLists.txt adds it

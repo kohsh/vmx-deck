@@ -36,8 +36,8 @@ on USB never need to. `--pair` keeps a pairing code, its link and a QR code
 on the terminal, making a new one when it is used or expires.
 `--pairing-file <path>` keeps paired clients across runs (in memory
 otherwise), and `--no-pairing` lets any client in, for trusted networks only.
-Network clients must also encrypt (the
-Embr's [secure channel](https://github.com/kohsh/embr/blob/main/src/link/channel/README.md)); `--host-key-file <path>` keeps
+Network clients must also encrypt (Embr's
+[secure channel](https://github.com/kohsh/embr/blob/main/src/link/channel/README.md)); `--host-key-file <path>` keeps
 the host key, printed as `HOST KEY <fingerprint>`, across runs (a new one
 every run otherwise, which makes clients pair again).
 
@@ -48,9 +48,13 @@ macOS needs: Windows remembers app volumes itself); off without it.
 ## Inside
 
 `server/main.cpp` parses options and runs
-[Host Service](../host_service/README.md). This folder's library,
-`vmxdeck_server_core` (`vmxdeck::server_core`), is the session side shared
-with the apps: `vmxdeck::server::VmxBridge` adapts a vmx mixer to the
+[Host Service](../host_service/README.md) (which handles serial, TCP, web
+mixer via [Web Assets](../web_assets/README.md), and `--update-firmware` via
+Embr Boot's `embr::boot_update`). This folder's library, `vmxdeck_server_core`
+(`vmxdeck::server_core`), is the session side shared with the apps:
+`vmxdeck::server::VmxBridge` adapts a `vmx` mixer (`vmx::core`) to the
 protocol, and `vmxdeck::server::ServerSession` is one client's protocol state
-machine, which also checks a network client's token or pairing code with
-Embr's [pairing store](https://github.com/kohsh/embr/blob/main/src/link/pairing/README.md) before it lets the client in. API: [`vmxdeck_server`](https://kohsh.github.io/vmx-deck/group__vmxdeck__server.html).
+machine over Embr Link's `embr::link_transport`, checking a network client's
+token or pairing code with Embr's [pairing store](https://github.com/kohsh/embr/blob/main/src/link/pairing/README.md)
+(`embr::link_pairing`) before letting the client in. `vmxdeck_server_app` also
+links Embr Link's `embr::link_serial` for `--list-ports`. API: [`vmxdeck_server`](https://kohsh.github.io/vmx-deck/group__vmxdeck__server.html).

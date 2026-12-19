@@ -77,7 +77,7 @@ other web pages in the same browser:
 
 ## Encryption
 
-Network clients talk to the host through the
+Network clients talk to the host through
 Embr's [secure channel](https://github.com/kohsh/embr/blob/main/src/link/channel/README.md): an X25519 key agreement
 with the host's long-term **host key**, then XChaCha20-Poly1305 records. The
 pairing code, the token and every volume change travel encrypted, and an

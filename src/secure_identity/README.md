@@ -17,5 +17,8 @@ transports themselves are Embr's (`embr::link_channel`,
 `embr::link_pairing`, `embr::link_secure`).
 
 Used by [Web Client](../web_client/README.md) (the browser's end),
-[Server](../server/README.md), [Host Service](../host_service/README.md)
-and the [server test client](../server_test_client/README.md).
+[Server](../server/README.md), [Host Service](../host_service/README.md),
+[App Core](../app_core/README.md) and the
+[server test client](../server_test_client/README.md).
+
+API: [`vmxdeck_secure_identity`](https://kohsh.github.io/vmx-deck/group__vmxdeck__secure__identity.html).

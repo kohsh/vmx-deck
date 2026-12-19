@@ -83,7 +83,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     hal_start = add(Box("hal_start", 458, 1086, 300, 84, "embr::board_stm32f411ce_blackpill", "start-up · faults · syscalls · sysmem", "OBJECT (FW)", "firmware"))
     hal_if = add(Box("hal_if", 780, 1086, 232, 84, "embr::hal", "gpio | pwm | qtim | spi | uart | usb", "INTERFACE (C11)", "shared"))
     wp = add(Box("wp", 1048, 1086, 255, 84, "vmxdeck::wire_protocol", "frame (embr::codec) · codec · vmx_if", "STATIC (C11)", "shared"))
-    transport = add(Box("transport", 1518, 1086, 250, 84, "embr::link_* (Embr)", "TCP · serial · secure · pairing", "STATIC (C++20)", "host"))
+    transport = add(Box("transport", 1518, 1086, 250, 84, "embr::link_* (Embr)", "TCP · serial · secure · pairing", "STATIC (C11/C++20)", "host"))
     vmx_mock = add(Box("vmx_mock", 2530, 1086, 220, 84, "vmx::mock (from vmx)", "MockVolumeMixer · fakes", "EXT (HOST)", "external", True))
 
     # ---- Tier 2: Concrete Backends & Core Libraries (y = 854, h = 84) -------
@@ -97,7 +97,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     # ---- Tier 3: BSP, Drivers & Headless Sim Core (y = 622, h = 84) ---------
     board = add(Box("board", 482, 622, 248, 84, "vmxdeck::board (BSP OBJECT)", "stm32f411ce_blackpill (IRQs via hook)", "OBJECT (FW)", "firmware"))
     drivers = add(Box("drivers", 756, 622, 272, 84, "embr::drv (6)", "led · backlight · enc · st7789 · uart · usb", "INTERFACE (C11)", "shared"))
-    fp_core = add(Box("fp_core", 1168, 622, 280, 84, "vmxdeck::client_front_panel_sim", "_core: DeckPanelSpec (on Embr)", "STATIC (C++20)", "host"))
+    fp_core = add(Box("fp_core", 1168, 622, 280, 84, "vmxdeck::client_front_panel_sim", "DeckPanelSpec (on embr::sim_panel)", "STATIC (C++20)", "host"))
     host_service = add(Box("host_service", 1572, 622, 196, 84, "vmxdeck::host_service", "ClientHost · status", "STATIC (C++20)", "host"))
     app_core = add(Box("app_core", 2820, 622, 300, 84, "vmxdeck::app_core", "AppCore · AppSettings (+ _sdk dylib on macOS)", "STATIC (C++20)", "host"))
 
@@ -469,7 +469,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     # libraries (B) and the host side (C), with gutters between them.
     col_a, col_b, col_c = 3980, 4330, 4680
     bl_image = add(Box("bl_image", col_b, 1316, 270, 84, "embr::boot_image", "header · CRC-32 · hash · Ed25519", "STATIC (C11)", "shared"))
-    bl_proto = add(Box("bl_proto", col_c, 1316, 290, 84, "embr::boot_protocol", "COBS frames · commands · INFO", "STATIC (C11)", "shared"))
+    bl_proto = add(Box("bl_proto", col_c, 1316, 290, 84, "embr::boot_protocol", "COBS (embr::codec) · INFO", "STATIC (C11)", "shared"))
     bl_contract = add(Box("bl_contract", col_b, 1086, 270, 84, "embr::boot_contract", "slot words · mailbox · info block", "STATIC (C11)", "shared"))
     bl_core = add(Box("bl_core", col_b, 854, 270, 84, "embr::boot_core", "boot decision · update session", "STATIC (C11)", "shared"))
     bl_board = add(Box("bl_board", col_b, 622, 270, 84, "vmxdeck::bootloader_board", "F411 flash map · slot · mailbox", "STATIC (C11)", "shared"))
@@ -477,7 +477,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     bl_disp = add(Box("bl_disp", col_a - 300, 622, 280, 84, "embr::boot_port_stm32f4_display", "status screen · ST7789 · DMA", "STATIC (FW)", "firmware"))
     boot_app = add(Box("boot_app", col_a - 300, 1086, 280, 84, "embr::boot_app (+ _stm32f4)", "watchdog · confirm · touch · faults", "STATIC (FW)", "firmware"))
     bl_bsp = add(Box("bl_bsp", col_a, 622, 270, 84, "vmxdeck::bootloader_bsp", "Black Pill pins · clocks · LCD", "STATIC (FW)", "firmware"))
-    fw_update = add(Box("fw_update", col_c, 622, 290, 84, "embr::boot_update · bench", "Updater · FirmwareBench · faults", "STATIC (C++20)", "host"))
+    fw_update = add(Box("fw_update", col_c, 622, 290, 84, "embr::boot_update · bench", "DeviceUpdater · ReleaseCatalog · Bench", "STATIC (C++20)", "host"))
     bl_elf = add(Box("bl_elf", col_a, 392, 270, 84, "vmxdeck_bootloader", "sectors 0-2 · runs from RAM", "EXECUTABLE (FW)", "firmware"))
     bl_apps = add(Box("bl_apps", col_b, 392, 270, 84, "vmxdeck_test_app_*", "good · nusb · hang · crsh · late", "EXECUTABLE (FW)", "firmware"))
     fwtool = add(Box("fwtool", col_c, 392, 290, 84, "embr_boot_tool", "pack · info · update · 1200 touch", "EXECUTABLE", "host_exe"))
@@ -485,11 +485,6 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     bl_e2e = add(Box("bl_e2e", col_c, 130, 320, 86, "Renode bootloader e2e", "run_bootloader_e2e.py (E1-E14)", "END-TO-END", "test"))
 
     # External and shared inputs, along tracks under Tier 1
-    n_wp_bp = new_net("wire_protocol_to_bootloader_protocol", "private")
-    n_wp_bp.add_seg(1250, wp.bottom, 1250, 1440)
-    n_wp_bp.add_seg(1250, 1440, 4930, 1440)
-    n_wp_bp.add_seg(4930, 1440, 4930, bl_proto.bottom)
-    n_wp_bp.up_arrows.append((4930, bl_proto.bottom))
     n_mono_img = new_net("monocypher_to_firmware_image", "private")
     n_mono_img.add_seg(960, ext_mono.top, 960, 1456)
     n_mono_img.add_seg(960, 1456, 4440, 1456)

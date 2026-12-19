@@ -121,8 +121,8 @@ typedef struct vmxDeckClientDiag
     const char *pBoardName;
 
     /*
-     * The bootloader contract, from the firmware (0 / false / NULL under the
-     * standalone image and in host tests).
+     * The bootloader contract, from the firmware (0 / false / NULL when not
+     * running under a bootloader or in host tests).
      */
     /** @brief Bootloader version (major << 24 | minor << 16 | patch). */
     uint32_t bootloaderVersion;

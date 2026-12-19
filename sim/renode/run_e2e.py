@@ -13,10 +13,10 @@ presses over `EmbrPanelBridge.cs`, and verifies:
      board's spec.h declares (Renode's frame headers must advertise it too)
   2. Handshake (`CLIENT_HELLO` -> `SERVER_HELLO` -> Snapshot) + PC13 LED solid ON
   3. Knob 2 turn -> `SET_DEVICE_VOLUME` received by server
-  4. Knob 1 push -> `SET_DEVICE_MUTE` received by server
-  5. Mode cycling across all 5 modes with distinct RGB565 framebuffers
-  6. Settings mode Backlight adjustment -> real TIM2_CH2 PWM duty drops 100% -> 70%
-  7. Long-press Knob 2 -> Display Sleep (0% PWM + all-black screen) & Wake (70% PWM)
+  4. Knob 2 push -> `SET_DEVICE_MUTE` received by server
+  5. Settings mode Backlight adjustment -> real TIM2_CH2 PWM duty drops 100% -> 70%
+  6. Mode cycling across all 5 modes with distinct RGB565 framebuffers
+  7. Long-press Knob 1 -> Display Sleep (0% PWM + all-black screen) & Wake (70% PWM)
 
 Then boots the deck again on USB-C: `EmbrUsbOtgFs.cs` (Embr) models the
 STM32 OTG_FS controller and the computer on the other end of the cable, which

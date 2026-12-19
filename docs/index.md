@@ -1,7 +1,11 @@
 # VMX Deck Documentation
 
 VMX Deck controls the volume of every audio device and app on a computer from
-a menu bar or tray app, a hardware deck or a phone. The project's
+a menu bar or tray app, a hardware deck or a phone. It builds on
+[vmx](https://kohsh.github.io/vmx/) for cross-platform audio mixing and
+[Embr](https://kohsh.github.io/embr/) for embedded firmware modules, the USB
+bootloader, encrypted link transports, digital-twin simulation, and developer
+workbench tooling. The project's
 [README](https://github.com/kohsh/vmx-deck#readme) introduces it; this site is for working on it.
 
 The documentation has two halves, and the second follows the

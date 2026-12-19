@@ -59,10 +59,6 @@
 
 /* ==== Types =============================================================== */
 
-/**
- * @brief System-wide OS backend interface and shared synchronization/task
- *        handles.
- */
 /** @brief The tasks that check in with the bootloader's watchdog. */
 typedef enum vmxDeckBootTask
 {
@@ -72,6 +68,10 @@ typedef enum vmxDeckBootTask
     VMXDECK_BOOT_TASK_COUNT
 } vmxDeckBootTask_t;
 
+/**
+ * @brief System-wide OS backend interface and shared synchronization/task
+ *        handles.
+ */
 typedef struct vmxDeckSystemOs
 {
     embrOs_t       api;
@@ -140,8 +140,8 @@ typedef struct vmxDeckSystem
     vmxDeckSystemDevices_t devices;
     /** @brief Portable client core state & render buffers. */
     vmxDeckSystemCore_t core;
-    /** @brief The app's side of the bootloader contract (inert when the
-     *         standalone image runs). */
+    /** @brief The app's side of the bootloader contract (inert when no
+     *         bootloader info block is present). */
     embrBootApp_t boot;
 } vmxDeckSystem_t;
 

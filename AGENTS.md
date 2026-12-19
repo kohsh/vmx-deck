@@ -30,7 +30,9 @@ this file to match.
 - **Strict layering.** Firmware: HAL ⟂ OS ⟂ drivers ⟂ app. No STM32CubeF4 or
   FreeRTOS types or headers above Embr's `embr::hal` / `embr::os` interfaces,
   and no headers leaking across layers. Drivers hold no global state;
-  board-specific values live in the board package's config.
+  board-specific values live in the board package's config. Embr is pinned in
+  `cmake/VmxDeckEmbr.cmake` (`VMXDECK_EMBR_TAG`) and auto-synced into
+  `.embr/src` by `sim/embr_paths.py` (or overridden via `EMBR_SOURCE_DIR`).
 - **Shared contracts have one source of truth.** Wire format and USB identity
   live in `src/wire_protocol/include/vmxdeck/wire_protocol/` and are shared by
   firmware, server and test client.
@@ -83,7 +85,9 @@ python3 vmxdeck.py --run gate        # or gate-full: adds host-asan and host-tsa
 
 The gate runs, stopping at the first failure: `format-check`; the
 `firmware-debug` and `firmware-release` builds; the `host-debug` build and
-`ctest`; both again with Ninja when it's installed (as CI does); the full-ELF Renode e2e and the bootloader e2e; docs (0 Doxygen
+`ctest`; `firmware-debug` and `host-debug` again with Ninja when it's installed
+(as CI does), verifying `client.elf` in every firmware variant; the full-ELF
+Renode e2e and the bootloader e2e; docs (0 Doxygen
 warnings, then `tools/docs/check_site.py`); `lint` (any clang-tidy finding
 fails); and `web-test` when Emscripten is installed. It configures a preset
 whose build directory doesn't exist yet. For threading or memory-sensitive

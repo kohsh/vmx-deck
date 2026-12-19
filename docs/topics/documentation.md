@@ -22,11 +22,22 @@ python3 vmxdeck.py --run docs        # build/docs/html/index.html
   [README](../../README.md) is for GitHub only.
 
 Pages are plain GitHub Markdown, with links and image paths relative to the
-page, so they read the same on GitHub and on the site. A small input filter
-([`tools/docs/md_filter.py`](../../tools/docs/md_filter.py)) adapts them for
-Doxygen: it reduces image paths to file names, which Doxygen finds in
-`IMAGE_PATH` and copies into the site, turns links to files outside the
-docs into links to GitHub, and names each page. Diagrams are Mermaid, which both render.
+page, so they read the same on GitHub and on the site. The documentation
+pipeline builds on Embr's `embr.docs` tooling:
+
+- [`tools/docs/md_filter.py`](../../tools/docs/md_filter.py) wraps Embr's
+  `embr.docs.md_filter` to adapt Markdown for Doxygen (reducing image paths to
+  filenames found in `IMAGE_PATH`, turning links outside the docs into GitHub
+  links, and naming each page). Diagrams are Mermaid or Graphviz `@dot`.
+- [`tools/docs/embr_tag.py`](../../tools/docs/embr_tag.py) generates
+  `build/docs/embr.tag` from the pinned Embr checkout so Doxygen's `TAGFILES`
+  cross-links Embr symbols directly to <https://kohsh.github.io/embr/>.
+- [`tools/docs/generate_build_graph.py`](../../tools/docs/generate_build_graph.py)
+  drives Embr's `embr.docs.build_graph` engine to render and overlap-check
+  `docs/build_dependency_graph.svg`.
+- [`tools/docs/check_site.py`](../../tools/docs/check_site.py) verifies that
+  every expected topic, target, and API group HTML page was produced (run
+  automatically by `vmxdeck.py --run docs` and CI).
 
 ## Demo Media
 

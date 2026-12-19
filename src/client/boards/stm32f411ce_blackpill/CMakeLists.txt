@@ -1,12 +1,12 @@
 # WeAct STM32F411CEU6 Black Pill Board Support Package (BSP).
 #
 # Built as an OBJECT library so weak Cortex-M interrupt vector overrides
-# (`board_irqs.c`) and newlib runtime stubs (`syscalls.c`, `sysmem.c`) are
-# always linked into `client.elf`.
+# (`board_irqs.c`) are always linked into `client.elf` (newlib runtime stubs
+# live in Embr's `embr::board_stm32f411ce_blackpill`).
 
 # ==== Sources =================================================================
 
-# Project-owned sources built with strict warnings; the newlib stubs are not.
+# Project-owned sources built with strict warnings.
 set(vmxdeck_board_strict_sources
   board_boot.c
   board_config.c

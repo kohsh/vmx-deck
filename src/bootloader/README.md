@@ -3,7 +3,11 @@
 **Container group** (C11 firmware). The VMX Deck's USB bootloader, built on
 [Embr](https://github.com/kohsh/embr#readme) Boot ([design](https://github.com/kohsh/embr/blob/main/docs/design/embr_boot_design.md)), and its
 test apps. The deck's firmware runs from the bootloader's slot; nothing
-outside `src/bootloader/` and `tests/bootloader/` links these targets.
+outside `src/bootloader/` and `tests/bootloader/` links
+`vmxdeck::bootloader_board` or `vmxdeck::bootloader_bsp` (the deck's `client`
+includes `boards/<board>/flash_map.cmake` and links Embr's `embr::boot_app`,
+while `host_service`, `app_core` and `client_front_panel_sim` link Embr's
+`embr::boot_update` and `embr::boot_bench`).
 
 Embr Boot's C11 libraries (host and firmware), and this deck's board:
 

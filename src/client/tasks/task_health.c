@@ -8,7 +8,7 @@
  * last feed: a stuck or starved task lets the watchdog reset the chip. Healthy
  * means a feed within the last second. After 10 s healthy the image is
  * confirmed (it stops being on trial); after 60 s the crash count is cleared.
- * Under the standalone image every step is a no-op.
+ * If no bootloader info block is present every step is a no-op.
  */
 
 /* ==== Application Includes ================================================ */

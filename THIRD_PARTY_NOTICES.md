@@ -6,10 +6,11 @@ license texts of the libraries it links, under `licenses/`.
 
 | Software | Used in | License |
 | :-- | :-- | :-- |
+| [Embr](https://github.com/kohsh/embr) | Firmware, bootloader, host apps, server, web mixer | MIT |
 | [vmx](https://github.com/kohsh/vmx) | Host apps, server | MIT |
 | [asio](https://github.com/chriskohlhoff/asio) | Host apps, server | Boost Software License 1.0 |
 | [Crow](https://github.com/CrowCpp/Crow) | Host apps, server (web mixer) | BSD 3-Clause |
-| [Monocypher](https://github.com/LoupVaillant/Monocypher) | Host apps, server, web mixer (encryption) | BSD 2-Clause or CC0 |
+| [Monocypher](https://github.com/LoupVaillant/Monocypher) | Host apps, server, web mixer (encryption); bootloader (Ed25519 signature verification) | BSD 2-Clause or CC0 |
 | [QR Code generator](https://github.com/nayuki/QR-Code-generator) | Host apps, server (pairing) | MIT (text below) |
 | [CLI11](https://github.com/CLIUtils/CLI11) | Server | BSD 3-Clause |
 | [{fmt}](https://github.com/fmtlib/fmt) | Server | MIT |

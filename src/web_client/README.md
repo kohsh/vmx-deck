@@ -26,7 +26,7 @@ The desktop apps serve it **by default** (`server` needs `--web`). A phone or ta
 scan the QR code from the app's **Add Device** (or `server --pair`), or open
 the page and enter the code. Or approve it on the host: while the page asks
 for a code it is listed in the app's panel or flyout, with **Approve**. The browser keeps its token, so pairing happens
-once per browser. Everything it sends goes through the
+once per browser. Everything it sends goes through
 Embr's [secure channel](https://github.com/kohsh/embr/blob/main/src/link/channel/README.md) (as VMX Deck's [Secure Identity](../secure_identity/README.md)), and the browser pins the host
 key the pairing link names: it sends nothing to a host with another key.
 See [Security](../../docs/topics/security.md).
@@ -34,12 +34,13 @@ See [Security](../../docs/topics/security.md).
 ## Building
 
 `vmxdeck_web_client` (`vmxdeck::web_client`) is a small C API over Client
-Core: feed it bytes, tick it, take the bytes to send, read the devices and
-sessions, set volume and mute. The `web` preset compiles it into a 22 KB
-standalone `vmxdeck_web_client.wasm` with no imports, and `page/` holds the
-page that drives it. Host builds build and embed the `.wasm` themselves when
-Emscripten is installed; a host built without it serves a page saying how to
-add it.
+Core, [Wire Protocol](../wire_protocol/README.md) (on `embr::codec`), and
+[Secure Identity](../secure_identity/README.md) (on `embr::link_channel`): feed
+it bytes, tick it, take the bytes to send, read the devices and sessions, set
+volume and mute. The `web` preset compiles it into a ~60 KB standalone
+`vmxdeck_web_client.wasm` with no imports, and `page/` holds the page that
+drives it. Host builds build and embed the `.wasm` themselves when Emscripten
+is installed; a host built without it serves a page saying how to add it.
 
 ```console
 cmake --preset web && cmake --build --preset web && ctest --preset web   # the C tests in WebAssembly, under Node

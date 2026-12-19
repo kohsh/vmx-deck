@@ -10,7 +10,7 @@
 
 ### Decks on v0.4.0 or earlier: a one-time install
 
-From this release the deck runs a USB bootloader, which installs firmware
+Since v0.5.0 the deck runs a USB bootloader, which installs firmware
 updates over USB with no debug probe. A deck from v0.4.0 or earlier doesn't
 have it yet, and moves over once, with a debug probe on its SWD header
 (SWDIO, SWCLK, GND), such as the WeAct Mini Debugger:
