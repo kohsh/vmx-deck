@@ -1,0 +1,38 @@
+//
+// rp2350_pico2_common.repl - Shared VMX Deck front-panel peripherals for
+// Raspberry Pi Pico 2 (RP2350 ARM & RISC-V):
+//  - GMT020-02 LCD (EmbrSt7789.cs) on SPI0, CS/DC/RST on GP6/GP5/GP4;
+//  - two knobs (EmbrQuadEncoder.cs): K1 (NAV/SEL, encoder1) on PIO0 SM0 with
+//    switch on GP12; K2 (VOL/MUTE, encoder2) on PIO0 SM1 with switch on GP15;
+//  - EmbrPanelBridge.cs on TCP port 9100: GP25 active-high LED and backlight
+//    duty from PWM3_B (GP7, 0..100%).
+//
+
+panel: Miscellaneous.EmbrSt7789 @ spi0
+    // Must match VMXDECK_BOARD_DISPLAY_WIDTH / _HEIGHT in
+    // src/client/boards/rp2350_pico2_common/include/vmxdeck/board/spec.h.
+    width: 320
+    height: 240
+
+knob_vol: Miscellaneous.EmbrQuadEncoder @ none
+    counterAddress: 0x50200F00  // PIO0 SM0 quadrature count mirror
+    2 -> gpio@12
+
+knob_sel: Miscellaneous.EmbrQuadEncoder @ none
+    counterAddress: 0x50200F04  // PIO0 SM1 quadrature count mirror
+    2 -> gpio@15
+
+panel_bridge: Miscellaneous.EmbrPanelBridge @ none
+    display: panel
+    port: 9100
+    encoder1: knob_vol
+    encoder2: knob_sel
+    backlightAddress: 0x400A881C  // PWM slice 3, channel B (GP7)
+    backlightMax: 100
+    ledActiveLow: false
+
+gpio:
+    6 -> panel@0
+    5 -> panel@1
+    4 -> panel@2
+    25 -> panel_bridge@0

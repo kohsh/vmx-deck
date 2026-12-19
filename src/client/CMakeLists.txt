@@ -78,6 +78,9 @@ function(vmxdeck_add_client_image target)
 
   # The raw .bin beside the ELF: what embr_boot_tool packs.
   vmxdeck_generate_binary_file(${target})
+  if(COMMAND pico_add_extra_outputs)
+    pico_add_extra_outputs(${target})
+  endif()
 endfunction()
 
 vmxdeck_enable_strict_c_warnings_on_sources(${vmxdeck_client_app_sources})

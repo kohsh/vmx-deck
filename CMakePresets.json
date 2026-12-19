@@ -114,6 +114,50 @@
       }
     },
     {
+      "name": "firmware-pico2-arm-debug",
+      "inherits": "vmxdeck-base",
+      "displayName": "Firmware Debug (Pico 2 RP2350 ARM)",
+      "binaryDir": "${sourceDir}/build/firmware-pico2-arm-debug",
+      "cacheVariables": {
+        "VMXDECK_TARGET": "firmware",
+        "VMXDECK_BOARD": "rp2350_pico2_arm",
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "firmware-pico2-arm-release",
+      "inherits": "vmxdeck-base",
+      "displayName": "Firmware Release (Pico 2 RP2350 ARM)",
+      "binaryDir": "${sourceDir}/build/firmware-pico2-arm-release",
+      "cacheVariables": {
+        "VMXDECK_TARGET": "firmware",
+        "VMXDECK_BOARD": "rp2350_pico2_arm",
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "firmware-pico2-riscv-debug",
+      "inherits": "vmxdeck-base",
+      "displayName": "Firmware Debug (Pico 2 RP2350 RISC-V)",
+      "binaryDir": "${sourceDir}/build/firmware-pico2-riscv-debug",
+      "cacheVariables": {
+        "VMXDECK_TARGET": "firmware",
+        "VMXDECK_BOARD": "rp2350_pico2_riscv",
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "firmware-pico2-riscv-release",
+      "inherits": "vmxdeck-base",
+      "displayName": "Firmware Release (Pico 2 RP2350 RISC-V)",
+      "binaryDir": "${sourceDir}/build/firmware-pico2-riscv-release",
+      "cacheVariables": {
+        "VMXDECK_TARGET": "firmware",
+        "VMXDECK_BOARD": "rp2350_pico2_riscv",
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
       "name": "macos-app",
       "inherits": "vmxdeck-base",
       "displayName": "macOS menu bar app (app SDK, SwiftPM build, signed VMX Deck.app)",
@@ -201,6 +245,26 @@
     {
       "name": "firmware-g474-release",
       "configurePreset": "firmware-g474-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "firmware-pico2-arm-debug",
+      "configurePreset": "firmware-pico2-arm-debug",
+      "configuration": "Debug"
+    },
+    {
+      "name": "firmware-pico2-arm-release",
+      "configurePreset": "firmware-pico2-arm-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "firmware-pico2-riscv-debug",
+      "configurePreset": "firmware-pico2-riscv-debug",
+      "configuration": "Debug"
+    },
+    {
+      "name": "firmware-pico2-riscv-release",
+      "configurePreset": "firmware-pico2-riscv-release",
       "configuration": "Release"
     },
     {

@@ -1,0 +1,7 @@
+#
+# load_elf_rp2350_riscv.resc — Standalone ELF loader for RP2350 Hazard3 RISC-V:
+# restores BootROM entry PC (0x00007DFC) after LoadELF.
+#
+sysbus LoadELF $elf
+sysbus.cpu PC 0x00007DFC
+start

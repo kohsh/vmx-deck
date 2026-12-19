@@ -40,11 +40,14 @@ add_executable(vmxdeck_bootloader main.c bl_screen.h)
 
 # The screen, if this build has one (VMXDECK_BL_DISPLAY): the display port
 # and its text, or the same calls doing nothing, with no display code linked.
+set(_vmxdeck_bl_strict_sources main.c)
 if(VMXDECK_BL_DISPLAY AND VMXDECK_BOOT_PORT_DISPLAY_TARGET)
+  list(APPEND _vmxdeck_bl_strict_sources bl_screen.c)
   target_sources(vmxdeck_bootloader PRIVATE bl_screen.c)
   target_link_libraries(vmxdeck_bootloader
     PRIVATE ${VMXDECK_BOOT_PORT_DISPLAY_TARGET})
 else()
+  list(APPEND _vmxdeck_bl_strict_sources bl_screen_none.c)
   target_sources(vmxdeck_bootloader PRIVATE bl_screen_none.c)
 endif()
 
@@ -56,10 +59,15 @@ target_link_libraries(vmxdeck_bootloader
     ${VMXDECK_MCU_LINK_TARGETS}
 )
 if(VMXDECK_BOOTLOADER_LINKER_SCRIPT)
-  target_link_options(vmxdeck_bootloader PRIVATE
-    -T "${VMXDECK_BOOTLOADER_LINKER_SCRIPT}")
-  set_property(TARGET vmxdeck_bootloader APPEND PROPERTY
-    LINK_DEPENDS "${VMXDECK_BOOTLOADER_LINKER_SCRIPT}")
+  if(COMMAND pico_set_linker_script)
+    pico_set_linker_script(
+      vmxdeck_bootloader "${VMXDECK_BOOTLOADER_LINKER_SCRIPT}")
+  else()
+    target_link_options(vmxdeck_bootloader PRIVATE
+      -T "${VMXDECK_BOOTLOADER_LINKER_SCRIPT}")
+    set_property(TARGET vmxdeck_bootloader APPEND PROPERTY
+      LINK_DEPENDS "${VMXDECK_BOOTLOADER_LINKER_SCRIPT}")
+  endif()
   set_target_properties(vmxdeck_bootloader PROPERTIES
     EMBR_OWN_LINKER_SCRIPT ON)
 endif()
@@ -74,8 +82,13 @@ target_compile_definitions(vmxdeck_bootloader
 )
 target_compile_options(vmxdeck_bootloader PRIVATE -Os)
 target_compile_features(vmxdeck_bootloader PRIVATE c_std_11)
-vmxdeck_enable_strict_c_warnings(vmxdeck_bootloader)
+vmxdeck_enable_strict_c_warnings_on_sources(${_vmxdeck_bl_strict_sources})
 vmxdeck_enable_fatal_link_warnings(vmxdeck_bootloader)
+if(COMMAND pico_enable_stdio_uart)
+  pico_enable_stdio_uart(vmxdeck_bootloader 0)
+  pico_enable_stdio_usb(vmxdeck_bootloader 0)
+  pico_set_printf_implementation(vmxdeck_bootloader none)
+endif()
 # Code runs from RAM by design, so its load segment is writable and executable.
 target_link_options(vmxdeck_bootloader PRIVATE -Wl,--no-warn-rwx-segments)
 
@@ -84,3 +97,6 @@ target_link_options(vmxdeck_bootloader PRIVATE -Wl,--no-warn-rwx-segments)
 vmxdeck_print_size_of_target(vmxdeck_bootloader)
 vmxdeck_generate_binary_file(vmxdeck_bootloader)
 vmxdeck_generate_hex_file(vmxdeck_bootloader)
+if(COMMAND pico_add_extra_outputs)
+  pico_add_extra_outputs(vmxdeck_bootloader)
+endif()

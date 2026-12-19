@@ -32,6 +32,8 @@ SLOT_SIZE = 448 * 1024
 BOARD_PRESET_PREFIX: dict[str, str] = {
     "stm32f411ce_blackpill": "firmware",
     "stm32g474ce_weact": "firmware-g474",
+    "rp2350_pico2_arm": "firmware-pico2-arm",
+    "rp2350_pico2_riscv": "firmware-pico2-riscv",
 }
 
 

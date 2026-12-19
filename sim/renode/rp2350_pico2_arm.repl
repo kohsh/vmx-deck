@@ -1,0 +1,5 @@
+//
+// rp2350_pico2_arm.repl - VMX Deck for Renode (Pico 2 RP2350 ARM Cortex-M33).
+//
+using "renode/boards/rp2350_pico2_arm.repl"
+using "sim/renode/rp2350_pico2_common.repl"

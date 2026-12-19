@@ -93,6 +93,10 @@ FIRMWARE_PRESETS = (
     "firmware-release",
     "firmware-g474-debug",
     "firmware-g474-release",
+    "firmware-pico2-arm-debug",
+    "firmware-pico2-arm-release",
+    "firmware-pico2-riscv-debug",
+    "firmware-pico2-riscv-release",
 )
 BOARDS: tuple[BoardPresetSpec, ...] = (
     BoardPresetSpec(
@@ -110,6 +114,22 @@ BOARDS: tuple[BoardPresetSpec, ...] = (
         firmware_release_preset="firmware-g474-release",
         bootloader_board="stm32g474ce_weact",
         required_prereqs=("cmake", "arm_gcc"),
+    ),
+    BoardPresetSpec(
+        name="rp2350_pico2_arm",
+        label="Pico 2 RP2350 (ARM Cortex-M33)",
+        firmware_debug_preset="firmware-pico2-arm-debug",
+        firmware_release_preset="firmware-pico2-arm-release",
+        bootloader_board="rp2350_pico2_arm",
+        required_prereqs=("cmake", "arm_gcc", "picotool"),
+    ),
+    BoardPresetSpec(
+        name="rp2350_pico2_riscv",
+        label="Pico 2 RP2350 (Hazard3 RISC-V)",
+        firmware_debug_preset="firmware-pico2-riscv-debug",
+        firmware_release_preset="firmware-pico2-riscv-release",
+        bootloader_board="rp2350_pico2_riscv",
+        required_prereqs=("cmake", "riscv_gcc", "picotool"),
     ),
 )
 APP_PRESET = "macos-app" if IS_MACOS else ("windows-app" if IS_WINDOWS else "")
@@ -324,6 +344,10 @@ class WorkspaceState:
     @property
     def has_arm(self) -> bool:        return self._found("arm_gcc")
     @property
+    def has_riscv(self) -> bool:      return self._found("riscv_gcc")
+    @property
+    def has_picotool(self) -> bool:   return self._found("picotool")
+    @property
     def has_renode(self) -> bool:     return self._found("renode")
     @property
     def has_docs_tools(self) -> bool: return self._found("docs")
@@ -397,6 +421,30 @@ def _preset_specs(host_preset: str, fw_preset: str, statuses: list[PrereqStatus]
             "firmware-g474-release",
             "WeAct STM32G474CE Release ELF (-Os size-optimized client.elf)",
             lambda: bool(find_built_binary("firmware-g474-release", "src/client", "client.elf")),
+            lambda: ws.has_cmake,
+        ),
+        PresetSpec(
+            "firmware-pico2-arm-debug",
+            "Pico 2 RP2350 ARM Debug ELF (FreeRTOS + vmxdeck_client_core -> client.elf)",
+            lambda: bool(find_built_binary("firmware-pico2-arm-debug", "src/client", "client.elf")),
+            lambda: ws.has_cmake,
+        ),
+        PresetSpec(
+            "firmware-pico2-arm-release",
+            "Pico 2 RP2350 ARM Release ELF (-Os size-optimized client.elf)",
+            lambda: bool(find_built_binary("firmware-pico2-arm-release", "src/client", "client.elf")),
+            lambda: ws.has_cmake,
+        ),
+        PresetSpec(
+            "firmware-pico2-riscv-debug",
+            "Pico 2 RP2350 RISC-V Debug ELF (FreeRTOS + vmxdeck_client_core -> client.elf)",
+            lambda: bool(find_built_binary("firmware-pico2-riscv-debug", "src/client", "client.elf")),
+            lambda: ws.has_cmake,
+        ),
+        PresetSpec(
+            "firmware-pico2-riscv-release",
+            "Pico 2 RP2350 RISC-V Release ELF (-Os size-optimized client.elf)",
+            lambda: bool(find_built_binary("firmware-pico2-riscv-release", "src/client", "client.elf")),
             lambda: ws.has_cmake,
         ),
     ]
@@ -808,20 +856,22 @@ def recipe_flash_bootloader(
 ) -> int:
     env = build_child_env()
     target_board = board or board_for_firmware_preset(fw_preset).name
+    is_rp2350 = target_board.startswith("rp2350_")
     openocd = find_flash_tools(env.get("PATH")).get("openocd")
-    if not openocd and IS_WINDOWS and not dry_run:
-        print(c_yellow("  `openocd` not found; installing portable xPack OpenOCD for Windows..."))
-        if install_openocd_portable_windows():
-            env = build_child_env()
-            openocd = find_flash_tools(env.get("PATH")).get("openocd")
-    if not openocd and not dry_run:
-        print(
-            c_red(
-                "  `openocd` not found. Install via Prerequisites [p] "
-                "(macOS: `brew install open-ocd`, Linux: `sudo apt install openocd`)."
+    if not is_rp2350:
+        if not openocd and IS_WINDOWS and not dry_run:
+            print(c_yellow("  `openocd` not found; installing portable xPack OpenOCD for Windows..."))
+            if install_openocd_portable_windows():
+                env = build_child_env()
+                openocd = find_flash_tools(env.get("PATH")).get("openocd")
+        if not openocd and not dry_run:
+            print(
+                c_red(
+                    "  `openocd` not found. Install via Prerequisites [p] "
+                    "(macOS: `brew install open-ocd`, Linux: `sudo apt install openocd`)."
+                )
             )
-        )
-        return 1
+            return 1
     bootloader = find_built_binary(fw_preset, "src/bootloader/firmware/bootloader", "vmxdeck_bootloader.bin")
     if not bootloader:
         print(c_red(f"  vmxdeck_bootloader.bin not found for preset `{fw_preset}`. Build `{fw_preset}` first."))
@@ -830,22 +880,28 @@ def recipe_flash_bootloader(
         package = _pack_client(host_preset, fw_preset, Path(work) / "client.embr", board=target_board)
         if not package:
             return 1
-        full_hex = Path(work) / "vmx-deck-full.hex"
-        rc = run_cmd_live(
-            [
-                sys.executable, "-B", str(REPO_ROOT / "tools/firmware/full_image.py"),
-                "--bootloader", str(bootloader), "--package", str(package),
-                "--out", str(full_hex), "--board", target_board,
-            ]
-        )
+        out_name = "vmx-deck-full.uf2" if is_rp2350 else "vmx-deck-full.hex"
+        full_img = Path(work) / out_name
+        full_cmd = [
+            sys.executable, "-B", str(REPO_ROOT / "tools/firmware/full_image.py"),
+            "--bootloader", str(bootloader), "--package", str(package),
+            "--out", str(full_img), "--board", target_board,
+        ]
+        if is_rp2350:
+            full_cmd.append("--uf2")
+        rc = run_cmd_live(full_cmd)
         if rc != 0:
             return rc
-        print(c_cyan(f"\n  Bootloader + client over SWD ({probe} probe):"))
-        print("    SWDIO(PA13), SWCLK(PA14), GND; the deck powered over USB-C.")
-        mcu = "stm32g4" if target_board == "stm32g474ce_weact" else "stm32f4"
+        if is_rp2350:
+            mcu = "rp2350"
+            print(c_cyan(f"\n  Bootloader + client for {target_board} (BOOTSEL UF2 / {probe} SWD):"))
+        else:
+            mcu = "stm32g4" if target_board == "stm32g474ce_weact" else "stm32f4"
+            print(c_cyan(f"\n  Bootloader + client over SWD ({probe} probe):"))
+            print("    SWDIO(PA13), SWCLK(PA14), GND; the deck powered over USB-C.")
         cmd = [
             sys.executable, "-B", str(REPO_ROOT / "tools/firmware/install_bootloader.py"),
-            "--image", str(full_hex), "--mcu", mcu, "--probe", probe, "--speed", str(speed_khz),
+            "--image", str(full_img), "--mcu", mcu, "--probe", probe, "--speed", str(speed_khz),
         ]
         if openocd:
             cmd += ["--openocd", str(openocd)]

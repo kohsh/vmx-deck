@@ -1,0 +1,11 @@
+#
+# vmxdeck_usb_rp2350_arm.resc - Attaches Embr's RP2350 USB DPRAM controller to
+# the ARM Cortex-M33 machine (NVIC IRQ 14).
+#
+
+include @renode/models/EmbrUsbHostServer.cs
+include @renode/models/EmbrRp2350Usb.cs
+
+machine LoadPlatformDescriptionFromString "usb_dpram: Memory.ArrayMemory @ sysbus 0x50100000 { size: 0x1000 }"
+machine LoadPlatformDescriptionFromString "usb: USB.EmbrRp2350Usb @ sysbus 0x50110000 { dpram: usb_dpram; -> nvic@14 }"
+sysbus.usb StartSockets $usbDataPort $usbCmdPort

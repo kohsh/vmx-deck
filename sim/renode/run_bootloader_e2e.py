@@ -3,9 +3,10 @@
 Bootloader end-to-end test in Renode (Embr's docs/design/embr_boot_design.md).
 
 Runs Embr Boot's scenarios (embr.renode.boot_e2e, E1-E9) on the selected deck
-board (`stm32f411ce_blackpill` or `stm32g474ce_weact`), driven by
-embr_boot_tool over the emulated USB cable, with the deck's test apps
-(vmxdeck_test_app_<kind>.bin) packed and signed with the test key:
+board (`stm32f411ce_blackpill`, `stm32g474ce_weact`, `rp2350_pico2_arm`, or
+`rp2350_pico2_riscv`), driven by embr_boot_tool over the emulated USB cable,
+with the deck's test apps (vmxdeck_test_app_<kind>.bin) packed and signed with
+the test key:
 
   E1  a fresh board: update mode, reason no-app
   E2  first install (GOOD 1.0.0): the app boots, confirms itself, answers
@@ -156,7 +157,13 @@ def pack_with_key(bench: Bench, body: Path, version: str, key: Path, key_id: int
 
 def deck_scenarios(client_bin: Path, server: Path, board_name: str,
                    release_key: Path | None) -> Callable[[Bench, Renode], None]:
-    other_board = "stm32g474ce_weact" if board_name == "stm32f411ce_blackpill" else "stm32f411ce_blackpill"
+    other_board_map = {
+        "stm32f411ce_blackpill": "stm32g474ce_weact",
+        "stm32g474ce_weact": "stm32f411ce_blackpill",
+        "rp2350_pico2_arm": "rp2350_pico2_riscv",
+        "rp2350_pico2_riscv": "rp2350_pico2_arm",
+    }
+    other_board = other_board_map.get(board_name, "stm32f411ce_blackpill")
     other_board_id, other_load_addr = deck_firmware.board_flash_params(other_board)
 
     def e10(bench: Bench, renode: Renode) -> None:
@@ -262,7 +269,17 @@ def main() -> int:
         return 2
     board_id, load_address = deck_firmware.board_flash_params(args.board)
     renode_vars = deck_firmware.board_renode_vars(args.board)
-    expected_opt = "0xaa0007" if args.board == "stm32f411ce_blackpill" else None
+    expected_opt = (
+        "0xaa0007"
+        if args.board == "stm32f411ce_blackpill"
+        else ("0x3000000" if args.board.startswith("rp2350_") else None)
+    )
+    if args.board.startswith("rp2350_"):
+        reset_cause_addr = "0x4010002C"
+        reset_cause_pin = "0x00040000"
+    else:
+        reset_cause_addr = "0x60000004"
+        reset_cause_pin = "0x04000000"
     board = BootBoard(
         renode_script=f"{renode_path_add()}; {renode_vars}; include @sim/renode/vmxdeck_client_usb.resc",
         bootloader_elf=firmware / "bootloader/vmxdeck_bootloader.elf",
@@ -272,6 +289,8 @@ def main() -> int:
         load_address=load_address,
         name=args.board,
         expected_option_bytes=expected_opt,
+        reset_cause_address=reset_cause_addr,
+        reset_cause_pin=reset_cause_pin,
     )
     return run(repo, board, Path(args.fwtool),
                extra=deck_scenarios(client_bin, Path(args.server), args.board,
