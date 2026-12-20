@@ -97,13 +97,15 @@ REFERENCED_BY_RELATION = YES
 REFERENCES_RELATION    = YES
 REFERENCES_LINK_SOURCE = YES
 
-# HTML output & navigation (styled with doxygen-awesome-css v2.5.0 matching kohsh/vmx)
+# HTML output & navigation (styled with doxygen-awesome-css v2.5.0 matching kohsh/vmx;
+# docs/theme/ vendors its CSS, darkmode-toggle and tabs JS unmodified from the v2.5.0 tag)
 GENERATE_HTML          = YES
 HTML_OUTPUT            = html
 HTML_HEADER            = docs/theme/header.html
 HTML_EXTRA_STYLESHEET  = docs/theme/doxygen-awesome.css \
                          docs/vmxdeck-theme.css
-HTML_EXTRA_FILES       = docs/theme/doxygen-awesome-darkmode-toggle.js
+HTML_EXTRA_FILES       = docs/theme/doxygen-awesome-darkmode-toggle.js \
+                         docs/theme/doxygen-awesome-tabs.js
 HTML_COLORSTYLE        = LIGHT
 HTML_COLORSTYLE_HUE    = 209
 HTML_COLORSTYLE_SAT    = 140
