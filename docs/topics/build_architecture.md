@@ -1,6 +1,6 @@
 # Build Architecture
 
-Unified CMake build architecture spanning **C11 STM32F411CE FreeRTOS firmware & USB bootloader** (`VMXDECK_TARGET=firmware`), **C++20 host executables, libraries, apps, and test suites** (`VMXDECK_TARGET=host`), and **WebAssembly browser client & tests** (`VMXDECK_TARGET=web`), built on **[Embr](https://kohsh.github.io/embr/)** (`embr::*` C11/C++20 modules and toolchain recipes) and **[vmx](https://kohsh.github.io/vmx/)** (`vmx::core`, `vmx::mock`) with strict `PUBLIC`/`PRIVATE`/`INTERFACE` include boundaries.
+Unified CMake build architecture spanning **C11 FreeRTOS firmware & USB bootloader for six deck boards** (`VMXDECK_TARGET=firmware`: STM32F411CE, STM32G474CE, RP2350 ARM and RISC-V, ESP32-P4, ESP32-S3), **C++20 host executables, libraries, apps, and test suites** (`VMXDECK_TARGET=host`), and **WebAssembly browser client & tests** (`VMXDECK_TARGET=web`), built on **[Embr](https://kohsh.github.io/embr/)** (`embr::*` C11/C++20 modules and toolchain recipes) and **[vmx](https://kohsh.github.io/vmx/)** (`vmx::core`, `vmx::mock`) with strict `PUBLIC`/`PRIVATE`/`INTERFACE` include boundaries.
 
 ---
 
@@ -37,8 +37,8 @@ A single top-level [`CMakeLists.txt`](https://github.com/kohsh/vmx-deck/blob/mai
 | CMake Variable / Option | Default | Scope | Purpose |
 | :--- | :--- | :---: | :--- |
 | `VMXDECK_TARGET` | `host` | Root | Selects native host toolchain (`host`), cross-compiled bare-metal firmware (`firmware`), or WebAssembly (`web`: Emscripten, found by `cmake/VmxDeckWebTarget.cmake`; builds only `vmxdeck::wire_protocol`, `vmxdeck::client_core`, `vmxdeck::secure_identity`, `vmxdeck::web_client`, and the browser `.wasm` + Node tests). |
-| `EMBR_HAL_BACKEND` / `EMBR_OS_BACKEND` | `stm32f4` / `freertos` | `firmware` | Embr's backends (set by the root `CMakeLists.txt` for firmware builds): the concrete `embr::hal_backend` and `embr::os_freertos`. Embr's other options (`EMBR_TARGET`, `EMBR_WITH_BOOT`, `EMBR_WITH_LINK`, the config directories) follow the deck's. |
-| `VMXDECK_BOARD` | `stm32f411ce_blackpill` | `host` / `firmware` | Selects the Board Support Package under `src/client/boards/<VMXDECK_BOARD>/`. Host builds read only its display spec (`vmxdeck::board_spec`). |
+| `EMBR_HAL_BACKEND` / `EMBR_OS_BACKEND` | `stm32f4` / `freertos` (the board's) | `firmware` | Embr's backends, chosen by the board's `board.cmake` (`stm32f4`, `stm32g4`, `rp2350`, `espidf`; `freertos` or ESP-IDF's FreeRTOS): the concrete `embr::hal_backend` and `embr::os_freertos`. Embr's other options (`EMBR_TARGET`, `EMBR_WITH_BOOT`, `EMBR_WITH_LINK`, the config directories) follow the deck's. |
+| `VMXDECK_BOARD` | `stm32f411ce_blackpill` | `host` / `firmware` | Selects the Board Support Package under `src/client/boards/<VMXDECK_BOARD>/` (and the bootloader's under `src/bootloader/boards/`): `stm32f411ce_blackpill`, `stm32g474ce_weact`, `rp2350_pico2_arm`, `rp2350_pico2_riscv`, `esp32p4_pico` or `esp32s3_feather`, each with its own `firmware-*` presets ([Hardware](hardware.md#boards)). Host builds read only its display spec (`vmxdeck::board_spec`). |
 | `VMXDECK_BUILD_BOOTLOADER` | `ON` | `host` / `firmware` | Enables `src/bootloader/` (`vmxdeck::bootloader_board`, `vmxdeck::bootloader_bsp`, `vmxdeck_bootloader`, `vmxdeck_test_app_*`, and `tests/bootloader/`) plus Embr's `EMBR_WITH_BOOT`. |
 | `VMXDECK_BUILD_SERVER_TEST_CLIENT` | `ON` | `host` | Enables `vmxdeck::server_test_client`, `server_test_client`, `ClientModelTest`, and Tier 4 Python integration tests. |
 | `VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM` | `ON` | `host` | Enables `vmxdeck::client_front_panel_sim`, `client_front_panel_sim` (SDL2), and `ClientFrontPanelSimTest`. |
@@ -73,7 +73,7 @@ digraph dual_toolchain_dispatch {
     }
 
     subgraph cluster_fw_pipe {
-        label="VMXDECK_TARGET = firmware (STM32F411CE ARM Cortex-M4F)";
+        label="VMXDECK_TARGET = firmware (per VMXDECK_BOARD; Black Pill STM32F411CE shown)";
         style="rounded,dashed";
         color="#db2777";
         fontcolor="#9d174d";
