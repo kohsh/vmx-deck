@@ -158,6 +158,46 @@
       }
     },
     {
+      "name": "firmware-esp32p4-debug",
+      "inherits": "vmxdeck-base",
+      "displayName": "Firmware Debug (Waveshare ESP32-P4-Pico, ESP-IDF)",
+      "description": "ESP-IDF's own CMake emits developer and deprecation warnings this build cannot fix: they are neither shown nor errors here.",
+      "binaryDir": "${sourceDir}/build/firmware-esp32p4-debug",
+      "cacheVariables": {
+        "VMXDECK_TARGET": "firmware",
+        "VMXDECK_BOARD": "esp32p4_pico",
+        "CMAKE_BUILD_TYPE": "Debug"
+      },
+      "warnings": {
+        "dev": false,
+        "deprecated": false
+      },
+      "errors": {
+        "dev": false,
+        "deprecated": false
+      }
+    },
+    {
+      "name": "firmware-esp32p4-release",
+      "inherits": "vmxdeck-base",
+      "displayName": "Firmware Release (Waveshare ESP32-P4-Pico, ESP-IDF)",
+      "description": "ESP-IDF's own CMake emits developer and deprecation warnings this build cannot fix: they are neither shown nor errors here.",
+      "binaryDir": "${sourceDir}/build/firmware-esp32p4-release",
+      "cacheVariables": {
+        "VMXDECK_TARGET": "firmware",
+        "VMXDECK_BOARD": "esp32p4_pico",
+        "CMAKE_BUILD_TYPE": "Release"
+      },
+      "warnings": {
+        "dev": false,
+        "deprecated": false
+      },
+      "errors": {
+        "dev": false,
+        "deprecated": false
+      }
+    },
+    {
       "name": "macos-app",
       "inherits": "vmxdeck-base",
       "displayName": "macOS menu bar app (app SDK, SwiftPM build, signed VMX Deck.app)",
@@ -265,6 +305,16 @@
     {
       "name": "firmware-pico2-riscv-release",
       "configurePreset": "firmware-pico2-riscv-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "firmware-esp32p4-debug",
+      "configurePreset": "firmware-esp32p4-debug",
+      "configuration": "Debug"
+    },
+    {
+      "name": "firmware-esp32p4-release",
+      "configurePreset": "firmware-esp32p4-release",
       "configuration": "Release"
     },
     {

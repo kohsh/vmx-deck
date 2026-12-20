@@ -3,8 +3,9 @@
 Bootloader end-to-end test in Renode (Embr's docs/design/embr_boot_design.md).
 
 Runs Embr Boot's scenarios (embr.renode.boot_e2e, E1-E9) on the selected deck
-board (`stm32f411ce_blackpill`, `stm32g474ce_weact`, `rp2350_pico2_arm`, or
-`rp2350_pico2_riscv`), driven by embr_boot_tool over the emulated USB cable,
+board (`stm32f411ce_blackpill`, `stm32g474ce_weact`, `rp2350_pico2_arm`,
+`rp2350_pico2_riscv`, or `esp32p4_pico`, where update mode is the `factory`
+app and the slot's body the `ota_0` app), driven by embr_boot_tool over the emulated USB cable,
 with the deck's test apps (vmxdeck_test_app_<kind>.bin) packed and signed with
 the test key:
 
@@ -34,7 +35,8 @@ and then the deck's own:
       deck's USB port in emulation), and the deck runs it
   E14 the release key's slot (ID 1): a package that claims it but is signed
       with the test key is refused, and the installed image stays, and a
-      cross-board F411 <-> G474 package is refused. With --release-key (the
+      cross-board package (F411 <-> G474, RP2350 ARM <-> RISC-V, ESP32-P4 ->
+      F411) is refused. With --release-key (the
       real seed, kept offline; never in CI), a package signed with it installs
       and runs.
 
@@ -62,6 +64,7 @@ from embr_paths import import_embr, renode_path_add  # noqa: E402
 import_embr()
 from embr.renode.boot_e2e import (  # noqa: E402
     DATA_PORT,
+    EMULATOR_RESPONSE_TIMEOUT_MS,
     Bench,
     BootBoard,
     Renode,
@@ -156,12 +159,14 @@ def pack_with_key(bench: Bench, body: Path, version: str, key: Path, key_id: int
 
 
 def deck_scenarios(client_bin: Path, server: Path, board_name: str,
-                   release_key: Path | None) -> Callable[[Bench, Renode], None]:
+                   release_key: Path | None,
+                   response_timeout_ms: int = EMULATOR_RESPONSE_TIMEOUT_MS) -> Callable[[Bench, Renode], None]:
     other_board_map = {
         "stm32f411ce_blackpill": "stm32g474ce_weact",
         "stm32g474ce_weact": "stm32f411ce_blackpill",
         "rp2350_pico2_arm": "rp2350_pico2_riscv",
         "rp2350_pico2_riscv": "rp2350_pico2_arm",
+        "esp32p4_pico": "stm32f411ce_blackpill",
     }
     other_board = other_board_map.get(board_name, "stm32f411ce_blackpill")
     other_board_id, other_load_addr = deck_firmware.board_flash_params(other_board)
@@ -202,7 +207,7 @@ def deck_scenarios(client_bin: Path, server: Path, board_name: str,
         client11 = bench.pack("client", "11.0.0", body=client_bin)
         out = subprocess.run(
             [str(server), "--update-firmware", str(client11), "--serial", bench.port(),
-             "--response-timeout-ms", "5000"],
+             "--response-timeout-ms", str(response_timeout_ms)],
             capture_output=True, text=True, timeout=600,
         )
         text = out.stdout + out.stderr
@@ -274,15 +279,30 @@ def main() -> int:
         if args.board == "stm32f411ce_blackpill"
         else ("0x3000000" if args.board.startswith("rp2350_") else None)
     )
+    response_timeout_ms = EMULATOR_RESPONSE_TIMEOUT_MS
     if args.board.startswith("rp2350_"):
         reset_cause_addr = "0x4010002C"
         reset_cause_pin = "0x00040000"
+    elif args.board == "esp32p4_pico":
+        # LP_CLKRST_RESET_CAUSE through the LP_AON twin: POWERON on both cores.
+        reset_cause_addr = "0x50111010"
+        reset_cause_pin = "0x4080"
+        # The twin runs the real mask ROM and two harts in serial: on a loaded
+        # host it falls well behind the Cortex-M twins (as in Embr's profile).
+        response_timeout_ms = 20000
     else:
         reset_cause_addr = "0x60000004"
         reset_cause_pin = "0x04000000"
+    # On ESP32 Renode loads the bootloader's merged flash image (ESP-IDF's
+    # 2nd-stage bootloader, the partition table and update mode).
+    bootloader_elf = firmware / "bootloader/vmxdeck_bootloader.elf"
     board = BootBoard(
         renode_script=f"{renode_path_add()}; {renode_vars}; include @sim/renode/vmxdeck_client_usb.resc",
-        bootloader_elf=firmware / "bootloader/vmxdeck_bootloader.elf",
+        bootloader_elf=(
+            deck_firmware.bootloader_image(bootloader_elf, args.board)
+            if args.board in deck_firmware.FLASH_IMAGE_LOADER
+            else bootloader_elf
+        ),
         test_app=lambda kind: firmware / f"test_app/vmxdeck_test_app_{kind}.bin",
         key=repo / "tests/bootloader/keys/test_signing_seed.hex",
         board_id=board_id,
@@ -291,10 +311,12 @@ def main() -> int:
         expected_option_bytes=expected_opt,
         reset_cause_address=reset_cause_addr,
         reset_cause_pin=reset_cause_pin,
+        response_timeout_ms=response_timeout_ms,
     )
     return run(repo, board, Path(args.fwtool),
                extra=deck_scenarios(client_bin, Path(args.server), args.board,
-                                    Path(args.release_key) if args.release_key else None))
+                                    Path(args.release_key) if args.release_key else None,
+                                    response_timeout_ms))
 
 
 if __name__ == "__main__":

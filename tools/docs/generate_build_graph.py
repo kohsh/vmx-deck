@@ -80,22 +80,22 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
 
     # ---- Tier 1: Interfaces, Wire Protocol & Transport (y = 1086, h = 84) ---
     os_if = add(Box("os_if", 248, 1086, 198, 84, "embr::os", "os.h (RTOS contract)", "INTERFACE (C11)", "shared"))
-    hal_start = add(Box("hal_start", 458, 1086, 300, 84, "embr::board_<selected>", "blackpill | weact-g474 | pico2 (faults)", "OBJECT (FW)", "firmware"))
+    hal_start = add(Box("hal_start", 458, 1086, 300, 84, "embr::board_<selected>", "blackpill | weact-g474 | pico2 | (none: ESP-IDF)", "OBJECT (FW)", "firmware"))
     hal_if = add(Box("hal_if", 780, 1086, 232, 84, "embr::hal", "gpio | pwm | qtim | spi | uart | usb", "INTERFACE (C11)", "shared"))
     wp = add(Box("wp", 1048, 1086, 255, 84, "vmxdeck::wire_protocol", "frame (embr::codec) · codec · vmx_if", "STATIC (C11)", "shared"))
     transport = add(Box("transport", 1518, 1086, 250, 84, "embr::link_* (Embr)", "TCP · serial · secure · pairing", "STATIC (C11/C++20)", "host"))
     vmx_mock = add(Box("vmx_mock", 2530, 1086, 220, 84, "vmx::mock (from vmx)", "MockVolumeMixer · fakes", "EXT (HOST)", "external", True))
 
     # ---- Tier 2: Concrete Backends & Core Libraries (y = 854, h = 84) -------
-    client_os = add(Box("client_os", 196, 854, 202, 84, "embr::os_backend", "os_freertos | os (zero HAL)", "STATIC (FW)", "firmware"))
-    client_hal = add(Box("client_hal", 740, 854, 212, 84, "embr::hal_backend", "stm32f4/g4 | rp2350 | host_stub", "STATIC (C11)", "shared"))
+    client_os = add(Box("client_os", 196, 854, 202, 84, "embr::os_backend", "os_freertos | os_espidf | os", "STATIC (FW)", "firmware"))
+    client_hal = add(Box("client_hal", 740, 854, 212, 84, "embr::hal_backend", "stm32f4/g4 | rp2350 | espidf", "STATIC (C11)", "shared"))
     client_core = add(Box("client_core", 1048, 854, 255, 84, "vmxdeck::client_core", "state · proto · app · gfx · ui", "STATIC (C11)", "shared"))
     server_core = add(Box("server_core", 1482, 854, 280, 84, "vmxdeck::server_core", "VmxBridge · ServerSession", "STATIC (C++20)", "host"))
     test_cli_core = add(Box("test_cli_core", 1824, 854, 305, 84, "vmxdeck::server_test_client", "vmxdeck_server_test_client_core (ClientModel)", "STATIC (C++20)", "host"))
     mixer_model = add(Box("mixer_model", 2280, 854, 190, 84, "vmxdeck::mixer_model", "MixerModel (apps)", "STATIC (C++20)", "host"))
 
     # ---- Tier 3: BSP, Drivers & Headless Sim Core (y = 622, h = 84) ---------
-    board = add(Box("board", 482, 622, 248, 84, "vmxdeck::board (BSP OBJECT)", "board.cmake · F411 / G474 / Pico 2", "OBJECT (FW)", "firmware"))
+    board = add(Box("board", 482, 622, 248, 84, "vmxdeck::board (BSP OBJECT)", "board.cmake · F411/G474/Pico 2/P4", "OBJECT (FW)", "firmware"))
     drivers = add(Box("drivers", 756, 622, 272, 84, "embr::drv (6)", "led · backlight · enc · st7789 · uart · usb", "INTERFACE (C11)", "shared"))
     fp_core = add(Box("fp_core", 1168, 622, 280, 84, "vmxdeck::client_front_panel_sim", "DeckPanelSpec (on embr::sim_panel)", "STATIC (C++20)", "host"))
     host_service = add(Box("host_service", 1572, 622, 196, 84, "vmxdeck::host_service", "ClientHost · BoardCatalog", "STATIC (C++20)", "host"))
@@ -110,7 +110,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     win_app = add(Box("win_app", 3100, 392, 300, 84, "VMX Deck (Windows)", "VmxDeckMixer (WinUI 3) · VmxDeckBridge (C++/CLI)", "TRAY APP", "host_exe"))
 
     # ---- Tier 5: Testing & Verification Offshoots (y = 130, h = 86) ---------
-    ext_renode = add(Box("ext_renode", 196, 130, 224, 86, "Renode v1.17.1", "F411 / G474 / RP2350 + Bridge", "EXT HIL", "external", True))
+    ext_renode = add(Box("ext_renode", 196, 130, 224, 86, "Renode v1.17.1", "F411/G474/RP2350/P4 + Bridge", "EXT HIL", "external", True))
     renode_hil = add(Box("renode_hil", 446, 130, 320, 86, "Tier 5: Renode Full-ELF HIL", "sim/renode/run_e2e.py (10 checks) · run_emulator.py", "END-TO-END", "test"))
     ext_py = add(Box("ext_py", 1072, 130, 220, 86, "Python 3 & CTest", "OS subprocess + POSIX PTY", "EXT TEST", "external", True))
     int_tests = add(Box("int_tests", 1316, 130, 392, 86, "Tier 4: Two-Process Integration", "test_tcp_lifecycle.py · test_serial_pty.py · test_web_mixer.mjs", "INTEGRATION", "test"))
@@ -472,8 +472,8 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     bl_proto = add(Box("bl_proto", col_c, 1316, 290, 84, "embr::boot_protocol", "COBS (embr::codec) · INFO", "STATIC (C11)", "shared"))
     bl_contract = add(Box("bl_contract", col_b, 1086, 270, 84, "embr::boot_contract", "slot words · mailbox · info block", "STATIC (C11)", "shared"))
     bl_core = add(Box("bl_core", col_b, 854, 270, 84, "embr::boot_core", "boot decision · update session", "STATIC (C11)", "shared"))
-    bl_board = add(Box("bl_board", col_b, 622, 270, 84, "vmxdeck::bootloader_board", "F411 / G474 / RP2350 flash map", "STATIC (C11)", "shared"))
-    bl_port = add(Box("bl_port", col_a, 854, 270, 84, "embr::boot_port_*", "stm32{f4,g4} | rp2350 · USB CDC", "STATIC (FW)", "firmware"))
+    bl_board = add(Box("bl_board", col_b, 622, 270, 84, "vmxdeck::bootloader_board", "F411/G474/RP2350/P4 flash map", "STATIC (C11)", "shared"))
+    bl_port = add(Box("bl_port", col_a, 854, 270, 84, "embr::boot_port_*", "stm32{f4,g4} | rp2350 | espidf", "STATIC (FW)", "firmware"))
     bl_disp = add(Box("bl_disp", col_a - 300, 622, 280, 84, "embr::boot_port_*_display", "status screen · ST7789 · DMA", "STATIC (FW)", "firmware"))
     boot_app = add(Box("boot_app", col_a - 300, 1086, 280, 84, "embr::boot_app (+ port)", "watchdog · confirm · touch · faults", "STATIC (FW)", "firmware"))
     bl_bsp = add(Box("bl_bsp", col_a, 622, 270, 84, "vmxdeck::bootloader_bsp", "board pins · clocks · LCD", "STATIC (FW)", "firmware"))

@@ -210,7 +210,7 @@ def main() -> int:
     bootloader_elf = (
         Path(args.bootloader_elf) if args.bootloader_elf else deck_firmware.default_bootloader_elf(args.board, "debug")
     )
-    absent = deck_firmware.missing(fwtool, client_bin, bootloader_elf)
+    absent = deck_firmware.missing(fwtool, client_bin, bootloader_elf, board=args.board)
     if absent:
         print(f"[e2e] ERROR: not found: {', '.join(map(str, absent))}", file=sys.stderr)
         return 1

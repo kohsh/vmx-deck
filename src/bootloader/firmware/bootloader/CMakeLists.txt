@@ -2,7 +2,9 @@
 # - vmxdeck_bootloader: the bootloader image for flash sectors 0-2, with
 #   vmxdeck_bootloader.bin and .hex beside the ELF. Everything but the reset
 #   handler runs from RAM (bootloader.ld). VMXDECK_BL_DISPLAY (ON for the
-#   Black Pill) chooses whether it drives the deck's LCD.
+#   Black Pill) chooses whether it drives the deck's LCD. On ESP-IDF it is
+#   update mode, the `factory` app (main_espidf.c), with
+#   vmxdeck_bootloader-full.bin: a fresh board's whole flash.
 
 # ==== Info Block CRC ==========================================================
 
@@ -33,6 +35,61 @@ math(EXPR _vmxdeck_bl_version
 # CRASH_REPORT), board ID, two reserved words. main.c's initialiser must match.
 _vmxdeck_crc32_mpeg2_words(_vmxdeck_bl_info_crc
   0x4C424D45 ${_vmxdeck_bl_version} 0x00010000 0x2B ${VMXDECK_FLASH_BOARD_ID} 0 0)
+
+# ==== ESP-IDF (update mode as the factory app) ================================
+
+if(EMBR_HAL_BACKEND STREQUAL "espidf")
+  # The boot decision runs in ESP-IDF's 2nd-stage bootloader (Embr's
+  # src/boot/port/espidf/idf, with the board's embrBootEspidfConfigure()).
+  # Update mode is the `factory` app: vmxdeck_bootloader.
+  add_executable(vmxdeck_bootloader main_espidf.c bl_screen.h bl_screen_none.c)
+  target_link_libraries(vmxdeck_bootloader PRIVATE vmxdeck::bootloader_bsp)
+  embr_espidf_add_app(vmxdeck_bootloader)
+  target_compile_definitions(vmxdeck_bootloader
+    PRIVATE
+      VMXDECK_BL_VERSION=${_vmxdeck_bl_version}U
+  )
+  target_compile_options(vmxdeck_bootloader PRIVATE -Os)
+  target_compile_features(vmxdeck_bootloader PRIVATE c_std_11)
+  vmxdeck_enable_strict_c_warnings_on_sources(main_espidf.c bl_screen_none.c)
+
+  # The info block, for the bl_info partition (bl_board.h).
+  set(_vmxdeck_bl_info "${CMAKE_CURRENT_BINARY_DIR}/vmxdeck_bl_info.bin")
+  idf_build_get_property(_vmxdeck_python PYTHON)
+  add_custom_command(
+    OUTPUT "${_vmxdeck_bl_info}"
+    COMMAND ${_vmxdeck_python} -c
+            "import struct,sys; open(sys.argv[1],'wb').write(struct.pack('<8I',0x4C424D45,${_vmxdeck_bl_version},0x00010000,0x2B,${VMXDECK_FLASH_BOARD_ID},0,0,${_vmxdeck_bl_info_crc}))"
+            "${_vmxdeck_bl_info}"
+    COMMENT "Generating vmxdeck_bl_info.bin"
+    VERBATIM
+  )
+  add_custom_target(vmxdeck_bl_info ALL DEPENDS "${_vmxdeck_bl_info}")
+
+  # A fresh board's whole 16 MB flash: ESP-IDF's bootloader, the partition
+  # table, the info block and update mode (no app). tools/firmware/
+  # full_image.py installs a package in its slot.
+  set(_vmxdeck_full "${CMAKE_CURRENT_BINARY_DIR}/vmxdeck_bootloader-full.bin")
+  add_custom_command(
+    OUTPUT "${_vmxdeck_full}"
+    COMMAND ${_vmxdeck_python} "${IDF_PATH}/components/esptool_py/esptool/esptool.py"
+            --chip ${IDF_TARGET} merge_bin --fill-flash-size 16MB -o "${_vmxdeck_full}"
+            0x2000 "${CMAKE_BINARY_DIR}/bootloader/bootloader.bin"
+            0x10000 "${CMAKE_BINARY_DIR}/partition_table/partition-table.bin"
+            0x17000 "${_vmxdeck_bl_info}"
+            0x20000 "$<TARGET_FILE_DIR:vmxdeck_bootloader>/vmxdeck_bootloader.bin"
+    # bootloader and partition_table_bin are custom targets, which order the
+    # build but add no file dependency: name their outputs too, so a rebuilt
+    # bootloader regenerates the merged image.
+    DEPENDS vmxdeck_bootloader vmxdeck_bl_info "${_vmxdeck_bl_info}"
+            bootloader "${CMAKE_BINARY_DIR}/bootloader/bootloader.bin"
+            partition_table_bin "${CMAKE_BINARY_DIR}/partition_table/partition-table.bin"
+    COMMENT "Generating vmxdeck_bootloader-full.bin"
+    VERBATIM
+  )
+  add_custom_target(vmxdeck_bootloader_full ALL DEPENDS "${_vmxdeck_full}")
+  return()
+endif()
 
 # ==== Target Definition =======================================================
 

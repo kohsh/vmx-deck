@@ -602,7 +602,7 @@
   <rect x="666" y="1093" width="84" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
   <text x="708" y="1105" text-anchor="middle" class="box-meta">OBJECT (FW)</text>
   <text x="608" y="1130" text-anchor="middle" class="box-title" fill="#fbcfe8">embr::board_&lt;selected&gt;</text>
-  <text x="608" y="1152" text-anchor="middle" class="box-sub">blackpill | weact-g474 | pico2 (faults)</text>
+  <text x="608" y="1152" text-anchor="middle" class="box-sub">blackpill | weact-g474 | pico2 | (none: ESP-IDF)</text>
   <rect x="780" y="1086" width="232" height="84" rx="8" fill="#1c1917" stroke="#d97706" stroke-width="2"/>
   <rect x="894" y="1093" width="110" height="17" rx="4" fill="#78350f" fill-opacity="0.9"/>
   <text x="949" y="1105" text-anchor="middle" class="box-meta">INTERFACE (C11)</text>
@@ -627,12 +627,12 @@
   <rect x="306" y="861" width="84" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
   <text x="348" y="873" text-anchor="middle" class="box-meta">STATIC (FW)</text>
   <text x="297" y="898" text-anchor="middle" class="box-title" fill="#fbcfe8">embr::os_backend</text>
-  <text x="297" y="920" text-anchor="middle" class="box-sub">os_freertos | os (zero HAL)</text>
+  <text x="297" y="920" text-anchor="middle" class="box-sub">os_freertos | os_espidf | os</text>
   <rect x="740" y="854" width="212" height="84" rx="8" fill="#1c1917" stroke="#d97706" stroke-width="2"/>
   <rect x="854" y="861" width="90" height="17" rx="4" fill="#78350f" fill-opacity="0.9"/>
   <text x="899" y="873" text-anchor="middle" class="box-meta">STATIC (C11)</text>
   <text x="846" y="898" text-anchor="middle" class="box-title" fill="#fde68a">embr::hal_backend</text>
-  <text x="846" y="920" text-anchor="middle" class="box-sub">stm32f4/g4 | rp2350 | host_stub</text>
+  <text x="846" y="920" text-anchor="middle" class="box-sub">stm32f4/g4 | rp2350 | espidf</text>
   <rect x="1048" y="854" width="255" height="84" rx="8" fill="#1c1917" stroke="#d97706" stroke-width="2"/>
   <rect x="1205" y="861" width="90" height="17" rx="4" fill="#78350f" fill-opacity="0.9"/>
   <text x="1250" y="873" text-anchor="middle" class="box-meta">STATIC (C11)</text>
@@ -657,7 +657,7 @@
   <rect x="638" y="629" width="84" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
   <text x="680" y="641" text-anchor="middle" class="box-meta">OBJECT (FW)</text>
   <text x="606" y="666" text-anchor="middle" class="box-title" fill="#fbcfe8">vmxdeck::board (BSP OBJECT)</text>
-  <text x="606" y="688" text-anchor="middle" class="box-sub">board.cmake · F411 / G474 / Pico 2</text>
+  <text x="606" y="688" text-anchor="middle" class="box-sub">board.cmake · F411/G474/Pico 2/P4</text>
   <rect x="756" y="622" width="272" height="84" rx="8" fill="#1c1917" stroke="#d97706" stroke-width="2"/>
   <rect x="910" y="629" width="110" height="17" rx="4" fill="#78350f" fill-opacity="0.9"/>
   <text x="965" y="641" text-anchor="middle" class="box-meta">INTERFACE (C11)</text>
@@ -712,7 +712,7 @@
   <rect x="354" y="137" width="58" height="17" rx="4" fill="#334155" fill-opacity="0.9"/>
   <text x="383" y="149" text-anchor="middle" class="box-meta">EXT HIL</text>
   <text x="308" y="174" text-anchor="middle" class="box-title" fill="#cbd5e1">Renode v1.17.1</text>
-  <text x="308" y="196" text-anchor="middle" class="box-sub">F411 / G474 / RP2350 + Bridge</text>
+  <text x="308" y="196" text-anchor="middle" class="box-sub">F411/G474/RP2350/P4 + Bridge</text>
   <rect x="446" y="130" width="320" height="86" rx="8" fill="#181326" stroke="#9333ea" stroke-width="2"/>
   <rect x="680" y="137" width="78" height="17" rx="4" fill="#581c87" fill-opacity="0.9"/>
   <text x="719" y="149" text-anchor="middle" class="box-meta">END-TO-END</text>
@@ -812,12 +812,12 @@
   <rect x="4502" y="629" width="90" height="17" rx="4" fill="#78350f" fill-opacity="0.9"/>
   <text x="4547" y="641" text-anchor="middle" class="box-meta">STATIC (C11)</text>
   <text x="4465" y="666" text-anchor="middle" class="box-title" fill="#fde68a">vmxdeck::bootloader_board</text>
-  <text x="4465" y="688" text-anchor="middle" class="box-sub">F411 / G474 / RP2350 flash map</text>
+  <text x="4465" y="688" text-anchor="middle" class="box-sub">F411/G474/RP2350/P4 flash map</text>
   <rect x="3980" y="854" width="270" height="84" rx="8" fill="#1f1221" stroke="#db2777" stroke-width="2"/>
   <rect x="4158" y="861" width="84" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
   <text x="4200" y="873" text-anchor="middle" class="box-meta">STATIC (FW)</text>
   <text x="4115" y="898" text-anchor="middle" class="box-title" fill="#fbcfe8">embr::boot_port_*</text>
-  <text x="4115" y="920" text-anchor="middle" class="box-sub">stm32{f4,g4} | rp2350 · USB CDC</text>
+  <text x="4115" y="920" text-anchor="middle" class="box-sub">stm32{f4,g4} | rp2350 | espidf</text>
   <rect x="3680" y="622" width="280" height="84" rx="8" fill="#1f1221" stroke="#db2777" stroke-width="2"/>
   <rect x="3868" y="629" width="84" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
   <text x="3910" y="641" text-anchor="middle" class="box-meta">STATIC (FW)</text>

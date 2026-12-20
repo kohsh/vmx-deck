@@ -1,7 +1,8 @@
 # Targets:
 # - vmxdeck_test_app_<kind> for kind good, nusb, hang, crsh, late: test apps
-#   linked at 0x08010200 for the bootloader's slot, each with a .bin beside
-#   the ELF for `embr_boot_tool pack`.
+#   linked for the bootloader's slot (its body; on ESP-IDF an app for the
+#   ota_0 partition), each with a .bin beside the ELF for
+#   `embr_boot_tool pack`.
 
 include("${PROJECT_SOURCE_DIR}/src/bootloader/boards/${VMXDECK_BOARD}/flash_map.cmake")
 
@@ -19,6 +20,14 @@ foreach(kind IN LISTS _vmxdeck_test_app_kinds)
       ${VMXDECK_BOOT_APP_PORT_TARGET}
       ${VMXDECK_MCU_LINK_TARGETS}
   )
+  if(EMBR_HAL_BACKEND STREQUAL "espidf")
+    # An ESP-IDF app for the ota_0 partition: <target>.bin from esptool.
+    embr_espidf_add_app(${target})
+    target_compile_definitions(${target} PRIVATE VMXDECK_TEST_APP_KIND=${kind_id})
+    target_compile_features(${target} PRIVATE c_std_11)
+    vmxdeck_enable_strict_c_warnings_on_sources(main.c)
+    continue()
+  endif()
   embr_boot_app_link(${target}
     SLOT_ADDRESS ${VMXDECK_FLASH_SLOT_ADDRESS}
     SLOT_SIZE    ${VMXDECK_FLASH_SLOT_SIZE}

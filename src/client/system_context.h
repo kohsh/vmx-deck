@@ -38,10 +38,19 @@
 
 /** @name Task Sizing & Timing Constants (OS-independent relative priorities)
  * @{ */
-#define VMXDECK_PROTO_TASK_STACK_WORDS    (640U)
-#define VMXDECK_INPUT_TASK_STACK_WORDS    (256U)
-#define EMBR_DRV_DISPLAY_TASK_STACK_WORDS (640U)
-#define VMXDECK_HEALTH_TASK_STACK_WORDS   (384U)
+/*
+ * A board package may scale every task stack (its CMake target's INTERFACE
+ * definition): an RTOS whose drivers and interrupt entry run on the task's
+ * stack (ESP-IDF) needs several times what a bare FreeRTOS port does.
+ */
+#ifndef VMXDECK_BOARD_TASK_STACK_SCALE
+#define VMXDECK_BOARD_TASK_STACK_SCALE (1U)
+#endif
+#define VMXDECK_PROTO_TASK_STACK_WORDS (640U * VMXDECK_BOARD_TASK_STACK_SCALE)
+#define VMXDECK_INPUT_TASK_STACK_WORDS (256U * VMXDECK_BOARD_TASK_STACK_SCALE)
+#define EMBR_DRV_DISPLAY_TASK_STACK_WORDS                                      \
+    (640U * VMXDECK_BOARD_TASK_STACK_SCALE)
+#define VMXDECK_HEALTH_TASK_STACK_WORDS (384U * VMXDECK_BOARD_TASK_STACK_SCALE)
 
 #define VMXDECK_PROTO_TASK_PRIORITY    (3U)
 #define VMXDECK_INPUT_TASK_PRIORITY    (2U)
