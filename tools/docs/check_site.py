@@ -48,6 +48,13 @@ EXPECTED = [
     "doxygen-awesome.css",
     "vmxdeck-theme.css",
     "doxygen-awesome-darkmode-toggle.js",
+    "doxygen-awesome-tabs.js",
+    "topic_hardware.html",
+    "wiring_diagram.svg",
+    "wiring_stm32g474ce_weact.svg",
+    "wiring_rp2350_pico2.svg",
+    "wiring_esp32p4_pico.svg",
+    "wiring_esp32s3_feather.svg",
 ]
 
 

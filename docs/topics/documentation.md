@@ -22,8 +22,14 @@ python3 vmxdeck.py --run docs        # build/docs/html/index.html
   [README](../../README.md) is for GitHub only.
 
 Pages are plain GitHub Markdown, with links and image paths relative to the
-page, so they read the same on GitHub and on the site. The documentation
-pipeline builds on Embr's `embr.docs` tooling:
+page, so they read the same on GitHub and on the site. Tabs use
+doxygen-awesome's tabs extension (`docs/theme/doxygen-awesome-tabs.js`): a
+`<div class="tabbed"><ul>` whose `<li>` items each start with
+`<b class="tab-title">`. Write the tabs' bodies in HTML (`<p>`, `<code>`,
+`<img>` with a page-relative `src`, `<table>`), since Doxygen ends a
+Markdown list item at an image or table; GitHub shows the tabs as a list of
+titled sections (see [Hardware](hardware.md#wiring)). The documentation pipeline builds on
+Embr's `embr.docs` tooling:
 
 - [`tools/docs/md_filter.py`](../../tools/docs/md_filter.py) wraps Embr's
   `embr.docs.md_filter` to adapt Markdown for Doxygen (reducing image paths to
@@ -35,6 +41,10 @@ pipeline builds on Embr's `embr.docs` tooling:
 - [`tools/docs/generate_build_graph.py`](../../tools/docs/generate_build_graph.py)
   drives Embr's `embr.docs.build_graph` engine to render and overlap-check
   `docs/build_dependency_graph.svg`.
+- [`tools/docs/generate_wiring.py`](../../tools/docs/generate_wiring.py)
+  renders every board's wiring schematic (`docs/wiring_*.svg`) from its pin
+  table, which follows the board's `board_config.c`; rerun it when a board's
+  pins change (`--check` fails on a stale SVG).
 - [`tools/docs/check_site.py`](../../tools/docs/check_site.py) verifies that
   every expected topic, target, and API group HTML page was produced (run
   automatically by `vmxdeck.py --run docs` and CI).

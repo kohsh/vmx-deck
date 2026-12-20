@@ -26,7 +26,7 @@
 
   <!-- Header -->
   <text x="36" y="42" class="title">VMX Deck — STM32F411CE Hardware Wiring Schematic</text>
-  <text x="36" y="64" class="subtitle">WeAct Black Pill (STM32F411CEU6, 3.3 V logic, top view) + GMT020-02 2.0-inch IPS LCD (ST7789VW, 320×240) + Dual 5-Pin Rotary Encoders + USART1 Host Link</text>
+  <text x="36" y="64" class="subtitle">WeAct Black Pill (STM32F411CEU6, 3.3 V logic, top view) + GMT020-02 2.0-inch IPS LCD (ST7789VW, 320×240) + Dual 5-Pin Rotary Encoders + USART1 Debug UART</text>
   <line x1="36" y1="80" x2="1484" y2="80" stroke="#30363d" stroke-width="1"/>
 
   <!-- Dedicated Outer Power Rail Zone Shading & Labels -->
@@ -40,16 +40,16 @@
   <!-- ======================== WIRE ROUTING LAYER (4 total jumps; 1 signal crossing) == -->
   <!-- Layer 1: Vertical wire trunks -->
   <path d="M 616 90 L 616 114" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
-  <path d="M 48 90 L 48 970" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
   <path d="M 616 114 L 616 186" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
+  <path d="M 616 186 L 616 234" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
+  <path d="M 48 90 L 48 970" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
   <path d="M 1474 114 L 1474 560" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
   <path d="M 920 560 L 920 584" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
-  <path d="M 616 186 L 616 234" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
   <path d="M 1286 560 L 1286 584" class="wire" stroke="#94a3b8" stroke-width="3.0"/>
   <path d="M 576 136 L 576 214" class="wire" stroke="#ef4444" stroke-width="3.0"/>
+  <path d="M 576 214 L 576 266" class="wire" stroke="#ef4444" stroke-width="3.0"/>
   <path d="M 1446 136 L 1446 538" class="wire" stroke="#ef4444" stroke-width="3.0"/>
   <path d="M 810 538 L 810 584" class="wire" stroke="#ef4444" stroke-width="3.0"/>
-  <path d="M 576 214 L 576 266" class="wire" stroke="#ef4444" stroke-width="3.0"/>
   <path d="M 1176 538 L 1176 584" class="wire" stroke="#ef4444" stroke-width="3.0"/>
   <path d="M 532 330 L 532 354" class="wire" stroke="#84cc16" stroke-width="2.6"/>
   <path d="M 556 298 L 556 410" class="wire" stroke="#f97316" stroke-width="2.6"/>
@@ -117,11 +117,11 @@
   <!-- Layer 3: Electrical junction dots (connected T-nodes only) -->
   <circle cx="616" cy="114" r="5" fill="#94a3b8" stroke="#0d1117" stroke-width="2"/>
   <circle cx="616" cy="186" r="5" fill="#94a3b8" stroke="#0d1117" stroke-width="2"/>
+  <circle cx="1286" cy="560" r="5" fill="#94a3b8" stroke="#0d1117" stroke-width="2"/>
   <circle cx="576" cy="214" r="5" fill="#ef4444" stroke="#0d1117" stroke-width="2"/>
   <circle cx="1176" cy="538" r="5" fill="#ef4444" stroke="#0d1117" stroke-width="2"/>
-  <circle cx="1286" cy="560" r="5" fill="#94a3b8" stroke="#0d1117" stroke-width="2"/>
 
-  <!-- ======================== TOP-LEFT: STM32F411CE BLACK PILL =========== -->
+  <!-- ======================== TOP-LEFT: WEACT BLACK PILL =========== -->
   <g id="mcu-board">
     <rect x="240" y="112" width="264" height="624" rx="10" class="mcu-body"/>
     <!-- USB-C Port (Top) -->
@@ -131,7 +131,7 @@
     <!-- Board Title -->
     <text x="372" y="140" text-anchor="middle" class="mod-title">WeAct Black Pill</text>
 
-    <!-- Center QFN48 Chip Silhouette -->
+    <!-- Center Chip Silhouette -->
     <g transform="translate(372, 224) rotate(45)">
       <rect x="-26" y="-26" width="52" height="52" rx="4" class="pcb-ic"/>
     </g>
@@ -139,13 +139,13 @@
     <text x="372" y="231" text-anchor="middle" font-family="ui-monospace, monospace" font-size="8.5" fill="#58a6ff">CEU6 · 96MHz</text>
     <text x="372" y="242" text-anchor="middle" font-family="ui-monospace, monospace" font-size="8" fill="#8b949e">512K / 128K</text>
 
-    <!-- Onboard LED (near PC13) & SWD Header (Bottom) -->
+    <!-- Onboard LED & Debug Header (Bottom) -->
     <circle cx="386" cy="662" r="4" fill="#38bdf8"/>
     <text x="396" y="666" font-family="ui-monospace, monospace" font-size="9.5" fill="#38bdf8">LED</text>
     <rect x="324" y="708" width="96" height="20" rx="3" fill="#1f2937" stroke="#30363d"/>
     <text x="372" y="722" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#8b949e">SWD: PA13/14</text>
 
-    <!-- Left 20-Pin Header (x = 252, y = 158..690 step 28) -->
+    <!-- Left Header (x = 252, y = 158..690 step 28) -->
     <g id="mcu-left-pins">
       <circle cx="252" cy="158" r="4" fill="#30363d"/><text x="264" y="162" class="pin-dim">PB12</text>
       <circle cx="252" cy="186" r="4" fill="#30363d"/><text x="264" y="190" class="pin-dim">PB13</text>
@@ -169,7 +169,7 @@
       <circle cx="252" cy="690" r="4" fill="#30363d"/><text x="264" y="694" class="pin-dim">3V3</text>
     </g>
 
-    <!-- Right 20-Pin Header (x = 492, y = 158..690 step 28) -->
+    <!-- Right Header (x = 492, y = 158..690 step 28) -->
     <g id="mcu-right-pins">
       <circle cx="492" cy="158" r="4" fill="#30363d"/><text x="480" y="162" text-anchor="end" class="pin-dim">5V</text>
       <circle cx="492" cy="186" r="5.5" fill="#94a3b8" stroke="#0d1117" stroke-width="1.5"/><text x="480" y="190" text-anchor="end" class="pin-lbl">GND</text>
