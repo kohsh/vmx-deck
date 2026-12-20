@@ -9,7 +9,7 @@ tiers and lists every suite.
 | `unit/` | `vmxdeck_unit_tests`: GoogleTest suites for every library, with fakes such as `MockWireClient.h` (the mixer fakes come from `vmx::mock`; generic Embr Link/Boot/Panel suites live in Embr) |
 | `bootloader/` | `vmxdeck_bootloader_tests`: VMX Deck's bootloader host integration tests (`DeckFirmwareUpdate`, `ClientHost::updateFirmware()`, USB identity; see [tests/bootloader](bootloader/README.md)) |
 | `integration/` | Two-process tests in Python and Node: server and test client over TCP and pseudo-terminals, and browsers against `server --web` |
-| `tools/` | Python tests of the repository's own tooling: `Tools.Changelog` (`tools/release/changelog.py`) and `Tools.FirmwareTools` (`tools/firmware/full_image.py`, `install_bootloader.py` wrappers over `embr.boot.*`) |
+| `tools/` | Python tests of the repository's own tooling: `Tools.Changelog` (`tools/release/changelog.py`), `Tools.FirmwareTools` (`tools/firmware/full_image.py`, `install_bootloader.py` and `validate_images.py` wrappers over `embr.boot.*`) and `Tools.ReleasePackage` (`tools/release/package.py`'s multi-board firmware assets and checks) |
 | `wasm/` | The C libraries' tests compiled to WebAssembly, under Node (`web` preset) |
 | `support/` | `WebSocketTestClient` for `WebListenerTest` (cross-platform PTY and socket test helpers come from Embr's `embr::sim_test_support`) |
 

@@ -1,8 +1,8 @@
 # Emulation
 
 Rather than a separate simulator build, the deck's exact firmware runs in
-[Renode](https://renode.io/), an emulator of the STM32 chip, with no
-simulator-only code in it, and as a deck runs it: the
+[Renode](https://renode.io/), an emulator of the deck's chip (every board's: see Other Boards,
+below), with no simulator-only code in it, and as a deck runs it: the
 [bootloader](../../src/bootloader/README.md) starts the app
 (`build/firmware-debug/src/client/client.bin`, packed with the test key and
 installed in its slot from the same full image a release ships;
@@ -32,6 +32,37 @@ emulated deck controls the mock mixer or the computer's own audio. The
 panel's **Host Controls** sidebar (below) puts that computer to sleep (USB
 suspend) and wakes it, to try what the deck does when a laptop lid closes
 and opens, and drives firmware updates.
+
+## Other Boards
+
+Every deck board has a Renode twin, and every script above takes
+`--board <board>` (default `stm32f411ce_blackpill`) and then uses that
+board's build (`build/<preset>/`, `sim/renode/deck_firmware.py`
+`BOARD_PRESET_PREFIX`), platform and scripts. `python3 vmxdeck.py --board
+<board> --run e2e` (or `boot-e2e`, `emu-mock`) does the same from the
+workbench, and `--run gate-all-boards` runs the build and both e2e suites on
+every board whose toolchain is installed.
+
+| Board | Platform (`sim/renode/`) | Board and USB scripts | How the firmware loads |
+| :-- | :-- | :-- | :-- |
+| `stm32f411ce_blackpill` | `stm32f411ce_vmxdeck.repl` | `vmxdeck_board.resc`, `vmxdeck_usb_f411.resc` | The bootloader ELF, then the full image (`load_bootloader_slot.resc`) |
+| `stm32g474ce_weact` | `stm32g474ce_vmxdeck.repl` | `vmxdeck_board_g474.resc`, `vmxdeck_usb_g474.resc` | The same, on the G4's 2 KB pages and 64-bit ECC flash (`EmbrStm32G4Flash.cs`) |
+| `rp2350_pico2_arm` | `rp2350_pico2_arm.repl` (`rp2350_pico2_common.repl`) | `vmxdeck_board_rp2350_arm.resc`, `vmxdeck_usb_rp2350_arm.resc` | The same (`load_bootloader_slot.resc`) |
+| `rp2350_pico2_riscv` | `rp2350_pico2_riscv.repl` (`rp2350_pico2_common.repl`) | `vmxdeck_board_rp2350_riscv.resc`, `vmxdeck_usb_rp2350_riscv.resc` | The same, on Hazard3 (`load_bootloader_slot_rp2350_riscv.resc`) |
+| `esp32p4_pico` | `esp32p4_pico.repl` | `vmxdeck_board_esp32p4.resc`, `vmxdeck_usb_esp32p4.resc` | One whole-flash image, booted by the chip's real mask ROM through ESP-IDF's 2nd-stage bootloader (`load_flash_esp32p4.resc`) |
+| `esp32s3_feather` | `esp32s3_feather.repl` | `vmxdeck_board_esp32s3.resc`, `vmxdeck_usb_esp32s3.resc` | The same, on two Xtensa LX7 cores (`load_flash_esp32s3.resc`) |
+
+The ESP32 twins run Espressif's mask ROM, which is not in either repository:
+fetch it once into Embr's `.espidf/rom/` (`python3 -m embr.renode.esp_rom
+--chip esp32p4` or `--chip esp32s3`, from Embr's `python/`; pinned releases,
+SHA-256 checked). They also run two cores in serial, several times slower
+than the Cortex-M twins, so their suites take minutes rather than seconds;
+the bootloader e2e allows each step longer there. The ESP32-S3 twin needs
+Embr v2.5.0 or later.
+
+The sections below describe the Black Pill twin; the other boards' twins
+model the same parts (screen, encoders, backlight, USB-C, flash and reset
+causes) on their own peripherals, in Embr's `renode/` models.
 
 ## What Is Emulated
 

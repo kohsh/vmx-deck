@@ -3,6 +3,41 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## Unreleased
+
+### Added
+
+- **firmware:** Five more deck boards beside the Black Pill F411, each with
+  its client and USB bootloader, `firmware-<board>-*` presets and a Renode
+  twin: the WeAct STM32G474CE (`weact-g474`), the Raspberry Pi Pico 2 RP2350
+  as two targets, Arm Cortex-M33 (`pico2-rp2350-arm`) and Hazard3 RISC-V
+  (`pico2-rp2350-riscv`), the Waveshare ESP32-P4-Pico (`esp32p4-pico`) and
+  the Adafruit ESP32-S3 Feather (`esp32s3-feather`), the ESP32 boards on
+  ESP-IDF. Only the Black Pill has been checked on hardware so far
+- **apps:** The macOS and Windows apps carry every board's firmware in a
+  `firmware/` folder and offer each deck the package for its own board
+  (refusing another board's, and the other RP2350 ISA's); `client.embr`
+  stays as the Black Pill's
+- **tools:** `vmxdeck.py --board <board>` builds, flashes (OpenOCD over SWD,
+  picotool over BOOTSEL, or esptool), emulates and e2e-tests any board, and
+  `--run gate-all-boards` runs the build and both Renode e2e suites on every
+  board whose toolchain is installed
+- **release:** Every release ships each board's signed `.embr`, its `-full`
+  image (`.hex` for STM32, `.uf2` for RP2350, `.bin` for ESP32) and its
+  `.elf`, named by the board's release tag and covered by `SHA256SUMS`;
+  packaging refuses a release missing a board or carrying another board's
+  package
+
+### Changed
+
+- **deps:** Update to Embr `v2.5.0` (the multi-MCU HAL, Embr Boot ports and
+  Renode twins for STM32G4, RP2350 and ESP32-P4/S3, with the ESP32-S3 twin's
+  update-speed fixes)
+- **ci:** The firmware build, vendor image checks (`picotool info`,
+  `esptool image_info`) and both Renode e2e suites run on all six boards on
+  every Ubuntu run; macOS and Windows run the Black Pill on pull requests
+  and every board on main, nightly and by hand
+
 ## 0.5.3 - 2026-12-17
 
 ### Fixed

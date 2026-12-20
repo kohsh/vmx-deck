@@ -1,32 +1,46 @@
 #!/usr/bin/env python3
 """Packages built VMX Deck binaries into release assets. The Release workflow
-(.github/workflows/release.yml) runs this once per platform after building;
-it works locally too, on the same platform as the build.
+(.github/workflows/release.yml) runs this once per platform after building,
+and once per deck board for the firmware; it works locally too, on the same
+platform as the build.
 
-  python3 tools/release/package.py <platform> [--out dist]
+  python3 tools/release/package.py <platform> [--board <board>] [--out dist]
 
 Platforms and what each needs built first (CMake presets):
 
-  macos     macos-app, host-release  VMX-Deck-<v>-macos.dmg, vmxdeck-server-<v>-macos-arm64.zip
-  windows   windows-app, host-release  VMX-Deck-<v>-windows-x64-setup.exe (Inno Setup),
-                                     VMX-Deck-<v>-windows-x64.zip (portable),
-                                     vmxdeck-server-<v>-windows-x64.zip
-  linux     host-release             vmxdeck-server-<v>-linux-x64.tar.gz
-  firmware  firmware-release         vmxdeck-firmware-<v>-blackpill-f411.embr (signed, for
-            (with EMBR_BOOT_TOOL)    updates through the bootloader),
-                                     vmxdeck-firmware-<v>-blackpill-f411-full.hex (the
-                                     bootloader and that package installed, for the
-                                     one-time install over SWD),
-                                     vmxdeck-firmware-<v>-blackpill-f411.elf (the app, linked
-                                     in the slot, for its symbols),
-                                     vmxdeck-firmware-<v>-licenses.zip
+  macos           macos-app, host-release  VMX-Deck-<v>-macos.dmg, vmxdeck-server-<v>-macos-arm64.zip
+  windows         windows-app, host-release  VMX-Deck-<v>-windows-x64-setup.exe (Inno Setup),
+                                           VMX-Deck-<v>-windows-x64.zip (portable),
+                                           vmxdeck-server-<v>-windows-x64.zip
+  linux           host-release             vmxdeck-server-<v>-linux-x64.tar.gz
+  firmware        the board's release preset (with EMBR_BOOT_TOOL), one board per run
+                  (--board, default stm32f411ce_blackpill); <tag> is the board's
+                  release tag (RELEASE_TAGS, as src/host_service/BoardCatalog.cpp has it):
+                    vmxdeck-firmware-<v>-<tag>.embr (signed, for updates through the
+                      bootloader),
+                    vmxdeck-firmware-<v>-<tag>-full.hex / .uf2 / .bin (the bootloader and
+                      that package installed: Intel HEX for the one-time SWD install on
+                      STM32, UF2 for BOOTSEL on RP2350, a whole-flash image for esptool
+                      on ESP32),
+                    vmxdeck-firmware-<v>-<tag>.elf (the app, linked in the slot, for its
+                      symbols),
+                    vmxdeck-firmware-<v>-<tag>-licenses.zip
+  firmware-check  every board's firmware assets in --out (the Release workflow
+                  gathers them there): refuses a missing one, or an .embr made for
+                  another board
 
 Host builds must embed the web client's .wasm (the web mixer); packaging
-refuses one that doesn't. With $VMXDECK_FIRMWARE_PACKAGE (the .embr the
-firmware job made), both apps carry it as client.embr and offer it to older
-decks; macOS bundles it at build time (tools/macos/bundle_app.sh), and
-packaging checks it is there. The version comes from project() in CMakeLists.txt. Signing is not done here:
-the macOS app is signed when it is bundled (tools/macos/bundle_app.sh, with
+refuses one that doesn't. The apps carry the deck firmware and offer it to
+older decks: with $VMXDECK_FIRMWARE_DIR (the gathered firmware assets), every
+board's .embr goes in the app's firmware/ folder (AppCore::setFirmwareDirectory
+picks a deck's package by the board ID in its header), and packaging first
+checks every board's package is there and made for its board. With
+$VMXDECK_FIRMWARE_PACKAGE (one .embr; the release uses the Black Pill's), the
+apps also carry it as client.embr, the fallback older app builds and
+single-board local builds use. macOS bundles both at build time
+(tools/macos/bundle_app.sh), and packaging checks they are there. The version
+comes from project() in CMakeLists.txt. Signing is not done here: the macOS
+app is signed when it is bundled (tools/macos/bundle_app.sh, with
 $VMXDECK_SIGN_IDENTITY), and the workflow signs Windows files when its signing
 secrets are set (see docs/topics/releasing.md).
 """
@@ -44,11 +58,29 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/firmware"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sim/renode"))
+import deck_firmware  # noqa: E402
 import full_image  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 BUILD = REPO / "build"
 LICENSE_FILES = ("LICENSE", "THIRD_PARTY_NOTICES.md")
+
+#: Every deck board a release ships firmware for, in release order: the CMake
+#: board name -> its release tag (BoardCatalog.cpp's releaseTag; the apps'
+#: Other Versions list picks a deck's assets by it).
+RELEASE_TAGS: dict[str, str] = {
+    "stm32f411ce_blackpill": "blackpill-f411",
+    "stm32g474ce_weact": "weact-g474",
+    "rp2350_pico2_arm": "pico2-rp2350-arm",
+    "rp2350_pico2_riscv": "pico2-rp2350-riscv",
+    "esp32p4_pico": "esp32p4-pico",
+    "esp32s3_feather": "esp32s3-feather",
+}
+DEFAULT_BOARD = "stm32f411ce_blackpill"
+#: Where a package's header keeps its board ID ("EMFW", then u16 version, u16 size).
+PACKAGE_MAGIC = b"EMFW"
+PACKAGE_BOARD_ID_OFFSET = 8
 
 
 def project_version() -> str:
@@ -138,9 +170,14 @@ def msvc_runtime_dlls() -> list[Path]:
 def package_macos(version: str, out: Path, work: Path) -> None:
     require_web_client("macos-app")
     require_web_client("host-release")
+    boards = firmware_dir(version)
     app = find("macos-app", "", "VMX Deck.app")
     if firmware_package() and not (app / "Contents/Resources/client.embr").is_file():
         sys.exit("VMX Deck.app has no client.embr: build macos-app with $VMXDECK_FIRMWARE_PACKAGE set")
+    bundled = app / "Contents/Resources/firmware"
+    absent = [p.name for p in boards if not (bundled / p.name).is_file()]
+    if absent:
+        sys.exit(f"VMX Deck.app's firmware/ lacks {', '.join(absent)}: build macos-app with $VMXDECK_FIRMWARE_DIR set")
     stage = work / "dmg"
     stage.mkdir()
     subprocess.run(["ditto", str(app), str(stage / app.name)], check=True)
@@ -157,6 +194,7 @@ def package_macos(version: str, out: Path, work: Path) -> None:
 def package_windows(version: str, out: Path, work: Path) -> None:
     require_web_client("windows-app")
     require_web_client("host-release")
+    boards = firmware_dir(version)
     runtime = msvc_runtime_dlls()
     app = work / "VMX Deck"
     shutil.copytree(BUILD / "windows-app/VmxDeckMixer", app)
@@ -166,6 +204,10 @@ def package_windows(version: str, out: Path, work: Path) -> None:
     package = firmware_package()
     if package:
         shutil.copy2(package, app / "client.embr")
+    if boards:
+        (app / "firmware").mkdir(exist_ok=True)
+        for board_package in boards:
+            shutil.copy2(board_package, app / "firmware" / board_package.name)
     with_licenses(app, "windows-app", "host-release")
     zip_folder(app, out / f"VMX-Deck-{version}-windows-x64.zip", keep_parent=True)
 
@@ -187,7 +229,7 @@ def package_linux(version: str, out: Path, work: Path) -> None:
 
 
 def firmware_package() -> Path | None:
-    """$VMXDECK_FIRMWARE_PACKAGE, the deck firmware the apps carry; None if unset."""
+    """$VMXDECK_FIRMWARE_PACKAGE, the client.embr the apps carry; None if unset."""
     value = os.environ.get("VMXDECK_FIRMWARE_PACKAGE")
     if not value:
         return None
@@ -197,32 +239,118 @@ def firmware_package() -> Path | None:
     return path
 
 
-def package_firmware(version: str, out: Path, work: Path) -> None:
-    shutil.copy2(find("firmware-release", "src/client", "client.elf"),
-                 out / f"vmxdeck-firmware-{version}-blackpill-f411.elf")
-    package = out / f"vmxdeck-firmware-{version}-blackpill-f411.embr"
-    shutil.copy2(find("firmware-release", "src/client", "client.embr"), package)
-    full_image.make_full_hex(
-        find("firmware-release", "src/bootloader/firmware/bootloader", "vmxdeck_bootloader.bin"),
-        package, out / f"vmxdeck-firmware-{version}-blackpill-f411-full.hex")
-    folder = work / f"vmxdeck-firmware-{version}-licenses"
+def release_preset(board: str) -> str:
+    """The board's release preset (firmware-release, firmware-g474-release, ...)."""
+    return f"{deck_firmware.BOARD_PRESET_PREFIX[board]}-release"
+
+
+def full_image_suffix(board: str) -> str:
+    """What the board's one-time install takes: .bin (ESP32 esptool), .uf2
+    (RP2350 BOOTSEL) or .hex (STM32 SWD)."""
+    if full_image.is_esp_board(board):
+        return ".bin"
+    if board in full_image.BOARD_UF2_FAMILY_ID:
+        return ".uf2"
+    return ".hex"
+
+
+def firmware_names(version: str, board: str) -> list[str]:
+    """The release assets `firmware --board <board>` makes."""
+    stem = f"vmxdeck-firmware-{version}-{RELEASE_TAGS[board]}"
+    return [f"{stem}.embr", f"{stem}-full{full_image_suffix(board)}", f"{stem}.elf", f"{stem}-licenses.zip"]
+
+
+def package_board_id(package: Path) -> int:
+    """The board ID in @p package's header."""
+    header = package.read_bytes()[:PACKAGE_BOARD_ID_OFFSET + 4]
+    if len(header) < PACKAGE_BOARD_ID_OFFSET + 4 or not header.startswith(PACKAGE_MAGIC):
+        sys.exit(f"{package}: not an Embr package")
+    return int.from_bytes(header[PACKAGE_BOARD_ID_OFFSET:], "little")
+
+
+def check_package_board(package: Path, board: str) -> None:
+    """Refuses @p package unless its header names @p board's ID (flash_map.cmake)."""
+    expected = full_image.flash_map(board)["VMXDECK_FLASH_BOARD_ID"]
+    found = package_board_id(package)
+    if found != expected:
+        sys.exit(f"{package.name}: board ID 0x{found:08X}, but {board} is 0x{expected:08X}")
+
+
+def board_packages(folder: Path, version: str) -> list[Path]:
+    """Every board's .embr in @p folder; exits naming any missing or made for
+    another board, before anything is packaged."""
+    packages = [folder / firmware_names(version, board)[0] for board in RELEASE_TAGS]
+    absent = [p.name for p in packages if not p.is_file()]
+    if absent:
+        sys.exit(f"{folder}: missing board firmware: {', '.join(absent)}")
+    for board, package in zip(RELEASE_TAGS, packages):
+        check_package_board(package, board)
+    return packages
+
+
+def firmware_dir(version: str) -> list[Path]:
+    """$VMXDECK_FIRMWARE_DIR's board packages (checked); [] if it is unset."""
+    value = os.environ.get("VMXDECK_FIRMWARE_DIR")
+    if not value:
+        return []
+    folder = Path(value)
+    if not folder.is_dir():
+        sys.exit(f"VMXDECK_FIRMWARE_DIR: no such directory: {folder}")
+    return board_packages(folder, version)
+
+
+def package_firmware(version: str, out: Path, work: Path, board: str = DEFAULT_BOARD) -> None:
+    preset = release_preset(board)
+    embr, full, elf, licenses = (out / name for name in firmware_names(version, board))
+    built = find(preset, "src/client", "client.embr")
+    check_package_board(built, board)
+    shutil.copy2(find(preset, "src/client", "client.elf"), elf)
+    shutil.copy2(built, embr)
+    boot_dir = "src/bootloader/firmware/bootloader"
+    if full_image.is_esp_board(board):
+        full_image.make_full_bin(find(preset, boot_dir, "vmxdeck_bootloader-full.bin"), embr, full, board)
+    elif full.suffix == ".uf2":
+        full_image.make_full_uf2(find(preset, boot_dir, "vmxdeck_bootloader.bin"), embr, full, board)
+    else:
+        full_image.make_full_hex(find(preset, boot_dir, "vmxdeck_bootloader.bin"), embr, full, board)
+    folder = work / licenses.stem
     folder.mkdir()
-    with_licenses(folder, "firmware-release")
-    zip_folder(folder, out / f"{folder.name}.zip", keep_parent=True)
+    with_licenses(folder, preset)
+    zip_folder(folder, licenses, keep_parent=True)
 
 
-PACKAGERS = {"macos": package_macos, "windows": package_windows, "linux": package_linux, "firmware": package_firmware}
+def check_firmware(version: str, out: Path, work: Path, board: str = DEFAULT_BOARD) -> None:
+    """Every board's firmware assets are in @p out (the gathered release)."""
+    del work, board
+    absent = [name for b in RELEASE_TAGS for name in firmware_names(version, b) if not (out / name).is_file()]
+    if absent:
+        sys.exit(f"{out}: missing firmware assets: {', '.join(absent)}")
+    board_packages(out, version)
+
+
+PACKAGERS = {
+    "macos": package_macos,
+    "windows": package_windows,
+    "linux": package_linux,
+    "firmware": package_firmware,
+    "firmware-check": check_firmware,
+}
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("platform", choices=PACKAGERS)
+    parser.add_argument("--board", choices=RELEASE_TAGS, default=DEFAULT_BOARD,
+                        help="firmware: the deck board to package (default %(default)s)")
     parser.add_argument("--out", type=Path, default=REPO / "dist")
     args = parser.parse_args()
     version = project_version()
     args.out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        PACKAGERS[args.platform](version, args.out.resolve(), Path(tmp))
+        if args.platform in ("firmware", "firmware-check"):
+            PACKAGERS[args.platform](version, args.out.resolve(), Path(tmp), args.board)
+        else:
+            PACKAGERS[args.platform](version, args.out.resolve(), Path(tmp))
     for path in sorted(args.out.iterdir()):
         print(f"{path.stat().st_size:>12,}  {path.name}")
     return 0

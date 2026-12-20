@@ -17,7 +17,8 @@ on:
       - 'Doxyfile'
       - 'README.md'
       - '.github/workflows/docs.yml'
-  # Nightly, so main's slow macOS checks run even on a quiet day.
+  # Nightly, so main's slow macOS checks (and every deck board) run even on
+  # a quiet day.
   schedule:
     - cron: '0 9 * * *'
   workflow_dispatch:
@@ -35,11 +36,12 @@ concurrency:
   queue: ${{ github.event_name == 'pull_request' && 'single' || 'max' }}
 
 jobs:
-  # A pull request runs four macOS jobs: host-release, firmware, the app and
-  # host-debug. Main and the nightly run add the slow ones, whose checks the
-  # Ubuntu workflow also runs on every pull request: host-debug again with
-  # Ninja (in the host-debug job), host-asan and host-tsan (one job), and the
-  # Renode e2e.
+  # A pull request runs four macOS jobs: host-release, firmware (the Black
+  # Pill), the app and host-debug. Main and the nightly run add the slow ones,
+  # whose checks the Ubuntu workflow also runs on every pull request:
+  # host-debug again with Ninja (in the host-debug job), host-asan and
+  # host-tsan (one job), the firmware of every other deck board, and the
+  # Renode e2e of every board.
 
   # The server for the Renode E2E, in its own job so the E2E starts as soon
   # as this and the firmware are built, not after every host build.
@@ -50,12 +52,6 @@ jobs:
       preset: host-release
       run_tests: true
       upload_server_artifact: vmxdeck-server-macos
-
-  firmware:
-    uses: ./.github/workflows/_reusable-firmware.yml
-    with:
-      os: macos-latest
-      upload_elf_artifact: vmxdeck-client-elf-macos
 
   # The menu bar app (needs macOS 26 and its SDK): the macos-app preset
   # builds the app SDK, the Swift package and the bundle (signed ad hoc), and
@@ -105,11 +101,29 @@ jobs:
       extra_presets: host-tsan
       run_tests: true
 
+  # The Black Pill on a pull request; every deck board on main, nightly and
+  # by hand.
+  firmware:
+    strategy:
+      fail-fast: false
+      matrix:
+        board: ${{ fromJSON(github.event_name == 'pull_request' && '["stm32f411ce_blackpill"]' || '["stm32f411ce_blackpill", "stm32g474ce_weact", "rp2350_pico2_arm", "rp2350_pico2_riscv", "esp32p4_pico", "esp32s3_feather"]') }}
+    uses: ./.github/workflows/_reusable-firmware.yml
+    with:
+      os: macos-latest
+      board: ${{ matrix.board }}
+      upload_elf_artifact: vmxdeck-client-elf-macos-${{ matrix.board }}
+
   renode-e2e:
     if: ${{ github.event_name != 'pull_request' }}
     needs: [ host-release, firmware ]
+    strategy:
+      fail-fast: false
+      matrix:
+        board: ${{ fromJSON(github.event_name == 'pull_request' && '["stm32f411ce_blackpill"]' || '["stm32f411ce_blackpill", "stm32g474ce_weact", "rp2350_pico2_arm", "rp2350_pico2_riscv", "esp32p4_pico", "esp32s3_feather"]') }}
     uses: ./.github/workflows/_reusable-renode.yml
     with:
       os: macos-latest
+      board: ${{ matrix.board }}
       server_artifact: vmxdeck-server-macos
-      elf_artifact: vmxdeck-client-elf-macos
+      elf_artifact: vmxdeck-client-elf-macos-${{ matrix.board }}

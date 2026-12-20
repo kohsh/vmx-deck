@@ -1,6 +1,6 @@
 # Multi-Board Extension Plan: STM32G474, Pico 2 (RP2350), ESP32-P4 & ESP32-S3
 
-**Status:** Proposed (decisions locked, ready for Phase 0).  
+**Status:** Implemented (phases 0-5 executed; released as vmx-deck v2.5.0 on Embr v2.5.0). The hardware bench bring-up in [section 5](#5-deferred-hardware-bench-bring-up-hardware_pending) is still open: none of the new boards has been run on hardware yet. Per-board wiring SVGs (section 3.5) were not drawn; the pin maps are in [`docs/topics/hardware.md`](../topics/hardware.md#other-boards-pin-maps).  
 **Companion Embr plan:** [`embr/docs/design/multi_mcu_extension_plan.md`](https://github.com/kohsh/embr/blob/main/docs/design/multi_mcu_extension_plan.md)  
 **Target boards:** `STM32G474CEU6` · `Raspberry Pi Pico 2 (RP2350 — ARM & RISC-V)` · `ESP32-P4` · `ESP32-S3`  
 **Baseline:** `STM32F411CEU6` WeAct Black Pill (`vmx-deck` `main`, `embr v1.9.0`, `vmx v0.5.2`)
@@ -155,6 +155,8 @@ All exit gates below run **100% automatically with zero physical hardware attach
 ---
 
 ## 5. Deferred Hardware Bench Bring-Up (`HARDWARE_PENDING`)
+
+> **Open:** these items remain after the plan's execution; tick them off here as boards are brought up on the bench.
 
 Automated simulation verifies **all** cross-compilation, linker maps, FreeRTOS tasks, HAL register logic against datasheet models, strict ECC/QSPI flash & power-cut state machines, Ed25519 verification, custom USB descriptors, 1200-baud touch, cross-board refusal, desktop bundling, and release packaging.
 

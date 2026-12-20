@@ -17,6 +17,10 @@ on:
       - 'Doxyfile'
       - 'README.md'
       - '.github/workflows/docs.yml'
+  # Nightly, so every deck board builds and runs in Renode on Windows even on
+  # a quiet day (pull requests run the Black Pill only).
+  schedule:
+    - cron: '0 9 * * *'
   workflow_dispatch:
 
 # A new push to a pull request cancels that PR's older, superseded run. Every
@@ -56,16 +60,28 @@ jobs:
       run_tests: true
       upload_server_artifact: vmxdeck-server-windows
 
+  # The Black Pill on a pull request; every deck board on main, nightly and
+  # by hand.
   firmware:
+    strategy:
+      fail-fast: false
+      matrix:
+        board: ${{ fromJSON(github.event_name == 'pull_request' && '["stm32f411ce_blackpill"]' || '["stm32f411ce_blackpill", "stm32g474ce_weact", "rp2350_pico2_arm", "rp2350_pico2_riscv", "esp32p4_pico", "esp32s3_feather"]') }}
     uses: ./.github/workflows/_reusable-firmware.yml
     with:
       os: windows-latest
-      upload_elf_artifact: vmxdeck-client-elf-windows
+      board: ${{ matrix.board }}
+      upload_elf_artifact: vmxdeck-client-elf-windows-${{ matrix.board }}
 
   renode-e2e:
     needs: [ host-release, firmware ]
+    strategy:
+      fail-fast: false
+      matrix:
+        board: ${{ fromJSON(github.event_name == 'pull_request' && '["stm32f411ce_blackpill"]' || '["stm32f411ce_blackpill", "stm32g474ce_weact", "rp2350_pico2_arm", "rp2350_pico2_riscv", "esp32p4_pico", "esp32s3_feather"]') }}
     uses: ./.github/workflows/_reusable-renode.yml
     with:
       os: windows-latest
+      board: ${{ matrix.board }}
       server_artifact: vmxdeck-server-windows
-      elf_artifact: vmxdeck-client-elf-windows
+      elf_artifact: vmxdeck-client-elf-windows-${{ matrix.board }}
