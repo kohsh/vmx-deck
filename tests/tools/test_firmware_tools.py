@@ -17,6 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "firmware"))
 import full_image  # noqa: E402
 import install_bootloader  # noqa: E402
+import validate_images  # noqa: E402
 
 
 def read_intel_hex(text: str) -> dict[int, int]:
@@ -338,6 +339,37 @@ class InstallBootloaderWrapperTest(unittest.TestCase):
             self.assertIn("target/rp2350.cfg", text)
             self.assertIn("Programming RP2350 QSPI flash", text)
             self.assertIn("Starting the deck.", text)
+
+
+class ValidateImagesTest(unittest.TestCase):
+    """tools/firmware/validate_images.py's deck paths (the vendor-tool checks
+    themselves are tested in Embr)."""
+
+    def make_build(self, root: Path) -> None:
+        for rel in ("src/client/client.elf",
+                    "src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf",
+                    "src/bootloader/firmware/test_app/vmxdeck_test_app_good.elf"):
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_bytes(b"\x7fELF")
+
+    def test_files_only_finds_the_deck_images(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.make_build(Path(tmp))
+            checked = validate_images.validate("files-only", Path(tmp))
+        self.assertEqual(len(checked), 3)
+
+    def test_a_visual_studio_build_is_checked_in_its_inner_ninja_tree(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.make_build(Path(tmp) / "ninja")
+            checked = validate_images.validate("stm32g474ce_weact", Path(tmp))
+        self.assertTrue(all("/ninja/" in Path(c).as_posix() for c in checked))
+
+    def test_a_missing_image_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.make_build(Path(tmp))
+            (Path(tmp) / "src/client/client.elf").unlink()
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(validate_images.main(["--board", "files-only", "--build-dir", tmp]), 1)
 
 
 if __name__ == "__main__":

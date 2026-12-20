@@ -57,19 +57,31 @@ jobs:
       run_tests: true
       upload_server_artifact: vmxdeck-server-ubuntu
 
+  # Every deck board, on every run: its firmware variants, then the 10-check
+  # e2e and the bootloader e2e (E1-E14) in Renode.
   firmware:
+    strategy:
+      fail-fast: false
+      matrix:
+        board: ["stm32f411ce_blackpill", "stm32g474ce_weact", "rp2350_pico2_arm", "rp2350_pico2_riscv", "esp32p4_pico", "esp32s3_feather"]
     uses: ./.github/workflows/_reusable-firmware.yml
     with:
       os: ubuntu-latest
-      upload_elf_artifact: vmxdeck-client-elf-ubuntu
+      board: ${{ matrix.board }}
+      upload_elf_artifact: vmxdeck-client-elf-ubuntu-${{ matrix.board }}
 
   renode-e2e:
     needs: [ host-release, firmware ]
+    strategy:
+      fail-fast: false
+      matrix:
+        board: ["stm32f411ce_blackpill", "stm32g474ce_weact", "rp2350_pico2_arm", "rp2350_pico2_riscv", "esp32p4_pico", "esp32s3_feather"]
     uses: ./.github/workflows/_reusable-renode.yml
     with:
       os: ubuntu-latest
+      board: ${{ matrix.board }}
       server_artifact: vmxdeck-server-ubuntu
-      elf_artifact: vmxdeck-client-elf-ubuntu
+      elf_artifact: vmxdeck-client-elf-ubuntu-${{ matrix.board }}
 
   # The web mixer: the C client libraries built to WebAssembly with their
   # tests under Node (web preset), then a host build, which finds Emscripten

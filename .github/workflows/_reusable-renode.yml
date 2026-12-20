@@ -12,12 +12,19 @@ on:
       elf_artifact:
         required: true
         type: string
+      board:
+        required: false
+        type: string
+        default: stm32f411ce_blackpill
 
 jobs:
   e2e:
-    name: Renode Full-ELF E2E (${{ inputs.os }})
+    name: Renode Full-ELF E2E ${{ inputs.board }} (${{ inputs.os }})
     runs-on: ${{ inputs.os }}
-    timeout-minutes: 35
+    # The ESP32 twins run the real mask ROM and two cores in serial: the
+    # 10 checks and E1-E14 take several times as long as on the Cortex-M and
+    # RP2350 twins.
+    timeout-minutes: ${{ startsWith(inputs.board, 'esp32') && 120 || 35 }}
 
     steps:
       - uses: actions/checkout@v7
@@ -28,7 +35,7 @@ jobs:
           name: ${{ inputs.server_artifact }}
           path: ci-artifacts/server
 
-      - name: Download the STM32F411CE firmware artifact
+      - name: Download the board's firmware artifact
         uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.elf_artifact }}
@@ -77,6 +84,17 @@ jobs:
             Remove-Item -Force $items[0].FullName
           }
 
+      # The ESP32 twins run the chip's mask ROM: fetched from pinned
+      # Espressif releases (SHA-256 checked) into Embr's .espidf/rom/, where
+      # the deck's board scripts look for it (vmxdeck_board_esp32*.resc).
+      - name: Fetch the ESP32 mask ROM
+        if: startsWith(inputs.board, 'esp32')
+        shell: bash
+        run: |
+          chip=$(echo "${{ inputs.board }}" | cut -d_ -f1)
+          if [[ "${{ runner.os }}" == "Windows" ]]; then py_cmd="python"; else py_cmd="python3"; fi
+          ${py_cmd} -B -c "import sys; sys.path.insert(0, 'sim'); from embr_paths import import_embr; import_embr(); from embr.renode.esp_rom import ensure_rom; [print(p) for p in ensure_rom('$chip').values()]"
+
       # The deck as it ships: the debug client installed in the release
       # bootloader's slot, from the full image (sim/renode/deck_firmware.py).
       - name: Run the headless 10-check Renode E2E suite
@@ -93,6 +111,7 @@ jobs:
             py_cmd="python3"
           fi
           ${py_cmd} sim/renode/run_e2e.py \
+            --board "${{ inputs.board }}" \
             --client-bin ci-artifacts/firmware/client.bin \
             --bootloader-elf ci-artifacts/firmware/boot/bootloader/vmxdeck_bootloader.elf \
             --fwtool "${tool}" \
@@ -112,6 +131,7 @@ jobs:
             py_cmd="python3"
           fi
           ${py_cmd} sim/renode/run_bootloader_e2e.py \
+            --board "${{ inputs.board }}" \
             --firmware-dir ci-artifacts/firmware/boot \
             --client-bin ci-artifacts/firmware/boot/client.bin \
             --fwtool "${tool}" \

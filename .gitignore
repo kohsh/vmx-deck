@@ -5,6 +5,8 @@ build/
 .renode-portable/
 .openocd-portable/
 .emsdk/
+.espidf/
+.tools/
 
 # Python bytecode caches (the tools also avoid writing them)
 __pycache__/
