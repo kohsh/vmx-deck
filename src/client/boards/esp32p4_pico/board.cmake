@@ -1,12 +1,12 @@
 # Board configuration for the Waveshare ESP32-P4-Pico (ESP32-P4, ESP-IDF).
 # Included by root CMakeLists.txt before VmxDeckEmbr.cmake / toolchain setup.
 
+set(VMXDECK_BOARD_PACKAGE "esp32p4_pico")
+set(VMXDECK_BOARD_SOURCES app_main.c board_boot.c board_config.c board_irqs.c)
 set(VMXDECK_BOARD_HAL_BACKEND "espidf")
 set(VMXDECK_BOARD_OS_BACKEND "espidf")
 set(IDF_TARGET "esp32p4")
 set(VMXDECK_BOARD_CONFIG_DIR "")
-set(VMXDECK_BOARD_ID 0xE5329401)
-set(VMXDECK_BOARD_RELEASE_TAG "esp32p4-pico")
 set(VMXDECK_EMBR_BOARD_TARGET "")
 set(VMXDECK_BOOT_APP_PORT_TARGET "embr::boot_app_espidf")
 set(VMXDECK_BOOT_PORT_TARGET "embr::boot_port_espidf")
@@ -27,3 +27,7 @@ set(EMBR_ESPIDF_BOOTLOADER_SOURCES
 )
 set(EMBR_ESPIDF_BOOTLOADER_INCLUDE_DIRS "${_vmxdeck_bl_board}/include")
 unset(_vmxdeck_bl_board)
+
+# ESP-IDF's drivers, logging and interrupt entry run on the calling task's
+# stack: four times the deck's FreeRTOS stacks (system_context.h).
+set(VMXDECK_BOARD_TASK_STACK_SCALE 4)

@@ -4,8 +4,6 @@
 #   ota_0 partition), each with a .bin beside the ELF for
 #   `embr_boot_tool pack`.
 
-include("${PROJECT_SOURCE_DIR}/src/bootloader/boards/${VMXDECK_BOARD}/flash_map.cmake")
-
 set(_vmxdeck_test_app_kinds good nusb hang crsh late)
 
 foreach(kind IN LISTS _vmxdeck_test_app_kinds)

@@ -9,47 +9,41 @@
     {
       "name": "vmxdeck-base",
       "hidden": true,
-      "description": "Shared by every preset: CMake's developer and deprecation warnings (ours and those of fetched dependencies) are errors.",
+      "description": "Shared by every preset: the build directory is build/<preset>, and CMake's developer and deprecation warnings (ours and those of fetched dependencies) are errors.",
+      "binaryDir": "${sourceDir}/build/${presetName}",
       "warnings": { "dev": true, "deprecated": true },
       "errors": { "dev": true, "deprecated": true }
     },
     {
-      "name": "host-debug",
+      "name": "host-base",
+      "hidden": true,
       "inherits": "vmxdeck-base",
-      "displayName": "Host Debug (Server + Test Client + Tests)",
-      "binaryDir": "${sourceDir}/build/host-debug",
+      "description": "The host builds with the server, the test client and the tests.",
       "cacheVariables": {
         "VMXDECK_TARGET": "host",
-        "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "VMXDECK_BUILD_SERVER_TEST_CLIENT": "ON",
         "VMXDECK_BUILD_TESTS": "ON"
       }
+    },
+    {
+      "name": "host-debug",
+      "inherits": "host-base",
+      "displayName": "Host Debug (Server + Test Client + Tests)",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
     },
     {
       "name": "host-release",
-      "inherits": "vmxdeck-base",
+      "inherits": "host-base",
       "displayName": "Host Release (Server + Test Client + Tests)",
-      "binaryDir": "${sourceDir}/build/host-release",
-      "cacheVariables": {
-        "VMXDECK_TARGET": "host",
-        "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "VMXDECK_BUILD_SERVER_TEST_CLIENT": "ON",
-        "VMXDECK_BUILD_TESTS": "ON"
-      }
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     },
     {
       "name": "host-asan",
-      "inherits": "vmxdeck-base",
+      "inherits": "host-base",
       "displayName": "Host ASan + UBSan (Server + Test Client + Tests)",
-      "binaryDir": "${sourceDir}/build/host-asan",
       "cacheVariables": {
-        "VMXDECK_TARGET": "host",
         "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "VMXDECK_BUILD_SERVER_TEST_CLIENT": "ON",
-        "VMXDECK_BUILD_TESTS": "ON",
         "CMAKE_C_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer -g",
         "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer -g",
         "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=address,undefined"
@@ -57,196 +51,109 @@
     },
     {
       "name": "host-tsan",
-      "inherits": "vmxdeck-base",
+      "inherits": "host-base",
       "displayName": "Host TSan (Server + Test Client + Tests)",
-      "binaryDir": "${sourceDir}/build/host-tsan",
       "cacheVariables": {
-        "VMXDECK_TARGET": "host",
         "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "VMXDECK_BUILD_SERVER_TEST_CLIENT": "ON",
-        "VMXDECK_BUILD_TESTS": "ON",
         "CMAKE_C_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer -g",
         "CMAKE_CXX_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer -g",
         "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=thread"
       }
     },
     {
-      "name": "firmware-debug",
+      "name": "firmware-debug-base",
+      "hidden": true,
       "inherits": "vmxdeck-base",
-      "displayName": "Firmware Debug (STM32F411CE)",
-      "binaryDir": "${sourceDir}/build/firmware-debug",
-      "cacheVariables": {
-        "VMXDECK_TARGET": "firmware",
-        "CMAKE_BUILD_TYPE": "Debug"
-      }
+      "cacheVariables": { "VMXDECK_TARGET": "firmware", "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "firmware-release-base",
+      "hidden": true,
+      "inherits": "vmxdeck-base",
+      "cacheVariables": { "VMXDECK_TARGET": "firmware", "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "espidf-base",
+      "hidden": true,
+      "description": "ESP-IDF's own CMake emits developer and deprecation warnings this build cannot fix: they are neither shown nor errors here.",
+      "warnings": { "dev": false, "deprecated": false },
+      "errors": { "dev": false, "deprecated": false }
+    },
+    {
+      "name": "firmware-debug",
+      "inherits": "firmware-debug-base",
+      "displayName": "Firmware Debug (STM32F411CE)"
     },
     {
       "name": "firmware-release",
-      "inherits": "vmxdeck-base",
-      "displayName": "Firmware Release (STM32F411CE)",
-      "binaryDir": "${sourceDir}/build/firmware-release",
-      "cacheVariables": {
-        "VMXDECK_TARGET": "firmware",
-        "CMAKE_BUILD_TYPE": "Release"
-      }
+      "inherits": "firmware-release-base",
+      "displayName": "Firmware Release (STM32F411CE)"
     },
     {
       "name": "firmware-g474-debug",
-      "inherits": "vmxdeck-base",
+      "inherits": "firmware-debug-base",
       "displayName": "Firmware Debug (WeAct STM32G474CE)",
-      "binaryDir": "${sourceDir}/build/firmware-g474-debug",
-      "cacheVariables": {
-        "VMXDECK_TARGET": "firmware",
-        "VMXDECK_BOARD": "stm32g474ce_weact",
-        "CMAKE_BUILD_TYPE": "Debug"
-      }
+      "cacheVariables": { "VMXDECK_BOARD": "stm32g474ce_weact" }
     },
     {
       "name": "firmware-g474-release",
-      "inherits": "vmxdeck-base",
+      "inherits": "firmware-release-base",
       "displayName": "Firmware Release (WeAct STM32G474CE)",
-      "binaryDir": "${sourceDir}/build/firmware-g474-release",
-      "cacheVariables": {
-        "VMXDECK_TARGET": "firmware",
-        "VMXDECK_BOARD": "stm32g474ce_weact",
-        "CMAKE_BUILD_TYPE": "Release"
-      }
+      "cacheVariables": { "VMXDECK_BOARD": "stm32g474ce_weact" }
     },
     {
       "name": "firmware-pico2-arm-debug",
-      "inherits": "vmxdeck-base",
+      "inherits": "firmware-debug-base",
       "displayName": "Firmware Debug (Pico 2 RP2350 ARM)",
-      "binaryDir": "${sourceDir}/build/firmware-pico2-arm-debug",
-      "cacheVariables": {
-        "VMXDECK_TARGET": "firmware",
-        "VMXDECK_BOARD": "rp2350_pico2_arm",
-        "CMAKE_BUILD_TYPE": "Debug"
-      }
+      "cacheVariables": { "VMXDECK_BOARD": "rp2350_pico2_arm" }
     },
     {
       "name": "firmware-pico2-arm-release",
-      "inherits": "vmxdeck-base",
+      "inherits": "firmware-release-base",
       "displayName": "Firmware Release (Pico 2 RP2350 ARM)",
-      "binaryDir": "${sourceDir}/build/firmware-pico2-arm-release",
-      "cacheVariables": {
-        "VMXDECK_TARGET": "firmware",
-        "VMXDECK_BOARD": "rp2350_pico2_arm",
-        "CMAKE_BUILD_TYPE": "Release"
-      }
+      "cacheVariables": { "VMXDECK_BOARD": "rp2350_pico2_arm" }
     },
     {
       "name": "firmware-pico2-riscv-debug",
-      "inherits": "vmxdeck-base",
+      "inherits": "firmware-debug-base",
       "displayName": "Firmware Debug (Pico 2 RP2350 RISC-V)",
-      "binaryDir": "${sourceDir}/build/firmware-pico2-riscv-debug",
-      "cacheVariables": {
-        "VMXDECK_TARGET": "firmware",
-        "VMXDECK_BOARD": "rp2350_pico2_riscv",
-        "CMAKE_BUILD_TYPE": "Debug"
-      }
+      "cacheVariables": { "VMXDECK_BOARD": "rp2350_pico2_riscv" }
     },
     {
       "name": "firmware-pico2-riscv-release",
-      "inherits": "vmxdeck-base",
+      "inherits": "firmware-release-base",
       "displayName": "Firmware Release (Pico 2 RP2350 RISC-V)",
-      "binaryDir": "${sourceDir}/build/firmware-pico2-riscv-release",
-      "cacheVariables": {
-        "VMXDECK_TARGET": "firmware",
-        "VMXDECK_BOARD": "rp2350_pico2_riscv",
-        "CMAKE_BUILD_TYPE": "Release"
-      }
+      "cacheVariables": { "VMXDECK_BOARD": "rp2350_pico2_riscv" }
     },
     {
       "name": "firmware-esp32p4-debug",
-      "inherits": "vmxdeck-base",
+      "inherits": ["espidf-base", "firmware-debug-base"],
       "displayName": "Firmware Debug (Waveshare ESP32-P4-Pico, ESP-IDF)",
-      "description": "ESP-IDF's own CMake emits developer and deprecation warnings this build cannot fix: they are neither shown nor errors here.",
-      "binaryDir": "${sourceDir}/build/firmware-esp32p4-debug",
-      "cacheVariables": {
-        "VMXDECK_TARGET": "firmware",
-        "VMXDECK_BOARD": "esp32p4_pico",
-        "CMAKE_BUILD_TYPE": "Debug"
-      },
-      "warnings": {
-        "dev": false,
-        "deprecated": false
-      },
-      "errors": {
-        "dev": false,
-        "deprecated": false
-      }
+      "cacheVariables": { "VMXDECK_BOARD": "esp32p4_pico" }
     },
     {
       "name": "firmware-esp32s3-debug",
-      "inherits": "vmxdeck-base",
+      "inherits": ["espidf-base", "firmware-debug-base"],
       "displayName": "Firmware Debug (Adafruit ESP32-S3 Feather, ESP-IDF)",
-      "description": "ESP-IDF's own CMake emits developer and deprecation warnings this build cannot fix: they are neither shown nor errors here.",
-      "binaryDir": "${sourceDir}/build/firmware-esp32s3-debug",
-      "cacheVariables": {
-        "VMXDECK_TARGET": "firmware",
-        "VMXDECK_BOARD": "esp32s3_feather",
-        "CMAKE_BUILD_TYPE": "Debug"
-      },
-      "warnings": {
-        "dev": false,
-        "deprecated": false
-      },
-      "errors": {
-        "dev": false,
-        "deprecated": false
-      }
+      "cacheVariables": { "VMXDECK_BOARD": "esp32s3_feather" }
     },
     {
       "name": "firmware-esp32p4-release",
-      "inherits": "vmxdeck-base",
+      "inherits": ["espidf-base", "firmware-release-base"],
       "displayName": "Firmware Release (Waveshare ESP32-P4-Pico, ESP-IDF)",
-      "description": "ESP-IDF's own CMake emits developer and deprecation warnings this build cannot fix: they are neither shown nor errors here.",
-      "binaryDir": "${sourceDir}/build/firmware-esp32p4-release",
-      "cacheVariables": {
-        "VMXDECK_TARGET": "firmware",
-        "VMXDECK_BOARD": "esp32p4_pico",
-        "CMAKE_BUILD_TYPE": "Release"
-      },
-      "warnings": {
-        "dev": false,
-        "deprecated": false
-      },
-      "errors": {
-        "dev": false,
-        "deprecated": false
-      }
+      "cacheVariables": { "VMXDECK_BOARD": "esp32p4_pico" }
     },
     {
       "name": "firmware-esp32s3-release",
-      "inherits": "vmxdeck-base",
+      "inherits": ["espidf-base", "firmware-release-base"],
       "displayName": "Firmware Release (Adafruit ESP32-S3 Feather, ESP-IDF)",
-      "description": "ESP-IDF's own CMake emits developer and deprecation warnings this build cannot fix: they are neither shown nor errors here.",
-      "binaryDir": "${sourceDir}/build/firmware-esp32s3-release",
-      "cacheVariables": {
-        "VMXDECK_TARGET": "firmware",
-        "VMXDECK_BOARD": "esp32s3_feather",
-        "CMAKE_BUILD_TYPE": "Release"
-      },
-      "warnings": {
-        "dev": false,
-        "deprecated": false
-      },
-      "errors": {
-        "dev": false,
-        "deprecated": false
-      }
+      "cacheVariables": { "VMXDECK_BOARD": "esp32s3_feather" }
     },
     {
       "name": "macos-app",
       "inherits": "vmxdeck-base",
       "displayName": "macOS menu bar app (app SDK, SwiftPM build, signed VMX Deck.app)",
-      "binaryDir": "${sourceDir}/build/macos-app",
-      "condition": {
-        "type": "equals",
-        "lhs": "${hostSystemName}",
-        "rhs": "Darwin"
-      },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" },
       "cacheVariables": {
         "VMXDECK_TARGET": "host",
         "CMAKE_BUILD_TYPE": "Release",
@@ -261,12 +168,7 @@
       "name": "windows-app",
       "inherits": "vmxdeck-base",
       "displayName": "Windows tray app (VmxDeckBridge.dll, dotnet publish of VMX Deck)",
-      "binaryDir": "${sourceDir}/build/windows-app",
-      "condition": {
-        "type": "equals",
-        "lhs": "${hostSystemName}",
-        "rhs": "Windows"
-      },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
       "cacheVariables": {
         "VMXDECK_TARGET": "host",
         "CMAKE_BUILD_TYPE": "Release",
@@ -280,38 +182,15 @@
       "name": "web",
       "inherits": "vmxdeck-base",
       "displayName": "Web (WebAssembly client glue + wasm unit tests, Emscripten)",
-      "binaryDir": "${sourceDir}/build/web",
-      "cacheVariables": {
-        "VMXDECK_TARGET": "web",
-        "CMAKE_BUILD_TYPE": "Release",
-        "VMXDECK_BUILD_TESTS": "ON"
-      }
+      "cacheVariables": { "VMXDECK_TARGET": "web", "CMAKE_BUILD_TYPE": "Release", "VMXDECK_BUILD_TESTS": "ON" }
     }
   ],
   "buildPresets": [
-    {
-      "name": "host-debug",
-      "configurePreset": "host-debug",
-      "configuration": "Debug"
-    },
-    {
-      "name": "host-release",
-      "configurePreset": "host-release",
-      "configuration": "Release"
-    },
-    {
-      "name": "host-asan",
-      "configurePreset": "host-asan"
-    },
-    {
-      "name": "host-tsan",
-      "configurePreset": "host-tsan"
-    },
-    {
-      "name": "firmware-debug",
-      "configurePreset": "firmware-debug",
-      "configuration": "Debug"
-    },
+    { "name": "host-debug", "configurePreset": "host-debug", "configuration": "Debug" },
+    { "name": "host-release", "configurePreset": "host-release", "configuration": "Release" },
+    { "name": "host-asan", "configurePreset": "host-asan" },
+    { "name": "host-tsan", "configurePreset": "host-tsan" },
+    { "name": "firmware-debug", "configurePreset": "firmware-debug", "configuration": "Debug" },
     {
       "name": "firmware-release",
       "configurePreset": "firmware-release",
@@ -367,90 +246,50 @@
       "configurePreset": "firmware-esp32s3-release",
       "configuration": "Release"
     },
-    {
-      "name": "macos-app",
-      "configurePreset": "macos-app",
-      "targets": [
-        "vmxdeck_macos_app"
-      ]
-    },
+    { "name": "macos-app", "configurePreset": "macos-app", "targets": ["vmxdeck_macos_app"] },
     {
       "name": "windows-app",
       "configurePreset": "windows-app",
-      "targets": [
-        "vmxdeck_windows_app"
-      ],
+      "targets": ["vmxdeck_windows_app"],
       "configuration": "Release"
     },
-    {
-      "name": "web",
-      "configurePreset": "web"
-    }
+    { "name": "web", "configurePreset": "web" }
   ],
   "testPresets": [
+    { "name": "test-base", "hidden": true, "output": {"outputOnFailure": true} },
     {
       "name": "host-debug",
+      "inherits": "test-base",
       "configurePreset": "host-debug",
       "configuration": "Debug",
-      "output": {
-        "outputOnFailure": true
-      },
-      "execution": {
-        "jobs": 0
-      }
+      "execution": { "jobs": 0 }
     },
     {
       "name": "host-release",
+      "inherits": "test-base",
       "configurePreset": "host-release",
       "configuration": "Release",
-      "output": {
-        "outputOnFailure": true
-      },
-      "execution": {
-        "jobs": 0
-      }
+      "execution": { "jobs": 0 }
     },
     {
       "name": "host-asan",
+      "inherits": "test-base",
       "configurePreset": "host-asan",
-      "output": {
-        "outputOnFailure": true
-      },
-      "execution": {
-        "jobs": 4
-      }
+      "execution": { "jobs": 4 }
     },
     {
       "name": "host-tsan",
+      "inherits": "test-base",
       "configurePreset": "host-tsan",
-      "output": {
-        "outputOnFailure": true
-      },
-      "execution": {
-        "jobs": 4
-      }
+      "execution": { "jobs": 4 }
     },
-    {
-      "name": "web",
-      "configurePreset": "web",
-      "output": {
-        "outputOnFailure": true
-      }
-    },
-    {
-      "name": "macos-app",
-      "configurePreset": "macos-app",
-      "output": {
-        "outputOnFailure": true
-      }
-    },
+    { "name": "web", "inherits": "test-base", "configurePreset": "web" },
+    { "name": "macos-app", "inherits": "test-base", "configurePreset": "macos-app" },
     {
       "name": "windows-app",
+      "inherits": "test-base",
       "configurePreset": "windows-app",
-      "configuration": "Release",
-      "output": {
-        "outputOnFailure": true
-      }
+      "configuration": "Release"
     }
   ]
 }
