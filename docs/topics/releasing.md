@@ -42,10 +42,22 @@ started by hand. Nothing is released on a push.
 | `VMX-Deck-<v>-windows-x64-setup.exe` | `windows-app` preset | [Inno Setup](../../apps/windows/installer/VmxDeck.iss), per-user, no admin rights |
 | `VMX-Deck-<v>-windows-x64.zip` | `windows-app` preset | The same app, portable |
 | `vmxdeck-server-<v>-<platform>.{zip,tar.gz}` | `host-release` preset | `server` and licenses (macOS arm64, Windows x64, Linux x64) |
-| `vmxdeck-firmware-<v>-blackpill-f411.elf` | `firmware-release` preset | The app, linked in the bootloader's slot: for its symbols (debuggers, crash addresses), not for flashing; plus a licenses archive |
-| `vmxdeck-firmware-<v>-blackpill-f411.embr` | `firmware-release` preset, with `EMBR_BOOT_TOOL` | The deck's image as an update package, signed with the release key (see Signing, below); both apps carry it too, as `client.embr`, and offer it to older decks |
-| `vmxdeck-firmware-<v>-blackpill-f411-full.hex` | the same, and the bootloader | The bootloader with that package installed in its slot (built via `tools/firmware/full_image.py` / Embr's `embr.boot.full_image`), for the one-time install over SWD (`tools/firmware/install_bootloader.py` / `embr.boot.install_bootloader`; [Hardware](hardware.md)) |
+| `vmxdeck-firmware-<v>-<tag>.elf` | the board's release preset | The app, linked in the bootloader's slot: for its symbols (debuggers, crash addresses), not for flashing; plus a licenses archive (`-<tag>-licenses.zip`) |
+| `vmxdeck-firmware-<v>-<tag>.embr` | the same, with `EMBR_BOOT_TOOL` | The deck's image as an update package, signed with the release key (see Signing, below); both apps carry every board's in their `firmware/` folder, and the Black Pill's also as `client.embr`, and offer them to older decks |
+| `vmxdeck-firmware-<v>-<tag>-full.hex` / `.uf2` / `.bin` | the same, and the bootloader | The bootloader with that package installed in its slot (built via `tools/firmware/full_image.py` / Embr's `embr.boot.full_image`), for the one-time install: Intel HEX over SWD on STM32, UF2 over BOOTSEL on RP2350, a whole-flash image for esptool on ESP32 (`tools/firmware/install_bootloader.py` / `embr.boot.install_bootloader`; [Hardware](hardware.md#flashing)) |
 | `SHA256SUMS` | | Checksums of everything above |
+
+The firmware assets come once per deck board, `<tag>` being its release tag:
+`blackpill-f411`, `weact-g474`, `pico2-rp2350-arm`, `pico2-rp2350-riscv`,
+`esp32p4-pico` and `esp32s3-feather` ([Hardware](hardware.md#boards)). The
+workflow's `firmware` job builds and packages each board in its own matrix
+job (`package.py firmware --board <board>`), and `firmware-gather` collects
+them into one artifact, after checking every board's assets are there and
+each `.embr` names its own board (`package.py firmware-check`). The macOS and
+Windows jobs bundle every board's `.embr` from it (`$VMXDECK_FIRMWARE_DIR`;
+packaging refuses a missing or mismatched one), and the apps pick a deck's
+package by the board ID it reports. The apps' **Other Versions** list picks
+a deck's downloads from a release by the same tag.
 
 [`tools/release/package.py`](../../tools/release/package.py) does the
 packaging; it runs locally too (`python3 tools/release/package.py macos`
