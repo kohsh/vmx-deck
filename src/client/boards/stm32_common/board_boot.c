@@ -1,18 +1,19 @@
 /**
  * @file board_boot.c
  * @ingroup vmxdeck_client_firmware
- * @brief The WeAct STM32G474CE's side of the bootloader contract: where the
- *        slot, the info block and the mailbox are (flash_map.cmake), the
- *        STM32G4 port, and the fault hook that records a crash for the
- *        bootloader.
+ * @brief An STM32 board's side of the bootloader contract: where the slot,
+ *        the info block and the mailbox are (flash_map.cmake), the chip's
+ *        Embr Boot port, and the fault hook that records a crash for the
+ *        bootloader (the board's board_params.h names the chip's).
  */
 
 /* ==== Application Includes ================================================ */
 #include "board.h"
+#include "board_params.h"
 
 /* ==== Library Includes ==================================================== */
-#include <embr/board/stm32g474ce_weact/board.h>
-#include <embr/boot/app/stm32g4/app_port.h>
+#include VMXDECK_BOARD_EMBR_BOARD_HEADER
+#include VMXDECK_BOARD_BOOT_APP_PORT_HEADER
 #include <embr/boot/contract/slot_layout.h>
 
 /* ==== Standard Library Includes =========================================== */
@@ -62,15 +63,15 @@ vmxDeckBoardBootInit
             (const embrBootInfoBlock_t *)VMXDECK_FLASH_INFO_BLOCK_ADDRESS,
         .pMailbox     = (embrBootMailbox_t *)BOARD_BOOT_MAILBOX_ADDRESS,
         .stateAddress = VMXDECK_FLASH_SLOT_ADDRESS + EMBR_BOOT_SLOT_OFF_STATE,
-        .stateWordStride     = 8U,
-        .programGranuleBytes = 8U,
+        .stateWordStride     = VMXDECK_BOARD_BOOT_PROGRAM_GRANULE,
+        .programGranuleBytes = VMXDECK_BOARD_BOOT_PROGRAM_GRANULE,
         .taskCount           = taskCount,
-        .pPort               = embrBootAppStm32g4Port(),
+        .pPort               = VMXDECK_BOARD_BOOT_APP_PORT(),
     };
     // NOLINTEND(performance-no-int-to-ptr)
 
     const bool bManaged = embrBootAppInit(pBoot, &cfg);
     s_pBoot             = pBoot;
-    embrBoardWeActG474SetFaultHook(s_onFault);
+    VMXDECK_BOARD_SET_FAULT_HOOK(s_onFault);
     return bManaged;
 }

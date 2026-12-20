@@ -1,16 +1,25 @@
 /**
  * @file bl_board.h
  * @ingroup vmxdeck_bootloader_board
- * @brief The bootloader's board values for the WeAct STM32G474CE Core: flash
- *        pages, the app slot, RAM bounds and the mailbox address.
+ * @brief The bootloader's board values for an STM32 board: 512 KB of flash
+ *        at 0x08000000 and 128 KB of SRAM on both, the info block after the
+ *        bootloader's vector table and the mailbox at the top of SRAM; the
+ *        board's sectors and app slot from its bl_board_params.h.
  *
  * Pure data, so the host simulator models exactly the map the firmware uses.
+ *
+ * @defgroup vmxdeck_bootloader_board Bootloader Board (C11)
+ * @brief The board's flash map, app slot and RAM bounds for the bootloader, shared by the firmware and the host simulator.
  */
 #pragma once
 
 /* ==== Library Includes ==================================================== */
 
 #include <embr/boot/core/bl_layout.h>
+
+/* ==== Application Includes ================================================ */
+
+#include <vmxdeck/bootloader_board/bl_board_params.h>
 
 /* ==== Standard Library Includes =========================================== */
 
@@ -23,25 +32,13 @@ extern "C"
 
 /* ==== Defines ============================================================= */
 
-/** @brief Board ID images must carry. */
-#define VMXDECK_BL_BOARD_ID 0x04740B01UL
-
 /** @brief Flash base address. */
 #define VMXDECK_BL_FLASH_BASE 0x08000000UL
 /** @brief Flash size. */
 #define VMXDECK_BL_FLASH_SIZE (512UL * 1024UL)
-/** @brief Number of 2 KB flash pages across both banks. */
-#define VMXDECK_BL_SECTOR_COUNT 256U
-
-/** @brief The app slot: pages 24–255. */
-#define VMXDECK_BL_SLOT_ADDRESS 0x0800C000UL
-/** @brief The app slot's size (464 KB). */
-#define VMXDECK_BL_SLOT_SIZE (464UL * 1024UL)
-/** @brief The first page of the slot. */
-#define VMXDECK_BL_SLOT_FIRST_SECTOR 24U
 
 /** @brief Where app bodies are linked (slot + 0x200). */
-#define VMXDECK_BL_APP_LOAD_ADDRESS 0x0800C200UL
+#define VMXDECK_BL_APP_LOAD_ADDRESS (VMXDECK_BL_SLOT_ADDRESS + 0x200UL)
 
 /** @brief SRAM start. */
 #define VMXDECK_BL_RAM_START 0x20000000UL
@@ -55,7 +52,7 @@ extern "C"
 
 /* ==== Public Function Declarations ======================================== */
 
-/** @brief The STM32G474CE's layout. */
+/** @brief The board's layout. */
 const embrBootLayout_t *vmxDeckBlBoardLayout(void);
 
 #ifdef __cplusplus

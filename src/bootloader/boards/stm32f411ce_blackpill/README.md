@@ -9,6 +9,12 @@ VMX Deck bootloader's identity on this board: its board ID and its USB
 identity (`bl_usb_identity.h`, chosen so released deck hosts ignore its port).
 Pure data, so the host simulator uses the same map as the firmware.
 
+The code is the STM32 family's (`../stm32_common/`: `bl_board.c`, `bl_bsp.c`,
+`bl_board.h`, `bl_usb_identity.h` and `bootloader.ld`, shared with the
+[WeAct STM32G474CE](../stm32g474ce_weact/README.md)); this directory holds the
+board's own values (`bl_board_params.h`: board ID, sectors, slot, clocks, LCD
+DMA, USB pin function) and its chip's port headers.
+
 On firmware builds, `vmxdeck::bootloader_bsp` (`bl_bsp.c`) adds the board
 support package for [Embr Boot's STM32F4 port](https://github.com/kohsh/embr/blob/main/src/boot/port/stm32f4/README.md):
 the 25 MHz crystal's PLL settings, the update button (PB3), USB on

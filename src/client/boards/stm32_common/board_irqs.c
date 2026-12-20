@@ -1,8 +1,10 @@
 /**
- * @file stm32g4xx_it.c
+ * @file board_irqs.c
  * @ingroup vmxdeck_client_firmware
- * @brief WeAct STM32G474CEU6 Core ARM Cortex-M vector bridges forwarding
- *        IRQs to bound HAL/driver targets via `vmxDeckBoardBindIrqTargets()`.
+ * @brief An STM32 board's ARM Cortex-M vector bridges forwarding IRQs to
+ *        bound HAL/driver targets via `vmxDeckBoardBindIrqTargets()`: the
+ *        HAL tick, USART1, the LCD's SPI1 and its TX DMA, and USB (the
+ *        board's board_params.h names the chip's vectors).
  *
  * Contains zero STM32 headers, zero FreeRTOS headers, and zero dependencies on
  * `vmxdeck::client_core` or `embr::os`.
@@ -10,6 +12,7 @@
 
 /* ==== Application Includes ================================================ */
 #include "board.h"
+#include "board_params.h"
 
 /* ==== Library Includes ==================================================== */
 #include <embr/drv/serial_uart/serial_uart.h>
@@ -30,13 +33,30 @@ static vmxDeckBoardIrqTargets_t s_irqTargets = {0};
  * startup vector table.
  */
 // NOLINTBEGIN(readability-identifier-naming,misc-use-internal-linkage)
-void TIM6_DAC_IRQHandler(void);
+void VMXDECK_BOARD_TICK_IRQ_HANDLER(void);
 void USART1_IRQHandler(void);
-void DMA1_Channel1_IRQHandler(void);
+void VMXDECK_BOARD_LCD_DMA_IRQ_HANDLER(void);
 void SPI1_IRQHandler(void);
-void USB_LP_IRQHandler(void);
-void USB_HP_IRQHandler(void);
+void VMXDECK_BOARD_USB_IRQ_HANDLER(void);
+#ifdef VMXDECK_BOARD_USB_HP_IRQ_HANDLER
+void VMXDECK_BOARD_USB_HP_IRQ_HANDLER(void);
+#endif
 // NOLINTEND(readability-identifier-naming,misc-use-internal-linkage)
+
+/* ==== Private Function Implementations ==================================== */
+
+/** @brief Forwards a USB interrupt (every USB vector the chip has). */
+static inline void
+s_serialUsbIrq
+(
+    void
+)
+{
+    if (s_irqTargets.pSerialUsb != NULL)
+    {
+        embrDrvSerialUsbIrqHandler(s_irqTargets.pSerialUsb);
+    }
+}
 
 /* ==== Public Function Implementations ===================================== */
 
@@ -57,7 +77,7 @@ vmxDeckBoardBindIrqTargets
 // NOLINTBEGIN(readability-identifier-naming)
 
 void
-TIM6_DAC_IRQHandler
+VMXDECK_BOARD_TICK_IRQ_HANDLER
 (
     void
 )
@@ -81,7 +101,7 @@ USART1_IRQHandler
 }
 
 void
-DMA1_Channel1_IRQHandler
+VMXDECK_BOARD_LCD_DMA_IRQ_HANDLER
 (
     void
 )
@@ -105,27 +125,23 @@ SPI1_IRQHandler
 }
 
 void
-USB_LP_IRQHandler
+VMXDECK_BOARD_USB_IRQ_HANDLER
 (
     void
 )
 {
-    if (s_irqTargets.pSerialUsb != NULL)
-    {
-        embrDrvSerialUsbIrqHandler(s_irqTargets.pSerialUsb);
-    }
+    s_serialUsbIrq();
 }
 
+#ifdef VMXDECK_BOARD_USB_HP_IRQ_HANDLER
 void
-USB_HP_IRQHandler
+VMXDECK_BOARD_USB_HP_IRQ_HANDLER
 (
     void
 )
 {
-    if (s_irqTargets.pSerialUsb != NULL)
-    {
-        embrDrvSerialUsbIrqHandler(s_irqTargets.pSerialUsb);
-    }
+    s_serialUsbIrq();
 }
+#endif
 
 // NOLINTEND(readability-identifier-naming)

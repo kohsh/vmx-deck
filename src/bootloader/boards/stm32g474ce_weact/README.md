@@ -8,6 +8,12 @@ block at `0x08000200` (`vmxDeckBlBoardLayout()`), for
 [Embr Boot](https://github.com/kohsh/embr#readme); and the VMX Deck
 bootloader's identity on this board (`bl_usb_identity.h`).
 
+The code is the STM32 family's (`../stm32_common/`: `bl_board.c`, `bl_bsp.c`,
+`bl_board.h`, `bl_usb_identity.h` and `bootloader.ld`, shared with the
+[STM32F411CE Black Pill](../stm32f411ce_blackpill/README.md)); this directory
+holds the board's own values (`bl_board_params.h`: board ID, pages, slot,
+clocks, LCD DMA) and its chip's port headers.
+
 On firmware builds, `vmxdeck::bootloader_bsp` (`bl_bsp.c`) adds the board
 support package for Embr Boot's STM32G4 port (`embr::boot_port_stm32g4`):
 the 8 MHz crystal's 170 MHz PLL + HSI48/CRS USB clock settings, the update

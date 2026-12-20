@@ -1,6 +1,6 @@
 /**
  * @file FreeRTOSConfig.h
- * @brief FreeRTOS kernel configuration for the STM32F411CE (Cortex-M4F) client firmware.
+ * @brief FreeRTOS kernel configuration for the STM32 (Cortex-M4F) client firmware.
  */
 #pragma once
 
@@ -77,7 +77,7 @@ extern uint32_t SystemCoreClock;
 #define INCLUDE_xTaskResumeFromISR              1
 
 /* ==== Cortex-M4F NVIC Interrupt Priorities =============================== */
-/* STM32F4 implements 4 priority bits (0 = highest, 15 = lowest). */
+/* STM32F4 and STM32G4 implement 4 priority bits (0 = highest, 15 = lowest). */
 #ifdef __NVIC_PRIO_BITS
   #define configPRIO_BITS                       __NVIC_PRIO_BITS
 #else

@@ -1,11 +1,13 @@
 /*
- * bootloader.ld: the VMX Deck bootloader on the STM32F411CE.
+ * bootloader.ld: the VMX Deck bootloader on an STM32 board (the STM32F411CE's
+ * and the STM32G474CE's flash and RAM start at the same addresses).
  *
- * - Flash sectors 0-2 (48 KB) at 0x08000000: the vector table, the info
+ * - The first 48 KB of flash (F411 sectors 0-2, G474 pages 0-23) at
+ *   0x08000000: the vector table, the info
  *   block at 0x08000200, and the few routines that run before the copy
  *   (Reset_Handler, SystemInit, Default_Handler).
  * - Everything else (code, read-only data, data) is copied to RAM by the
- *   startup's .data loop and runs there, so a sector erase (which stalls
+ *   startup's .data loop and runs there, so an erase (which stalls
  *   reads from flash) never stalls the bootloader or its USB interrupt.
  * - The top 64 bytes of RAM are the mailbox (0x2001FFC0), never touched by
  *   the startup; the stack ends just below it.
@@ -129,5 +131,5 @@ SECTIONS
   .ARM.attributes 0 : { *(.ARM.attributes) }
 }
 
-/* The plan's size gate: 44 KB of the 48. */
+/* The size gate: 44 KB of the 48 KB bootloader region. */
 ASSERT(_flash_used <= 44K, "the bootloader is over its 44 KB size gate")

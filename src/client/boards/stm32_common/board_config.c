@@ -1,81 +1,68 @@
 /**
  * @file board_config.c
  * @ingroup vmxdeck_client_firmware
- * @brief Immutable WeAct STM32F411CEU6 Black Pill board configuration
- *        descriptor.
- *
- * Pin assignments are conflict-free: SWD (PA13/PA14), USB-C OTG FS
- * (PA11/PA12), onboard LED (PC13), onboard KEY button (PA0), BOOT1 (PB2) and
- * the HSE/LSE crystals are all left untouched. See `docs/wiring_diagram.svg`
- * for the full visual schematic.
+ * @brief Immutable STM32 board configuration descriptor: the deck's wiring,
+ *        the same on every STM32 board, with the board's own clocks, timers,
+ *        DMA, USB core and LED from its board_params.h.
  *
  * | Function                 | Pin(s)                  | Peripheral          |
  * | :----------------------- | :---------------------- | :------------------ |
- * | LCD MOSI / SCK           | PA7 / PA5 (AF5)         | SPI1, TX on DMA2 S3 |
+ * | LCD MOSI / SCK           | PA7 / PA5 (AF5)         | SPI1, TX on DMA     |
  * | LCD RST / DC / CS        | PA4 / PA3 / PA2         | GPIO                |
  * | LCD backlight            | PA1 (AF1)               | TIM2_CH2 PWM        |
  * | Encoder 1 (nav/mode) A/B | PB6 / PB7 (AF2)         | TIM4 quadrature     |
  * | Encoder 1 switch         | PB8 (active-low)        | GPIO                |
  * | Encoder 2 (vol/mute) A/B | PB4 / PB5 (AF2)         | TIM3 quadrature     |
  * | Encoder 2 switch         | PB3 (active-low)        | GPIO                |
- * | USB-C CDC DM / DP        | PA11 / PA12 (AF10)      | OTG FS              |
+ * | USB-C CDC DM / DP        | PA11 / PA12             | the chip's USB FS   |
  * | Debug UART TX / RX       | PA9 / PA10 (AF7)        | USART1 115200 8N1   |
- * | Status LED               | PC13 (active-low)       | GPIO                |
+ * | Status LED               | the board's (port C)    | GPIO                |
+ *
+ * See `docs/wiring_diagram.svg` for the full visual schematic.
  */
 
 /* ==== Application Includes ================================================ */
 #include "board.h"
+#include "board_params.h"
 
 /* ==== Library Includes ==================================================== */
 #include <embr/drv/st7789/display_types.h>
-#include <embr/hal/stm32f4/clock.h>
+#include VMXDECK_BOARD_HAL_CLOCK_HEADER
 
 /* ==== Standard Library Includes =========================================== */
 #include <stddef.h>
 
 /* ==== Static Constants ==================================================== */
 
-/* 25 MHz HSE -> PLL -> 96 MHz SYSCLK; 48 MHz APB1 and USB (PLLQ). */
-static const embrHalStm32ClockConfig_t kStm32Clock = {
-    .pllM            = 25U,
-    .pllN            = 192U,
-    .pllP            = 2U,
-    .pllQ            = 4U,
-    .pllR            = 0U,
-    .ahbDiv          = 1U,
-    .apb1Div         = 2U,
-    .apb2Div         = 1U,
-    .flashWaitStates = 3U,
-    .voltageScale    = 1U,
-    .bUseHsi48Usb    = false,
-};
+/* The board's PLL (board_params.h). */
+static const embrHalStm32ClockConfig_t kStm32Clock = VMXDECK_BOARD_CLOCK_CONFIG;
 
-static const vmxDeckBoardConfig_t kStm32F411BlackPillConfig = {
-    .pName           = "STM32F411CE",
-    .pBootBanner     = "STM32F411CE boot (96 MHz, RTOS)",
+static const vmxDeckBoardConfig_t kStm32BoardConfig = {
+    .pName           = VMXDECK_BOARD_NAME,
+    .pBootBanner     = VMXDECK_BOARD_BOOT_BANNER,
     .pDebugUartLabel = "USART1 115200",
 
     .clock =
         {
-            .sysClkHz       = 96000000U,
+            .sysClkHz       = VMXDECK_BOARD_SYSCLK_HZ,
             .pBackendConfig = &kStm32Clock,
         },
     .timebase =
         {
-            .timerId = 11U, /* TIM11 dedicated HAL tick */
+            .timerId = VMXDECK_BOARD_TICK_TIMER, /* dedicated HAL tick */
             .tickHz  = 1000U,
         },
 
     .ledGpio =
         {
             .port         = EMBR_HAL_GPIO_PORT_C,
-            .pin          = 13U, /* PC13 onboard LED */
+            .pin          = VMXDECK_BOARD_LED_PIN, /* onboard LED */
             .mode         = EMBR_HAL_GPIO_MODE_OUTPUT_PP,
             .pull         = EMBR_HAL_GPIO_PULL_NONE,
             .speed        = EMBR_HAL_GPIO_SPEED_LOW,
-            .bInitialHigh = true,
+            .bInitialHigh = VMXDECK_BOARD_LED_ACTIVE_LOW, /* off */
         },
-    .bLedActiveLow = true,
+    .bLedActiveLow = VMXDECK_BOARD_LED_ACTIVE_LOW,
 
     .uart =
         {
@@ -169,22 +156,22 @@ static const vmxDeckBoardConfig_t kStm32F411BlackPillConfig = {
 
     .usbPcd =
         {
-            .usb = EMBR_HAL_USB_OTG_FS,
+            .usb = VMXDECK_BOARD_USB,
             .pinDm =
                 {
                     .port      = EMBR_HAL_GPIO_PORT_A,
-                    .pin       = 11U, /* PA11: OTG_FS_DM */
+                    .pin       = 11U, /* PA11: USB DM */
                     .pull      = EMBR_HAL_GPIO_PULL_NONE,
                     .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
-                    .alternate = 10U,
+                    .alternate = VMXDECK_BOARD_USB_ALTERNATE,
                 },
             .pinDp =
                 {
                     .port      = EMBR_HAL_GPIO_PORT_A,
-                    .pin       = 12U, /* PA12: OTG_FS_DP */
+                    .pin       = 12U, /* PA12: USB DP */
                     .pull      = EMBR_HAL_GPIO_PULL_NONE,
                     .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
-                    .alternate = 10U,
+                    .alternate = VMXDECK_BOARD_USB_ALTERNATE,
                 },
             .irqPrio    = 6U,
             .pCallbacks = NULL,
@@ -197,7 +184,7 @@ static const vmxDeckBoardConfig_t kStm32F411BlackPillConfig = {
         {
             .timerId   = 2U, /* TIM2_CH2: LCD backlight */
             .channel   = EMBR_HAL_PWM_CH_2,
-            .prescaler = 47U, /* 96 MHz / (47 + 1) = 2 MHz */
+            .prescaler = VMXDECK_BOARD_BACKLIGHT_PRESCALER, /* to 2 MHz */
             .period    = 99U, /* 2 MHz / (99 + 1) = 20 kHz PWM */
             .pin =
                 {
@@ -241,7 +228,7 @@ static const vmxDeckBoardConfig_t kStm32F411BlackPillConfig = {
     .lcdSpi =
         {
             .spi       = EMBR_HAL_SPI_1,
-            .prescaler = EMBR_HAL_SPI_PRESCALER_4,
+            .prescaler = VMXDECK_BOARD_LCD_SPI_PRESCALER,
             .pinSck =
                 {
                     .port      = EMBR_HAL_GPIO_PORT_A,
@@ -260,11 +247,12 @@ static const vmxDeckBoardConfig_t kStm32F411BlackPillConfig = {
                 },
             .dmaTx =
                 {
-                    .bEnabled   = true,
-                    .controller = 2U, /* DMA2 Stream 3 Channel 3 = SPI1_TX */
-                    .stream     = 3U,
-                    .channel    = 3U,
-                    .irqPrio    = 7U,
+                    .bEnabled = true,
+                    .controller =
+                        VMXDECK_BOARD_LCD_DMA_CONTROLLER, /* SPI1_TX */
+                    .stream  = VMXDECK_BOARD_LCD_DMA_STREAM,
+                    .channel = VMXDECK_BOARD_LCD_DMA_CHANNEL,
+                    .irqPrio = 7U,
                 },
             .txCpltCb   = NULL,
             .pTxCpltCtx = NULL,
@@ -282,5 +270,5 @@ vmxDeckBoardGetConfig
     void
 )
 {
-    return &kStm32F411BlackPillConfig;
+    return &kStm32BoardConfig;
 }

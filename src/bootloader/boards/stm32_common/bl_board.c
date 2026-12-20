@@ -1,6 +1,8 @@
 /**
  * @file bl_board.c
- * @brief The STM32F411CE Black Pill's flash map for the bootloader.
+ * @ingroup vmxdeck_bootloader_board
+ * @brief An STM32 board's flash map for the bootloader (its sectors and
+ *        program granule from its bl_board_params.h).
  */
 
 /* ==== Library Includes ==================================================== */
@@ -30,12 +32,8 @@ _Static_assert(
 
 /* ==== Private Variables =================================================== */
 
-static const embrBootSector_t kSectors[VMXDECK_BL_SECTOR_COUNT] = {
-    {0U, 0x08000000UL, 16UL * 1024UL},  {1U, 0x08004000UL, 16UL * 1024UL},
-    {2U, 0x08008000UL, 16UL * 1024UL},  {3U, 0x0800C000UL, 16UL * 1024UL},
-    {4U, 0x08010000UL, 64UL * 1024UL},  {5U, 0x08020000UL, 128UL * 1024UL},
-    {6U, 0x08040000UL, 128UL * 1024UL}, {7U, 0x08060000UL, 128UL * 1024UL},
-};
+static const embrBootSector_t kSectors[VMXDECK_BL_SECTOR_COUNT] =
+    VMXDECK_BL_SECTORS;
 
 static const embrBootLayout_t kLayout = {
     .pSectors            = kSectors,
@@ -45,9 +43,9 @@ static const embrBootLayout_t kLayout = {
     .slotSize            = VMXDECK_BL_SLOT_SIZE,
     .stateAddress        = VMXDECK_BL_SLOT_ADDRESS + EMBR_BOOT_SLOT_OFF_STATE,
     .stateSectorIndex    = UINT32_MAX,
-    .programGranuleBytes = 4U,
-    .stateWordStride     = 4U,
-    .bStrictEcc          = false,
+    .programGranuleBytes = VMXDECK_BL_PROGRAM_GRANULE,
+    .stateWordStride     = VMXDECK_BL_PROGRAM_GRANULE,
+    .bStrictEcc          = VMXDECK_BL_STRICT_ECC,
     .arch                = EMBR_BOOT_ARCH_ARM_CORTEX_M,
     .ramStart            = VMXDECK_BL_RAM_START,
     .mailboxAddress      = VMXDECK_BL_MAILBOX_ADDRESS,
