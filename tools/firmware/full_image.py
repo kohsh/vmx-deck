@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Makes the deck's full flash image: the bootloader, and an app package
-already installed in its slot, as Intel HEX (.hex) or RP2350 UF2 (.uf2).
+already installed in its slot, as Intel HEX (.hex), RP2350 UF2 (.uf2), or on
+ESP32 boards a raw 16 MB image (.bin, for esptool or Renode).
 
 Thin wrapper around `embr.boot.full_image` that reads VMX Deck's board flash
 map (`src/bootloader/boards/<board>/flash_map.cmake`).
@@ -9,6 +10,12 @@ map (`src/bootloader/boards/<board>/flash_map.cmake`).
       --package client.embr --out vmx-deck-full.hex
   python3 tools/firmware/full_image.py --bootloader vmxdeck_bootloader.bin \\
       --package client.embr --board rp2350_pico2_arm --uf2 --out vmx-deck-full.uf2
+  python3 tools/firmware/full_image.py --bootloader vmxdeck_bootloader-full.bin \\
+      --package client.embr --board esp32p4_pico --out vmx-deck-full.bin
+
+On ESP32 the "bootloader" is the build's merged flash image
+(vmxdeck_bootloader-full.bin: ESP-IDF's 2nd-stage bootloader, the partition
+table, the info block and update mode, from offset 0).
 """
 
 from __future__ import annotations
@@ -49,13 +56,20 @@ BOARD_FLASH_BASE: dict[str, int] = {
     "stm32g474ce_weact": 0x08000000,
     "rp2350_pico2_arm": 0x10000000,
     "rp2350_pico2_riscv": 0x10000000,
+    "esp32p4_pico": 0x00000000,
 }
+
+#: Boards whose bootloader is an ESP-IDF merged flash image (a raw .bin out).
+ESP_BOARDS: frozenset[str] = frozenset({"esp32p4_pico"})
 
 BOARD_BOOTLOADER_SIZE: dict[str, int] = {
     "stm32f411ce_blackpill": 0xC000,
     "stm32g474ce_weact": 0xC000,
     "rp2350_pico2_arm": 0x10000,
     "rp2350_pico2_riscv": 0x10000,
+    # ESP-IDF's bootloader, partition table, info block and update mode: all
+    # below the slot (the merged image spans the whole flash).
+    "esp32p4_pico": 0x8F000,
 }
 
 BOARD_UF2_FAMILY_ID: dict[str, int] = {
@@ -164,11 +178,25 @@ def make_full_uf2(
     out.write_bytes(to_uf2(runs, resolved_family))
 
 
+def is_esp_board(board: str) -> bool:
+    """Whether @p board's bootloader is an ESP-IDF merged flash image."""
+    return board in ESP_BOARDS
+
+
+def make_full_bin(bootloader_bin: Path, package: Path, out: Path, board: str) -> None:
+    """Writes @p out: the merged flash image @p bootloader_bin with @p package
+    installed in the slot (state erased), as a raw image from offset 0."""
+    if not is_esp_board(board):
+        raise ValueError(f"Board '{board}' has no merged flash image (use .hex or .uf2)")
+    _embr_full_image.make_full_bin(bootloader_bin, package, out, flash_layout(board))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--bootloader", required=True, help="vmxdeck_bootloader.bin")
+    parser.add_argument("--bootloader", required=True,
+                        help="vmxdeck_bootloader.bin (ESP32: vmxdeck_bootloader-full.bin)")
     parser.add_argument("--package", required=True, help="the app's package (client.embr)")
-    parser.add_argument("--out", required=True, help="the .hex or .uf2 to write")
+    parser.add_argument("--out", required=True, help="the .hex, .uf2 or (ESP32) .bin to write")
     parser.add_argument("--board", default=DEFAULT_BOARD)
     parser.add_argument("--uf2", action="store_true", help="write UF2 instead of Intel HEX")
     parser.add_argument("--family-id", default=None, help="UF2 family ID (hex or rp2350-arm / rp2350-riscv)")
@@ -176,7 +204,9 @@ def main(argv: list[str] | None = None) -> int:
     out_path = Path(args.out)
     use_uf2 = args.uf2 or out_path.suffix.lower() == ".uf2"
     try:
-        if use_uf2:
+        if is_esp_board(args.board) or out_path.suffix.lower() == ".bin":
+            make_full_bin(Path(args.bootloader), Path(args.package), out_path, args.board)
+        elif use_uf2:
             fid = parse_family_id(args.family_id) if args.family_id is not None else None
             make_full_uf2(Path(args.bootloader), Path(args.package), out_path, args.board, family_id=fid)
         else:

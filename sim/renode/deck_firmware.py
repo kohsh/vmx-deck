@@ -30,6 +30,7 @@ BOARD_PRESET_PREFIX: dict[str, str] = {
     "stm32g474ce_weact": "firmware-g474",
     "rp2350_pico2_arm": "firmware-pico2-arm",
     "rp2350_pico2_riscv": "firmware-pico2-riscv",
+    "esp32p4_pico": "firmware-esp32p4",
 }
 
 BOARD_RENODE_RESC: dict[str, tuple[str, str]] = {
@@ -49,6 +50,23 @@ BOARD_RENODE_RESC: dict[str, tuple[str, str]] = {
         "@sim/renode/vmxdeck_board_rp2350_riscv.resc",
         "@sim/renode/vmxdeck_usb_rp2350_riscv.resc",
     ),
+    "esp32p4_pico": (
+        "@sim/renode/vmxdeck_board_esp32p4.resc",
+        "@sim/renode/vmxdeck_usb_esp32p4.resc",
+    ),
+}
+
+#: Each board's debug UART, as the Renode platform names it.
+BOARD_UART: dict[str, str] = {
+    "rp2350_pico2_arm": "sysbus.uart0",
+    "rp2350_pico2_riscv": "sysbus.uart0",
+    "esp32p4_pico": "sysbus.uart0",
+}
+
+#: Boards whose firmware Renode loads as one flash image (the mask ROM boots
+#: it): the bootloader's merged image, an app installed in its slot.
+FLASH_IMAGE_LOADER: dict[str, str] = {
+    "esp32p4_pico": "@sim/renode/load_flash_esp32p4.resc",
 }
 
 FIRMWARE_DEBUG = REPO / "build/firmware-debug"
@@ -88,24 +106,39 @@ def board_renode_vars(board: str = DEFAULT_BOARD) -> str:
     if resc is None:
         raise ValueError(f"Unknown board '{board}'. Known: {', '.join(sorted(BOARD_RENODE_RESC))}")
     board_resc, usb_resc = resc
-    uart_periph = "sysbus.uart0" if board.startswith("rp2350_") else "sysbus.usart1"
-    loader = (
-        "@sim/renode/load_elf_rp2350_riscv.resc"
-        if board == "rp2350_pico2_riscv"
-        else "@sim/renode/load_elf.resc"
-    )
+    uart_periph = BOARD_UART.get(board, "sysbus.usart1")
+    loader = _elf_loader(board)
     return f"$boardResc={board_resc}; $usbResc={usb_resc}; $uartPeriph={uart_periph}; $loader={loader}"
 
 
-def missing(fwtool: Path, client_bin: Path, bootloader_elf: Path) -> list[Path]:
-    """The inputs that don't exist (the bootloader's .bin sits beside its ELF)."""
-    needed = [fwtool, client_bin, bootloader_elf, bootloader_elf.with_suffix(".bin")]
+def _elf_loader(board: str) -> str:
+    """The script that loads @c $elf and starts the board."""
+    if board in FLASH_IMAGE_LOADER:
+        return FLASH_IMAGE_LOADER[board]
+    if board == "rp2350_pico2_riscv":
+        return "@sim/renode/load_elf_rp2350_riscv.resc"
+    return "@sim/renode/load_elf.resc"
+
+
+def bootloader_image(bootloader_elf: Path, board: str = DEFAULT_BOARD) -> Path:
+    """What full_image.py takes as the bootloader: the raw .bin beside its ELF,
+    or on ESP32 the merged flash image (<name>-full.bin)."""
+    if full_image.is_esp_board(board):
+        return bootloader_elf.with_name(f"{bootloader_elf.stem}-full.bin")
+    return bootloader_elf.with_suffix(".bin")
+
+
+def missing(fwtool: Path, client_bin: Path, bootloader_elf: Path,
+            board: str = DEFAULT_BOARD) -> list[Path]:
+    """The inputs that don't exist (the bootloader's image sits beside its ELF)."""
+    needed = [fwtool, client_bin, bootloader_elf, bootloader_image(bootloader_elf, board)]
     return [p for p in needed if not p.is_file()]
 
 
 def make_full_hex(fwtool: Path, client_bin: Path, bootloader_elf: Path, out: Path,
                   version: str = "0.0.1", board: str = DEFAULT_BOARD) -> Path:
-    """Writes @p out: the full image with @p client_bin installed, unconfirmed."""
+    """Writes @p out: the full image with @p client_bin installed, unconfirmed
+    (on ESP32 a raw flash image, whatever @p out's suffix)."""
     board_id, load_address = board_flash_params(board)
     package = out.with_suffix(".embr")
     subprocess.run(
@@ -114,14 +147,21 @@ def make_full_hex(fwtool: Path, client_bin: Path, bootloader_elf: Path, out: Pat
          "--load-address", load_address],
         check=True, stdout=subprocess.DEVNULL,
     )
-    full_image.make_full_hex(bootloader_elf.with_suffix(".bin"), package, out, board=board)
+    if full_image.is_esp_board(board):
+        full_image.make_full_bin(bootloader_image(bootloader_elf, board), package, out, board=board)
+    else:
+        full_image.make_full_hex(bootloader_elf.with_suffix(".bin"), package, out, board=board)
     return out
 
 
 def renode_vars(fwtool: Path, client_bin: Path, bootloader_elf: Path, work: Path,
                 board: str = DEFAULT_BOARD) -> str:
     """Renode variables that boot the deck: the bootloader and the full image
-    (made in @p work), loaded by load_bootloader_slot.resc."""
+    (made in @p work), loaded by load_bootloader_slot.resc. On ESP32 the one
+    flash image, loaded by load_flash_esp32p4.resc."""
+    if board in FLASH_IMAGE_LOADER:
+        full_bin = make_full_hex(fwtool, client_bin, bootloader_elf, work / "vmx-deck-full.bin", board=board)
+        return f"{board_renode_vars(board)}; $elf=@{full_bin.resolve().as_posix()}"
     full_hex = make_full_hex(fwtool, client_bin, bootloader_elf, work / "vmx-deck-full.hex", board=board)
     loader = (
         "@sim/renode/load_bootloader_slot_rp2350_riscv.resc"
@@ -133,10 +173,6 @@ def renode_vars(fwtool: Path, client_bin: Path, bootloader_elf: Path, work: Path
 
 
 def plain_elf_vars(elf: Path, board: str = DEFAULT_BOARD) -> str:
-    """Renode variables that run @p elf alone, from where it links."""
-    loader = (
-        "@sim/renode/load_elf_rp2350_riscv.resc"
-        if board == "rp2350_pico2_riscv"
-        else "@sim/renode/load_elf.resc"
-    )
-    return f"{board_renode_vars(board)}; $elf=@{elf.resolve().as_posix()}; $loader={loader}"
+    """Renode variables that run @p elf alone, from where it links (on ESP32,
+    @p elf is a whole flash image)."""
+    return f"{board_renode_vars(board)}; $elf=@{elf.resolve().as_posix()}; $loader={_elf_loader(board)}"

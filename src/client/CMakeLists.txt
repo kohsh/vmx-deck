@@ -66,6 +66,15 @@ function(vmxdeck_add_client_image target)
       embr::boot_app
       ${VMXDECK_EMBR_BOARD_TARGET}
   )
+  if(EMBR_HAL_BACKEND STREQUAL "espidf")
+    # An ESP-IDF app (the slot's body, in the ota_0 partition):
+    # esptool elf2image writes <target>.bin beside the ELF.
+    target_link_libraries(${target} PRIVATE ${VMXDECK_BOOT_APP_PORT_TARGET})
+    embr_espidf_add_app(${target})
+    # ESP-IDF's linker scripts give the app an RWX segment (IRAM code and
+    # data share one region): not this app's to fix.
+    target_link_options(${target} PRIVATE -Wl,--no-warn-rwx-segments)
+  endif()
 
   target_compile_features(${target} PRIVATE c_std_11)
   target_compile_definitions(${target}
@@ -77,7 +86,9 @@ function(vmxdeck_add_client_image target)
   vmxdeck_print_size_of_target(${target})
 
   # The raw .bin beside the ELF: what embr_boot_tool packs.
-  vmxdeck_generate_binary_file(${target})
+  if(NOT EMBR_HAL_BACKEND STREQUAL "espidf")
+    vmxdeck_generate_binary_file(${target})
+  endif()
   if(COMMAND pico_add_extra_outputs)
     pico_add_extra_outputs(${target})
   endif()
@@ -88,10 +99,13 @@ vmxdeck_enable_strict_c_warnings_on_sources(${vmxdeck_client_app_sources})
 include("${PROJECT_SOURCE_DIR}/src/bootloader/boards/${VMXDECK_BOARD}/flash_map.cmake")
 vmxdeck_add_client_image(client)
 embr_boot_app_link(client
-  SLOT_ADDRESS ${VMXDECK_FLASH_SLOT_ADDRESS}
-  SLOT_SIZE    ${VMXDECK_FLASH_SLOT_SIZE}
-  RAM_ADDRESS  ${VMXDECK_FLASH_RAM_ADDRESS}
-  RAM_SIZE     ${VMXDECK_FLASH_RAM_SIZE}
+  SLOT_ADDRESS  ${VMXDECK_FLASH_SLOT_ADDRESS}
+  SLOT_SIZE     ${VMXDECK_FLASH_SLOT_SIZE}
+  RAM_ADDRESS   ${VMXDECK_FLASH_RAM_ADDRESS}
+  RAM_SIZE      ${VMXDECK_FLASH_RAM_SIZE}
+  # The body follows the slot's 0x200-byte header on every board (on
+  # ESP-IDF, at the start of the ota_0 partition).
+  HEADER_OFFSET 0x200
 )
 # Development builds sign with the bootloader's test key (key ID 0); the
 # release workflow names the release key (key ID 1) here

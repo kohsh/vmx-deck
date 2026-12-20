@@ -65,6 +65,7 @@ from embr.workbench.tools import (  # noqa: E402
     configure_and_build_preset,
     find_built_binary,
     find_emscripten,
+    find_espidf,
     find_flash_tools,
     find_free_tcp_port,
     install_openocd_portable_windows,
@@ -97,6 +98,8 @@ FIRMWARE_PRESETS = (
     "firmware-pico2-arm-release",
     "firmware-pico2-riscv-debug",
     "firmware-pico2-riscv-release",
+    "firmware-esp32p4-debug",
+    "firmware-esp32p4-release",
 )
 BOARDS: tuple[BoardPresetSpec, ...] = (
     BoardPresetSpec(
@@ -130,6 +133,14 @@ BOARDS: tuple[BoardPresetSpec, ...] = (
         firmware_release_preset="firmware-pico2-riscv-release",
         bootloader_board="rp2350_pico2_riscv",
         required_prereqs=("cmake", "riscv_gcc", "picotool"),
+    ),
+    BoardPresetSpec(
+        name="esp32p4_pico",
+        label="Waveshare ESP32-P4-Pico (ESP32-P4 RISC-V, ESP-IDF)",
+        firmware_debug_preset="firmware-esp32p4-debug",
+        firmware_release_preset="firmware-esp32p4-release",
+        bootloader_board="esp32p4_pico",
+        required_prereqs=("cmake", "esp_idf"),
     ),
 )
 APP_PRESET = "macos-app" if IS_MACOS else ("windows-app" if IS_WINDOWS else "")
@@ -348,6 +359,8 @@ class WorkspaceState:
     @property
     def has_picotool(self) -> bool:   return self._found("picotool")
     @property
+    def has_esp_idf(self) -> bool:    return self._found("esp_idf")
+    @property
     def has_renode(self) -> bool:     return self._found("renode")
     @property
     def has_docs_tools(self) -> bool: return self._found("docs")
@@ -446,6 +459,18 @@ def _preset_specs(host_preset: str, fw_preset: str, statuses: list[PrereqStatus]
             "Pico 2 RP2350 RISC-V Release ELF (-Os size-optimized client.elf)",
             lambda: bool(find_built_binary("firmware-pico2-riscv-release", "src/client", "client.elf")),
             lambda: ws.has_cmake,
+        ),
+        PresetSpec(
+            "firmware-esp32p4-debug",
+            "ESP32-P4-Pico Debug app (ESP-IDF + vmxdeck_client_core -> client.elf / client.bin)",
+            lambda: bool(find_built_binary("firmware-esp32p4-debug", "src/client", "client.elf")),
+            lambda: ws.has_cmake and ws.has_esp_idf,
+        ),
+        PresetSpec(
+            "firmware-esp32p4-release",
+            "ESP32-P4-Pico Release app (-Os client.elf / client.bin)",
+            lambda: bool(find_built_binary("firmware-esp32p4-release", "src/client", "client.elf")),
+            lambda: ws.has_cmake and ws.has_esp_idf,
         ),
     ]
     if not IS_WINDOWS:
@@ -856,6 +881,8 @@ def recipe_flash_bootloader(
 ) -> int:
     env = build_child_env()
     target_board = board or board_for_firmware_preset(fw_preset).name
+    if target_board in ESP_FLASH_CHIPS:
+        return _flash_esp(host_preset, fw_preset, target_board, dry_run=dry_run)
     is_rp2350 = target_board.startswith("rp2350_")
     openocd = find_flash_tools(env.get("PATH")).get("openocd")
     if not is_rp2350:
@@ -908,6 +935,59 @@ def recipe_flash_bootloader(
         if dry_run:
             cmd.append("--dry-run")
         return run_cmd_live(cmd, env=env)
+
+
+#: Boards flashed with esptool (a whole flash image over the chip's ROM
+#: download mode), by esptool's chip name.
+ESP_FLASH_CHIPS: dict[str, str] = {"esp32p4_pico": "esp32p4"}
+
+
+def _esptool_cmd() -> Optional[list[str]]:
+    """esptool: on PATH, else ESP-IDF's copy run by ESP-IDF's Python."""
+    on_path = shutil.which("esptool.py") or shutil.which("esptool")
+    if on_path:
+        return [on_path]
+    idf_path, tools_path = find_espidf()
+    if not idf_path:
+        return None
+    script = idf_path / "components/esptool_py/esptool/esptool.py"
+    pythons = sorted((tools_path or Path()).glob("python_env/idf*_env/bin/python")) if tools_path else []
+    if not script.is_file() or not pythons:
+        return None
+    return [str(pythons[-1]), str(script)]
+
+
+def _flash_esp(host_preset: str, fw_preset: str, board: str, dry_run: bool = False) -> int:
+    """The whole flash of an ESP32 deck over USB/UART download mode: ESP-IDF's
+    2nd-stage bootloader (Embr Boot's decision), the partition table, the info
+    block, update mode and the client installed in the slot."""
+    merged = find_built_binary(fw_preset, "src/bootloader/firmware/bootloader", "vmxdeck_bootloader-full.bin")
+    if not merged:
+        print(c_red(f"  vmxdeck_bootloader-full.bin not found for preset `{fw_preset}`. Build `{fw_preset}` first."))
+        return 1
+    esptool = _esptool_cmd()
+    if not esptool and not dry_run:
+        print(c_red("  esptool not found: install ESP-IDF (Prerequisites [p]) or `pip install esptool`."))
+        return 1
+    with tempfile.TemporaryDirectory(prefix="vmxdeck-full-") as work:
+        package = _pack_client(host_preset, fw_preset, Path(work) / "client.embr", board=board)
+        if not package:
+            return 1
+        full_img = Path(work) / "vmx-deck-full.bin"
+        rc = run_cmd_live([
+            sys.executable, "-B", str(REPO_ROOT / "tools/firmware/full_image.py"),
+            "--bootloader", str(merged), "--package", str(package),
+            "--out", str(full_img), "--board", board,
+        ])
+        if rc != 0:
+            return rc
+        print(c_cyan(f"\n  Bootloader + client for {board} with esptool (hold BOOT, tap RESET for download mode):"))
+        cmd = [*(esptool or ["esptool.py"]), "--chip", ESP_FLASH_CHIPS[board],
+               "write_flash", "0x0", str(full_img)]
+        if dry_run:
+            print("    " + " ".join(cmd))
+            return 0
+        return run_cmd_live(cmd, env=build_child_env())
 
 
 def recipe_update_usb(host_preset: str, fw_preset: str, board: str = "") -> int:
@@ -1744,7 +1824,7 @@ def deck_recipes() -> RecipeBook:
              lambda a: recipe_renode_e2e(a.host_preset, a.firmware_preset, board=getattr(a, "board", "")))
     book.add("boot-e2e", "Headless Renode Bootloader E2E Suite (E1-E14)",
              lambda a: recipe_bootloader_e2e(a.host_preset, a.firmware_preset, board=getattr(a, "board", "")))
-    book.add("flash", "Bootloader + client over SWD, then the option bytes (one-time install / recovery)",
+    book.add("flash", "Bootloader + client over SWD (ESP32: esptool), then the option bytes (one-time install / recovery)",
              lambda a: recipe_flash_bootloader(a.host_preset, a.firmware_preset, board=getattr(a, "board", "")))
     book.add("flash-usb", "Update the deck's client over USB through its bootloader (no probe)",
              lambda a: recipe_update_usb(a.host_preset, a.firmware_preset, board=getattr(a, "board", "")))

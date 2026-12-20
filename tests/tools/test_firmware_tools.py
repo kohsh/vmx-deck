@@ -139,6 +139,87 @@ class FullImageWrapperTest(unittest.TestCase):
                 self.assertEqual(bytes(memory[0x10011000 + i] for i in range(256)), header)
                 self.assertEqual(bytes(memory[0x10011200 + i] for i in range(len(body))), body)
 
+    def test_esp32p4_full_bin_overlays_the_package_on_the_merged_image(self) -> None:
+        fmap = full_image.flash_map("esp32p4_pico")
+        self.assertEqual(fmap["VMXDECK_FLASH_SLOT_ADDRESS"], 0x8FE00)
+        self.assertEqual(fmap["VMXDECK_FLASH_SLOT_SIZE"], 0x200200)
+        self.assertEqual(fmap["VMXDECK_FLASH_INFO_BLOCK_ADDRESS"], 0x17000)
+        self.assertEqual(fmap["VMXDECK_FLASH_STATE_ADDRESS"], 0x18000)
+        self.assertEqual(fmap["VMXDECK_FLASH_BOARD_ID"], 0xE5329401)
+        self.assertTrue(full_image.is_esp_board("esp32p4_pico"))
+        self.assertFalse(full_image.is_esp_board("rp2350_pico2_riscv"))
+        # A merged image as the build writes it: the 2nd-stage bootloader at
+        # 0x2000, update mode at 0x20000, and stale bytes in the slot.
+        merged = bytearray(b"\xff" * 0x100000)
+        merged[0x2000:0x2004] = b"\xe9\x03\x02\x4f"
+        merged[0x20000:0x20004] = b"\xe9\x06\x02\x4f"
+        merged[0x8FE00:0x8FE10] = bytes(16)
+        merged[0x95000:0x95004] = b"OLD!"
+        header = bytes([0xA5]) * 256
+        body = b"\xe9" + bytes([0x5A]) * 511
+        with tempfile.TemporaryDirectory() as work:
+            bl_path = Path(work) / "vmxdeck_bootloader-full.bin"
+            pkg_path = Path(work) / "client.embr"
+            out_bin = Path(work) / "vmx-deck-full.bin"
+            bl_path.write_bytes(bytes(merged))
+            pkg_path.write_bytes(header + body)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = full_image.main([
+                    "--bootloader", str(bl_path),
+                    "--package", str(pkg_path),
+                    "--board", "esp32p4_pico",
+                    "--out", str(out_bin),
+                ])
+            self.assertEqual(rc, 0)
+            image = out_bin.read_bytes()
+        self.assertEqual(len(image), len(merged))
+        self.assertEqual(image[0x2000:0x2004], b"\xe9\x03\x02\x4f")
+        self.assertEqual(image[0x20000:0x20004], b"\xe9\x06\x02\x4f")
+        # The state sector stays erased: the bootloader starts the app on trial.
+        self.assertEqual(image[0x18000:0x19000], b"\xff" * 0x1000)
+        self.assertEqual(image[0x8FE00:0x8FF00], header)
+        self.assertEqual(image[0x8FF00:0x90000], b"\xff" * 0x100)
+        # The body is the ota_0 app image, and the rest of the slot is erased.
+        self.assertEqual(image[0x90000:0x90200], body)
+        self.assertEqual(image[0x95000:0x95004], b"\xff" * 4)
+
+    def test_esp32p4_full_bin_rejects_a_package_without_a_body(self) -> None:
+        with tempfile.TemporaryDirectory() as work:
+            bl_path = Path(work) / "vmxdeck_bootloader-full.bin"
+            pkg_path = Path(work) / "client.embr"
+            bl_path.write_bytes(b"\xff" * 0x1000)
+            pkg_path.write_bytes(bytes(256))
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                rc = full_image.main([
+                    "--bootloader", str(bl_path), "--package", str(pkg_path),
+                    "--board", "esp32p4_pico", "--out", str(Path(work) / "out.bin"),
+                ])
+        self.assertEqual(rc, 1)
+        self.assertIn("no body", err.getvalue())
+
+
+class DeckFirmwareEspTest(unittest.TestCase):
+    def test_esp32p4_loads_one_flash_image(self) -> None:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sim" / "renode"))
+        import deck_firmware  # noqa: E402
+
+        elf = Path("/build/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf")
+        self.assertEqual(
+            deck_firmware.bootloader_image(elf, "esp32p4_pico"),
+            elf.with_name("vmxdeck_bootloader-full.bin"),
+        )
+        self.assertEqual(deck_firmware.bootloader_image(elf, "rp2350_pico2_arm"), elf.with_suffix(".bin"))
+        self.assertEqual(deck_firmware.board_flash_params("esp32p4_pico"), ("0xE5329401", "0x00090000"))
+        renode = deck_firmware.board_renode_vars("esp32p4_pico")
+        self.assertIn("$boardResc=@sim/renode/vmxdeck_board_esp32p4.resc", renode)
+        self.assertIn("$usbResc=@sim/renode/vmxdeck_usb_esp32p4.resc", renode)
+        self.assertIn("$uartPeriph=sysbus.uart0", renode)
+        self.assertIn("$loader=@sim/renode/load_flash_esp32p4.resc", renode)
+        self.assertEqual(deck_firmware.default_build_dir("esp32p4_pico", "release").name,
+                         "firmware-esp32p4-release")
+
 
 class InstallBootloaderWrapperTest(unittest.TestCase):
     def test_dry_run_delegates_to_embr_with_deck_wording(self) -> None:

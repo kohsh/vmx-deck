@@ -1,0 +1,29 @@
+#
+# vmxdeck_board_esp32p4.resc - The VMX Deck on the Waveshare ESP32-P4-Pico:
+# Embr's ESP32-P4 twin (the real mask ROM, which loads ESP-IDF's 2nd-stage
+# bootloader from flash; renode/embr_esp32p4.resc) with the deck's panel,
+# knobs and panel bridge (esp32p4_pico.repl). Load a flash image after it
+# (load_flash_esp32p4.resc).
+#
+# Variables:
+#   $rom, $romelf - The ROM image and its symbols (default: Embr's
+#                   .espidf/rom/, fetched by `python3 -m embr.renode.esp_rom`)
+#
+
+$rom?=@.espidf/rom/esp32p4-rom.bin
+$romelf?=@.espidf/rom/esp32p4_rev300_rom.elf
+
+include @renode/models/EmbrSt7789.cs
+include @renode/models/EmbrQuadEncoder.cs
+include @renode/models/EmbrPanelBridge.cs
+
+include @renode/embr_esp32p4.resc
+
+machine LoadPlatformDescription @sim/renode/esp32p4_pico.repl
+
+logLevel 3 sysbus.axidma
+logLevel 3 sysbus.gpio
+logLevel 3 sysbus.ledc
+logLevel 3 sysbus.pcnt
+logLevel 3 sysbus.spi2
+logLevel 3 sysbus.uart0

@@ -1,0 +1,18 @@
+#
+# vmxdeck_usb_esp32p4.resc - The ESP32-P4's DWC2 USB OTG controller
+# (EmbrUsbOtgFs.cs at 0x50000000, the high-speed core run at full speed) and
+# the computer on the cable (EmbrUsbHostServer.cs), as Embr's
+# renode/embr_esp32p4_usb.resc wires them.
+#
+# A pin or power reset from the host server writes the reset cause through
+# the LP_AON twin's backdoor (LP_CLKRST_RESET_CAUSE, 0x50111010): 0x4080 is
+# POWERON on both cores.
+#
+
+include @renode/models/EmbrUsbHostServer.cs
+include @renode/models/EmbrUsbOtgFs.cs
+
+machine LoadPlatformDescriptionFromString "usb: Miscellaneous.EmbrUsbOtgFs @ sysbus <0x50000000, +0x40000> { resetCauseAddress: 0x50111010; ramBase: 0x50108000; ramSize: 0x8000; -> intmatrix@93 }"
+sysbus.usb ResetCausePin 0x4080
+sysbus.usb ResetCausePower 0x4080
+sysbus.usb StartSockets $usbDataPort $usbCmdPort

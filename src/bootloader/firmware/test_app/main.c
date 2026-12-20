@@ -77,11 +77,16 @@
 
 /* ==== Shared Memory ======================================================= */
 
+#ifdef VMXDECK_BL_APP_READS_THROUGH_PORT
+/* The bootloader's mailbox lives where the platform keeps it (RTC memory on
+ * ESP-IDF): vmxDeckBlAppMailbox(). */
+#else
 /** @brief The bootloader's mailbox (embr_boot_app_link(): the top of RAM). */
 __attribute__((
     section(".embr_boot_mailbox"),
     used
 )) static embrBootMailbox_t s_mailbox;
+#endif
 
 #ifndef VMXDECK_BL_APP_HAS_PLATFORM_HOOKS
 /** @brief The startup file's vector table, linked at the app load address. */
@@ -101,7 +106,33 @@ appSlotWord
     uint32_t offset
 )
 {
+#ifdef VMXDECK_BL_APP_READS_THROUGH_PORT
+    /* Flash is not mapped at its offsets: read through the port. */
+    const embrBootAppPort_t *pPort    = vmxDeckBlAppPort();
+    uint8_t                  bytes[4] = {0U, 0U, 0U, 0U};
+    (void)pPort->pfnRead(
+        pPort->pCtx, VMXDECK_BL_SLOT_ADDRESS + offset, bytes, sizeof bytes
+    );
+    return embrBootImageReadU32(bytes);
+#else
     return *(const volatile uint32_t *)(VMXDECK_BL_SLOT_ADDRESS + offset);
+#endif
+}
+#endif
+
+#if TEST_APP_USB
+/** @brief The bootloader's mailbox. */
+static embrBootMailbox_t *
+appMailbox
+(
+    void
+)
+{
+#ifdef VMXDECK_BL_APP_READS_THROUGH_PORT
+    return vmxDeckBlAppMailbox();
+#else
+    return &s_mailbox;
+#endif
 }
 #endif
 
@@ -190,10 +221,10 @@ appReport
         line, pos,
         embrBootAppIsConfirmed(&s_bootApp) ? " confirmed=1" : " confirmed=0"
     );
-    pos = appPutText(line, pos, " crashes=");
-    pos = appPutDecimal(
-        line, pos,
-        embrBootMailboxIsValid(&s_mailbox) ? s_mailbox.crashCount : 0U
+    pos                               = appPutText(line, pos, " crashes=");
+    const embrBootMailbox_t *pMailbox = appMailbox();
+    pos                               = appPutDecimal(
+        line, pos, embrBootMailboxIsValid(pMailbox) ? pMailbox->crashCount : 0U
     );
     pos = appPutText(line, pos, "\n");
     (void)embrLiteUsbWrite((const uint8_t *)line, pos);
@@ -238,6 +269,20 @@ HardFault_Handler
 
 int main(void);
 
+#ifdef VMXDECK_BL_APP_READS_THROUGH_PORT
+void app_main(void);
+
+/** @brief ESP-IDF's entry point (its main task): the test app's main(). */
+void
+app_main
+(
+    void
+)
+{
+    (void)main();
+}
+#endif
+
 int
 main
 (
@@ -255,9 +300,14 @@ main
     // NOLINTBEGIN(performance-no-int-to-ptr)
     const embrBootAppConfig_t bootCfg = {
         .pSlot = (const void *)VMXDECK_BL_SLOT_ADDRESS,
+#ifdef VMXDECK_BL_APP_READS_THROUGH_PORT
+        .pInfoBlock = vmxDeckBlAppInfoBlock(),
+        .pMailbox   = vmxDeckBlAppMailbox(),
+#else
         .pInfoBlock =
             (const embrBootInfoBlock_t *)VMXDECK_BL_INFO_BLOCK_ADDRESS,
-        .pMailbox            = &s_mailbox,
+        .pMailbox = &s_mailbox,
+#endif
         .stateAddress        = pLayout->stateAddress,
         .stateWordStride     = pLayout->stateWordStride,
         .programGranuleBytes = pLayout->programGranuleBytes,
