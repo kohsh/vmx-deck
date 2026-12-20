@@ -66,15 +66,15 @@ if(EMBR_HAL_BACKEND STREQUAL "espidf")
   )
   add_custom_target(vmxdeck_bl_info ALL DEPENDS "${_vmxdeck_bl_info}")
 
-  # A fresh board's whole 16 MB flash: ESP-IDF's bootloader, the partition
+  # A fresh board's whole flash (16 MB on the ESP32-P4, 4 MB on the ESP32-S3): ESP-IDF's bootloader, the partition
   # table, the info block and update mode (no app). tools/firmware/
   # full_image.py installs a package in its slot.
   set(_vmxdeck_full "${CMAKE_CURRENT_BINARY_DIR}/vmxdeck_bootloader-full.bin")
   add_custom_command(
     OUTPUT "${_vmxdeck_full}"
     COMMAND ${_vmxdeck_python} "${IDF_PATH}/components/esptool_py/esptool/esptool.py"
-            --chip ${IDF_TARGET} merge_bin --fill-flash-size 16MB -o "${_vmxdeck_full}"
-            0x2000 "${CMAKE_BINARY_DIR}/bootloader/bootloader.bin"
+            --chip ${IDF_TARGET} merge_bin --fill-flash-size ${VMXDECK_ESP_FLASH_SIZE} -o "${_vmxdeck_full}"
+            ${VMXDECK_FLASH_ESP_BOOTLOADER_OFFSET} "${CMAKE_BINARY_DIR}/bootloader/bootloader.bin"
             0x10000 "${CMAKE_BINARY_DIR}/partition_table/partition-table.bin"
             0x17000 "${_vmxdeck_bl_info}"
             0x20000 "$<TARGET_FILE_DIR:vmxdeck_bootloader>/vmxdeck_bootloader.bin"

@@ -200,6 +200,41 @@ class FullImageWrapperTest(unittest.TestCase):
         self.assertIn("no body", err.getvalue())
 
 
+    def test_esp32s3_full_bin_keeps_the_bootloader_at_0_in_4_mb(self) -> None:
+        fmap = full_image.flash_map("esp32s3_feather")
+        self.assertEqual(fmap["VMXDECK_FLASH_SLOT_ADDRESS"], 0x8FE00)
+        self.assertEqual(fmap["VMXDECK_FLASH_SLOT_SIZE"], 0x200200)
+        self.assertEqual(fmap["VMXDECK_FLASH_BOARD_ID"], 0xE5325301)
+        self.assertEqual(fmap["VMXDECK_FLASH_ESP_BOOTLOADER_OFFSET"], 0x0)
+        self.assertEqual(full_image.flash_map("esp32p4_pico")["VMXDECK_FLASH_ESP_BOOTLOADER_OFFSET"], 0x2000)
+        self.assertTrue(full_image.is_esp_board("esp32s3_feather"))
+        # The slot (0x8FE00 + 0x200200) ends inside the 4 MB flash.
+        self.assertLessEqual(0x8FE00 + 0x200200, 4 * 1024 * 1024)
+        merged = bytearray(b"\xff" * (4 * 1024 * 1024))
+        merged[0x0:0x4] = b"\xe9\x03\x02\x20"
+        merged[0x20000:0x20004] = b"\xe9\x06\x02\x20"
+        header = bytes([0xA5]) * 256
+        body = b"\xe9" + bytes([0x5A]) * 511
+        with tempfile.TemporaryDirectory() as work:
+            bl_path = Path(work) / "vmxdeck_bootloader-full.bin"
+            pkg_path = Path(work) / "client.embr"
+            out_bin = Path(work) / "vmx-deck-full.bin"
+            bl_path.write_bytes(bytes(merged))
+            pkg_path.write_bytes(header + body)
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = full_image.main([
+                    "--bootloader", str(bl_path), "--package", str(pkg_path),
+                    "--board", "esp32s3_feather", "--out", str(out_bin),
+                ])
+            self.assertEqual(rc, 0)
+            image = out_bin.read_bytes()
+        self.assertEqual(len(image), 4 * 1024 * 1024)
+        self.assertEqual(image[0x0:0x4], b"\xe9\x03\x02\x20")
+        self.assertEqual(image[0x20000:0x20004], b"\xe9\x06\x02\x20")
+        self.assertEqual(image[0x18000:0x19000], b"\xff" * 0x1000)
+        self.assertEqual(image[0x8FE00:0x8FF00], header)
+        self.assertEqual(image[0x90000:0x90200], body)
+
 class DeckFirmwareEspTest(unittest.TestCase):
     def test_esp32p4_loads_one_flash_image(self) -> None:
         sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sim" / "renode"))
@@ -219,6 +254,24 @@ class DeckFirmwareEspTest(unittest.TestCase):
         self.assertIn("$loader=@sim/renode/load_flash_esp32p4.resc", renode)
         self.assertEqual(deck_firmware.default_build_dir("esp32p4_pico", "release").name,
                          "firmware-esp32p4-release")
+
+    def test_esp32s3_loads_one_flash_image(self) -> None:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sim" / "renode"))
+        import deck_firmware  # noqa: E402
+
+        elf = Path("/build/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf")
+        self.assertEqual(
+            deck_firmware.bootloader_image(elf, "esp32s3_feather"),
+            elf.with_name("vmxdeck_bootloader-full.bin"),
+        )
+        self.assertEqual(deck_firmware.board_flash_params("esp32s3_feather"), ("0xE5325301", "0x00090000"))
+        renode = deck_firmware.board_renode_vars("esp32s3_feather")
+        self.assertIn("$boardResc=@sim/renode/vmxdeck_board_esp32s3.resc", renode)
+        self.assertIn("$usbResc=@sim/renode/vmxdeck_usb_esp32s3.resc", renode)
+        self.assertIn("$uartPeriph=sysbus.uart0", renode)
+        self.assertIn("$loader=@sim/renode/load_flash_esp32s3.resc", renode)
+        self.assertEqual(deck_firmware.default_build_dir("esp32s3_feather", "release").name,
+                         "firmware-esp32s3-release")
 
 
 class InstallBootloaderWrapperTest(unittest.TestCase):

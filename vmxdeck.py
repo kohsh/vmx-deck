@@ -100,6 +100,8 @@ FIRMWARE_PRESETS = (
     "firmware-pico2-riscv-release",
     "firmware-esp32p4-debug",
     "firmware-esp32p4-release",
+    "firmware-esp32s3-debug",
+    "firmware-esp32s3-release",
 )
 BOARDS: tuple[BoardPresetSpec, ...] = (
     BoardPresetSpec(
@@ -140,6 +142,14 @@ BOARDS: tuple[BoardPresetSpec, ...] = (
         firmware_debug_preset="firmware-esp32p4-debug",
         firmware_release_preset="firmware-esp32p4-release",
         bootloader_board="esp32p4_pico",
+        required_prereqs=("cmake", "esp_idf"),
+    ),
+    BoardPresetSpec(
+        name="esp32s3_feather",
+        label="Adafruit ESP32-S3 Feather (ESP32-S3 Xtensa, ESP-IDF)",
+        firmware_debug_preset="firmware-esp32s3-debug",
+        firmware_release_preset="firmware-esp32s3-release",
+        bootloader_board="esp32s3_feather",
         required_prereqs=("cmake", "esp_idf"),
     ),
 )
@@ -470,6 +480,18 @@ def _preset_specs(host_preset: str, fw_preset: str, statuses: list[PrereqStatus]
             "firmware-esp32p4-release",
             "ESP32-P4-Pico Release app (-Os client.elf / client.bin)",
             lambda: bool(find_built_binary("firmware-esp32p4-release", "src/client", "client.elf")),
+            lambda: ws.has_cmake and ws.has_esp_idf,
+        ),
+        PresetSpec(
+            "firmware-esp32s3-debug",
+            "ESP32-S3 Feather Debug app (ESP-IDF + vmxdeck_client_core -> client.elf / client.bin)",
+            lambda: bool(find_built_binary("firmware-esp32s3-debug", "src/client", "client.elf")),
+            lambda: ws.has_cmake and ws.has_esp_idf,
+        ),
+        PresetSpec(
+            "firmware-esp32s3-release",
+            "ESP32-S3 Feather Release app (-Os client.elf / client.bin)",
+            lambda: bool(find_built_binary("firmware-esp32s3-release", "src/client", "client.elf")),
             lambda: ws.has_cmake and ws.has_esp_idf,
         ),
     ]
@@ -939,7 +961,7 @@ def recipe_flash_bootloader(
 
 #: Boards flashed with esptool (a whole flash image over the chip's ROM
 #: download mode), by esptool's chip name.
-ESP_FLASH_CHIPS: dict[str, str] = {"esp32p4_pico": "esp32p4"}
+ESP_FLASH_CHIPS: dict[str, str] = {"esp32p4_pico": "esp32p4", "esp32s3_feather": "esp32s3"}
 
 
 def _esptool_cmd() -> Optional[list[str]]:

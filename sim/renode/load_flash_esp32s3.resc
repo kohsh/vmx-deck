@@ -1,0 +1,9 @@
+#
+# load_flash_esp32s3.resc - Runs $elf, a whole 4 MB flash image (ESP-IDF's
+# bootloader, the partition table, the info block, update mode, and any app
+# installed in the slot: tools/firmware/full_image.py), on the ESP32-S3 twin:
+# the mask ROM loads the 2nd-stage bootloader from it.
+#
+
+spiflash LoadImage $elf
+start

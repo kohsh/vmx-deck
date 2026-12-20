@@ -657,7 +657,7 @@
   <rect x="638" y="629" width="84" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
   <text x="680" y="641" text-anchor="middle" class="box-meta">OBJECT (FW)</text>
   <text x="606" y="666" text-anchor="middle" class="box-title" fill="#fbcfe8">vmxdeck::board (BSP OBJECT)</text>
-  <text x="606" y="688" text-anchor="middle" class="box-sub">board.cmake · F411/G474/Pico 2/P4</text>
+  <text x="606" y="688" text-anchor="middle" class="box-sub">board.cmake · F411/G474/Pico2/P4/S3</text>
   <rect x="756" y="622" width="272" height="84" rx="8" fill="#1c1917" stroke="#d97706" stroke-width="2"/>
   <rect x="910" y="629" width="110" height="17" rx="4" fill="#78350f" fill-opacity="0.9"/>
   <text x="965" y="641" text-anchor="middle" class="box-meta">INTERFACE (C11)</text>
@@ -712,7 +712,7 @@
   <rect x="354" y="137" width="58" height="17" rx="4" fill="#334155" fill-opacity="0.9"/>
   <text x="383" y="149" text-anchor="middle" class="box-meta">EXT HIL</text>
   <text x="308" y="174" text-anchor="middle" class="box-title" fill="#cbd5e1">Renode v1.17.1</text>
-  <text x="308" y="196" text-anchor="middle" class="box-sub">F411/G474/RP2350/P4 + Bridge</text>
+  <text x="308" y="196" text-anchor="middle" class="box-sub">F411/G474/RP2350/ESP32 + Bridge</text>
   <rect x="446" y="130" width="320" height="86" rx="8" fill="#181326" stroke="#9333ea" stroke-width="2"/>
   <rect x="680" y="137" width="78" height="17" rx="4" fill="#581c87" fill-opacity="0.9"/>
   <text x="719" y="149" text-anchor="middle" class="box-meta">END-TO-END</text>
@@ -812,7 +812,7 @@
   <rect x="4502" y="629" width="90" height="17" rx="4" fill="#78350f" fill-opacity="0.9"/>
   <text x="4547" y="641" text-anchor="middle" class="box-meta">STATIC (C11)</text>
   <text x="4465" y="666" text-anchor="middle" class="box-title" fill="#fde68a">vmxdeck::bootloader_board</text>
-  <text x="4465" y="688" text-anchor="middle" class="box-sub">F411/G474/RP2350/P4 flash map</text>
+  <text x="4465" y="688" text-anchor="middle" class="box-sub">F411/G474/RP2350/ESP32 map</text>
   <rect x="3980" y="854" width="270" height="84" rx="8" fill="#1f1221" stroke="#db2777" stroke-width="2"/>
   <rect x="4158" y="861" width="84" height="17" rx="4" fill="#831843" fill-opacity="0.9"/>
   <text x="4200" y="873" text-anchor="middle" class="box-meta">STATIC (FW)</text>

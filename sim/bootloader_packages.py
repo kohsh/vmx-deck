@@ -35,6 +35,7 @@ BOARD_PRESET_PREFIX: dict[str, str] = {
     "rp2350_pico2_arm": "firmware-pico2-arm",
     "rp2350_pico2_riscv": "firmware-pico2-riscv",
     "esp32p4_pico": "firmware-esp32p4",
+    "esp32s3_feather": "firmware-esp32s3",
 }
 
 

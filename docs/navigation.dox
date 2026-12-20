@@ -77,4 +77,5 @@ VMX Deck builds directly on [Embr](https://kohsh.github.io/embr/) (pinned in
 - @subpage target_src_web_assets
 - @subpage target_src_bootloader_boards_stm32f411ce_blackpill
 - @subpage target_src_bootloader_boards_esp32p4_pico
+- @subpage target_src_bootloader_boards_esp32s3_feather
 */

@@ -1,0 +1,31 @@
+#
+# vmxdeck_board_esp32s3.resc - The VMX Deck on the Adafruit ESP32-S3 Feather:
+# Embr's ESP32-S3 twin (the real mask ROM, which loads ESP-IDF's 2nd-stage
+# bootloader from flash; renode/embr_esp32s3.resc) with the deck's panel,
+# knobs and panel bridge (esp32s3_feather.repl). Load a flash image after it
+# (load_flash_esp32s3.resc).
+#
+# Variables:
+#   $rom, $drom, $romelf - The ROM image, its data-bus view and its symbols
+#                   (default: Embr's .espidf/rom/, fetched by
+#                   `python3 -m embr.renode.esp_rom --chip esp32s3`)
+#
+
+$rom?=@.espidf/rom/esp32s3-rom.bin
+$drom?=@.espidf/rom/esp32s3-drom.bin
+$romelf?=@.espidf/rom/esp32s3_rev0_rom.elf
+
+include @renode/models/EmbrSt7789.cs
+include @renode/models/EmbrQuadEncoder.cs
+include @renode/models/EmbrPanelBridge.cs
+
+include @renode/embr_esp32s3.resc
+
+machine LoadPlatformDescription @sim/renode/esp32s3_feather.repl
+
+logLevel 3 sysbus.gdma
+logLevel 3 sysbus.gpio
+logLevel 3 sysbus.ledc
+logLevel 3 sysbus.pcnt
+logLevel 3 sysbus.spi2
+logLevel 3 sysbus.uart0

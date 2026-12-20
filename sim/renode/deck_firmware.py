@@ -31,6 +31,7 @@ BOARD_PRESET_PREFIX: dict[str, str] = {
     "rp2350_pico2_arm": "firmware-pico2-arm",
     "rp2350_pico2_riscv": "firmware-pico2-riscv",
     "esp32p4_pico": "firmware-esp32p4",
+    "esp32s3_feather": "firmware-esp32s3",
 }
 
 BOARD_RENODE_RESC: dict[str, tuple[str, str]] = {
@@ -54,6 +55,10 @@ BOARD_RENODE_RESC: dict[str, tuple[str, str]] = {
         "@sim/renode/vmxdeck_board_esp32p4.resc",
         "@sim/renode/vmxdeck_usb_esp32p4.resc",
     ),
+    "esp32s3_feather": (
+        "@sim/renode/vmxdeck_board_esp32s3.resc",
+        "@sim/renode/vmxdeck_usb_esp32s3.resc",
+    ),
 }
 
 #: Each board's debug UART, as the Renode platform names it.
@@ -61,12 +66,14 @@ BOARD_UART: dict[str, str] = {
     "rp2350_pico2_arm": "sysbus.uart0",
     "rp2350_pico2_riscv": "sysbus.uart0",
     "esp32p4_pico": "sysbus.uart0",
+    "esp32s3_feather": "sysbus.uart0",
 }
 
 #: Boards whose firmware Renode loads as one flash image (the mask ROM boots
 #: it): the bootloader's merged image, an app installed in its slot.
 FLASH_IMAGE_LOADER: dict[str, str] = {
     "esp32p4_pico": "@sim/renode/load_flash_esp32p4.resc",
+    "esp32s3_feather": "@sim/renode/load_flash_esp32s3.resc",
 }
 
 FIRMWARE_DEBUG = REPO / "build/firmware-debug"
@@ -158,7 +165,7 @@ def renode_vars(fwtool: Path, client_bin: Path, bootloader_elf: Path, work: Path
                 board: str = DEFAULT_BOARD) -> str:
     """Renode variables that boot the deck: the bootloader and the full image
     (made in @p work), loaded by load_bootloader_slot.resc. On ESP32 the one
-    flash image, loaded by load_flash_esp32p4.resc."""
+    flash image, loaded by load_flash_esp32<chip>.resc."""
     if board in FLASH_IMAGE_LOADER:
         full_bin = make_full_hex(fwtool, client_bin, bootloader_elf, work / "vmx-deck-full.bin", board=board)
         return f"{board_renode_vars(board)}; $elf=@{full_bin.resolve().as_posix()}"

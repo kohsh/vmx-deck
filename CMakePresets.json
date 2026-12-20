@@ -178,6 +178,26 @@
       }
     },
     {
+      "name": "firmware-esp32s3-debug",
+      "inherits": "vmxdeck-base",
+      "displayName": "Firmware Debug (Adafruit ESP32-S3 Feather, ESP-IDF)",
+      "description": "ESP-IDF's own CMake emits developer and deprecation warnings this build cannot fix: they are neither shown nor errors here.",
+      "binaryDir": "${sourceDir}/build/firmware-esp32s3-debug",
+      "cacheVariables": {
+        "VMXDECK_TARGET": "firmware",
+        "VMXDECK_BOARD": "esp32s3_feather",
+        "CMAKE_BUILD_TYPE": "Debug"
+      },
+      "warnings": {
+        "dev": false,
+        "deprecated": false
+      },
+      "errors": {
+        "dev": false,
+        "deprecated": false
+      }
+    },
+    {
       "name": "firmware-esp32p4-release",
       "inherits": "vmxdeck-base",
       "displayName": "Firmware Release (Waveshare ESP32-P4-Pico, ESP-IDF)",
@@ -186,6 +206,26 @@
       "cacheVariables": {
         "VMXDECK_TARGET": "firmware",
         "VMXDECK_BOARD": "esp32p4_pico",
+        "CMAKE_BUILD_TYPE": "Release"
+      },
+      "warnings": {
+        "dev": false,
+        "deprecated": false
+      },
+      "errors": {
+        "dev": false,
+        "deprecated": false
+      }
+    },
+    {
+      "name": "firmware-esp32s3-release",
+      "inherits": "vmxdeck-base",
+      "displayName": "Firmware Release (Adafruit ESP32-S3 Feather, ESP-IDF)",
+      "description": "ESP-IDF's own CMake emits developer and deprecation warnings this build cannot fix: they are neither shown nor errors here.",
+      "binaryDir": "${sourceDir}/build/firmware-esp32s3-release",
+      "cacheVariables": {
+        "VMXDECK_TARGET": "firmware",
+        "VMXDECK_BOARD": "esp32s3_feather",
         "CMAKE_BUILD_TYPE": "Release"
       },
       "warnings": {
@@ -313,8 +353,18 @@
       "configuration": "Debug"
     },
     {
+      "name": "firmware-esp32s3-debug",
+      "configurePreset": "firmware-esp32s3-debug",
+      "configuration": "Debug"
+    },
+    {
       "name": "firmware-esp32p4-release",
       "configurePreset": "firmware-esp32p4-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "firmware-esp32s3-release",
+      "configurePreset": "firmware-esp32s3-release",
       "configuration": "Release"
     },
     {
