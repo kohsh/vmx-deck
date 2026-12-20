@@ -83,12 +83,10 @@ function(vmxdeck_add_client_image target)
 
   vmxdeck_print_size_of_target(${target})
 
-  # The raw .bin beside the ELF: what embr_boot_tool packs.
+  # The raw .bin beside the ELF: what embr_boot_tool packs (ESP-IDF writes
+  # its own app image).
   if(NOT EMBR_HAL_BACKEND STREQUAL "espidf")
-    vmxdeck_generate_binary_file(${target})
-  endif()
-  if(COMMAND pico_add_extra_outputs)
-    pico_add_extra_outputs(${target})
+    vmxdeck_add_firmware_outputs(${target})
   endif()
 endfunction()
 
