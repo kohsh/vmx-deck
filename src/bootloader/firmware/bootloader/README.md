@@ -7,7 +7,8 @@ through the Black Pill's BSP, for flash sectors 0-2. It decides at the reset clo
 mode starts the clocks and USB. All code but the reset handler runs from
 RAM (`bootloader.ld`), so erases never stall it. The link fails above the
 plan's 44 KB gate; the test signing key (`tests/bootloader/keys`) is trusted in
-key slot 0 and the release signing key (`kReleasePublicKey` in `main.c`) is
+key slot 0 and the release signing key (`src/bootloader/include/vmxdeck/bootloader/bl_keys.h`,
+shared with ESP-IDF's 2nd-stage bootloader on the ESP32 boards) is
 trusted in key slot 1.
 
 `VMXDECK_BL_DISPLAY` (ON) chooses the screen: `bl_screen.c` draws the

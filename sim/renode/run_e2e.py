@@ -66,7 +66,7 @@ HEADER_STRIP_BYTES = 0
 
 
 def configure_geometry(repo: Path, board: str) -> None:
-    """Take the panel size from src/client/boards/<board>/include/vmxdeck/board/spec.h."""
+    """Take the panel size from src/board_spec/include/vmxdeck/board/spec.h."""
     global LCD_W, LCD_H, FRAME_BYTES, HEADER_STRIP_BYTES
     spec = read_display_spec(repo, board)
     LCD_W, LCD_H = spec.width, spec.height
@@ -265,7 +265,7 @@ def main() -> int:
         frame_ok = panel.wait_for(lambda n, led, bl, fb: n >= 1 and bl == 100, 25.0, "initial frame + 100% BL")
         assert panel.size_mismatch is None, (
             f"Renode panel sends {panel.size_mismatch[0]}x{panel.size_mismatch[1]} frames but "
-            f"{args.board}/include/vmxdeck/board/spec.h declares {LCD_W}x{LCD_H}: fix the .repl panel width/height"
+            f"src/board_spec/include/vmxdeck/board/spec.h declares {LCD_W}x{LCD_H}: fix the .repl panel width/height"
         )
         assert frame_ok, "no initial frame"
         _, _, _, fb_wait = panel.snapshot()

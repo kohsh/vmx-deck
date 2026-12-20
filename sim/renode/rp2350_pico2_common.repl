@@ -10,7 +10,7 @@
 
 panel: Miscellaneous.EmbrSt7789 @ spi0
     // Must match VMXDECK_BOARD_DISPLAY_WIDTH / _HEIGHT in
-    // src/client/boards/rp2350_pico2_common/include/vmxdeck/board/spec.h.
+    // src/board_spec/include/vmxdeck/board/spec.h.
     width: 320
     height: 240
 

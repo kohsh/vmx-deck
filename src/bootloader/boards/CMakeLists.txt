@@ -25,6 +25,8 @@ target_include_directories(vmxdeck_bootloader_board
   PUBLIC
     ${VMXDECK_BOOTLOADER_BOARD_DIR}/include
     ${VMXDECK_BOOTLOADER_BOARD_PACKAGE_DIR}/include
+    # The keys every bootloader trusts (vmxdeck/bootloader/bl_keys.h).
+    ${CMAKE_CURRENT_SOURCE_DIR}/../include
 )
 
 # ==== Link Libraries ==========================================================

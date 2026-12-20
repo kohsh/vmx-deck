@@ -1,12 +1,17 @@
 /**
  * @file spec.h
- * @brief Display geometry of the Raspberry Pi Pico 2 (RP2350 RISC-V) board
- *        package.
+ * @brief Display geometry of the deck's panel, the GMT020-02 (ST7789VW) that
+ *        every board package drives.
  *
  * Part of the toolchain-agnostic `vmxdeck::board_spec` interface library. This
  * header holds only plain constants (no HAL, OS or driver types), so the
  * firmware and native host targets such as `client_front_panel_sim` read the
- * same values for the selected `VMXDECK_BOARD`.
+ * same values whatever the `VMXDECK_BOARD`.
+ *
+ * @defgroup vmxdeck_board_spec Board Display Specification
+ * @ingroup vmxdeck_client_firmware
+ * @brief Panel resolution and strip-buffer geometry, shared by every board.
+ * @{
  */
 #pragma once
 
@@ -32,3 +37,5 @@
 /** @brief Pixels in one strip buffer. */
 #define VMXDECK_BOARD_DISPLAY_STRIP_PIXELS                                     \
     (VMXDECK_BOARD_DISPLAY_WIDTH * VMXDECK_BOARD_DISPLAY_STRIP_H)
+
+/** @} */

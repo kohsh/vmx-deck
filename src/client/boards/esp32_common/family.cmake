@@ -30,5 +30,6 @@ set(EMBR_ESPIDF_BOOTLOADER_SOURCES
 set(EMBR_ESPIDF_BOOTLOADER_INCLUDE_DIRS
   "${_vmxdeck_bl_boards}/${VMXDECK_BOARD}/include"
   "${_vmxdeck_bl_boards}/esp32_common/include"
+  "${_vmxdeck_bl_boards}/../include"
 )
 unset(_vmxdeck_bl_boards)

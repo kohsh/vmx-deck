@@ -145,7 +145,7 @@ against the keys it holds, by key ID:
 | Key ID | Key | Signs |
 | :-- | :-- | :-- |
 | 0 | The test key: its seed is in the repo (`tests/bootloader/keys/`) | Development builds, the Renode suites, anyone's own firmware |
-| 1 | The release key: only its public half is in the repo (`src/bootloader/firmware/bootloader/main.c`) | Release packages |
+| 1 | The release key: only its public half is in the repo (`src/bootloader/include/vmxdeck/bootloader/bl_keys.h`) | Release packages |
 
 Release bootloaders keep trusting the test key, so anyone can build firmware
 for their own deck; installing it still needs the deck's button. What the
@@ -167,7 +167,7 @@ prints the public half the bootloader holds.
 
 **Rotating the key.** The bootloader holds two keys (`EMBR_BOOT_MAX_KEYS`),
 both in use, and it doesn't update itself. So a new key goes into the
-bootloader first (key ID 2 replacing 1, its public half in `main.c`), reaches
+bootloader first (key ID 2 replacing 1, its public half in `bl_keys.h`), reaches
 decks through the bootloader install path, and only after that does the
 workflow sign with it. Until then, packages signed with the new key are
 refused by decks with the old bootloader, and the test key still works on

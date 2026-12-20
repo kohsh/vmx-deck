@@ -9,8 +9,8 @@ if(NOT VMXDECK_TARGET MATCHES "^(host|firmware|web)$")
   message(FATAL_ERROR "VMXDECK_TARGET must be 'host', 'firmware' or 'web' (got '${VMXDECK_TARGET}').")
 endif()
 
-# Board package (src/client/boards/<VMXDECK_BOARD>). Host builds read only its
-# toolchain-agnostic display spec (`vmxdeck::board_spec`).
+# Board package (src/client/boards/<VMXDECK_BOARD>). Host builds use only its
+# bootloader flash map, for the bootloader simulator (vmxdeck::bootloader_board).
 set(VMXDECK_BOARD "stm32f411ce_blackpill" CACHE STRING "Board package (src/client/boards/<VMXDECK_BOARD>)")
 
 # The USB bootloader set (src/bootloader/): its firmware, test apps and their
