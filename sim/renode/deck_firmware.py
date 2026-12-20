@@ -28,6 +28,8 @@ SLOT_LOAD_ADDRESS = "0x08010200"
 BOARD_PRESET_PREFIX: dict[str, str] = {
     "stm32f411ce_blackpill": "firmware",
     "stm32g474ce_weact": "firmware-g474",
+    "rp2350_pico2_arm": "firmware-pico2-arm",
+    "rp2350_pico2_riscv": "firmware-pico2-riscv",
 }
 
 BOARD_RENODE_RESC: dict[str, tuple[str, str]] = {
@@ -38,6 +40,14 @@ BOARD_RENODE_RESC: dict[str, tuple[str, str]] = {
     "stm32g474ce_weact": (
         "@sim/renode/vmxdeck_board_g474.resc",
         "@sim/renode/vmxdeck_usb_g474.resc",
+    ),
+    "rp2350_pico2_arm": (
+        "@sim/renode/vmxdeck_board_rp2350_arm.resc",
+        "@sim/renode/vmxdeck_usb_rp2350_arm.resc",
+    ),
+    "rp2350_pico2_riscv": (
+        "@sim/renode/vmxdeck_board_rp2350_riscv.resc",
+        "@sim/renode/vmxdeck_usb_rp2350_riscv.resc",
     ),
 }
 
@@ -78,7 +88,13 @@ def board_renode_vars(board: str = DEFAULT_BOARD) -> str:
     if resc is None:
         raise ValueError(f"Unknown board '{board}'. Known: {', '.join(sorted(BOARD_RENODE_RESC))}")
     board_resc, usb_resc = resc
-    return f"$boardResc={board_resc}; $usbResc={usb_resc}"
+    uart_periph = "sysbus.uart0" if board.startswith("rp2350_") else "sysbus.usart1"
+    loader = (
+        "@sim/renode/load_elf_rp2350_riscv.resc"
+        if board == "rp2350_pico2_riscv"
+        else "@sim/renode/load_elf.resc"
+    )
+    return f"$boardResc={board_resc}; $usbResc={usb_resc}; $uartPeriph={uart_periph}; $loader={loader}"
 
 
 def missing(fwtool: Path, client_bin: Path, bootloader_elf: Path) -> list[Path]:
@@ -107,10 +123,20 @@ def renode_vars(fwtool: Path, client_bin: Path, bootloader_elf: Path, work: Path
     """Renode variables that boot the deck: the bootloader and the full image
     (made in @p work), loaded by load_bootloader_slot.resc."""
     full_hex = make_full_hex(fwtool, client_bin, bootloader_elf, work / "vmx-deck-full.hex", board=board)
+    loader = (
+        "@sim/renode/load_bootloader_slot_rp2350_riscv.resc"
+        if board == "rp2350_pico2_riscv"
+        else "@sim/renode/load_bootloader_slot.resc"
+    )
     return (f"{board_renode_vars(board)}; $elf=@{bootloader_elf.resolve().as_posix()}; "
-            f"$fullHex=@{full_hex.resolve().as_posix()}; $loader=@sim/renode/load_bootloader_slot.resc")
+            f"$fullHex=@{full_hex.resolve().as_posix()}; $loader={loader}")
 
 
 def plain_elf_vars(elf: Path, board: str = DEFAULT_BOARD) -> str:
     """Renode variables that run @p elf alone, from where it links."""
-    return f"{board_renode_vars(board)}; $elf=@{elf.resolve().as_posix()}; $loader=@sim/renode/load_elf.resc"
+    loader = (
+        "@sim/renode/load_elf_rp2350_riscv.resc"
+        if board == "rp2350_pico2_riscv"
+        else "@sim/renode/load_elf.resc"
+    )
+    return f"{board_renode_vars(board)}; $elf=@{elf.resolve().as_posix()}; $loader={loader}"

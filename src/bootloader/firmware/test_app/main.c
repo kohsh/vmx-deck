@@ -31,6 +31,7 @@
 #include <vmxdeck/bootloader_board/bl_app_platform.h>
 #include <vmxdeck/bootloader_board/bl_board.h>
 #include <vmxdeck/bootloader_board/bl_bsp.h>
+#include <vmxdeck/bootloader_board/bl_usb_identity.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <string.h>
@@ -82,8 +83,10 @@ __attribute__((
     used
 )) static embrBootMailbox_t s_mailbox;
 
-/** @brief The startup file's vector table, linked at 0x08010200. */
+#ifndef VMXDECK_BL_APP_HAS_PLATFORM_HOOKS
+/** @brief The startup file's vector table, linked at the app load address. */
 extern const uint32_t g_pfnVectors[];
+#endif
 
 /* ==== Static Variables ==================================================== */
 
@@ -217,6 +220,7 @@ appWaitMs
 
 /* ==== Fault Handler ======================================================= */
 
+#ifndef VMXDECK_BL_APP_HAS_PLATFORM_HOOKS
 void HardFault_Handler(void);
 
 /** @brief Records the fault for the bootloader's crash count, then resets. */
@@ -228,6 +232,7 @@ HardFault_Handler
 {
     embrBootAppFaultReset(&s_bootApp, SCB->CFSR);
 }
+#endif
 
 /* ==== Entry Point ========================================================= */
 
@@ -239,8 +244,10 @@ main
     void
 )
 {
+#ifndef VMXDECK_BL_APP_HAS_PLATFORM_HOOKS
     SCB->VTOR = (uint32_t)g_pfnVectors;
     __DSB();
+#endif
     embrLiteChipWatchdogKick();
 
     const embrBootBsp_t    *pBsp    = vmxDeckBlBsp();
@@ -259,11 +266,14 @@ main
     };
     // NOLINTEND(performance-no-int-to-ptr)
     (void)embrBootAppInit(&s_bootApp, &bootCfg);
+#ifdef VMXDECK_BL_APP_HAS_PLATFORM_HOOKS
+    vmxDeckBlAppInitPlatform(&s_bootApp);
+#endif
 
 #if TEST_APP_USB
     static const embrLiteUsbIdentity_t kIdentity = {
-        .vid           = 0x0483U,
-        .pid           = 0x5740U,
+        .vid           = VMXDECK_BL_USB_VID,
+        .pid           = VMXDECK_BL_USB_PID,
         .bcdDevice     = 0x0200U,
         .pManufacturer = "VMXD",
         .pProduct      = "VMXD Test App",
@@ -304,8 +314,12 @@ main
 #endif
 #ifdef TEST_APP_CRASH_MS
     appWaitMs(TEST_APP_CRASH_MS);
+#ifdef VMXDECK_BL_APP_HAS_PLATFORM_HOOKS
+    vmxDeckBlAppTriggerCrash();
+#else
     /* An undefined instruction: a UsageFault, escalated to HardFault. */
     __asm volatile("udf #0");
+#endif
 #endif
     /* HANG never feeds the watchdog again. */
     for (;;)

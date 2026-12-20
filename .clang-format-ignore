@@ -4,3 +4,4 @@ src/client/config/stm32f4xx_hal_conf.h
 src/client/config/FreeRTOSConfig.h
 src/client/boards/stm32g474ce_weact/config/stm32g4xx_hal_conf.h
 src/client/boards/stm32g474ce_weact/config/FreeRTOSConfig.h
+src/client/boards/rp2350_pico2_common/config/FreeRTOSConfig.h

@@ -1,0 +1,28 @@
+#
+# vmxdeck_board_rp2350_riscv.resc - The VMX Deck board (Pico 2 RP2350 RISC-V),
+# without its firmware or its serial connection.
+#
+
+mach create "vmxdeck_rp2350_riscv"
+
+include @renode/models/EmbrSt7789.cs
+include @renode/models/EmbrQuadEncoder.cs
+include @renode/models/EmbrPanelBridge.cs
+include @renode/models/EmbrRp2350Flash.cs
+include @renode/models/EmbrRp2350PioEncoder.cs
+
+machine LoadPlatformDescription @sim/renode/rp2350_pico2_riscv.repl
+
+logLevel 3 sysbus.dma
+logLevel 1 sysbus.flash_ctl
+logLevel 3 sysbus.pio0
+logLevel 3 sysbus.pwm
+logLevel 3 sysbus.spi0
+logLevel 3 sysbus.uart0
+
+sysbus.cpu PC 0x00007DFC
+
+macro reset
+"""
+    sysbus.cpu PC 0x00007DFC
+"""

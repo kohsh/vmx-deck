@@ -25,11 +25,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bootloader_packages  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent / "renode"))
+import deck_firmware  # noqa: E402
 from embr.tour import Tour as _Tour  # noqa: E402  (bootloader_packages puts Embr on the path)
 from embr.tour import run  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
-BOOTLOADER_ELF = "build/firmware-release/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf"
 
 # The order of the panel's fault chooser (client_front_panel_sim UpdateFault).
 FAULTS = ["NONE", "RESET", "POWER CUT", "DROP LINK", "HOST SLEEP", "CORRUPT FRAME", "CORRUPT DATA"]
@@ -149,8 +150,10 @@ def tour(t: Tour) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--board", default=deck_firmware.DEFAULT_BOARD,
+                        choices=sorted(deck_firmware.BOARD_PRESET_PREFIX))
     parser.add_argument("--snapshots", default=str(REPO / "build/bootloader-tour"), help="where snapshots go")
-    parser.add_argument("--elf", default=str(REPO / BOOTLOADER_ELF))
+    parser.add_argument("--elf", default="")
     parser.add_argument("--list", action="store_true", help="print the steps and their times, and stop")
     parser.add_argument("--headless", action="store_true", help="no window (SDL's dummy driver); quit at the end")
     args = parser.parse_args()
@@ -160,7 +163,16 @@ def main() -> int:
     if args.list:
         print("\n".join(t.listing()))
         return 0
-    emulator = [sys.executable, str(REPO / "sim/run_emulator.py"), "--mock-mixer", "--elf", args.elf]
+    elf = args.elf or str(deck_firmware.default_bootloader_elf(args.board, "release"))
+    emulator = [
+        sys.executable,
+        str(REPO / "sim/run_emulator.py"),
+        "--mock-mixer",
+        "--board",
+        args.board,
+        "--elf",
+        elf,
+    ]
     return run(t, emulator, REPO, args.headless)
 
 if __name__ == "__main__":

@@ -1,0 +1,5 @@
+//
+// rp2350_pico2_riscv.repl - VMX Deck for Renode (Pico 2 RP2350 Hazard3 RISC-V).
+//
+using "renode/boards/rp2350_pico2_riscv.repl"
+using "sim/renode/rp2350_pico2_common.repl"

@@ -1,0 +1,8 @@
+#
+# load_bootloader_slot_rp2350_riscv.resc — Bootloader + slot loader for
+# RP2350 Hazard3 RISC-V: restores BootROM entry PC (0x00007DFC) after LoadELF.
+#
+sysbus LoadELF $elf
+sysbus LoadHEX $fullHex
+sysbus.cpu PC 0x00007DFC
+start
