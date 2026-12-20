@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes the deck's full flash image: the bootloader, and an app package
 already installed in its slot, as Intel HEX (.hex), RP2350 UF2 (.uf2), or on
-ESP32 boards a raw 16 MB image (.bin, for esptool or Renode).
+ESP32 boards a raw whole-flash image (16 MB P4, 4 MB S3) (.bin, for esptool or Renode).
 
 Thin wrapper around `embr.boot.full_image` that reads VMX Deck's board flash
 map (`src/bootloader/boards/<board>/flash_map.cmake`).
@@ -57,10 +57,11 @@ BOARD_FLASH_BASE: dict[str, int] = {
     "rp2350_pico2_arm": 0x10000000,
     "rp2350_pico2_riscv": 0x10000000,
     "esp32p4_pico": 0x00000000,
+    "esp32s3_feather": 0x00000000,
 }
 
 #: Boards whose bootloader is an ESP-IDF merged flash image (a raw .bin out).
-ESP_BOARDS: frozenset[str] = frozenset({"esp32p4_pico"})
+ESP_BOARDS: frozenset[str] = frozenset({"esp32p4_pico", "esp32s3_feather"})
 
 BOARD_BOOTLOADER_SIZE: dict[str, int] = {
     "stm32f411ce_blackpill": 0xC000,
@@ -70,6 +71,7 @@ BOARD_BOOTLOADER_SIZE: dict[str, int] = {
     # ESP-IDF's bootloader, partition table, info block and update mode: all
     # below the slot (the merged image spans the whole flash).
     "esp32p4_pico": 0x8F000,
+    "esp32s3_feather": 0x8F000,
 }
 
 BOARD_UF2_FAMILY_ID: dict[str, int] = {

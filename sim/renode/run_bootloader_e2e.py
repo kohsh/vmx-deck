@@ -4,7 +4,7 @@ Bootloader end-to-end test in Renode (Embr's docs/design/embr_boot_design.md).
 
 Runs Embr Boot's scenarios (embr.renode.boot_e2e, E1-E9) on the selected deck
 board (`stm32f411ce_blackpill`, `stm32g474ce_weact`, `rp2350_pico2_arm`,
-`rp2350_pico2_riscv`, or `esp32p4_pico`, where update mode is the `factory`
+`rp2350_pico2_riscv`, `esp32p4_pico` or `esp32s3_feather`, where update mode is the `factory`
 app and the slot's body the `ota_0` app), driven by embr_boot_tool over the emulated USB cable,
 with the deck's test apps (vmxdeck_test_app_<kind>.bin) packed and signed with
 the test key:
@@ -36,7 +36,7 @@ and then the deck's own:
   E14 the release key's slot (ID 1): a package that claims it but is signed
       with the test key is refused, and the installed image stays, and a
       cross-board package (F411 <-> G474, RP2350 ARM <-> RISC-V, ESP32-P4 ->
-      F411) is refused. With --release-key (the
+      F411, ESP32-S3 -> ESP32-P4) is refused. With --release-key (the
       real seed, kept offline; never in CI), a package signed with it installs
       and runs.
 
@@ -167,6 +167,7 @@ def deck_scenarios(client_bin: Path, server: Path, board_name: str,
         "rp2350_pico2_arm": "rp2350_pico2_riscv",
         "rp2350_pico2_riscv": "rp2350_pico2_arm",
         "esp32p4_pico": "stm32f411ce_blackpill",
+        "esp32s3_feather": "esp32p4_pico",
     }
     other_board = other_board_map.get(board_name, "stm32f411ce_blackpill")
     other_board_id, other_load_addr = deck_firmware.board_flash_params(other_board)
@@ -289,6 +290,12 @@ def main() -> int:
         reset_cause_pin = "0x4080"
         # The twin runs the real mask ROM and two harts in serial: on a loaded
         # host it falls well behind the Cortex-M twins (as in Embr's profile).
+        response_timeout_ms = 20000
+    elif args.board == "esp32s3_feather":
+        # RTC_CNTL_RESET_STATE through the RTC_CNTL twin: POWERON on both cores.
+        reset_cause_addr = "0x60008038"
+        reset_cause_pin = "0x41"
+        # The real mask ROM and two Xtensa cores in serial, like the ESP32-P4.
         response_timeout_ms = 20000
     else:
         reset_cause_addr = "0x60000004"

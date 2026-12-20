@@ -1,0 +1,43 @@
+//
+// esp32s3_feather.repl - VMX Deck front-panel peripherals for the Adafruit
+// ESP32-S3 Feather, on Embr's ESP32-S3 twin (renode/boards/esp32s3_feather.repl):
+//  - GMT020-02 LCD (EmbrSt7789.cs) on GPSPI2, CS/DC/RST on GPIO9/6/5;
+//  - two knobs (EmbrQuadEncoder.cs) whose A/B edges drive GPIO pads the PCNT
+//    twin decodes: K1 (NAV/SEL, encoder1) on GPIO18/17 with its switch on
+//    GPIO16; K2 (VOL/MUTE, encoder2) on GPIO15/14 with its switch on GPIO8;
+//  - EmbrPanelBridge.cs on TCP port 9100: the GPIO13 active-high LED, and the
+//    backlight duty from the LEDC twin's channel 0 mirror (GPIO10, 0..100%).
+//
+
+panel: Miscellaneous.EmbrSt7789 @ spi2
+    // Must match VMXDECK_BOARD_DISPLAY_WIDTH / _HEIGHT in
+    // src/client/boards/esp32s3_feather/include/vmxdeck/board/spec.h.
+    width: 320
+    height: 240
+
+knob_nav: Miscellaneous.EmbrQuadEncoder @ none
+    counterAddress: 0  // PCNT counts the A/B edges itself
+    0 -> gpio@18
+    1 -> gpio@17
+    2 -> gpio@16
+
+knob_vol: Miscellaneous.EmbrQuadEncoder @ none
+    counterAddress: 0
+    0 -> gpio@15
+    1 -> gpio@14
+    2 -> gpio@8
+
+panel_bridge: Miscellaneous.EmbrPanelBridge @ none
+    display: panel
+    port: 9100
+    encoder1: knob_nav
+    encoder2: knob_vol
+    backlightAddress: 0x60019F00  // LEDC channel 0 duty mirror (0..100 %)
+    backlightMax: 100
+    ledActiveLow: false
+
+gpio:
+    9 -> panel@0
+    6 -> panel@1
+    5 -> panel@2
+    13 -> panel_bridge@0
