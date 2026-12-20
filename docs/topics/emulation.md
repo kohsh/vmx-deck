@@ -37,20 +37,20 @@ and opens, and drives firmware updates.
 
 Every deck board has a Renode twin, and every script above takes
 `--board <board>` (default `stm32f411ce_blackpill`) and then uses that
-board's build (`build/<preset>/`, `sim/renode/deck_firmware.py`
-`BOARD_PRESET_PREFIX`), platform and scripts. `python3 vmxdeck.py --board
+board's build (`build/<preset>/`), platform and scripts, all from the board
+table in `tools/board/boards.py`. `python3 vmxdeck.py --board
 <board> --run e2e` (or `boot-e2e`, `emu-mock`) does the same from the
 workbench, and `--run gate-all-boards` runs the build and both e2e suites on
 every board whose toolchain is installed.
 
 | Board | Platform (`sim/renode/`) | Board and USB scripts | How the firmware loads |
 | :-- | :-- | :-- | :-- |
-| `stm32f411ce_blackpill` | `stm32f411ce_vmxdeck.repl` | `vmxdeck_board.resc`, `vmxdeck_usb_f411.resc` | The bootloader ELF, then the full image (`load_bootloader_slot.resc`) |
+| `stm32f411ce_blackpill` | `stm32f411ce_vmxdeck.repl` | `vmxdeck_board_f411.resc`, `vmxdeck_usb_f411.resc` | The bootloader ELF, then the full image (`load_bootloader_slot.resc`) |
 | `stm32g474ce_weact` | `stm32g474ce_vmxdeck.repl` | `vmxdeck_board_g474.resc`, `vmxdeck_usb_g474.resc` | The same, on the G4's 2 KB pages and 64-bit ECC flash (`EmbrStm32G4Flash.cs`) |
 | `rp2350_pico2_arm` | `rp2350_pico2_arm.repl` (`rp2350_pico2_common.repl`) | `vmxdeck_board_rp2350_arm.resc`, `vmxdeck_usb_rp2350_arm.resc` | The same (`load_bootloader_slot.resc`) |
 | `rp2350_pico2_riscv` | `rp2350_pico2_riscv.repl` (`rp2350_pico2_common.repl`) | `vmxdeck_board_rp2350_riscv.resc`, `vmxdeck_usb_rp2350_riscv.resc` | The same, on Hazard3 (`load_bootloader_slot_rp2350_riscv.resc`) |
-| `esp32p4_pico` | `esp32p4_pico.repl` | `vmxdeck_board_esp32p4.resc`, `vmxdeck_usb_esp32p4.resc` | One whole-flash image, booted by the chip's real mask ROM through ESP-IDF's 2nd-stage bootloader (`load_flash_esp32p4.resc`) |
-| `esp32s3_feather` | `esp32s3_feather.repl` | `vmxdeck_board_esp32s3.resc`, `vmxdeck_usb_esp32s3.resc` | The same, on two Xtensa LX7 cores (`load_flash_esp32s3.resc`) |
+| `esp32p4_pico` | `esp32p4_pico.repl` | `vmxdeck_board_esp32p4.resc`, `vmxdeck_usb_esp32p4.resc` | One whole-flash image, booted by the chip's real mask ROM through ESP-IDF's 2nd-stage bootloader (`load_flash_esp32.resc`) |
+| `esp32s3_feather` | `esp32s3_feather.repl` | `vmxdeck_board_esp32s3.resc`, `vmxdeck_usb_esp32s3.resc` | The same, on two Xtensa LX7 cores (`load_flash_esp32.resc`) |
 
 The ESP32 twins run Espressif's mask ROM, which is not in either repository:
 fetch it once into Embr's `.espidf/rom/` (`python3 -m embr.renode.esp_rom
@@ -96,7 +96,7 @@ causes) on their own peripherals, in Embr's `renode/` models.
   its data port carries the CDC bytes. The newest connection to the data
   port owns it, as an updater takes a serial port over from the app that
   had it, and the one before gets it back when it closes.
-- **The rest of the board** ([`vmxdeck_board.resc`](../../sim/renode/vmxdeck_board.resc),
+- **The rest of the board** ([`vmxdeck_board_f411.resc`](../../sim/renode/vmxdeck_board_f411.resc),
   which loads Embr's [`embr_stm32f411.resc`](https://github.com/kohsh/embr/blob/main/renode/embr_stm32f411.resc)
   and [`EmbrStm32F4Flash.cs`](https://github.com/kohsh/embr/blob/main/renode/models/EmbrStm32F4Flash.cs)):
   the flash controller (sector erase, programming and option bytes), the

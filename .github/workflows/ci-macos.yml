@@ -101,13 +101,18 @@ jobs:
       extra_presets: host-tsan
       run_tests: true
 
+  # The deck boards (tools/board/boards.py), for the matrices below.
+  boards:
+    uses: ./.github/workflows/_reusable-boards.yml
+
   # The Black Pill on a pull request; every deck board on main, nightly and
   # by hand.
   firmware:
+    needs: boards
     strategy:
       fail-fast: false
       matrix:
-        board: ${{ fromJSON(github.event_name == 'pull_request' && '["stm32f411ce_blackpill"]' || '["stm32f411ce_blackpill", "stm32g474ce_weact", "rp2350_pico2_arm", "rp2350_pico2_riscv", "esp32p4_pico", "esp32s3_feather"]') }}
+        board: ${{ fromJSON(github.event_name == 'pull_request' && needs.boards.outputs.default || needs.boards.outputs.names) }}
     uses: ./.github/workflows/_reusable-firmware.yml
     with:
       os: macos-latest
@@ -116,11 +121,11 @@ jobs:
 
   renode-e2e:
     if: ${{ github.event_name != 'pull_request' }}
-    needs: [ host-release, firmware ]
+    needs: [ boards, host-release, firmware ]
     strategy:
       fail-fast: false
       matrix:
-        board: ${{ fromJSON(github.event_name == 'pull_request' && '["stm32f411ce_blackpill"]' || '["stm32f411ce_blackpill", "stm32g474ce_weact", "rp2350_pico2_arm", "rp2350_pico2_riscv", "esp32p4_pico", "esp32s3_feather"]') }}
+        board: ${{ fromJSON(github.event_name == 'pull_request' && needs.boards.outputs.default || needs.boards.outputs.names) }}
     uses: ./.github/workflows/_reusable-renode.yml
     with:
       os: macos-latest

@@ -189,7 +189,7 @@ def main() -> int:
     parser.add_argument("--server", default=str(repo / "build/host-debug/src/server/server"))
     parser.add_argument("--capture-dir", default="", help="Optional directory to dump PPM frames of all 5 modes")
     parser.add_argument("--board", default=DEFAULT_BOARD,
-                        choices=sorted(deck_firmware.BOARD_PRESET_PREFIX),
+                        choices=sorted(deck_firmware.boards.NAMES),
                         help="Board package whose spec.h and flash map drive the test")
     parser.add_argument("--usb-only", action="store_true", help="Run only the USB-C checks (8-10)")
     parser.add_argument("--bootloader-elf", default=None)

@@ -1,7 +1,7 @@
 #
 # vmxdeck_client.resc — Boot firmware on the emulated deck, its serial on USART1.
 #
-# Any ELF built for the board runs here (vmxdeck_board.resc): the deck is the
+# Any ELF built for the board runs here (vmxdeck_board_f411.resc): the deck is the
 # USB bootloader with its app in the slot (load_bootloader_slot.resc).
 #
 # Usage:
@@ -17,7 +17,7 @@
 
 $elf?=@build/firmware-debug/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf
 $uartPort?=9001
-$boardResc?=@sim/renode/vmxdeck_board.resc
+$boardResc?=@sim/renode/vmxdeck_board_f411.resc
 $uartPeriph?=sysbus.usart1
 
 include $boardResc

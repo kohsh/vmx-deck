@@ -27,9 +27,12 @@ from typing import Callable, Optional
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent / "sim"))
+sys.path.insert(0, str(Path(__file__).resolve().parent / "tools/firmware"))
 from embr_paths import import_embr  # noqa: E402
 
 import_embr()
+import full_image  # noqa: E402  (tools/firmware: the boards' flash maps)
+from full_image import boards as deck_boards  # noqa: E402  (tools/board/boards.py)
 from embr.workbench import (  # noqa: E402
     BoardPresetSpec,
     PresetSpec,
@@ -103,55 +106,17 @@ FIRMWARE_PRESETS = (
     "firmware-esp32s3-debug",
     "firmware-esp32s3-release",
 )
-BOARDS: tuple[BoardPresetSpec, ...] = (
+#: The deck boards' presets, from their one table (tools/board/boards.py).
+BOARDS: tuple[BoardPresetSpec, ...] = tuple(
     BoardPresetSpec(
-        name="stm32f411ce_blackpill",
-        label="Black Pill STM32F411CE (ARM Cortex-M4F)",
-        firmware_debug_preset="firmware-debug",
-        firmware_release_preset="firmware-release",
-        bootloader_board="stm32f411ce_blackpill",
-        required_prereqs=("cmake", "arm_gcc"),
-    ),
-    BoardPresetSpec(
-        name="stm32g474ce_weact",
-        label="WeAct STM32G474CE (ARM Cortex-M4F)",
-        firmware_debug_preset="firmware-g474-debug",
-        firmware_release_preset="firmware-g474-release",
-        bootloader_board="stm32g474ce_weact",
-        required_prereqs=("cmake", "arm_gcc"),
-    ),
-    BoardPresetSpec(
-        name="rp2350_pico2_arm",
-        label="Pico 2 RP2350 (ARM Cortex-M33)",
-        firmware_debug_preset="firmware-pico2-arm-debug",
-        firmware_release_preset="firmware-pico2-arm-release",
-        bootloader_board="rp2350_pico2_arm",
-        required_prereqs=("cmake", "arm_gcc", "picotool"),
-    ),
-    BoardPresetSpec(
-        name="rp2350_pico2_riscv",
-        label="Pico 2 RP2350 (Hazard3 RISC-V)",
-        firmware_debug_preset="firmware-pico2-riscv-debug",
-        firmware_release_preset="firmware-pico2-riscv-release",
-        bootloader_board="rp2350_pico2_riscv",
-        required_prereqs=("cmake", "riscv_gcc", "picotool"),
-    ),
-    BoardPresetSpec(
-        name="esp32p4_pico",
-        label="Waveshare ESP32-P4-Pico (ESP32-P4 RISC-V, ESP-IDF)",
-        firmware_debug_preset="firmware-esp32p4-debug",
-        firmware_release_preset="firmware-esp32p4-release",
-        bootloader_board="esp32p4_pico",
-        required_prereqs=("cmake", "esp_idf"),
-    ),
-    BoardPresetSpec(
-        name="esp32s3_feather",
-        label="Adafruit ESP32-S3 Feather (ESP32-S3 Xtensa, ESP-IDF)",
-        firmware_debug_preset="firmware-esp32s3-debug",
-        firmware_release_preset="firmware-esp32s3-release",
-        bootloader_board="esp32s3_feather",
-        required_prereqs=("cmake", "esp_idf"),
-    ),
+        name=b.name,
+        label=b.label,
+        firmware_debug_preset=b.debug_preset,
+        firmware_release_preset=b.release_preset,
+        bootloader_board=b.name,
+        required_prereqs=b.required_prereqs,
+    )
+    for b in deck_boards.BOARDS
 )
 APP_PRESET = "macos-app" if IS_MACOS else ("windows-app" if IS_WINDOWS else "")
 WEB_WASM = REPO_ROOT / "build" / "web" / "src" / "web_client" / "vmxdeck_web_client.wasm"
@@ -168,7 +133,7 @@ CONFIG = WorkbenchConfig(
     default_host_preset="host-debug",
     default_firmware_preset="firmware-debug",
     boards=BOARDS,
-    default_board="stm32f411ce_blackpill",
+    default_board=deck_boards.DEFAULT_BOARD,
     renode_version="1.17.1",
     openocd_version="0.12.0-7",
     emsdk_version="7.0.5",  # keep in step with EMSDK_VERSION in .github/workflows/
@@ -856,15 +821,6 @@ def recipe_macos_test() -> int:
     return run_ctest(CONFIG, "macos-app")
 
 
-def _board_flash_vars(board: str) -> dict[str, int]:
-    flash_map = REPO_ROOT / "src/bootloader/boards" / board / "flash_map.cmake"
-    text = flash_map.read_text(encoding="utf-8")
-    return {
-        name: int(val, 16)
-        for name, val in re.findall(r"set\((VMXDECK_FLASH_\w+)\s+(0x[0-9A-Fa-f]+)\)", text)
-    }
-
-
 def _pack_client(host_preset: str, fw_preset: str, out: Path, board: str = "") -> Optional[Path]:
     slot_bin = find_built_binary(fw_preset, "src/client", "client.bin")
     fwtool = find_built_binary(host_preset, "_embr/src/boot/tool", "embr_boot_tool")
@@ -872,9 +828,9 @@ def _pack_client(host_preset: str, fw_preset: str, out: Path, board: str = "") -
         print(c_red(f"  Needs client.bin from `{fw_preset}` and embr_boot_tool from `{host_preset}`: build both first."))
         return None
     target_board = board or board_for_firmware_preset(fw_preset).name
-    fmap = _board_flash_vars(target_board)
+    fmap = full_image.flash_map(target_board)
     board_id = f"0x{fmap['VMXDECK_FLASH_BOARD_ID']:08X}"
-    load_addr = f"0x{fmap['VMXDECK_FLASH_SLOT_ADDRESS'] + 0x200:08X}"
+    load_addr = f"0x{fmap['VMXDECK_FLASH_SLOT_ADDRESS'] + full_image.SLOT_BODY_OFFSET:08X}"
     version = re.search(r"project\([^)]*VERSION\s+([0-9.]+)", (REPO_ROOT / "CMakeLists.txt").read_text())
     rc = subprocess.run(
         [
@@ -903,9 +859,10 @@ def recipe_flash_bootloader(
 ) -> int:
     env = build_child_env()
     target_board = board or board_for_firmware_preset(fw_preset).name
-    if target_board in ESP_FLASH_CHIPS:
+    spec = deck_boards.board(target_board)
+    if spec.esp_chip:
         return _flash_esp(host_preset, fw_preset, target_board, dry_run=dry_run)
-    is_rp2350 = target_board.startswith("rp2350_")
+    is_rp2350 = spec.full_image_suffix == ".uf2"
     openocd = find_flash_tools(env.get("PATH")).get("openocd")
     if not is_rp2350:
         if not openocd and IS_WINDOWS and not dry_run:
@@ -929,8 +886,7 @@ def recipe_flash_bootloader(
         package = _pack_client(host_preset, fw_preset, Path(work) / "client.embr", board=target_board)
         if not package:
             return 1
-        out_name = "vmx-deck-full.uf2" if is_rp2350 else "vmx-deck-full.hex"
-        full_img = Path(work) / out_name
+        full_img = Path(work) / f"vmx-deck-full{spec.full_image_suffix}"
         full_cmd = [
             sys.executable, "-B", str(REPO_ROOT / "tools/firmware/full_image.py"),
             "--bootloader", str(bootloader), "--package", str(package),
@@ -941,11 +897,10 @@ def recipe_flash_bootloader(
         rc = run_cmd_live(full_cmd)
         if rc != 0:
             return rc
+        mcu = spec.openocd_mcu
         if is_rp2350:
-            mcu = "rp2350"
             print(c_cyan(f"\n  Bootloader + client for {target_board} (BOOTSEL UF2 / {probe} SWD):"))
         else:
-            mcu = "stm32g4" if target_board == "stm32g474ce_weact" else "stm32f4"
             print(c_cyan(f"\n  Bootloader + client over SWD ({probe} probe):"))
             print("    SWDIO(PA13), SWCLK(PA14), GND; the deck powered over USB-C.")
         cmd = [
@@ -957,11 +912,6 @@ def recipe_flash_bootloader(
         if dry_run:
             cmd.append("--dry-run")
         return run_cmd_live(cmd, env=env)
-
-
-#: Boards flashed with esptool (a whole flash image over the chip's ROM
-#: download mode), by esptool's chip name.
-ESP_FLASH_CHIPS: dict[str, str] = {"esp32p4_pico": "esp32p4", "esp32s3_feather": "esp32s3"}
 
 
 def _esptool_cmd() -> Optional[list[str]]:
@@ -1004,7 +954,7 @@ def _flash_esp(host_preset: str, fw_preset: str, board: str, dry_run: bool = Fal
         if rc != 0:
             return rc
         print(c_cyan(f"\n  Bootloader + client for {board} with esptool (hold BOOT, tap RESET for download mode):"))
-        cmd = [*(esptool or ["esptool.py"]), "--chip", ESP_FLASH_CHIPS[board],
+        cmd = [*(esptool or ["esptool.py"]), "--chip", deck_boards.board(board).esp_chip,
                "write_flash", "0x0", str(full_img)]
         if dry_run:
             print("    " + " ".join(cmd))

@@ -57,13 +57,18 @@ jobs:
       run_tests: true
       upload_server_artifact: vmxdeck-server-ubuntu
 
+  # The deck boards (tools/board/boards.py), for the matrices below.
+  boards:
+    uses: ./.github/workflows/_reusable-boards.yml
+
   # Every deck board, on every run: its firmware variants, then the 10-check
   # e2e and the bootloader e2e (E1-E14) in Renode.
   firmware:
+    needs: boards
     strategy:
       fail-fast: false
       matrix:
-        board: ["stm32f411ce_blackpill", "stm32g474ce_weact", "rp2350_pico2_arm", "rp2350_pico2_riscv", "esp32p4_pico", "esp32s3_feather"]
+        board: ${{ fromJSON(needs.boards.outputs.names) }}
     uses: ./.github/workflows/_reusable-firmware.yml
     with:
       os: ubuntu-latest
@@ -71,11 +76,11 @@ jobs:
       upload_elf_artifact: vmxdeck-client-elf-ubuntu-${{ matrix.board }}
 
   renode-e2e:
-    needs: [ host-release, firmware ]
+    needs: [ boards, host-release, firmware ]
     strategy:
       fail-fast: false
       matrix:
-        board: ["stm32f411ce_blackpill", "stm32g474ce_weact", "rp2350_pico2_arm", "rp2350_pico2_riscv", "esp32p4_pico", "esp32s3_feather"]
+        board: ${{ fromJSON(needs.boards.outputs.names) }}
     uses: ./.github/workflows/_reusable-renode.yml
     with:
       os: ubuntu-latest

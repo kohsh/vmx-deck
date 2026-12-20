@@ -1,0 +1,10 @@
+#
+# load_flash_esp32.resc - Runs $elf, a whole flash image (ESP-IDF's
+# bootloader, the partition table, the info block, update mode, and any app
+# installed in the slot: tools/firmware/full_image.py), on an ESP32 twin
+# (vmxdeck_board_esp32p4.resc, vmxdeck_board_esp32s3.resc): the mask ROM loads
+# the 2nd-stage bootloader from it.
+#
+
+spiflash LoadImage $elf
+start

@@ -151,7 +151,7 @@ def tour(t: Tour) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--board", default=deck_firmware.DEFAULT_BOARD,
-                        choices=sorted(deck_firmware.BOARD_PRESET_PREFIX))
+                        choices=sorted(deck_firmware.boards.NAMES))
     parser.add_argument("--snapshots", default=str(REPO / "build/bootloader-tour"), help="where snapshots go")
     parser.add_argument("--elf", default="")
     parser.add_argument("--list", action="store_true", help="print the steps and their times, and stop")

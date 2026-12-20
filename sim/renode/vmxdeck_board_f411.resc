@@ -1,5 +1,5 @@
 #
-# vmxdeck_board.resc - The VMX Deck board (STM32F411CE Black Pill), without its
+# vmxdeck_board_f411.resc - The VMX Deck board (STM32F411CE Black Pill), without its
 # firmware or its serial connection: included by vmxdeck_client.resc (USART1)
 # and vmxdeck_client_usb.resc (USB-C), which load any ELF built for it.
 #

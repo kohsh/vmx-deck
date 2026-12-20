@@ -19,7 +19,7 @@
       "inputs": {
         "cmake/VmxDeckEmbr.cmake": "352b0ffc3b6a8ef41ea9442f4468d807db3aaa8055fd3ac584031babfd38f609",
         "sim/renode/stm32f411ce_vmxdeck.repl": "864c248229dd974c8a3984079d2fced0864ae8a27de00ab8437685099bf086fc",
-        "sim/renode/vmxdeck_board.resc": "ff5e345fbddc104a300b36d96aecd0deceac6ff92133d930e376df85ea6a54bd",
+        "sim/renode/vmxdeck_board_f411.resc": "ff5e345fbddc104a300b36d96aecd0deceac6ff92133d930e376df85ea6a54bd",
         "src/client/boards/stm32f411ce_blackpill/board_config.c": "90b9aaebb744d8fd44f45f1a36c7e6193230b0fa37962be2e74db14328b0b7e7",
         "src/client/main.c": "c1c70be90ab51b1e3115b35e1f5c3cc8e4df70f9ae0242cceee0db7c3406cd38",
         "src/client_core/client_app.c": "42b9eaa058e92f1862e636e661b38060270d314ac139cf5af66639ad7ae4adb9",

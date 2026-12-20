@@ -22,7 +22,7 @@
 $elf?=@build/firmware-debug/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf
 $usbDataPort?=19011
 $usbCmdPort?=19012
-$boardResc?=@sim/renode/vmxdeck_board.resc
+$boardResc?=@sim/renode/vmxdeck_board_f411.resc
 $usbResc?=@sim/renode/vmxdeck_usb_f411.resc
 
 include $boardResc

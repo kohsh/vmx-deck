@@ -1,0 +1,40 @@
+name: Reusable Deck Boards
+
+# The deck boards, from their one table (tools/board/boards.py), for the other
+# workflows' matrices: every board's name, the default board's alone (pull
+# requests build only that one), and each board's release tag and preset.
+
+on:
+  workflow_call:
+    outputs:
+      names:
+        description: Every deck board (a JSON list)
+        value: ${{ jobs.boards.outputs.names }}
+      default:
+        description: The default board alone (a JSON list)
+        value: ${{ jobs.boards.outputs.default }}
+      release:
+        description: Every board's {board, tag, preset} for its release build (a JSON list)
+        value: ${{ jobs.boards.outputs.release }}
+
+jobs:
+  boards:
+    name: Deck boards
+    runs-on: ubuntu-latest
+    outputs:
+      names: ${{ steps.boards.outputs.names }}
+      default: ${{ steps.boards.outputs.default }}
+      release: ${{ steps.boards.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/board
+
+      - name: List the boards
+        id: boards
+        run: |
+          {
+            echo "names=$(python3 tools/board/boards.py names)"
+            echo "default=$(python3 tools/board/boards.py default)"
+            echo "release=$(python3 tools/board/boards.py release-matrix)"
+          } >> "$GITHUB_OUTPUT"

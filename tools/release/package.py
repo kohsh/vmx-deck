@@ -58,8 +58,6 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/firmware"))
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sim/renode"))
-import deck_firmware  # noqa: E402
 import full_image  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
@@ -68,16 +66,9 @@ LICENSE_FILES = ("LICENSE", "THIRD_PARTY_NOTICES.md")
 
 #: Every deck board a release ships firmware for, in release order: the CMake
 #: board name -> its release tag (BoardCatalog.cpp's releaseTag; the apps'
-#: Other Versions list picks a deck's assets by it).
-RELEASE_TAGS: dict[str, str] = {
-    "stm32f411ce_blackpill": "blackpill-f411",
-    "stm32g474ce_weact": "weact-g474",
-    "rp2350_pico2_arm": "pico2-rp2350-arm",
-    "rp2350_pico2_riscv": "pico2-rp2350-riscv",
-    "esp32p4_pico": "esp32p4-pico",
-    "esp32s3_feather": "esp32s3-feather",
-}
-DEFAULT_BOARD = "stm32f411ce_blackpill"
+#: Other Versions list picks a deck's assets by it), from tools/board/boards.py.
+RELEASE_TAGS: dict[str, str] = {b.name: b.release_tag for b in full_image.boards.BOARDS}
+DEFAULT_BOARD = full_image.boards.DEFAULT_BOARD
 #: Where a package's header keeps its board ID ("EMFW", then u16 version, u16 size).
 PACKAGE_MAGIC = b"EMFW"
 PACKAGE_BOARD_ID_OFFSET = 8
@@ -241,17 +232,13 @@ def firmware_package() -> Path | None:
 
 def release_preset(board: str) -> str:
     """The board's release preset (firmware-release, firmware-g474-release, ...)."""
-    return f"{deck_firmware.BOARD_PRESET_PREFIX[board]}-release"
+    return full_image.boards.board(board).release_preset
 
 
 def full_image_suffix(board: str) -> str:
     """What the board's one-time install takes: .bin (ESP32 esptool), .uf2
     (RP2350 BOOTSEL) or .hex (STM32 SWD)."""
-    if full_image.is_esp_board(board):
-        return ".bin"
-    if board in full_image.BOARD_UF2_FAMILY_ID:
-        return ".uf2"
-    return ".hex"
+    return full_image.boards.board(board).full_image_suffix
 
 
 def firmware_names(version: str, board: str) -> list[str]:

@@ -40,44 +40,17 @@ from embr.boot.full_image import (  # noqa: E402, F401
     to_intel_hex,
 )
 
-DEFAULT_BOARD = "stm32f411ce_blackpill"
+sys.path.insert(0, str(REPO / "tools/board"))
+import boards  # noqa: E402
+from boards import RP2350_ARM_FAMILY_ID, RP2350_RISCV_FAMILY_ID  # noqa: E402, F401
 
-RP2350_ARM_FAMILY_ID = 0xE48BFF59
-RP2350_RISCV_FAMILY_ID = 0xE48BFF5A
+DEFAULT_BOARD = boards.DEFAULT_BOARD
 
 _UF2_MAGIC_START0 = 0x0A324655
 _UF2_MAGIC_START1 = 0x9E5D5157
 _UF2_MAGIC_END = 0x0AB16F30
 _UF2_FLAG_FAMILY_ID_PRESENT = 0x00002000
 _UF2_PAGE_SIZE = 256
-
-BOARD_FLASH_BASE: dict[str, int] = {
-    "stm32f411ce_blackpill": 0x08000000,
-    "stm32g474ce_weact": 0x08000000,
-    "rp2350_pico2_arm": 0x10000000,
-    "rp2350_pico2_riscv": 0x10000000,
-    "esp32p4_pico": 0x00000000,
-    "esp32s3_feather": 0x00000000,
-}
-
-#: Boards whose bootloader is an ESP-IDF merged flash image (a raw .bin out).
-ESP_BOARDS: frozenset[str] = frozenset({"esp32p4_pico", "esp32s3_feather"})
-
-BOARD_BOOTLOADER_SIZE: dict[str, int] = {
-    "stm32f411ce_blackpill": 0xC000,
-    "stm32g474ce_weact": 0xC000,
-    "rp2350_pico2_arm": 0x10000,
-    "rp2350_pico2_riscv": 0x10000,
-    # ESP-IDF's bootloader, partition table, info block and update mode: all
-    # below the slot (the merged image spans the whole flash).
-    "esp32p4_pico": 0x8F000,
-    "esp32s3_feather": 0x8F000,
-}
-
-BOARD_UF2_FAMILY_ID: dict[str, int] = {
-    "rp2350_pico2_arm": RP2350_ARM_FAMILY_ID,
-    "rp2350_pico2_riscv": RP2350_RISCV_FAMILY_ID,
-}
 
 _FAMILY_ALIASES: dict[str, int] = {
     "rp2350-arm": RP2350_ARM_FAMILY_ID,
@@ -99,16 +72,17 @@ def flash_layout(board: str = DEFAULT_BOARD) -> FlashLayout:
     return FlashLayout(
         slot_address=layout["VMXDECK_FLASH_SLOT_ADDRESS"],
         slot_size=layout["VMXDECK_FLASH_SLOT_SIZE"],
-        flash_base=BOARD_FLASH_BASE.get(board, FLASH_BASE),
-        bootloader_size=BOARD_BOOTLOADER_SIZE.get(board, BOOTLOADER_SIZE),
+        flash_base=boards.board(board).flash_base,
+        bootloader_size=boards.board(board).bootloader_size,
     )
 
 
 def uf2_family_id(board: str) -> int:
     """Return the default UF2 family ID for @p board."""
-    if board not in BOARD_UF2_FAMILY_ID:
+    family_id = boards.board(board).uf2_family_id
+    if family_id is None:
         raise ValueError(f"Board '{board}' does not define a UF2 family ID")
-    return BOARD_UF2_FAMILY_ID[board]
+    return family_id
 
 
 def parse_family_id(value: str) -> int:
@@ -182,7 +156,7 @@ def make_full_uf2(
 
 def is_esp_board(board: str) -> bool:
     """Whether @p board's bootloader is an ESP-IDF merged flash image."""
-    return board in ESP_BOARDS
+    return boards.board(board).is_esp
 
 
 def make_full_bin(bootloader_bin: Path, package: Path, out: Path, board: str) -> None:
