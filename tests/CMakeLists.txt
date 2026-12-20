@@ -178,7 +178,8 @@ if (VMXDECK_BUILD_SERVER_TEST_CLIENT)
 endif()
 
 # The release and firmware tooling's own tests (CHANGELOG.md upkeep, the
-# full image and the one-time install, the multi-board release packaging).
+# full image and the one-time install, the multi-board release packaging,
+# the board table and the wiring diagrams' pins).
 find_package(Python3 COMPONENTS Interpreter)
 if (Python3_FOUND)
   add_test(
@@ -196,6 +197,11 @@ if (Python3_FOUND)
     COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/test_release_package.py
   )
   set_tests_properties(Tools.ReleasePackage PROPERTIES LABELS "unit" TIMEOUT 30)
+  add_test(
+    NAME Tools.Boards
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/test_boards.py
+  )
+  set_tests_properties(Tools.Boards PROPERTIES LABELS "unit" TIMEOUT 30)
 endif()
 
 # The web mixer page against a real `server --web` (Node 22+ plays the

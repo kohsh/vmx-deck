@@ -42,9 +42,10 @@ Embr's `embr.docs` tooling:
   drives Embr's `embr.docs.build_graph` engine to render and overlap-check
   `docs/build_dependency_graph.svg`.
 - [`tools/docs/generate_wiring.py`](../../tools/docs/generate_wiring.py)
-  renders every board's wiring schematic (`docs/wiring_*.svg`) from its pin
-  table, which follows the board's `board_config.c`; rerun it when a board's
-  pins change (`--check` fails on a stale SVG).
+  renders every board's wiring schematic (`docs/wiring_*.svg`) from the pins
+  in its board package (the family's `board_config.c` and the board's
+  `board_params.h`, read by `tools/board/board_pins.py`); rerun it when a
+  board's pins change (`--check`, and `Tools.Boards`, fail on a stale SVG).
 - [`tools/docs/check_site.py`](../../tools/docs/check_site.py) verifies that
   every expected topic, target, and API group HTML page was produced (run
   automatically by `vmxdeck.py --run docs` and CI).
