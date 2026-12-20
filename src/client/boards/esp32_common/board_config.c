@@ -1,31 +1,28 @@
 /**
  * @file board_config.c
  * @ingroup vmxdeck_client_firmware
- * @brief Immutable Waveshare ESP32-P4-Pico (ESP32-P4, ESP-IDF) board
- *        configuration descriptor.
+ * @brief Immutable ESP32 (ESP-IDF) board configuration descriptor: the
+ *        deck's peripherals, the same on every ESP32 board, on the board's
+ *        pins from its board_params.h. Peripherals reach their pins through
+ *        the GPIO matrix (`alternate` 0).
  *
- * Pins keep clear of the strapping pins (GPIO34-GPIO38, but for UART0's
- * default GPIO37/38), the in-package flash and PSRAM, the full-speed USB
- * PHY pads (GPIO24-GPIO27) and JTAG (GPIO2-GPIO5). Peripherals reach their
- * pins through the GPIO matrix (`alternate` 0). Bench-check the board
- * revision's headers before wiring.
- *
- * | Function                 | Pin(s)                  | Peripheral           |
- * | :----------------------- | :---------------------- | :------------------- |
- * | LCD SCK / MOSI           | GPIO28 / GPIO29         | SPI2 + GDMA          |
- * | LCD RST / DC / CS        | GPIO30 / GPIO31 / GPIO32| GPIO                 |
- * | LCD backlight            | GPIO33                  | LEDC channel 0       |
- * | Encoder 1 (nav/mode) A/B | GPIO45 / GPIO46         | PCNT quadrature      |
- * | Encoder 1 switch         | GPIO47 (active-low)     | GPIO                 |
- * | Encoder 2 (vol/mute) A/B | GPIO48 / GPIO49         | PCNT quadrature      |
- * | Encoder 2 switch         | GPIO50 (active-low)     | GPIO                 |
- * | Status LED               | GPIO51 (active-high)    | GPIO                 |
- * | Debug / host UART        | GPIO37 TX / GPIO38 RX   | UART0 115200         |
- * | USB-C                    | dedicated UTMI pins     | USB OTG HS (at FS)   |
+ * | Function                 | Peripheral                 |
+ * | :----------------------- | :------------------------- |
+ * | LCD SCK / MOSI           | SPI2 + GDMA                |
+ * | LCD RST / DC / CS        | GPIO                       |
+ * | LCD backlight            | LEDC channel 0             |
+ * | Encoder 1 (nav/mode) A/B | PCNT quadrature            |
+ * | Encoder 1 switch         | GPIO (active-low)          |
+ * | Encoder 2 (vol/mute) A/B | PCNT quadrature            |
+ * | Encoder 2 switch         | GPIO (active-low)          |
+ * | Status LED               | GPIO (active-high)         |
+ * | Debug / host UART        | UART0 115200               |
+ * | USB-C                    | the chip's USB OTG core    |
  */
 
 /* ==== Application Includes ================================================ */
 #include "board.h"
+#include "board_params.h"
 
 /* ==== Library Includes ==================================================== */
 #include <embr/drv/st7789/display_types.h>
@@ -35,9 +32,9 @@
 
 /* ==== Static Constants ==================================================== */
 
-static const vmxDeckBoardConfig_t kEsp32p4PicoConfig = {
-    .pName           = "Waveshare ESP32-P4-Pico",
-    .pBootBanner     = "ESP32-P4-Pico boot (ESP-IDF, RTOS)",
+static const vmxDeckBoardConfig_t kEsp32BoardConfig = {
+    .pName           = VMXDECK_BOARD_NAME,
+    .pBootBanner     = VMXDECK_BOARD_BOOT_BANNER,
     .pDebugUartLabel = "UART0 115200",
 
     .clock =
@@ -53,11 +50,11 @@ static const vmxDeckBoardConfig_t kEsp32p4PicoConfig = {
 
     .ledGpio =
         {
-            .port         = EMBR_HAL_GPIO_PORT_FLAT,
-            .pin          = 51U, /* GPIO51: status LED (active-high) */
-            .mode         = EMBR_HAL_GPIO_MODE_OUTPUT_PP,
-            .pull         = EMBR_HAL_GPIO_PULL_NONE,
-            .speed        = EMBR_HAL_GPIO_SPEED_LOW,
+            .port  = EMBR_HAL_GPIO_PORT_FLAT,
+            .pin   = VMXDECK_BOARD_PIN_LED, /* status LED (active-high) */
+            .mode  = EMBR_HAL_GPIO_MODE_OUTPUT_PP,
+            .pull  = EMBR_HAL_GPIO_PULL_NONE,
+            .speed = EMBR_HAL_GPIO_SPEED_LOW,
             .bInitialHigh = false,
         },
     .bLedActiveLow = false,
@@ -69,7 +66,7 @@ static const vmxDeckBoardConfig_t kEsp32p4PicoConfig = {
             .pinTx =
                 {
                     .port      = EMBR_HAL_GPIO_PORT_FLAT,
-                    .pin       = 37U, /* GPIO37: U0TXD */
+                    .pin       = VMXDECK_BOARD_PIN_UART_TX, /* U0TXD */
                     .pull      = EMBR_HAL_GPIO_PULL_UP,
                     .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
                     .alternate = 0U, /* GPIO matrix */
@@ -77,7 +74,7 @@ static const vmxDeckBoardConfig_t kEsp32p4PicoConfig = {
             .pinRx =
                 {
                     .port      = EMBR_HAL_GPIO_PORT_FLAT,
-                    .pin       = 38U, /* GPIO38: U0RXD */
+                    .pin       = VMXDECK_BOARD_PIN_UART_RX, /* U0RXD */
                     .pull      = EMBR_HAL_GPIO_PULL_UP,
                     .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
                     .alternate = 0U, /* GPIO matrix */
@@ -95,7 +92,7 @@ static const vmxDeckBoardConfig_t kEsp32p4PicoConfig = {
             .pinA =
                 {
                     .port      = EMBR_HAL_GPIO_PORT_FLAT,
-                    .pin       = 45U, /* GPIO45: PCNT A */
+                    .pin       = VMXDECK_BOARD_PIN_ENC_NAV_A, /* PCNT A */
                     .pull      = EMBR_HAL_GPIO_PULL_UP,
                     .speed     = EMBR_HAL_GPIO_SPEED_LOW,
                     .alternate = 0U, /* GPIO matrix */
@@ -103,7 +100,7 @@ static const vmxDeckBoardConfig_t kEsp32p4PicoConfig = {
             .pinB =
                 {
                     .port      = EMBR_HAL_GPIO_PORT_FLAT,
-                    .pin       = 46U, /* GPIO46: PCNT B */
+                    .pin       = VMXDECK_BOARD_PIN_ENC_NAV_B, /* PCNT B */
                     .pull      = EMBR_HAL_GPIO_PULL_UP,
                     .speed     = EMBR_HAL_GPIO_SPEED_LOW,
                     .alternate = 0U, /* GPIO matrix */
@@ -111,11 +108,11 @@ static const vmxDeckBoardConfig_t kEsp32p4PicoConfig = {
         },
     .encNavButton =
         {
-            .port  = EMBR_HAL_GPIO_PORT_FLAT,
-            .pin   = 47U, /* GPIO47: Encoder 1 switch, internal pull-up */
-            .mode  = EMBR_HAL_GPIO_MODE_INPUT,
-            .pull  = EMBR_HAL_GPIO_PULL_UP,
-            .speed = EMBR_HAL_GPIO_SPEED_LOW,
+            .port         = EMBR_HAL_GPIO_PORT_FLAT,
+            .pin          = VMXDECK_BOARD_PIN_ENC_NAV_SW, /* internal pull-up */
+            .mode         = EMBR_HAL_GPIO_MODE_INPUT,
+            .pull         = EMBR_HAL_GPIO_PULL_UP,
+            .speed        = EMBR_HAL_GPIO_SPEED_LOW,
             .bInitialHigh = true,
         },
     .bEncNavActiveLow = true,
@@ -127,7 +124,7 @@ static const vmxDeckBoardConfig_t kEsp32p4PicoConfig = {
             .pinA =
                 {
                     .port      = EMBR_HAL_GPIO_PORT_FLAT,
-                    .pin       = 48U, /* GPIO48: PCNT A */
+                    .pin       = VMXDECK_BOARD_PIN_ENC_VOL_A, /* PCNT A */
                     .pull      = EMBR_HAL_GPIO_PULL_UP,
                     .speed     = EMBR_HAL_GPIO_SPEED_LOW,
                     .alternate = 0U, /* GPIO matrix */
@@ -135,7 +132,7 @@ static const vmxDeckBoardConfig_t kEsp32p4PicoConfig = {
             .pinB =
                 {
                     .port      = EMBR_HAL_GPIO_PORT_FLAT,
-                    .pin       = 49U, /* GPIO49: PCNT B */
+                    .pin       = VMXDECK_BOARD_PIN_ENC_VOL_B, /* PCNT B */
                     .pull      = EMBR_HAL_GPIO_PULL_UP,
                     .speed     = EMBR_HAL_GPIO_SPEED_LOW,
                     .alternate = 0U, /* GPIO matrix */
@@ -143,22 +140,22 @@ static const vmxDeckBoardConfig_t kEsp32p4PicoConfig = {
         },
     .encVolButton =
         {
-            .port  = EMBR_HAL_GPIO_PORT_FLAT,
-            .pin   = 50U, /* GPIO50: Encoder 2 switch, internal pull-up */
-            .mode  = EMBR_HAL_GPIO_MODE_INPUT,
-            .pull  = EMBR_HAL_GPIO_PULL_UP,
-            .speed = EMBR_HAL_GPIO_SPEED_LOW,
+            .port         = EMBR_HAL_GPIO_PORT_FLAT,
+            .pin          = VMXDECK_BOARD_PIN_ENC_VOL_SW, /* internal pull-up */
+            .mode         = EMBR_HAL_GPIO_MODE_INPUT,
+            .pull         = EMBR_HAL_GPIO_PULL_UP,
+            .speed        = EMBR_HAL_GPIO_SPEED_LOW,
             .bInitialHigh = true,
         },
     .bEncVolActiveLow = true,
 
     .usbPcd =
         {
-            .usb = EMBR_HAL_USB_OTG_HS_FS, /* dedicated UTMI pins */
+            .usb = VMXDECK_BOARD_USB,
             .pinDm =
                 {
                     .port      = EMBR_HAL_GPIO_PORT_FLAT,
-                    .pin       = 0U, /* unused: dedicated pins */
+                    .pin       = 0U, /* unused: the PHY's own pads */
                     .pull      = EMBR_HAL_GPIO_PULL_NONE,
                     .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
                     .alternate = 0U,
@@ -166,7 +163,7 @@ static const vmxDeckBoardConfig_t kEsp32p4PicoConfig = {
             .pinDp =
                 {
                     .port      = EMBR_HAL_GPIO_PORT_FLAT,
-                    .pin       = 0U, /* unused: dedicated pins */
+                    .pin       = 0U, /* unused: the PHY's own pads */
                     .pull      = EMBR_HAL_GPIO_PULL_NONE,
                     .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
                     .alternate = 0U,
@@ -175,8 +172,8 @@ static const vmxDeckBoardConfig_t kEsp32p4PicoConfig = {
             .pCallbacks = NULL,
             .pCbCtx     = NULL,
         },
-    .usbVid = 0x303AU, /* Espressif */
-    .usbPid = 0x4001U, /* Espressif generic CDC */
+    .usbVid = 0x303AU,               /* Espressif */
+    .usbPid = VMXDECK_BOARD_USB_PID, /* Espressif generic CDC */
 
     .backlightPwm =
         {
@@ -190,7 +187,7 @@ static const vmxDeckBoardConfig_t kEsp32p4PicoConfig = {
             .pin =
                 {
                     .port      = EMBR_HAL_GPIO_PORT_FLAT,
-                    .pin       = 33U, /* GPIO33: LEDC channel 0 */
+                    .pin       = VMXDECK_BOARD_PIN_LCD_BL, /* LEDC channel 0 */
                     .pull      = EMBR_HAL_GPIO_PULL_NONE,
                     .speed     = EMBR_HAL_GPIO_SPEED_LOW,
                     .alternate = 0U, /* GPIO matrix */
@@ -202,7 +199,7 @@ static const vmxDeckBoardConfig_t kEsp32p4PicoConfig = {
     .lcdCs =
         {
             .port         = EMBR_HAL_GPIO_PORT_FLAT,
-            .pin          = 32U, /* GPIO32: LCD CS */
+            .pin          = VMXDECK_BOARD_PIN_LCD_CS,
             .mode         = EMBR_HAL_GPIO_MODE_OUTPUT_PP,
             .pull         = EMBR_HAL_GPIO_PULL_NONE,
             .speed        = EMBR_HAL_GPIO_SPEED_HIGH,
@@ -211,7 +208,7 @@ static const vmxDeckBoardConfig_t kEsp32p4PicoConfig = {
     .lcdDc =
         {
             .port         = EMBR_HAL_GPIO_PORT_FLAT,
-            .pin          = 31U, /* GPIO31: LCD DC */
+            .pin          = VMXDECK_BOARD_PIN_LCD_DC,
             .mode         = EMBR_HAL_GPIO_MODE_OUTPUT_PP,
             .pull         = EMBR_HAL_GPIO_PULL_NONE,
             .speed        = EMBR_HAL_GPIO_SPEED_HIGH,
@@ -220,7 +217,7 @@ static const vmxDeckBoardConfig_t kEsp32p4PicoConfig = {
     .lcdRst =
         {
             .port         = EMBR_HAL_GPIO_PORT_FLAT,
-            .pin          = 30U, /* GPIO30: LCD RST */
+            .pin          = VMXDECK_BOARD_PIN_LCD_RST,
             .mode         = EMBR_HAL_GPIO_MODE_OUTPUT_PP,
             .pull         = EMBR_HAL_GPIO_PULL_NONE,
             .speed        = EMBR_HAL_GPIO_SPEED_HIGH,
@@ -233,7 +230,7 @@ static const vmxDeckBoardConfig_t kEsp32p4PicoConfig = {
             .pinSck =
                 {
                     .port      = EMBR_HAL_GPIO_PORT_FLAT,
-                    .pin       = 28U, /* GPIO28: SPI2 SCK */
+                    .pin       = VMXDECK_BOARD_PIN_LCD_SCK, /* SPI2 SCK */
                     .pull      = EMBR_HAL_GPIO_PULL_NONE,
                     .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
                     .alternate = 0U, /* GPIO matrix */
@@ -241,7 +238,7 @@ static const vmxDeckBoardConfig_t kEsp32p4PicoConfig = {
             .pinMosi =
                 {
                     .port      = EMBR_HAL_GPIO_PORT_FLAT,
-                    .pin       = 29U, /* GPIO29: SPI2 MOSI */
+                    .pin       = VMXDECK_BOARD_PIN_LCD_MOSI, /* SPI2 MOSI */
                     .pull      = EMBR_HAL_GPIO_PULL_NONE,
                     .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
                     .alternate = 0U, /* GPIO matrix */
@@ -270,5 +267,5 @@ vmxDeckBoardGetConfig
     void
 )
 {
-    return &kEsp32p4PicoConfig;
+    return &kEsp32BoardConfig;
 }

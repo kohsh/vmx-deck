@@ -1,7 +1,7 @@
 /**
  * @file bl_bsp.c
  * @ingroup vmxdeck_bootloader_board
- * @brief The Waveshare ESP32-P4-Pico's Embr Boot BSP and boot configuration,
+ * @brief An ESP32 board's Embr Boot BSP and boot configuration,
  *        shared by ESP-IDF's 2nd-stage bootloader (the boot decision) and
  *        update mode (the `factory` app).
  */
@@ -56,9 +56,9 @@ vmxDeckBlBsp
             .pLayout = vmxDeckBlBoardLayout(),
             /* ESP-IDF has set the clocks up (0: the running frequency). */
             .clock = {.cpuHz = 0U},
-            /* The VOL knob's switch (encoder 2, GPIO50), active low. */
-            .button = {.pin = {50U}, .bActiveLow = true},
-            /* The high-speed USB OTG core (run at full speed). */
+            /* The VOL knob's switch (encoder 2), active low. */
+            .button = {.pin = {VMXDECK_BL_BUTTON_PIN}, .bActiveLow = true},
+            /* The board's USB OTG core (run at full speed). */
             .usb = {.irqLevel = 1U},
         };
     }
@@ -74,7 +74,7 @@ embrBootEspidfConfigure
     const embrBootBsp_t *pBsp = vmxDeckBlBsp();
     embrBootConfigDefaults(pConfig, pBsp->pLayout);
     pConfig->boardId = VMXDECK_BL_BOARD_ID;
-    /* No brown-out option bytes to check on the ESP32-P4. */
+    /* No brown-out option bytes to check on an ESP32. */
     pConfig->bRequireBor = false;
     pConfig->keyCount    = 2U;
     pConfig->keyIds[0]   = BL_TEST_KEY_ID;

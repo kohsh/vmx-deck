@@ -1,16 +1,21 @@
 /**
  * @file bl_board.h
  * @ingroup vmxdeck_bootloader_board
- * @brief The bootloader's board values for the Adafruit ESP32-S3 Feather:
- *        4 MB flash in 4 KB sectors, the state sector at 0x18000, the app
+ * @brief The bootloader's board values for an ESP32 board: its flash in
+ *        4 KB sectors, the state sector at 0x18000, the app
  *        slot at 0x8FE00 (body = ota_0 at 0x90000), the info block at
- *        0x17000 (partitions.csv).
+ *        0x17000 (partitions.csv); the board's ID and flash size from its
+ *        bl_board_params.h.
  */
 #pragma once
 
 /* ==== Library Includes ==================================================== */
 
 #include <embr/boot/core/bl_layout.h>
+
+/* ==== Application Includes ================================================ */
+
+#include <vmxdeck/bootloader_board/bl_board_params.h>
 
 /* ==== Standard Library Includes =========================================== */
 
@@ -23,14 +28,8 @@ extern "C"
 
 /* ==== Defines ============================================================= */
 
-/** @brief The board ID packages carry. */
-#define VMXDECK_BL_BOARD_ID 0xE5325301UL
-
 /** @brief Flash offsets are absolute: the flash starts at 0. */
 #define VMXDECK_BL_FLASH_BASE 0x00000000UL
-
-/** @brief Flash size. */
-#define VMXDECK_BL_FLASH_SIZE (4UL * 1024UL * 1024UL)
 
 /** @brief The info block (the `bl_info` partition). */
 #define VMXDECK_BL_INFO_BLOCK_ADDRESS 0x00017000UL

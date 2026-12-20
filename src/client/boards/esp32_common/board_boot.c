@@ -1,6 +1,6 @@
 /**
  * @file board_boot.c
- * @brief Waveshare ESP32-P4-Pico bootloader contract: the slot, the info
+ * @brief An ESP32 board's bootloader contract: the slot, the info
  *        block and the state sector are flash offsets read through Embr
  *        Boot's ESP-IDF app port; the mailbox is RTC memory; panics are
  *        recorded by embr::boot_app_espidf (it wraps esp_panic_handler()).

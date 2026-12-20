@@ -73,7 +73,7 @@ vmxDeckBlAppTriggerCrash(
     void
 )
 {
-    __asm volatile("unimp");
+    __asm volatile(VMXDECK_BL_CRASH_INSTRUCTION);
     for (;;)
     {
     }

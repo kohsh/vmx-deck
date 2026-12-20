@@ -1,4 +1,4 @@
-# The Adafruit ESP32-S3 Feather's 4 MB flash (flash_map.cmake, bl_board.h).
+# An ESP32 board's flash, the same on every one (flash_map.cmake, bl_board.h).
 # Name,    Type, SubType, Offset,   Size
 nvs,       data, nvs,     0x11000,  0x6000
 bl_info,   data, 0x40,    0x17000,  0x1000

@@ -1,7 +1,7 @@
 /**
  * @file bl_board.c
  * @ingroup vmxdeck_bootloader_board
- * @brief The Adafruit ESP32-S3 Feather's flash map for the bootloader: the
+ * @brief An ESP32 board's flash map for the bootloader: the
  *        state sector, then the slot's 4 KB sectors.
  */
 

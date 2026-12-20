@@ -1,7 +1,7 @@
 /**
  * @file bl_bsp.h
  * @ingroup vmxdeck_bootloader_board
- * @brief The Adafruit ESP32-S3 Feather's board support package for Embr Boot's
+ * @brief An ESP32 board's board support package for Embr Boot's
  *        ESP-IDF port.
  */
 #pragma once

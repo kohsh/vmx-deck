@@ -21,6 +21,7 @@ table, the info block and update mode, from offset 0).
 from __future__ import annotations
 
 import argparse
+import re
 import struct
 import sys
 from pathlib import Path
@@ -58,12 +59,23 @@ _FAMILY_ALIASES: dict[str, int] = {
 }
 
 
+#: A flash_map.cmake's include() of its family's shared map.
+_CMAKE_INCLUDE = re.compile(r'^\s*include\("\$\{CMAKE_CURRENT_LIST_DIR\}/([^"]+)"\)', re.M)
+
+
+def _flash_map_file(path: Path) -> dict[str, int]:
+    """``path``'s VMXDECK_FLASH_* values, with those of the files it includes."""
+    values: dict[str, int] = {}
+    for included in _CMAKE_INCLUDE.findall(path.read_text()):
+        values.update(_flash_map_file((path.parent / included).resolve()))
+    values.update(_embr_full_image.parse_cmake_hex_vars(path, "VMXDECK_FLASH_"))
+    return values
+
+
 def flash_map(board: str = DEFAULT_BOARD) -> dict[str, int]:
-    """The board's flash map (src/bootloader/boards/<board>/flash_map.cmake)."""
-    return _embr_full_image.parse_cmake_hex_vars(
-        REPO / "src/bootloader/boards" / board / "flash_map.cmake",
-        "VMXDECK_FLASH_",
-    )
+    """The board's flash map (src/bootloader/boards/<board>/flash_map.cmake,
+    and the family's map it includes)."""
+    return _flash_map_file(REPO / "src/bootloader/boards" / board / "flash_map.cmake")
 
 
 def flash_layout(board: str = DEFAULT_BOARD) -> FlashLayout:
