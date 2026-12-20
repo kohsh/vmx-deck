@@ -1,5 +1,5 @@
 /**
- * @file bl_board_isa.h
+ * @file bl_board_params.h
  * @ingroup vmxdeck_bootloader_board
  * @brief RP2350 ARM Cortex-M33 board ID and architecture selector.
  */

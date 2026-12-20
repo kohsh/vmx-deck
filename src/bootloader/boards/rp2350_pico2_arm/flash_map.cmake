@@ -1,13 +1,5 @@
-# The Raspberry Pi Pico 2 (RP2350 ARM Cortex-M33)'s flash map:
-# - Bootloader: 0x10000000..0x1000FFFF (64 KB, 4 KB sectors 0..15)
-# - State sector: 0x10010000..0x10010FFF (4 KB, sector 16)
-# - App slot: 0x10011000..0x103FFFFF (4028 KB, sectors 17..1023)
-# - Info block: 0x10000200
-# - RAM: 0x20000000..0x20081FFF (520 KB); mailbox at 0x20081FC0 (top 64 bytes)
+# The Raspberry Pi Pico 2 (RP2350 ARM Cortex-M33)'s board ID; its flash map is the
+# Pico 2's (../rp2350_pico2_common/flash_map.cmake).
 
-set(VMXDECK_FLASH_SLOT_ADDRESS 0x10011000)
-set(VMXDECK_FLASH_SLOT_SIZE    0x3EF000)
-set(VMXDECK_FLASH_RAM_ADDRESS  0x20000000)
-set(VMXDECK_FLASH_RAM_SIZE     0x82000)
-set(VMXDECK_FLASH_INFO_BLOCK_ADDRESS 0x10000200)
 set(VMXDECK_FLASH_BOARD_ID     0x23500A01)
+include("${CMAKE_CURRENT_LIST_DIR}/../rp2350_pico2_common/flash_map.cmake")

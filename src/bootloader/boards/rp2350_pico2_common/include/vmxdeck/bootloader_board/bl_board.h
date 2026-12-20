@@ -13,7 +13,7 @@
 
 /* ==== Application Includes ================================================ */
 
-#include <vmxdeck/bootloader_board/bl_board_isa.h>
+#include <vmxdeck/bootloader_board/bl_board_params.h>
 
 /* ==== Standard Library Includes =========================================== */
 

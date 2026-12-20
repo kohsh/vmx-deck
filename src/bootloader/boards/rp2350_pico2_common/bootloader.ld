@@ -1,5 +1,7 @@
 /*
- * bootloader.ld: the VMX Deck bootloader on Raspberry Pi Pico 2 (RP2350 RISC-V).
+ * bootloader.ld: the VMX Deck bootloader on Raspberry Pi Pico 2 (RP2350), for
+ * both ISAs (the ARM sections are empty on Hazard3 RISC-V, so the linker
+ * drops them).
  *
  * - Flash sectors 0-15 (64 KB) at 0x10000000: vector table, binary_info_header,
  *   PICOBIN IMAGE_DEF, embrBootInfoBlock_t at 0x10000200, and startup .reset code.
@@ -80,6 +82,12 @@ SECTIONS
 
     ASSERT(__boot2_end__ - __boot2_start__ <= 256,
         "ERROR: Pico second stage bootloader must be no more than 256 bytes in size")
+
+    .ARM.extab : { *(.ARM.extab* .gnu.linkonce.armextab.*) } > FLASH
+
+    __exidx_start = .;
+    .ARM.exidx : { *(.ARM.exidx* .gnu.linkonce.armexidx.*) } > FLASH
+    __exidx_end = .;
 
     . = ALIGN(4);
     __binary_info_start = .;
@@ -192,6 +200,8 @@ SECTIONS
         KEEP(*(.embedded_end_block*))
         PROVIDE(__flash_binary_end = .);
     } > FLASH =0xaa
+
+    .ARM.attributes 0 : { *(.ARM.attributes) }
 
     __StackLimit = ORIGIN(RAM) + LENGTH(RAM);
     __StackOneTop = ORIGIN(SCRATCH_X) + LENGTH(SCRATCH_X);

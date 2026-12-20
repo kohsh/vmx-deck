@@ -14,5 +14,5 @@ set(VMXDECK_BOOT_PORT_DISPLAY_TARGET "embr::boot_port_rp2350_display")
 set(VMXDECK_MCU_LINK_TARGETS "embr::board_rp2350_pico2")
 # Each ISA links the bootloader its own way (src/bootloader/boards/<board>/).
 set(VMXDECK_BOOTLOADER_LINKER_SCRIPT
-  "${CMAKE_CURRENT_LIST_DIR}/../../../bootloader/boards/${VMXDECK_BOARD}/bootloader.ld"
+  "${CMAKE_CURRENT_LIST_DIR}/../../../bootloader/boards/rp2350_pico2_common/bootloader.ld"
 )
