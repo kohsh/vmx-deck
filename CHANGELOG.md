@@ -30,10 +30,11 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
 
 ### Changed
 
-- **deps:** Update to Embr `v2.5.2` (the multi-MCU HAL, Embr Boot ports and
+- **deps:** Update to Embr `v2.5.3` (the multi-MCU HAL, Embr Boot ports and
   Renode twins for STM32G4, RP2350 and ESP32-P4/S3, the ESP32-S3 twin's
   update-speed fixes, shared board-support layers, pico-sdk 2.2.0 and the CI
-  fixes for GCC 15 and Windows ESP-IDF)
+  fixes for GCC 15 and Windows ESP-IDF, and e2e waits that give a slow
+  host the whole emulated budget)
 - **firmware:** One board package per chip family (`stm32_common`,
   `rp2350_pico2_common`, `esp32_common`), each board keeping only its pins and
   IDs; one board table (`tools/board/boards.py`) drives the tools, the e2e
