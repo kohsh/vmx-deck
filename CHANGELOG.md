@@ -3,6 +3,30 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## 0.6.2 - 2026-12-21
+
+### Fixed
+
+- **firmware / deps:** Update to Embr `v2.6.0`:
+  - Shared `<embr/hal/atomic.h>` and `<embr/hal/mmio.h>` (`hal 2.1.0`) with
+    acquire/release atomics on all SPSC RX/TX ring buffers, atomic
+    `usbEvents` handling for dual-core ESP32-S3/P4 SMP, tear-resistant USB
+    CDC baud reads, and volatile flash/DPRAM copy/zero helpers.
+  - Masked USB and UART interrupt-enable / endpoint register RMWs against
+    concurrent ISRs across STM32F4, STM32G4, RP2350, and ESP-IDF; fixed
+    STM32 GPIO clock-before-`BSRR`, `FLASH->ACR` readbacks, SPI APB RCC
+    readbacks, DMA `__DSB()`, `IWDG->SR` waits, and `SCB->VTOR` `__ISB()`.
+  - Fixed STM32G4 flash unlock `__ISB()` and debounced `EmbrStm32G4Flash.cs`
+    hook plus ESP32-P4 Renode quantum/XIP tuning (`v2.5.5`–`v2.5.6`).
+- **client (`system_context.h`):** Remove redundant `volatile` qualifier on
+  `dirtyStrips` (already guarded by `embrOsEnterCritical`/`ExitCritical`).
+
+### Changed
+
+- **ci:** Combine per-board firmware builds and Renode E2E runs into single
+  jobs, reuse fetched toolchain/SDK downloads across all six boards, cache
+  `picotool`/Emscripten/pip wheels, and order longest-running boards first.
+
 ## 0.6.1 - 2026-12-21
 
 ### Fixed
