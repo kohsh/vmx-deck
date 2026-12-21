@@ -3,6 +3,38 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## 0.6.1 - 2026-12-21
+
+### Fixed
+
+- **firmware (`stm32g474ce_weact`):** Move Encoder 1's push switch from `PB8`
+  (tied to `BOOT0` pull-down and unexposed on the WeAct Long header) to the
+  adjacent `PB9` pin.
+- **firmware (`esp32p4_pico`):** Move all display and encoder signals off
+  unexposed bottom test pads onto the physical 2×20 header with zero-crossing
+  1:1 display wiring (`GPIO20`/`21`/`22`/`23`/`26`/`27`) and left-header
+  encoders (`GPIO18`–`14`, `GPIO6`), preserving the onboard CH343P USB-C
+  `UART0` bridge.
+- **sim / ci (`stm32g474ce_weact`):** Update to Embr `v2.5.4`, speeding up
+  STM32G474 Renode emulation ~7× (`EmbrStm32G4Flash.cs` dynamic memory-access
+  hook) and removing the macOS CI known-failure workaround (#49).
+
+### Changed
+
+- **firmware (`rp2350_pico2_*`, `esp32s3_feather`):** Align right-header
+  display pins (`SPI1` `GP27`/`26` + `GP21`–`18` on Pico 2; native FSPI
+  `D12`/`D11` + `D10`/`D9`/`D6`/`D5` on ESP32-S3 Feather) and left-header
+  encoder order across all six boards for clean dual-breadboard assembly.
+- **docs:** Treat all six supported boards as first-class equals across all
+  READMEs and topic pages; upgrade `generate_wiring.py` to draw physical
+  headers for every board; add dual-30-row breadboard diagrams with
+  hole-by-hole tables (`generate_breadboard.py`) for every board; refresh
+  all tracked README GIFs and `build_dependency_graph.svg`.
+- **tools (`vmxdeck.py`):** Remove STM32F411-only workbench wording, surface
+  all multi-MCU prerequisites (including Ninja, RISC-V GCC, picotool, and
+  ESP-IDF) with Renode labeled as a multi-MCU emulator, and bundle all built
+  boards' `.embr` packages when building the macOS app.
+
 ## 0.6.0 - 2026-12-20
 
 ### Added
