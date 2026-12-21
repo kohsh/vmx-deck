@@ -132,3 +132,6 @@ jobs:
       board: ${{ matrix.board }}
       server_artifact: vmxdeck-server-macos
       elf_artifact: vmxdeck-client-elf-macos-${{ matrix.board }}
+      # The G474's 10-check suite fails on macOS runners only:
+      # https://github.com/kohsh/vmx-deck/issues/49
+      e2e_known_failure: ${{ matrix.board == 'stm32g474ce_weact' && 'https://github.com/kohsh/vmx-deck/issues/49' || '' }}

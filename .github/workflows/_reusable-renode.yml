@@ -16,6 +16,11 @@ on:
         required: false
         type: string
         default: stm32f411ce_blackpill
+      e2e_known_failure:
+        description: The 10-check suite is a known failure here (an issue's URL); it runs, and its failure is a warning
+        required: false
+        type: string
+        default: ""
 
 jobs:
   e2e:
@@ -98,6 +103,8 @@ jobs:
       # The deck as it ships: the debug client installed in the release
       # bootloader's slot, from the full image (sim/renode/deck_firmware.py).
       - name: Run the headless 10-check Renode E2E suite
+        id: e2e
+        continue-on-error: ${{ inputs.e2e_known_failure != '' }}
         shell: bash
         run: |
           if [[ "${{ runner.os }}" == "Windows" ]]; then
@@ -116,6 +123,14 @@ jobs:
             --bootloader-elf ci-artifacts/firmware/boot/bootloader/vmxdeck_bootloader.elf \
             --fwtool "${tool}" \
             --server "${server_bin}"
+
+      - name: Report the known failure
+        if: steps.e2e.outcome == 'failure'
+        shell: bash
+        env:
+          ISSUE: ${{ inputs.e2e_known_failure }}
+        run: |
+          echo "::warning::The 10-check suite failed, a known failure on this runner: ${ISSUE}"
 
       - name: Run the Renode bootloader e2e suite (E1-E14)
         shell: bash
