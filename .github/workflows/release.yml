@@ -353,24 +353,7 @@ jobs:
       - name: Export the ESP-IDF environment
         if: startsWith(matrix.board, 'esp32')
         run: |
-          export IDF_PATH="$PWD/.espidf/esp-idf" IDF_TOOLS_PATH="$PWD/.espidf/tools"
-          echo "IDF_PATH=$IDF_PATH" >> "$GITHUB_ENV"
-          echo "IDF_TOOLS_PATH=$IDF_TOOLS_PATH" >> "$GITHUB_ENV"
-          python3 - <<'PYEOF'
-          import os, subprocess, sys
-          idf, tools = os.environ["IDF_PATH"], os.environ["IDF_TOOLS_PATH"]
-          out = subprocess.run([sys.executable, os.path.join(idf, "tools", "idf_tools.py"), "export", "--format", "key-value"],
-                               capture_output=True, text=True, check=True).stdout
-          with open(os.environ["GITHUB_ENV"], "a") as env, open(os.environ["GITHUB_PATH"], "a") as path:
-              for line in out.splitlines():
-                  key, _, value = line.partition("=")
-                  if key == "PATH":
-                      for entry in value.split(os.pathsep):
-                          if entry.startswith((idf, tools)):
-                              path.write(entry + "\n")
-                  elif key and key != "IDF_DEACTIVATE_FILE_PATH":
-                      env.write(f"{key}={value}\n")
-          PYEOF
+          python3 -B -c "import sys; sys.path.insert(0, 'sim'); from embr_paths import import_embr; import_embr(); from embr.workbench.tools import export_espidf_github_env as e; sys.exit(0 if e() else 1)"
           echo "FW_GENERATOR=-G Ninja" >> "$GITHUB_ENV"
 
       # embr_boot_tool packs and signs client.embr; it is a host program.
