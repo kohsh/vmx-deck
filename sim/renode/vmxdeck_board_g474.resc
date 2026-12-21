@@ -23,7 +23,7 @@ machine LoadPlatformDescriptionFromString "flash_ctl: MTD.EmbrStm32G4Flash @ sys
 
 logLevel 3 sysbus.dma1
 logLevel 3 sysbus.dmamux
-logLevel 3 sysbus.flash_ctl
+logLevel 2 sysbus.flash_ctl
 logLevel 3 sysbus.rcc
 logLevel 3 sysbus.spi1
 logLevel 3 sysbus.timer2
