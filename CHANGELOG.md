@@ -3,7 +3,7 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
-## Unreleased
+## 0.6.0 - 2026-12-20
 
 ### Added
 
@@ -30,9 +30,17 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
 
 ### Changed
 
-- **deps:** Update to Embr `v2.5.0` (the multi-MCU HAL, Embr Boot ports and
-  Renode twins for STM32G4, RP2350 and ESP32-P4/S3, with the ESP32-S3 twin's
-  update-speed fixes)
+- **deps:** Update to Embr `v2.5.2` (the multi-MCU HAL, Embr Boot ports and
+  Renode twins for STM32G4, RP2350 and ESP32-P4/S3, the ESP32-S3 twin's
+  update-speed fixes, shared board-support layers, pico-sdk 2.2.0 and the CI
+  fixes for GCC 15 and Windows ESP-IDF)
+- **firmware:** One board package per chip family (`stm32_common`,
+  `rp2350_pico2_common`, `esp32_common`), each board keeping only its pins and
+  IDs; one board table (`tools/board/boards.py`) drives the tools, the e2e
+  runners, packaging and the CI matrices
+- **docs:** The hardware page's Wiring section has a tab per board, with a
+  schematic `tools/docs/generate_wiring.py` draws from the board packages'
+  pins
 - **ci:** The firmware build, vendor image checks (`picotool info`,
   `esptool image_info`) and both Renode e2e suites run on all six boards on
   every Ubuntu run; macOS and Windows run the Black Pill on pull requests
