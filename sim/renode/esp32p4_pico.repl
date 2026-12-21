@@ -1,12 +1,12 @@
 //
 // esp32p4_pico.repl - VMX Deck front-panel peripherals for the Waveshare
 // ESP32-P4-Pico, on Embr's ESP32-P4 twin (renode/boards/esp32p4_pico.repl):
-//  - GMT020-02 LCD (EmbrSt7789.cs) on GPSPI2, CS/DC/RST on GPIO32/31/30;
+//  - GMT020-02 LCD (EmbrSt7789.cs) on GPSPI2, CS/DC/RST on GPIO26/23/22;
 //  - two knobs (EmbrQuadEncoder.cs) whose A/B edges drive GPIO pads the PCNT
-//    twin decodes: K1 (NAV/SEL, encoder1) on GPIO45/46 with its switch on
-//    GPIO47; K2 (VOL/MUTE, encoder2) on GPIO48/49 with its switch on GPIO50;
-//  - EmbrPanelBridge.cs on TCP port 9100: the GPIO51 active-high LED, and the
-//    backlight duty from the LEDC twin's channel 0 mirror (GPIO33, 0..100%).
+//    twin decodes: K1 (NAV/SEL, encoder1) on GPIO15/14 with its switch on
+//    GPIO6; K2 (VOL/MUTE, encoder2) on GPIO17/16 with its switch on GPIO18;
+//  - EmbrPanelBridge.cs on TCP port 9100: the GPIO54 active-high LED, and the
+//    backlight duty from the LEDC twin's channel 0 mirror (GPIO27, 0..100%).
 //
 
 panel: Miscellaneous.EmbrSt7789 @ spi2
@@ -17,15 +17,15 @@ panel: Miscellaneous.EmbrSt7789 @ spi2
 
 knob_nav: Miscellaneous.EmbrQuadEncoder @ none
     counterAddress: 0  // PCNT counts the A/B edges itself
-    0 -> gpio@45
-    1 -> gpio@46
-    2 -> gpio@47
+    0 -> gpio@15
+    1 -> gpio@14
+    2 -> gpio@6
 
 knob_vol: Miscellaneous.EmbrQuadEncoder @ none
     counterAddress: 0
-    0 -> gpio@48
-    1 -> gpio@49
-    2 -> gpio@50
+    0 -> gpio@17
+    1 -> gpio@16
+    2 -> gpio@18
 
 panel_bridge: Miscellaneous.EmbrPanelBridge @ none
     display: panel
@@ -37,7 +37,7 @@ panel_bridge: Miscellaneous.EmbrPanelBridge @ none
     ledActiveLow: false
 
 gpio:
-    32 -> panel@0
-    31 -> panel@1
-    30 -> panel@2
-    51 -> panel_bridge@0
+    26 -> panel@0
+    23 -> panel@1
+    22 -> panel@2
+    54 -> panel_bridge@0

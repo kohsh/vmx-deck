@@ -61,7 +61,12 @@ class BoardPinsTest(unittest.TestCase):
     def test_like_boards_share_their_wiring(self) -> None:
         f411 = board_pins.read_pins("stm32f411ce_blackpill")
         g474 = board_pins.read_pins("stm32g474ce_weact")
-        self.assertEqual({n: p for n, p in f411.items() if n != "led"}, {n: p for n, p in g474.items() if n != "led"})
+        # G474 moves LED to PC6 and Encoder 1 switch to PB9 (PB8 is BOOT0).
+        self.assertEqual(
+            {n: p for n, p in f411.items() if n not in ("led", "e1sw")},
+            {n: p for n, p in g474.items() if n not in ("led", "e1sw")},
+        )
+        self.assertEqual(g474["e1sw"], board_pins.BoardPin("B", 9))
         self.assertEqual(board_pins.read_pins("rp2350_pico2_arm"), board_pins.read_pins("rp2350_pico2_riscv"))
 
     def test_known_pins(self) -> None:
@@ -69,7 +74,9 @@ class BoardPinsTest(unittest.TestCase):
         self.assertEqual(board_pins.read_pins("stm32f411ce_blackpill")["led"], board_pins.BoardPin("C", 13))
         self.assertEqual(board_pins.read_pins("stm32g474ce_weact")["led"], board_pins.BoardPin("C", 6))
         self.assertEqual(board_pins.read_pins("rp2350_pico2_arm")["led"], board_pins.BoardPin(None, 25))
-        self.assertEqual(board_pins.read_pins("esp32p4_pico")["e2sw"], board_pins.BoardPin(None, 50))
+        self.assertEqual(board_pins.read_pins("rp2350_pico2_arm")["sck"], board_pins.BoardPin(None, 26))
+        self.assertEqual(board_pins.read_pins("esp32p4_pico")["e2sw"], board_pins.BoardPin(None, 18))
+        self.assertEqual(board_pins.read_pins("esp32s3_feather")["sck"], board_pins.BoardPin(None, 12))
         self.assertEqual(board_pins.read_pins("esp32s3_feather")["tx"], board_pins.BoardPin(None, 39))
 
 

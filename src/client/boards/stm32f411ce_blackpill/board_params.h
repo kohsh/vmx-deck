@@ -49,6 +49,9 @@
 #define VMXDECK_BOARD_LED_PIN        (13U)
 #define VMXDECK_BOARD_LED_ACTIVE_LOW true
 
+/** @brief Encoder 1 (nav/mode) switch on PB8 (active low). */
+#define VMXDECK_BOARD_ENC_NAV_SW_PIN (8U)
+
 /** @brief USB-C: OTG FS on PA11/PA12 (AF10), and its vector. */
 #define VMXDECK_BOARD_USB             EMBR_HAL_USB_OTG_FS
 #define VMXDECK_BOARD_USB_ALTERNATE   (10U)

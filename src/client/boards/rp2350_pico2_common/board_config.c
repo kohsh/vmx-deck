@@ -4,24 +4,24 @@
  * @brief Immutable Raspberry Pi Pico 2 (RP2350 ARM & RISC-V) board
  *        configuration descriptor.
  *
- * Pin assignments are conflict-free across both ARM Cortex-M33 and Hazard3
- * RISC-V builds: SWD (dedicated header), USB-C (dedicated PHY), onboard LED
- * (GP25), and user boot button (GP22) are cleanly separated from LCD and PIO
- * encoder banks.
+ * Pin assignments match the physical 40-pin DIP headers for clean two-sided
+ * breadboard wiring (LCD on the right header facing the display; encoders and
+ * debug UART on the left header): SWD (dedicated header), USB (dedicated PHY),
+ * onboard LED (GP25), and GP22 are cleanly separated from LCD and PIO encoder
+ * banks.
  *
  * | Function                 | Pin(s)                  | Peripheral           |
  * | :----------------------- | :---------------------- | :------------------- |
- * | LCD SCK / MOSI           | GP2 / GP3 (AF1)         | SPI0 + DMA           |
- * | LCD RST / DC / CS        | GP4 / GP5 / GP6         | GPIO                 |
- * | LCD backlight            | GP7 (AF4)               | PWM3_B               |
- * | Encoder 1 (nav/mode) A/B | GP10 / GP11 (AF6)       | PIO0 SM0 quadrature  |
- * | Encoder 1 switch         | GP12 (active-low)       | GPIO                 |
- * | Encoder 2 (vol/mute) A/B | GP13 / GP14 (AF6)       | PIO0 SM1 quadrature  |
- * | Encoder 2 switch         | GP15 (active-low)       | GPIO                 |
+ * | LCD MOSI / SCK           | GP27 / GP26 (AF1)       | SPI1 + DMA           |
+ * | LCD RST / DC / CS        | GP21 / GP20 / GP19      | GPIO                 |
+ * | LCD backlight            | GP18 (AF4)              | PWM1_A               |
+ * | Encoder 1 (nav/mode) A/B | GP13 / GP14 (AF6)       | PIO0 SM0 quadrature  |
+ * | Encoder 1 switch         | GP15 (active-low)       | GPIO                 |
+ * | Encoder 2 (vol/mute) A/B | GP11 / GP12 (AF6)       | PIO0 SM1 quadrature  |
+ * | Encoder 2 switch         | GP10 (active-low)       | GPIO                 |
  * | Debug UART TX / RX       | GP0 / GP1 (AF2)         | UART0 115200 8N1     |
- * | USB-C CDC                | Dedicated USB PHY       | RP2350 USB DPRAM     |
+ * | USB CDC                  | Dedicated USB PHY       | RP2350 USB DPRAM     |
  * | Status LED               | GP25 (active-high)      | GPIO                 |
- * | Boot button              | GP22 (active-low)       | GPIO                 |
  */
 
 /* ==== Application Includes ================================================ */
@@ -96,38 +96,6 @@ static const vmxDeckBoardConfig_t kRp2350Pico2Config = {
             .pinA =
                 {
                     .port      = EMBR_HAL_GPIO_PORT_FLAT,
-                    .pin       = 10U, /* GP10: PIO0 A */
-                    .pull      = EMBR_HAL_GPIO_PULL_UP,
-                    .speed     = EMBR_HAL_GPIO_SPEED_LOW,
-                    .alternate = 6U, /* GPIO_FUNC_PIO0 */
-                },
-            .pinB =
-                {
-                    .port      = EMBR_HAL_GPIO_PORT_FLAT,
-                    .pin       = 11U, /* GP11: PIO0 B */
-                    .pull      = EMBR_HAL_GPIO_PULL_UP,
-                    .speed     = EMBR_HAL_GPIO_SPEED_LOW,
-                    .alternate = 6U, /* GPIO_FUNC_PIO0 */
-                },
-        },
-    .encNavButton =
-        {
-            .port         = EMBR_HAL_GPIO_PORT_FLAT,
-            .pin          = 12U, /* GP12: Encoder 1 switch, internal pull-up */
-            .mode         = EMBR_HAL_GPIO_MODE_INPUT,
-            .pull         = EMBR_HAL_GPIO_PULL_UP,
-            .speed        = EMBR_HAL_GPIO_SPEED_LOW,
-            .bInitialHigh = true,
-        },
-    .bEncNavActiveLow = true,
-
-    .encVolTimer =
-        {
-            .timerId  = 1U, /* PIO0 SM1: Encoder 2 (volume / mute) */
-            .icFilter = 0U,
-            .pinA =
-                {
-                    .port      = EMBR_HAL_GPIO_PORT_FLAT,
                     .pin       = 13U, /* GP13: PIO0 A */
                     .pull      = EMBR_HAL_GPIO_PULL_UP,
                     .speed     = EMBR_HAL_GPIO_SPEED_LOW,
@@ -142,10 +110,42 @@ static const vmxDeckBoardConfig_t kRp2350Pico2Config = {
                     .alternate = 6U, /* GPIO_FUNC_PIO0 */
                 },
         },
+    .encNavButton =
+        {
+            .port         = EMBR_HAL_GPIO_PORT_FLAT,
+            .pin          = 15U, /* GP15: Encoder 1 switch, internal pull-up */
+            .mode         = EMBR_HAL_GPIO_MODE_INPUT,
+            .pull         = EMBR_HAL_GPIO_PULL_UP,
+            .speed        = EMBR_HAL_GPIO_SPEED_LOW,
+            .bInitialHigh = true,
+        },
+    .bEncNavActiveLow = true,
+
+    .encVolTimer =
+        {
+            .timerId  = 1U, /* PIO0 SM1: Encoder 2 (volume / mute) */
+            .icFilter = 0U,
+            .pinA =
+                {
+                    .port      = EMBR_HAL_GPIO_PORT_FLAT,
+                    .pin       = 11U, /* GP11: PIO0 A */
+                    .pull      = EMBR_HAL_GPIO_PULL_UP,
+                    .speed     = EMBR_HAL_GPIO_SPEED_LOW,
+                    .alternate = 6U, /* GPIO_FUNC_PIO0 */
+                },
+            .pinB =
+                {
+                    .port      = EMBR_HAL_GPIO_PORT_FLAT,
+                    .pin       = 12U, /* GP12: PIO0 B */
+                    .pull      = EMBR_HAL_GPIO_PULL_UP,
+                    .speed     = EMBR_HAL_GPIO_SPEED_LOW,
+                    .alternate = 6U, /* GPIO_FUNC_PIO0 */
+                },
+        },
     .encVolButton =
         {
             .port         = EMBR_HAL_GPIO_PORT_FLAT,
-            .pin          = 15U, /* GP15: Encoder 2 switch, internal pull-up */
+            .pin          = 10U, /* GP10: Encoder 2 switch, internal pull-up */
             .mode         = EMBR_HAL_GPIO_MODE_INPUT,
             .pull         = EMBR_HAL_GPIO_PULL_UP,
             .speed        = EMBR_HAL_GPIO_SPEED_LOW,
@@ -181,14 +181,14 @@ static const vmxDeckBoardConfig_t kRp2350Pico2Config = {
 
     .backlightPwm =
         {
-            .timerId   = 3U, /* PWM slice 3 (GP7 = PWM3_B) */
-            .channel   = EMBR_HAL_PWM_CH_2,
+            .timerId   = 1U, /* PWM slice 1 (GP18 = PWM1_A) */
+            .channel   = EMBR_HAL_PWM_CH_1,
             .prescaler = 74U, /* 150 MHz / (74 + 1) = 2 MHz */
             .period    = 99U, /* 2 MHz / (99 + 1) = 20 kHz PWM */
             .pin =
                 {
                     .port      = EMBR_HAL_GPIO_PORT_FLAT,
-                    .pin       = 7U, /* GP7: PWM3_B */
+                    .pin       = 18U, /* GP18: PWM1_A */
                     .pull      = EMBR_HAL_GPIO_PULL_NONE,
                     .speed     = EMBR_HAL_GPIO_SPEED_LOW,
                     .alternate = 4U, /* GPIO_FUNC_PWM */
@@ -200,7 +200,7 @@ static const vmxDeckBoardConfig_t kRp2350Pico2Config = {
     .lcdCs =
         {
             .port         = EMBR_HAL_GPIO_PORT_FLAT,
-            .pin          = 6U, /* GP6: LCD CS */
+            .pin          = 19U, /* GP19: LCD CS */
             .mode         = EMBR_HAL_GPIO_MODE_OUTPUT_PP,
             .pull         = EMBR_HAL_GPIO_PULL_NONE,
             .speed        = EMBR_HAL_GPIO_SPEED_HIGH,
@@ -209,7 +209,7 @@ static const vmxDeckBoardConfig_t kRp2350Pico2Config = {
     .lcdDc =
         {
             .port         = EMBR_HAL_GPIO_PORT_FLAT,
-            .pin          = 5U, /* GP5: LCD DC */
+            .pin          = 20U, /* GP20: LCD DC */
             .mode         = EMBR_HAL_GPIO_MODE_OUTPUT_PP,
             .pull         = EMBR_HAL_GPIO_PULL_NONE,
             .speed        = EMBR_HAL_GPIO_SPEED_HIGH,
@@ -218,7 +218,7 @@ static const vmxDeckBoardConfig_t kRp2350Pico2Config = {
     .lcdRst =
         {
             .port         = EMBR_HAL_GPIO_PORT_FLAT,
-            .pin          = 4U, /* GP4: LCD RST */
+            .pin          = 21U, /* GP21: LCD RST */
             .mode         = EMBR_HAL_GPIO_MODE_OUTPUT_PP,
             .pull         = EMBR_HAL_GPIO_PULL_NONE,
             .speed        = EMBR_HAL_GPIO_SPEED_HIGH,
@@ -226,12 +226,12 @@ static const vmxDeckBoardConfig_t kRp2350Pico2Config = {
         },
     .lcdSpi =
         {
-            .spi       = EMBR_HAL_SPI_0,
+            .spi       = EMBR_HAL_SPI_1,
             .prescaler = EMBR_HAL_SPI_PRESCALER_8, /* 150 MHz / 8 = 18.75 MHz */
             .pinSck =
                 {
                     .port      = EMBR_HAL_GPIO_PORT_FLAT,
-                    .pin       = 2U, /* GP2: SPI0_SCK */
+                    .pin       = 26U, /* GP26: SPI1_SCK */
                     .pull      = EMBR_HAL_GPIO_PULL_NONE,
                     .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
                     .alternate = 1U, /* GPIO_FUNC_SPI */
@@ -239,7 +239,7 @@ static const vmxDeckBoardConfig_t kRp2350Pico2Config = {
             .pinMosi =
                 {
                     .port      = EMBR_HAL_GPIO_PORT_FLAT,
-                    .pin       = 3U, /* GP3: SPI0_TX */
+                    .pin       = 27U, /* GP27: SPI1_TX */
                     .pull      = EMBR_HAL_GPIO_PULL_NONE,
                     .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
                     .alternate = 1U, /* GPIO_FUNC_SPI */

@@ -1,12 +1,12 @@
 //
 // esp32s3_feather.repl - VMX Deck front-panel peripherals for the Adafruit
 // ESP32-S3 Feather, on Embr's ESP32-S3 twin (renode/boards/esp32s3_feather.repl):
-//  - GMT020-02 LCD (EmbrSt7789.cs) on GPSPI2, CS/DC/RST on GPIO9/6/5;
+//  - GMT020-02 LCD (EmbrSt7789.cs) on GPSPI2, CS/DC/RST on GPIO6/9/10;
 //  - two knobs (EmbrQuadEncoder.cs) whose A/B edges drive GPIO pads the PCNT
-//    twin decodes: K1 (NAV/SEL, encoder1) on GPIO18/17 with its switch on
-//    GPIO16; K2 (VOL/MUTE, encoder2) on GPIO15/14 with its switch on GPIO8;
+//    twin decodes: K1 (NAV/SEL, encoder1) on GPIO15/14 with its switch on
+//    GPIO8; K2 (VOL/MUTE, encoder2) on GPIO17/16 with its switch on GPIO18;
 //  - EmbrPanelBridge.cs on TCP port 9100: the GPIO13 active-high LED, and the
-//    backlight duty from the LEDC twin's channel 0 mirror (GPIO10, 0..100%).
+//    backlight duty from the LEDC twin's channel 0 mirror (GPIO5, 0..100%).
 //
 
 panel: Miscellaneous.EmbrSt7789 @ spi2
@@ -17,15 +17,15 @@ panel: Miscellaneous.EmbrSt7789 @ spi2
 
 knob_nav: Miscellaneous.EmbrQuadEncoder @ none
     counterAddress: 0  // PCNT counts the A/B edges itself
-    0 -> gpio@18
-    1 -> gpio@17
-    2 -> gpio@16
-
-knob_vol: Miscellaneous.EmbrQuadEncoder @ none
-    counterAddress: 0
     0 -> gpio@15
     1 -> gpio@14
     2 -> gpio@8
+
+knob_vol: Miscellaneous.EmbrQuadEncoder @ none
+    counterAddress: 0
+    0 -> gpio@17
+    1 -> gpio@16
+    2 -> gpio@18
 
 panel_bridge: Miscellaneous.EmbrPanelBridge @ none
     display: panel
@@ -37,7 +37,7 @@ panel_bridge: Miscellaneous.EmbrPanelBridge @ none
     ledActiveLow: false
 
 gpio:
-    9 -> panel@0
-    6 -> panel@1
-    5 -> panel@2
+    6 -> panel@0
+    9 -> panel@1
+    10 -> panel@2
     13 -> panel_bridge@0

@@ -11,7 +11,7 @@
  * | LCD RST / DC / CS        | PA4 / PA3 / PA2         | GPIO                |
  * | LCD backlight            | PA1 (AF1)               | TIM2_CH2 PWM        |
  * | Encoder 1 (nav/mode) A/B | PB6 / PB7 (AF2)         | TIM4 quadrature     |
- * | Encoder 1 switch         | PB8 (active-low)        | GPIO                |
+ * | Encoder 1 switch         | board's (PB8 F411 / PB9 G474) | GPIO          |
  * | Encoder 2 (vol/mute) A/B | PB4 / PB5 (AF2)         | TIM3 quadrature     |
  * | Encoder 2 switch         | PB3 (active-low)        | GPIO                |
  * | USB-C CDC DM / DP        | PA11 / PA12             | the chip's USB FS   |
@@ -113,8 +113,8 @@ static const vmxDeckBoardConfig_t kStm32BoardConfig = {
         },
     .encNavButton =
         {
-            .port         = EMBR_HAL_GPIO_PORT_B,
-            .pin          = 8U, /* PB8: Encoder 1 switch, internal pull-up */
+            .port = EMBR_HAL_GPIO_PORT_B,
+            .pin = VMXDECK_BOARD_ENC_NAV_SW_PIN, /* Encoder 1 switch, pull-up */
             .mode         = EMBR_HAL_GPIO_MODE_INPUT,
             .pull         = EMBR_HAL_GPIO_PULL_UP,
             .speed        = EMBR_HAL_GPIO_SPEED_LOW,

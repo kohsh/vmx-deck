@@ -18,8 +18,8 @@
 /** @brief USB product ID (Espressif's generic CDC). */
 #define VMXDECK_BL_USB_PID 0x4002U
 
-/** @brief The VOL knob's switch (encoder 2): GPIO8 (A5). */
-#define VMXDECK_BL_BUTTON_PIN 8U
+/** @brief The VOL knob's switch (encoder 2): GPIO18 (A0). */
+#define VMXDECK_BL_BUTTON_PIN 18U
 
 /** @brief An illegal instruction on the ESP32-S3's Xtensa cores. */
 #define VMXDECK_BL_CRASH_INSTRUCTION "ill"

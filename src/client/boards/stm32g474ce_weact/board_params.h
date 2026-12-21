@@ -49,6 +49,10 @@
 #define VMXDECK_BOARD_LED_PIN        (6U)
 #define VMXDECK_BOARD_LED_ACTIVE_LOW false
 
+/** @brief Encoder 1 (nav/mode) switch on PB9 (active low). PB8 is BOOT0 with
+ *         a 10k pull-down and is not exposed on the WeAct Long header. */
+#define VMXDECK_BOARD_ENC_NAV_SW_PIN (9U)
+
 /** @brief USB-C: the USB FS device (PMA) on PA11/PA12 (no alternate
  *         function), and its two vectors. */
 #define VMXDECK_BOARD_USB                EMBR_HAL_USB_FS_PMA

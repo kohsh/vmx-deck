@@ -4,7 +4,7 @@
 // front panel, made of Embr's models:
 //  - the GMT020-02 LCD (EmbrSt7789.cs) on SPI1, CS/DC/RST on PA2/PA3/PA4;
 //  - the two knobs (EmbrQuadEncoder.cs): K1 (NAV/SEL, encoder1) on TIM4 with
-//    its switch on PB8 (instance named knob_vol); K2 (VOL/MUTE, encoder2) on
+//    its switch on PB9 (instance named knob_vol); K2 (VOL/MUTE, encoder2) on
 //    TIM3 with its switch on PB3 (instance named knob_sel);
 //  - the bridge to the panel window (EmbrPanelBridge.cs): TCP port 9100, the
 //    PC6 active-high LED, and the backlight from TIM2_CH2's duty (CCR2, 0..100%).
@@ -25,7 +25,7 @@ panel: Miscellaneous.EmbrSt7789 @ spi1
 
 knob_vol: Miscellaneous.EmbrQuadEncoder @ none
     counterAddress: 0x40000824  // TIM4->CNT
-    2 -> gpioPortB@8
+    2 -> gpioPortB@9
 
 knob_sel: Miscellaneous.EmbrQuadEncoder @ none
     counterAddress: 0x40000424  // TIM3->CNT

@@ -14,17 +14,17 @@
 
 /* ==== Private Variables =================================================== */
 
-/** @brief The GMT020-02 ST7789VW, landscape and turned over: backlight GP7
- *         (PWM3_B), CS GP6, DC GP5, RST GP4, SPI0 SCK GP2 / MOSI GP3. */
+/** @brief The GMT020-02 ST7789VW, landscape and turned over: backlight GP18
+ *         (PWM1_A), CS GP19, DC GP20, RST GP21, SPI1 SCK GP26 / MOSI GP27. */
 static const embrLiteLcd_t kLcd = {
-    .spiInstance = 0U,
+    .spiInstance = 1U,
     .baudHz      = 18750000UL,
-    .sck         = {2U},
-    .mosi        = {3U},
-    .cs          = {6U},
-    .dc          = {5U},
-    .rst         = {4U},
-    .backlight   = {7U},
+    .sck         = {26U},
+    .mosi        = {27U},
+    .cs          = {19U},
+    .dc          = {20U},
+    .rst         = {21U},
+    .backlight   = {18U},
     .madctl      = 0xA0U,
     .width       = 320U,
     .height      = 240U,
@@ -33,8 +33,8 @@ static const embrLiteLcd_t kLcd = {
 static const embrBootBsp_t kBsp = {
     .pLayout = NULL, /* set by vmxDeckBlBsp() */
     .clock   = {.sysclkHz = 150000000UL},
-    /* The VOL knob's switch (encoder 2, GP15), active low. */
-    .button = {.pin = {15U}, .bActiveLow = true},
+    /* The VOL knob's switch (encoder 2, GP10), active low. */
+    .button = {.pin = {10U}, .bActiveLow = true},
     .usb    = {.irqPriority = 6U},
     .pLcd   = &kLcd,
 };
