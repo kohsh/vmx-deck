@@ -21,7 +21,7 @@ include(FetchContent)
 
 # The Embr release the deck builds on. A plain variable, not a cache entry,
 # so a new pin reaches build directories configured with an older one.
-set(VMXDECK_EMBR_TAG "v2.5.5")
+set(VMXDECK_EMBR_TAG "v2.5.6")
 
 if(DEFINED ENV{EMBR_SOURCE_DIR} AND NOT FETCHCONTENT_SOURCE_DIR_EMBR)
   set(FETCHCONTENT_SOURCE_DIR_EMBR "$ENV{EMBR_SOURCE_DIR}")
