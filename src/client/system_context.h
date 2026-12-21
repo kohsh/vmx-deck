@@ -128,9 +128,9 @@ typedef struct vmxDeckSystemCore
      * Ping-pong RGB565 DMA strip buffers sized by the board spec
      * (2 x 320 x 24 x 2 B = 30 KB on the Black Pill).
      */
-    uint16_t          stripBufA[VMXDECK_BOARD_DISPLAY_STRIP_PIXELS];
-    uint16_t          stripBufB[VMXDECK_BOARD_DISPLAY_STRIP_PIXELS];
-    volatile uint32_t dirtyStrips;
+    uint16_t stripBufA[VMXDECK_BOARD_DISPLAY_STRIP_PIXELS];
+    uint16_t stripBufB[VMXDECK_BOARD_DISPLAY_STRIP_PIXELS];
+    uint32_t dirtyStrips;
 
     /** @brief Board panel geometry the UI layout is computed from. */
     vmxDeckUiDisplaySpec_t display;
