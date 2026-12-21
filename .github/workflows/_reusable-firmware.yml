@@ -22,11 +22,25 @@ on:
         required: false
         type: string
         default: ""
+      run_renode:
+        required: false
+        type: boolean
+        default: false
+      server_artifact:
+        required: false
+        type: string
+        default: ""
+      e2e_known_failure:
+        description: The 10-check suite is a known failure here (an issue's URL); it runs, and its failure is a warning
+        required: false
+        type: string
+        default: ""
 
 jobs:
   build:
-    name: firmware ${{ inputs.board }} (debug, release, debug Ninja)
+    name: firmware${{ inputs.run_renode && ' + renode' || '' }} ${{ inputs.board }}
     runs-on: ${{ inputs.os }}
+    timeout-minutes: ${{ inputs.run_renode && (startsWith(inputs.board, 'esp32') && 120 || 45) || 30 }}
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
@@ -91,29 +105,33 @@ jobs:
           cmake --build --preset "$FW_DEBUG" --parallel
 
       # The debug build fetched the toolchain and every source dependency (so
-      # the fetch path is exercised on every run); the other two builds reuse
-      # those downloads instead of fetching them twice more (the F411; the
-      # other boards fetch again).
+      # the fetch path is exercised on every run); the remaining builds reuse
+      # those downloads instead of fetching them again.
       - name: Reuse firmware-debug's downloads
-        if: inputs.board == 'stm32f411ce_blackpill'
         shell: bash
         run: |
           # On Windows the Visual Studio build drives an inner Ninja build,
           # which is the one that fetched.
-          cache=build/firmware-debug/CMakeCache.txt
-          if [[ -f build/firmware-debug/ninja/CMakeCache.txt ]]; then
-            cache=build/firmware-debug/ninja/CMakeCache.txt
+          cache="build/${FW_DEBUG}/CMakeCache.txt"
+          if [[ -f "build/${FW_DEBUG}/ninja/CMakeCache.txt" ]]; then
+            cache="build/${FW_DEBUG}/ninja/CMakeCache.txt"
           fi
-          toolchain=$(sed -n 's/^STM32_TOOLCHAIN_PATH:[A-Z]*=//p' "$cache")
-          deps=$(sed -n 's/^FETCHCONTENT_BASE_DIR:[A-Z]*=//p' "$cache")
-          test -n "$toolchain" && test -n "$deps"
-          echo "STM32_TOOLCHAIN_PATH=$toolchain" >> "$GITHUB_ENV"
-          args=""
-          for dep in stm32-cmake freertos_kernel stm32-cmsis stm32-cmsis-f4 stm32-hal-f4; do
-            test -d "$deps/$dep-src"
-            name=$(echo "$dep" | tr '[:lower:]' '[:upper:]')  # macOS bash 3.2: no ${dep^^}
-            args="$args -DFETCHCONTENT_SOURCE_DIR_${name}=$deps/$dep-src"
+          for var in STM32_TOOLCHAIN_PATH EMBR_ARM_TOOLCHAIN_PATH EMBR_RISCV_TOOLCHAIN_PATH; do
+            val=$(sed -n "s/^${var}:[A-Z]*=//p" "$cache")
+            if [[ -n "$val" ]]; then
+              echo "${var}=${val}" >> "$GITHUB_ENV"
+            fi
           done
+          deps=$(sed -n 's/^FETCHCONTENT_BASE_DIR:[A-Z]*=//p' "$cache")
+          args=""
+          if [[ -n "$deps" && -d "$deps" ]]; then
+            for dir in "$deps"/*-src; do
+              [[ -d "$dir" ]] || continue
+              dep=$(basename "$dir" -src)
+              name=$(echo "$dep" | tr '[:lower:]' '[:upper:]')  # macOS bash 3.2: no ${dep^^}
+              args="$args -DFETCHCONTENT_SOURCE_DIR_${name}=$dir"
+            done
+          fi
           echo "VMXDECK_FW_REUSE_ARGS=$args" >> "$GITHUB_ENV"
 
       - name: Build the release preset
@@ -123,7 +141,10 @@ jobs:
           cmake --preset "$FW_RELEASE" $FW_GENERATOR $VMXDECK_FW_REUSE_ARGS
           cmake --build --preset "$FW_RELEASE" --parallel
 
+      # Skip when the debug preset already uses Ninja (e.g. ESP-IDF boards),
+      # avoiding a 100% duplicate build.
       - name: Build the debug preset (Ninja)
+        if: env.FW_GENERATOR != '-G Ninja'
         shell: bash
         run: |
           # shellcheck disable=SC2086 # the generator and reuse arguments are lists
@@ -133,18 +154,31 @@ jobs:
       - name: Verify client.elf (every variant)
         shell: bash
         run: |
-          for dir in "$FW_DEBUG" "$FW_RELEASE" "${FW_DEBUG}-ninja"; do
+          dirs=("$FW_DEBUG" "$FW_RELEASE")
+          if [[ "$FW_GENERATOR" != "-G Ninja" ]]; then dirs+=("${FW_DEBUG}-ninja"); fi
+          for dir in "${dirs[@]}"; do
             elf="build/${dir}/src/client/client.elf"
             test -s "${elf}"
             ls -lh "${elf}"
           done
 
+      - name: Cache picotool
+        if: startsWith(inputs.board, 'rp2350') && runner.os != 'Windows'
+        id: cache-picotool
+        uses: actions/cache@v6
+        with:
+          path: .tools/picotool
+          key: picotool-${{ runner.os }}-${{ runner.arch }}-v1
+
       - name: Install picotool
         if: startsWith(inputs.board, 'rp2350') && runner.os != 'Windows'
         shell: bash
         run: |
-          $PY -B -c "import sys; sys.path.insert(0, 'sim'); from embr_paths import import_embr; import_embr(); from embr.workbench.tools import install_picotool_portable as i; sys.exit(0 if i() else 1)"
-          tool=$(command -v picotool || find .tools/picotool -type f -name picotool | head -n 1)
+          tool=$(command -v picotool || find .tools/picotool -type f -name picotool 2>/dev/null | head -n 1 || true)
+          if [[ -z "$tool" ]]; then
+            $PY -B -c "import sys; sys.path.insert(0, 'sim'); from embr_paths import import_embr; import_embr(); from embr.workbench.tools import install_picotool_portable as i; sys.exit(0 if i() else 1)"
+            tool=$(command -v picotool || find .tools/picotool -type f -name picotool | head -n 1)
+          fi
           test -n "$tool"
           echo "VMXDECK_PICOTOOL=$tool" >> "$GITHUB_ENV"
 
@@ -158,13 +192,15 @@ jobs:
           if [[ "$board" == rp2350* && "$RUNNER_OS" == Windows ]]; then board=files-only; fi
           picotool_arg=""
           if [[ -n "${VMXDECK_PICOTOOL:-}" ]]; then picotool_arg="--picotool $VMXDECK_PICOTOOL"; fi
+          dirs=("$FW_DEBUG" "$FW_RELEASE")
+          if [[ "$FW_GENERATOR" != "-G Ninja" ]]; then dirs+=("${FW_DEBUG}-ninja"); fi
           # shellcheck disable=SC2086 # picotool_arg is empty or two words
-          for dir in "$FW_DEBUG" "$FW_RELEASE" "${FW_DEBUG}-ninja"; do
+          for dir in "${dirs[@]}"; do
             $PY -B tools/firmware/validate_images.py --board "$board" --build-dir "build/${dir}" $picotool_arg
           done
 
       - name: Stage the firmware for the Renode suites
-        if: inputs.upload_elf_artifact != ''
+        if: inputs.upload_elf_artifact != '' || inputs.run_renode
         shell: bash
         run: |
           # client.bin (debug) for the deck's e2e, which installs it in the
@@ -204,3 +240,114 @@ jobs:
           path: ci-fw/
           if-no-files-found: error
           retention-days: 1
+
+      - name: Download server artifact
+        if: inputs.run_renode
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.server_artifact }}
+          path: ci-artifacts/server
+
+      - name: Cache Renode v1.17.1 portable runtime
+        if: inputs.run_renode
+        id: cache-renode
+        uses: actions/cache@v6
+        with:
+          path: .renode-portable
+          key: renode-1.17.1-${{ runner.os }}-${{ runner.arch }}-portable-v1
+
+      - name: Install Renode v1.17.1 portable runtime (Linux)
+        if: inputs.run_renode && runner.os == 'Linux' && steps.cache-renode.outputs.cache-hit != 'true'
+        run: |
+          curl -fSL -o /tmp/renode-portable.tar.gz \
+            https://github.com/renode/renode/releases/download/v1.17.1/renode-1.17.1.linux-portable.tar.gz
+          mkdir -p .renode-portable
+          tar -xzf /tmp/renode-portable.tar.gz --strip-components=1 -C .renode-portable
+          rm -f /tmp/renode-portable.tar.gz
+
+      - name: Install Renode v1.17.1 portable runtime (macOS arm64)
+        if: inputs.run_renode && runner.os == 'macOS' && steps.cache-renode.outputs.cache-hit != 'true'
+        run: |
+          curl -fSL -o /tmp/renode-portable.dmg \
+            https://github.com/renode/renode/releases/download/v1.17.1/renode-1.17.1.osx-arm64-portable.dmg
+          mkdir -p /tmp/renode-mnt .renode-portable
+          hdiutil attach /tmp/renode-portable.dmg -mountpoint /tmp/renode-mnt -nobrowse -quiet
+          cp -R /tmp/renode-mnt/Renode.app .renode-portable/Renode.app
+          hdiutil detach /tmp/renode-mnt -quiet || true
+          xattr -dr com.apple.quarantine .renode-portable/Renode.app || true
+          rm -f /tmp/renode-portable.dmg
+
+      - name: Install Renode v1.17.1 portable runtime (Windows)
+        if: inputs.run_renode && runner.os == 'Windows' && steps.cache-renode.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $zip = "$env:TEMP\renode-portable.zip"
+          Invoke-WebRequest -Uri "https://github.com/renode/renode/releases/download/v1.17.1/renode-1.17.1.windows-portable.zip" -OutFile $zip
+          New-Item -ItemType Directory -Force -Path ".renode-portable" | Out-Null
+          Expand-Archive -Path $zip -DestinationPath ".renode-portable" -Force
+          Remove-Item -Force $zip
+          $items = Get-ChildItem ".renode-portable"
+          if ($items.Count -eq 1 -and $items[0].PSIsContainer) {
+            Get-ChildItem $items[0].FullName | Move-Item -Destination ".renode-portable"
+            Remove-Item -Force $items[0].FullName
+          }
+
+      # The ESP32 twins run the chip's mask ROM: fetched from pinned
+      # Espressif releases (SHA-256 checked) into Embr's .espidf/rom/, where
+      # the deck's board scripts look for it (vmxdeck_board_esp32*.resc).
+      - name: Fetch the ESP32 mask ROM
+        if: inputs.run_renode && startsWith(inputs.board, 'esp32')
+        shell: bash
+        run: |
+          chip=$(echo "${{ inputs.board }}" | cut -d_ -f1)
+          $PY -B -c "import sys; sys.path.insert(0, 'sim'); from embr_paths import import_embr; import_embr(); from embr.renode.esp_rom import ensure_rom; [print(p) for p in ensure_rom('$chip').values()]"
+
+      # The deck as it ships: the debug client installed in the release
+      # bootloader's slot, from the full image (sim/renode/deck_firmware.py).
+      - name: Run the headless 10-check Renode E2E suite
+        if: inputs.run_renode
+        id: e2e
+        continue-on-error: ${{ inputs.e2e_known_failure != '' }}
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            server_bin="ci-artifacts/server/server.exe"
+            tool="ci-artifacts/server/embr_boot_tool.exe"
+          else
+            server_bin="ci-artifacts/server/server"
+            tool="ci-artifacts/server/embr_boot_tool"
+            chmod +x "${server_bin}" "${tool}"
+          fi
+          $PY sim/renode/run_e2e.py \
+            --board "${{ inputs.board }}" \
+            --client-bin ci-fw/client.bin \
+            --bootloader-elf ci-fw/boot/bootloader/vmxdeck_bootloader.elf \
+            --fwtool "${tool}" \
+            --server "${server_bin}"
+
+      - name: Report the known failure
+        if: inputs.run_renode && steps.e2e.outcome == 'failure'
+        shell: bash
+        env:
+          ISSUE: ${{ inputs.e2e_known_failure }}
+        run: |
+          echo "::warning::The 10-check suite failed, a known failure on this runner: ${ISSUE}"
+
+      - name: Run the Renode bootloader e2e suite (E1-E14)
+        if: inputs.run_renode
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            server_bin="ci-artifacts/server/server.exe"
+            tool="ci-artifacts/server/embr_boot_tool.exe"
+          else
+            server_bin="ci-artifacts/server/server"
+            tool="ci-artifacts/server/embr_boot_tool"
+            chmod +x "${server_bin}" "${tool}"
+          fi
+          $PY sim/renode/run_bootloader_e2e.py \
+            --board "${{ inputs.board }}" \
+            --firmware-dir ci-fw/boot \
+            --client-bin ci-fw/boot/client.bin \
+            --fwtool "${tool}" \
+            --server "${server_bin}"

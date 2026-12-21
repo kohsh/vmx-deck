@@ -27,28 +27,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  host:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - preset: host-debug
-            generator: ""
-          - preset: host-asan
-            generator: ""
-          - preset: host-tsan
-            generator: ""
-          - preset: host-debug
-            generator: Ninja
-    uses: ./.github/workflows/_reusable-host.yml
-    with:
-      os: ubuntu-latest
-      preset: ${{ matrix.preset }}
-      generator: ${{ matrix.generator }}
-      run_tests: true
-
-  # The server for the Renode E2E, in its own job so the E2E starts as soon
-  # as this and the firmware are built, not after every host build.
+  # The server and embr_boot_tool for the Renode E2E, in their own job so
+  # the combined board jobs start as soon as host-release is built.
   host-release:
     uses: ./.github/workflows/_reusable-host.yml
     with:
@@ -57,36 +37,38 @@ jobs:
       run_tests: true
       upload_server_artifact: vmxdeck-server-ubuntu
 
-  # The deck boards (tools/board/boards.py), for the matrices below.
-  boards:
-    uses: ./.github/workflows/_reusable-boards.yml
+  host-debug:
+    uses: ./.github/workflows/_reusable-host.yml
+    with:
+      os: ubuntu-latest
+      preset: host-debug
+      run_tests: true
+      also_ninja: true
 
-  # Every deck board, on every run: its firmware variants, then the 10-check
-  # e2e and the bootloader e2e (E1-E14) in Renode.
+  sanitizers:
+    uses: ./.github/workflows/_reusable-host.yml
+    with:
+      os: ubuntu-latest
+      preset: host-asan
+      extra_presets: host-tsan
+      run_tests: true
+
+  # Every deck board, on every run: its firmware variants, vendor image
+  # validation, the 10-check e2e, and the bootloader e2e (E1-E14) in one job
+  # per board (LPT-ordered, slowest first) — eliminating the all-board barrier,
+  # the serial boards job, and 6 firmware artifact transfers.
   firmware:
-    needs: boards
+    needs: [ host-release ]
     strategy:
       fail-fast: false
       matrix:
-        board: ${{ fromJSON(needs.boards.outputs.names) }}
+        board: ["esp32p4_pico", "esp32s3_feather", "rp2350_pico2_riscv", "rp2350_pico2_arm", "stm32g474ce_weact", "stm32f411ce_blackpill"]
     uses: ./.github/workflows/_reusable-firmware.yml
     with:
       os: ubuntu-latest
       board: ${{ matrix.board }}
-      upload_elf_artifact: vmxdeck-client-elf-ubuntu-${{ matrix.board }}
-
-  renode-e2e:
-    needs: [ boards, host-release, firmware ]
-    strategy:
-      fail-fast: false
-      matrix:
-        board: ${{ fromJSON(needs.boards.outputs.names) }}
-    uses: ./.github/workflows/_reusable-renode.yml
-    with:
-      os: ubuntu-latest
-      board: ${{ matrix.board }}
+      run_renode: true
       server_artifact: vmxdeck-server-ubuntu
-      elf_artifact: vmxdeck-client-elf-ubuntu-${{ matrix.board }}
 
   # The web mixer: the C client libraries built to WebAssembly with their
   # tests under Node (web preset), then a host build, which finds Emscripten
@@ -97,6 +79,10 @@ jobs:
     runs-on: ubuntu-latest
     env:
       EMSDK_VERSION: 7.0.5
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_MAXSIZE: 500M
+      CCACHE_NOHASHDIR: "1"
     steps:
       - uses: actions/checkout@v7
 
@@ -104,12 +90,36 @@ jobs:
         with:
           node-version: 24
 
+      - name: Cache Emscripten ${{ env.EMSDK_VERSION }}
+        id: cache-emsdk
+        uses: actions/cache@v6
+        with:
+          path: .emsdk
+          key: emsdk-${{ env.EMSDK_VERSION }}-${{ runner.os }}-${{ runner.arch }}-v1
+
       - name: Install Emscripten ${{ env.EMSDK_VERSION }}
         run: |
-          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
-          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
-          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
-          echo "EMSDK=$RUNNER_TEMP/emsdk" >> "$GITHUB_ENV"
+          if [[ "${{ steps.cache-emsdk.outputs.cache-hit }}" != "true" ]]; then
+            git clone --depth 1 https://github.com/emscripten-core/emsdk.git .emsdk
+            .emsdk/emsdk install "$EMSDK_VERSION"
+            .emsdk/emsdk activate "$EMSDK_VERSION"
+          fi
+          echo "EMSDK=$PWD/.emsdk" >> "$GITHUB_ENV"
+
+      - name: Install ccache
+        run: |
+          if ! command -v ccache >/dev/null 2>&1; then
+            sudo apt-get update -qq || echo "::warning::apt-get update failed; installing from the cached package lists"
+            sudo apt-get install -y -qq ccache
+          fi
+
+      - name: Restore ccache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-ubuntu-web-host-debug-${{ github.sha }}
+          restore-keys: |
+            ccache-ubuntu-web-host-debug-
 
       - name: Build and test (web)
         run: |
@@ -118,26 +128,29 @@ jobs:
           ctest --preset web
 
       - name: Web mixer against the server
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
         run: |
           # ON: fail rather than fall back if the inner .wasm build is not set up.
           cmake --preset host-debug -DVMXDECK_BUILD_WEB_CLIENT=ON
           cmake --build --preset host-debug --parallel --target server
+          ccache --show-stats
           ctest --preset host-debug -R '^Integration\.WebMixer$' --no-tests=error | tee webmixer.log
           # Skipped means the server was built without the .wasm.
           if grep -q "Skipped\|Not Run" webmixer.log; then exit 1; fi
 
   # The code-quality half of the local gate: clang-format and clang-tidy,
   # pinned to LLVM 23 (the version used locally) through their PyPI wheels.
-  # clang-tidy reads a Clang build's compile_commands.json, after a build,
-  # so generated sources exist and every flag is one Clang knows. The files
-  # are split across three jobs (VMXDECK_LINT_SHARD); together they lint them all.
+  # Two shards stay well under the board critical path while saving a full
+  # Clang build and runner slot.
   code-quality:
-    name: ${{ matrix.shard == 1 && 'format-check + ' || '' }}clang-tidy (${{ matrix.shard }}/3)
+    name: ${{ matrix.shard == 1 && 'format-check + ' || '' }}clang-tidy (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [ 1, 2, 3 ]
+        shard: [ 1, 2 ]
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_BASEDIR: ${{ github.workspace }}
@@ -149,10 +162,16 @@ jobs:
         with:
           python-version: '3.13'
 
+      - name: Cache LLVM pip wheels
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/pip
+          key: pip-llvm-23.1.5-23.1.6-${{ runner.os }}-${{ runner.arch }}
+
       - name: Install clang-format, clang-tidy (LLVM 23) and ccache
         run: |
           python -m pip install clang-format==23.1.5 clang-tidy==23.1.6
-          sudo apt-get update -qq
+          sudo apt-get update -qq || echo "::warning::apt-get update failed; installing from the cached package lists"
           sudo apt-get install -y -qq ccache
           clang-format --version
           clang-tidy --version
@@ -183,5 +202,5 @@ jobs:
 
       - name: clang-tidy
         env:
-          VMXDECK_LINT_SHARD: ${{ matrix.shard }}/3
+          VMXDECK_LINT_SHARD: ${{ matrix.shard }}/2
         run: python vmxdeck.py --run lint --no-color

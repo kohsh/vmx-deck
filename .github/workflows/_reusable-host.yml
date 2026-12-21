@@ -126,7 +126,7 @@ jobs:
             if [[ "$RUNNER_OS" == macOS ]]; then xcrun --show-sdk-version; xcrun --show-sdk-build-version; fi
           } > "$RUNNER_TEMP/toolchain.txt" 2>&1
           cat "$RUNNER_TEMP/toolchain.txt"
-          sum=$( (sha256sum "$RUNNER_TEMP/toolchain.txt" 2>/dev/null || shasum -a 256 "$RUNNER_TEMP/toolchain.txt") | cut -c1-12)
+          sum=$( (sha256sum "$RUNNER_TEMP/toolchain.txt" 2>/dev/null || shasum -a 256 "$RUNNER_TEMP/toolchain.txt") | sed 's/^\\//' | cut -c1-12)
           echo "id=$sum" >> "$GITHUB_OUTPUT"
 
       - name: Restore ccache

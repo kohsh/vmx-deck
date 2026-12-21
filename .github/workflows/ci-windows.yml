@@ -60,33 +60,19 @@ jobs:
       run_tests: true
       upload_server_artifact: vmxdeck-server-windows
 
-  # The deck boards (tools/board/boards.py), for the matrices below.
-  boards:
-    uses: ./.github/workflows/_reusable-boards.yml
-
   # The Black Pill on a pull request; every deck board on main, nightly and
-  # by hand.
+  # by hand (LPT-ordered, slowest first). Firmware + Renode run in one job
+  # per board — eliminating the serial boards job, the all-board barrier, and
+  # 6 firmware artifact transfers.
   firmware:
-    needs: boards
+    needs: [ host-release ]
     strategy:
       fail-fast: false
       matrix:
-        board: ${{ fromJSON(github.event_name == 'pull_request' && needs.boards.outputs.default || needs.boards.outputs.names) }}
+        board: ${{ fromJSON(github.event_name == 'pull_request' && '["stm32f411ce_blackpill"]' || '["esp32p4_pico", "esp32s3_feather", "rp2350_pico2_riscv", "rp2350_pico2_arm", "stm32g474ce_weact", "stm32f411ce_blackpill"]') }}
     uses: ./.github/workflows/_reusable-firmware.yml
     with:
       os: windows-latest
       board: ${{ matrix.board }}
-      upload_elf_artifact: vmxdeck-client-elf-windows-${{ matrix.board }}
-
-  renode-e2e:
-    needs: [ boards, host-release, firmware ]
-    strategy:
-      fail-fast: false
-      matrix:
-        board: ${{ fromJSON(github.event_name == 'pull_request' && needs.boards.outputs.default || needs.boards.outputs.names) }}
-    uses: ./.github/workflows/_reusable-renode.yml
-    with:
-      os: windows-latest
-      board: ${{ matrix.board }}
+      run_renode: true
       server_artifact: vmxdeck-server-windows
-      elf_artifact: vmxdeck-client-elf-windows-${{ matrix.board }}
