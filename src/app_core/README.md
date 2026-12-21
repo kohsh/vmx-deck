@@ -11,10 +11,11 @@ the pairing file (`hostKeyFingerprint()`). Given a file in `AppCore::create()`,
 the mixer remembers each app's volume in it and sets it again when the app
 next plays (VMX's volume memory; only macOS needs it, as Windows remembers app
 volumes itself).
-`setFirmwarePackage()` takes the deck firmware (`client.embr`) the app
-bundles; `canUpdateFirmware()` says which decks it would update (on USB,
-under a bootloader, running older firmware) and `updateFirmware()` starts
-one. For device management, `canInstallFirmware()` says which decks can take
+`setFirmwareDirectory()` takes the directory of bundled firmware packages
+(one `.embr` per supported board, looked up by board ID via
+`bundledFirmwareForBoard()`; `setFirmwarePackage()` takes a single package);
+`canUpdateFirmware()` says which decks it would update (on USB, under a
+bootloader, running older firmware) and `updateFirmware()` starts one. For
 a package at all (a reinstall or a downgrade too), `firmwareInstallKind()`
 says which of those it would be, `parseGitHubFirmwareReleases()`,
 `filterFirmwareReleasesForBoard()` and `verifyFirmwareDownload()` wrap Embr's

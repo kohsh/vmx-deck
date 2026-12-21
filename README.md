@@ -46,10 +46,23 @@ with **Approve** (see [Pairing](#pairing)).
 
 ### The Hardware Deck
 
-An STM32F411 "Black Pill" board with a 320×240 screen and two push-button
-knobs, plugged in over USB-C. It runs FreeRTOS and has five screens: a mixer
-list, a big level meter, a fader bank, settings and link diagnostics.
-[More](src/client/README.md)
+A microcontroller board with a 320×240 IPS screen (`GMT020-02`, ST7789VW) and
+two push-button rotary encoders, plugged in over USB. It runs FreeRTOS and has
+five screens: a mixer list, a big level meter, a fader bank, settings and link
+diagnostics. [More](src/client/README.md)
+
+Six board targets are supported as first-class equals — the desktop apps and
+`server` treat them all alike, matching each board's signed `.embr` update
+package by board ID ([Hardware](docs/topics/hardware.md)):
+
+| Board (`VMXDECK_BOARD`) | MCU | ISA | One-Time Install |
+| :-- | :-- | :-- | :-- |
+| WeAct Black Pill (`stm32f411ce_blackpill`) | STM32F411CEU6 | Arm Cortex-M4F | SWD (`-full.hex`) |
+| WeAct STM32G474CE (`stm32g474ce_weact`) | STM32G474CEU6 | Arm Cortex-M4F | SWD (`-full.hex`) |
+| Raspberry Pi Pico 2, ARM (`rp2350_pico2_arm`) | RP2350 | Arm Cortex-M33 | BOOTSEL UF2 (`-full.uf2`) |
+| Raspberry Pi Pico 2, RISC-V (`rp2350_pico2_riscv`) | RP2350 | Hazard3 RISC-V | BOOTSEL UF2 (`-full.uf2`) |
+| Waveshare ESP32-P4-Pico (`esp32p4_pico`) | ESP32-P4 | RISC-V (2 cores) | `esptool` (`-full.bin`) |
+| Adafruit ESP32-S3 Feather (`esp32s3_feather`) | ESP32-S3 | Xtensa LX7 (2 cores) | `esptool` (`-full.bin`) |
 
 ![The hardware deck's screens](docs/firmware_modes.png)
 
@@ -95,44 +108,50 @@ first run it checks for these and offers to install what's missing (Homebrew on
 macOS, apt, dnf or pacman on Linux, winget or Chocolatey on Windows):
 
 - **Required:** Git, CMake 3.21 or later, a C++20 compiler
-- **Firmware:** the Arm GNU Toolchain (`arm-none-eabi-gcc`)
-- **Simulator:** Renode
-- **Flashing:** OpenOCD
+- **Firmware:** Arm GNU Toolchain (`arm-none-eabi-gcc`, for STM32F4/G4 & Pico 2 ARM), RISC-V GCC (`riscv-none-elf-gcc`, for Pico 2 RISC-V), `picotool` (Pico 2 UF2), Ninja & ESP-IDF (`esptool`, for ESP32-P4/S3)
+- **Simulator:** Renode (multi-MCU emulator for all six supported boards)
+- **Flashing:** OpenOCD (STM32 SWD), `picotool` (Pico 2 BOOTSEL UF2), `esptool` (ESP32)
 - **Apps:** Swift 6 (macOS), the .NET 10 SDK (Windows), Emscripten and Node (web mixer)
 - **Docs and code quality:** Doxygen and Graphviz, clang-format and clang-tidy
 
 CMake fetches the libraries itself (Embr, vmx, Asio, Monocypher, Nayuki QR Code
-generator, CLI11, fmt, FTXUI, Crow, GoogleTest, SDL2, FreeRTOS, the STM32 HAL
-and CMSIS), and the Arm toolchain too if it isn't installed. See
+generator, CLI11, fmt, FTXUI, Crow, GoogleTest, SDL2, FreeRTOS, STM32CubeF4/G4,
+and the Pico SDK), and the Arm/RISC-V toolchains too if they aren't installed
+(ESP-IDF installs into `.espidf/` via the workbench). Pass `--board <board>`
+(or press `m` in the workbench) to select any of the six boards. See
 [Development Workflow](docs/topics/development.md) for the presets and the
 command-line recipes.
 
 ## Hardware Simulator
 
-The firmware runs unmodified in [Renode](https://renode.io/), an emulator of
-the STM32 chip, using Embr's digital-twin peripheral models (`EmbrSt7789`,
-`EmbrQuadEncoder`, `EmbrPanelBridge`, `EmbrUsbOtgFs`, `EmbrStm32F4Flash`) and
-a virtual front panel built on Embr's `embr::sim_panel` and `embr::boot_bench`
-showing the screen, knobs and host controls. It is the same firmware a deck
-runs, started by the same USB bootloader, with no simulator-only code.
+The firmware runs unmodified in [Renode](https://renode.io/), a multi-MCU
+emulator supporting all six deck boards (STM32F4, STM32G4, RP2350 ARM &
+RISC-V, ESP32-P4, ESP32-S3), using Embr's digital-twin peripheral models
+(`EmbrSt7789`, `EmbrQuadEncoder`, `EmbrRp2350PioEncoder`, `EmbrEspPcnt`,
+`EmbrPanelBridge`, and each family's USB and flash twins) and a virtual front
+panel built on Embr's `embr::sim_panel` and `embr::boot_bench` showing the
+screen, knobs and host controls. It is the same firmware a deck runs, started
+by the same USB bootloader, with no simulator-only code.
 
 | Simulator | Actual hardware |
 | :---: | :---: |
-| <img src="docs/emulator_demo.gif" alt="The firmware running in Renode" width="340"> | <img src="docs/hardware_deck.jpg" alt="The deck on a breadboard: a Black Pill, the screen and two knobs" width="340"> |
-| The same firmware, unmodified, in the emulator | On a breadboard, plugged in over USB-C |
+| <img src="docs/emulator_demo.gif" alt="The firmware running in Renode" width="340"> | <img src="docs/hardware_deck.jpg" alt="An example deck on a breadboard: MCU board, 320x240 screen and two rotary encoders" width="340"> |
+| The same firmware, unmodified, in the emulator | Example bench build on a breadboard, over USB-C |
 
 ```console
-python3 sim/run_emulator.py --mock-mixer
+python3 sim/run_emulator.py --mock-mixer                  # default board
+python3 sim/run_emulator.py --board <board> --mock-mixer  # any of the 6 boards
 ```
 
 See [Emulation](docs/topics/emulation.md).
 
 ## Building the Deck
 
-The deck fits on two 30-row breadboards. The full wiring, parts list and
-flashing guide are in [Hardware](docs/topics/hardware.md).
+Every supported board has a physical-header wiring schematic and a two-30-row
+breadboard layout in [Hardware](docs/topics/hardware.md), alongside the parts
+list and per-board flashing guide.
 
-![Breadboard wiring](docs/breadboard_wiring_diagram.svg)
+![Example breadboard wiring](docs/breadboard_wiring_diagram.svg)
 
 ## Documentation
 

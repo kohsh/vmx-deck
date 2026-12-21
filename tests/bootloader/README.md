@@ -18,4 +18,5 @@ Generic Embr Boot image, protocol, boot-decision (B01-B12), update-flow
 
 `keys/test_signing_seed.hex` is the test-only signing key, also trusted by
 the test bootloader firmware. The Renode end-to-end test is
-`sim/renode/run_bootloader_e2e.py`.
+`sim/renode/run_bootloader_e2e.py --board <board>` across all six supported
+boards.

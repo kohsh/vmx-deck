@@ -7,8 +7,10 @@ icon) and a live level meter, then the connections and links to Settings,
 **Add Device…** (the pairing code in a window of its own) and Quit. A network
 client waiting to be approved is listed with **Approve**, which pairs it
 without a code. A deck running older firmware than the app bundles
-(`client.embr` beside the executable) is listed with **Update Firmware**, and
-the update's progress shows below the connections. Like the macOS app, it hosts hardware decks, network clients and the
+(`firmware/` beside the executable, containing packages for all six supported
+boards matched automatically by board ID) is listed with **Update Firmware**,
+and the update's progress shows below the connections. Like the macOS app, it
+hosts hardware decks, network clients and the
 web mixer, with the same settings in the same four tabs (**General**, **Devices**, where
 any deck under its bootloader can take the bundled firmware or another
 release whatever it runs, **Network** and **Paired Devices**; see

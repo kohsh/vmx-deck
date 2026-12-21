@@ -1,24 +1,21 @@
 #!/usr/bin/env python3
-"""Deterministic generator for the per-board wiring schematics in docs/.
+"""Deterministic generator for the per-board wiring schematics and breadboard
+diagrams in docs/.
 
-Every board gets the same picture: the MCU board on the left, the GMT020-02
-ST7789 LCD to its right, the two rotary encoders below the LCD and the
-USB-TTL serial adapter below the board, on a dark canvas with one colour per
-wire. Only the per-board pin table below changes. The wires are routed from
-the header rows the signals sit on: LCD wires take a trunk each between the
-board and the LCD, encoder and UART wires nest down the left side, and a
-horizontal wire that crosses another net's vertical gets a jump bridge.
+Every board gets the same picture: the MCU board on the left with its real
+physical header pinout (top view, USB at the top), the GMT020-02 ST7789 LCD to
+its right, the two rotary encoders below the LCD, and the debug UART adapter
+(or onboard USB-C UART note on ESP32-P4-Pico) below the board, on a dark canvas
+with one colour per wire.
 
-The pins come from the board packages themselves (each board's
-`board_config.c` and `board_params.h`, read by tools/board/board_pins.py), so
-a board whose pins change gets a stale diagram, which `--check` reports. The
-Black Pill's header rows are its physical header, checked against its pins. The other boards are drawn with
-their pins grouped by function (the diagram says so), since their headers
-don't put the LCD and encoder pins on opposite sides.
+Every pin comes from the board packages themselves (each board's
+`board_config.c` and `board_params.h`, read by tools/board/board_pins.py), and
+`check_header()` verifies every physical header row against the firmware's pins,
+so a board whose pins change gets a stale diagram, which `--check` reports.
 
 Usage (from anywhere):
 
-  python3 tools/docs/generate_wiring.py           write every docs/wiring_*.svg
+  python3 tools/docs/generate_wiring.py           write every docs/wiring_*.svg & docs/breadboard_*.svg
   python3 tools/docs/generate_wiring.py --check   fail if any is out of date
 """
 
@@ -29,6 +26,7 @@ import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DOCS = REPO_ROOT / "docs"
@@ -36,11 +34,10 @@ DOCS = REPO_ROOT / "docs"
 sys.path.insert(0, str(REPO_ROOT / "tools/board"))
 from board_pins import read_pins  # noqa: E402
 
-# ==== Layout (the canvas of the original hand-drawn Black Pill schematic) ====
+# ==== Layout (the canvas of the original Black Pill schematic) ===============
 
 W, H = 1520, 1154
 BG = "#0d1117"
-ROW_Y0, ROW_DY, ROWS = 158, 28, 20  # header rows
 PIN_L_X, PIN_R_X = 252, 492  # header pin columns
 LCD_PIN_X, LCD_PIN_Y0, LCD_PIN_DY = 704, 234, 32
 LCD_ORDER = ["gnd", "3v3", "sck", "mosi", "rst", "dc", "cs", "bl"]
@@ -87,11 +84,11 @@ MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
 
 @dataclass
 class Pin:
-    """One header row: its label, and the net wired to it (None: unused)."""
+    """One physical header row: its label, and the net wired to it (None: unused)."""
 
     label: str
     net: str | None = None
-    led: bool = False  # an unused pin drawn in the LED colour
+    led: bool = False  # an unused/status pin drawn in the LED colour
 
 
 @dataclass
@@ -112,37 +109,16 @@ class Board:
     bl_note: str
     enc1_sub: str
     enc2_sub: str
-    uart: str  # "USART1": the adapter labels say USART1_RX / USART1_TX
+    uart: str  # "USART1" or "UART0"
     legend_tag: dict[str, str]  # net -> peripheral after the pin in the legend
     footer: str
     footnote: str
+    row_y0: int = 158
+    row_dy: int = 28
     led_mark: tuple[int, int] | None = None  # onboard LED marker (x, y)
     notes: list[str] = field(default_factory=list)  # lines inside the board
     legend_pins: dict[str, str] | None = None  # the legend's pin names, if not `pins`
-
-
-def rows(entries: dict[int, Pin]) -> list[Pin | None]:
-    return [entries.get(i) for i in range(ROWS)]
-
-
-def grouped(left: dict[str, str], right: dict[str, str], power: tuple[str, str]) -> tuple[list[Pin | None], list[Pin | None]]:
-    """Header columns for a board drawn grouped by function: the same rows as
-    the Black Pill's signals, so every schematic wires up alike. `left` and
-    `right` give each net's label; `power` the board's GND and 3V3 names."""
-    left_rows = {5: "tx", 6: "rx", 10: "e2sw", 11: "e2a", 12: "e2b", 13: "e1a", 14: "e1b", 15: "e1sw"}
-    right_rows = {7: "mosi", 9: "sck", 10: "rst", 11: "dc", 12: "cs", 13: "bl"}
-    lcol = rows({r: Pin(left[n], n) for r, n in left_rows.items()})
-    rcol = rows({r: Pin(right[n], n) for r, n in right_rows.items()} | {1: Pin(power[0], "gnd"), 2: Pin(power[1], "3v3")})
-    return lcol, rcol
-
-
-def left_labels(pins: dict[str, str], funcs: dict[str, str]) -> dict[str, str]:
-    return {n: f"{pins[n]} {funcs[n]}" for n in funcs}
-
-
-def right_labels(pins: dict[str, str]) -> dict[str, str]:
-    names = {"mosi": "MOSI", "sck": "SCK", "rst": "RST", "dc": "DC", "cs": "CS", "bl": "BL"}
-    return {n: f"{names[n]:<4} {pins[n]}" for n in names}
+    onboard_uart_note: tuple[str, str, str] | None = None  # replaces external USB-TTL wiring when onboard
 
 
 def source_pins(board: str, prefix: str) -> dict[str, str]:
@@ -152,30 +128,55 @@ def source_pins(board: str, prefix: str) -> dict[str, str]:
 
 
 def pull_ups(pins: dict[str, str]) -> str:
-    """The encoder pins' span, e.g. PB3–PB8, for the pull-up footnote."""
+    """The encoder pins' list/span for the pull-up footnote."""
     def key(name: str) -> tuple[str, int]:
         return re.sub(r"\d+", "", name), int(re.sub(r"\D+", "", name))
     names = sorted((pins[n] for n in ENC_NETS), key=key)
-    return f"{names[0]}–{names[-1]}"
+    nums = [int(re.sub(r"\D+", "", nm)) for nm in names]
+    prefixes = {re.sub(r"\d+", "", nm) for nm in names}
+    if len(prefixes) == 1 and nums == list(range(nums[0], nums[0] + len(nums))):
+        return f"{names[0]}–{names[-1]}"
+    return ", ".join(names)
 
 
-def check_header(board: str, rows: list[Pin | None], pins: dict[str, str]) -> None:
-    """Fail if a physical header row's net isn't on the pin the board's
-    firmware drives it from (or the LED row isn't its LED)."""
+def check_header(
+    board: str,
+    rows: list[Pin | None],
+    pins: dict[str, str],
+    *,
+    skip_nets: set[str] | None = None,
+    led_on_header: bool = True,
+) -> None:
+    """Fail if any physical header row's net doesn't match the firmware's pin,
+    or if any signal is missing from the physical header."""
+    skip = skip_nets or set()
+    seen: set[str] = set()
+    saw_led = False
     for row in rows:
-        if row and row.net in pins and pins[row.net] not in row.label.split():
-            raise SystemExit(f"{board}: header row {row.label!r} is not {row.net} ({pins[row.net]})")
-        if row and row.led and row.label != pins["led"]:
-            raise SystemExit(f"{board}: the LED row {row.label!r} is not the LED ({pins['led']})")
+        if not row:
+            continue
+        tokens = re.findall(r"[A-Za-z0-9_]+", row.label)
+        if row.net in pins:
+            if pins[row.net] not in tokens:
+                raise SystemExit(f"{board}: header row {row.label!r} is not {row.net} ({pins[row.net]})")
+            seen.add(row.net)
+        if row.led:
+            if pins["led"] not in tokens:
+                raise SystemExit(f"{board}: LED row {row.label!r} is not LED ({pins['led']})")
+            saw_led = True
+    expected = set(LCD_NETS) | set(ENC_NETS) | (set(UART_NETS) - skip)
+    missing = expected - seen
+    if missing:
+        raise SystemExit(f"{board}: physical header missing nets: {', '.join(sorted(missing))}")
+    if led_on_header and not saw_led:
+        raise SystemExit(f"{board}: physical header missing LED marker ({pins['led']})")
 
 
-ENC_FUNCS = {"e1a": "ENC1_A", "e1b": "ENC1_B", "e1sw": "ENC1_SW", "e2a": "ENC2_A", "e2b": "ENC2_B", "e2sw": "ENC2_SW"}
-GROUPED_NOTE = ["Pins grouped by function,", "not in header order"]
 SUB_TAIL = "Dual 5-Pin Rotary Encoders + Debug UART"
 
 
 def black_pill() -> Board:
-    # The physical headers, top view, USB-C at the top.
+    # WeAct Black Pill STM32F411CEU6 physical 2x20 headers, top view, USB-C at top.
     left = [
         Pin("PB12"), Pin("PB13"), Pin("PB14"), Pin("PB15"), Pin("PA8"),
         Pin("PA9    U1_TX", "tx"), Pin("PA10   U1_RX", "rx"),
@@ -217,14 +218,31 @@ def black_pill() -> Board:
 
 
 def weact_g474() -> Board:
+    # WeAct STM32G474CEU6 Core Board Long V1.0 physical 2x24 headers, top view, USB-C at top.
+    # PB8 is BOOT0 (10k pull-down, button only), so ENC1_SW sits on PB9 right below PB7.
+    left = [
+        Pin("GND"), Pin("GND"), Pin("5V"), Pin("5V"),
+        Pin("PB12"), Pin("PB13"), Pin("PB14"), Pin("PB15"),
+        Pin("PC6", led=True), Pin("PA8"),
+        Pin("PA9  U1_TX", "tx"), Pin("PA10 U1_RX", "rx"),
+        Pin("PA11 (USB-)"), Pin("PA12 (USB+)"), Pin("PA15"), Pin("PC10"), Pin("PC11"),
+        Pin("PB3  ENC2_SW", "e2sw"), Pin("PB4  T3_CH1", "e2a"), Pin("PB5  T3_CH2", "e2b"),
+        Pin("PB6  T4_CH1", "e1a"), Pin("PB7  T4_CH2", "e1b"), Pin("PB9  ENC1_SW", "e1sw"),
+        Pin("GND"),
+    ]
+    right = [
+        Pin("GND", "gnd"), Pin("GND"), Pin("3V3", "3v3"), Pin("3V3"),
+        Pin("PB11"), Pin("PB10"), Pin("VREF+"), Pin("PB2"), Pin("PB1"), Pin("PB0"), Pin("PC4"),
+        Pin("MOSI PA7", "mosi"), Pin("PA6"), Pin("SCK  PA5", "sck"), Pin("RST  PA4", "rst"),
+        Pin("DC   PA3", "dc"), Pin("CS   PA2", "cs"), Pin("BL   PA1", "bl"),
+        Pin("PA0"), Pin("NRST"), Pin("(KEY) PC13"), Pin("VBAT"), Pin("3V3"), Pin("GND"),
+    ]
     pins = source_pins("stm32g474ce_weact", "P")
-    funcs = {"tx": "U1_TX", "rx": "U1_RX", "e1a": "T4_CH1", "e1b": "T4_CH2", "e1sw": "ENC1_SW",
-             "e2a": "T3_CH1", "e2b": "T3_CH2", "e2sw": "ENC2_SW"}
-    left, right = grouped(left_labels(pins, funcs), right_labels(pins), ("GND", "3V3"))
+    check_header("stm32g474ce_weact", left + right, pins)
     return Board(
         out="wiring_stm32g474ce_weact.svg",
         title="VMX Deck — STM32G474CE Hardware Wiring Schematic",
-        subtitle=f"WeAct STM32G474CE core board (STM32G474CEU6, 3.3 V logic) + GMT020-02 2.0-inch IPS LCD (ST7789VW, 320×240) + {SUB_TAIL}",
+        subtitle=f"WeAct STM32G474CE Long (STM32G474CEU6, 3.3 V logic, top view) + GMT020-02 2.0-inch IPS LCD (ST7789VW, 320×240) + {SUB_TAIL}",
         aria="WeAct STM32G474CE to GMT020-02 ST7789 LCD, Dual Rotary Encoders, and USART1 Wiring Diagram",
         name="WeAct STM32G474CE",
         usb="USB-C",
@@ -239,21 +257,38 @@ def weact_g474() -> Board:
         enc2_sub="TIM3 (AF2) · K2 (Right Knob)",
         uart="USART1",
         legend_tag={"bl": "TIM2", "e1a": "TIM4", "e1b": "TIM4", "e2a": "TIM3", "e2b": "TIM3"},
-        footer="DMA1 Ch1 (DMAMUX)=SPI1 TX | Timers: TIM6 tick · TIM2 · TIM3 · TIM4",
+        footer="DMA1 Ch1=SPI1 TX | TIM6 tick · TIM2 · TIM3 · TIM4 · PB9 avoids BOOT0",
         footnote=f"*Omit encoder +3.3V wire if using bare EC11 switches without pull-up breakout boards (STM32 internal pull-ups enabled on {pull_ups(pins)}).",
-        notes=[f"LED {pins['led']}"] + GROUPED_NOTE,
+        row_y0=154,
+        row_dy=23,
+        notes=["LED PC6 (hi)"],
     )
 
 
 def pico2() -> Board:
-    # The ARM and RISC-V builds share the board package (rp2350_pico2_common).
+    # Raspberry Pi Pico 2 (RP2350) physical 2x20 DIP headers, top view, micro-USB at top.
+    # Left header: pins 1..20 (UART0 at top, encoders on GP10..GP15).
+    # Right header: pins 40..21 (GND/3V3 at top, LCD SPI1 + ctrl on GP27/26/21/20/19/18).
+    left = [
+        Pin("GP0  U0_TX", "tx"), Pin("GP1  U0_RX", "rx"), Pin("GND"),
+        Pin("GP2"), Pin("GP3"), Pin("GP4"), Pin("GP5"), Pin("GND"),
+        Pin("GP6"), Pin("GP7"), Pin("GP8"), Pin("GP9"), Pin("GND"),
+        Pin("GP10 ENC2_SW", "e2sw"), Pin("GP11 ENC2_A", "e2a"), Pin("GP12 ENC2_B", "e2b"),
+        Pin("GP13 ENC1_A", "e1a"), Pin("GND"), Pin("GP14 ENC1_B", "e1b"), Pin("GP15 ENC1_SW", "e1sw"),
+    ]
+    right = [
+        Pin("VBUS"), Pin("VSYS"), Pin("GND", "gnd"), Pin("3V3_EN"), Pin("3V3", "3v3"),
+        Pin("ADC_VREF"), Pin("GP28"), Pin("AGND"),
+        Pin("MOSI GP27", "mosi"), Pin("SCK  GP26", "sck"), Pin("RUN"), Pin("GP22"), Pin("GND"),
+        Pin("RST  GP21", "rst"), Pin("DC   GP20", "dc"), Pin("CS   GP19", "cs"),
+        Pin("BL   GP18", "bl"), Pin("GND"), Pin("GP17"), Pin("GP16"),
+    ]
     pins = source_pins("rp2350_pico2_arm", "GP")
-    funcs = {"tx": "U0_TX", "rx": "U0_RX"} | ENC_FUNCS
-    left, right = grouped(left_labels(pins, funcs), right_labels(pins), ("GND", "3V3 OUT"))
+    check_header("rp2350_pico2_arm", left + right, pins, led_on_header=False)
     return Board(
         out="wiring_rp2350_pico2.svg",
         title="VMX Deck — RP2350 Pico 2 Hardware Wiring Schematic",
-        subtitle=f"Raspberry Pi Pico 2 (RP2350, ARM or RISC-V build, 3.3 V logic) + GMT020-02 2.0-inch IPS LCD (ST7789VW, 320×240) + {SUB_TAIL}",
+        subtitle=f"Raspberry Pi Pico 2 (RP2350, ARM or RISC-V build, 3.3 V logic, top view) + GMT020-02 2.0-inch IPS LCD (ST7789VW, 320×240) + {SUB_TAIL}",
         aria="Raspberry Pi Pico 2 to GMT020-02 ST7789 LCD, Dual Rotary Encoders, and UART0 Wiring Diagram",
         name="Raspberry Pi Pico 2",
         usb="micro-USB",
@@ -262,61 +297,134 @@ def pico2() -> Board:
         right=right,
         pins=pins,
         bottom_box="SWD: 3-pin DEBUG header",
-        lcd_sub="ST7789VW · 320×240 Landscape · 3.3 V SPI0 (18.75 MHz DMA)",
-        bl_note="PWM3 B 20 kHz PWM",
+        lcd_sub="ST7789VW · 320×240 Landscape · 3.3 V SPI1 (18.75 MHz DMA)",
+        bl_note="PWM1 A 20 kHz PWM",
         enc1_sub="PIO0 SM0 · K1 (Left Knob)",
         enc2_sub="PIO0 SM1 · K2 (Right Knob)",
         uart="UART0",
-        legend_tag={"bl": "PWM3", "e1a": "PIO0", "e1b": "PIO0", "e2a": "PIO0", "e2b": "PIO0"},
-        footer="DMA ch0=SPI0 TX | TIMER0 tick · PWM slice 3 · PIO0 SM0/SM1",
+        legend_tag={"bl": "PWM1", "e1a": "PIO0", "e1b": "PIO0", "e2a": "PIO0", "e2b": "PIO0"},
+        footer="DMA ch0=SPI1 TX | TIMER0 · PWM1A · PIO0 SM0/1 (ARM & RISC-V)",
         footnote=f"*Omit encoder +3.3V wire if using bare EC11 switches without pull-up breakout boards (RP2350 internal pull-ups enabled on {pull_ups(pins)}).",
-        notes=[f"LED {pins['led']}"] + GROUPED_NOTE,
+        notes=[f"LED {pins['led']}"],
     )
 
 
 def esp32p4_pico() -> Board:
+    # Waveshare ESP32-P4-Pico physical 2x20 headers, top view, USB-C (CH343P UART0) at top.
+    # Left header: pins 1..20 (GPIO54 LED, encoders on GPIO18/17/16/15/14/6).
+    # Right header: pins 40..21 (GND/3V3, LCD in exact 1:1 order on GPIO20/21/22/23/26/27).
+    left = [
+        Pin("GPIO54", led=True), Pin("GPIO19"), Pin("GND"),
+        Pin("GPIO18 E2_SW", "e2sw"), Pin("GPIO17 E2_A", "e2a"), Pin("GPIO16 E2_B", "e2b"),
+        Pin("GPIO15 E1_A", "e1a"), Pin("GND"), Pin("GPIO14 E1_B", "e1b"), Pin("GPIO6  E1_SW", "e1sw"),
+        Pin("GPIO5 (JTAG)"), Pin("GPIO4 (JTAG)"), Pin("GND"),
+        Pin("GPIO3 (JTAG)"), Pin("GPIO2 (JTAG)"),
+        Pin("GPIO8 (SCL)"), Pin("GPIO7 (SDA)"), Pin("GND"),
+        Pin("GPIO24 (DM)"), Pin("GPIO25 (DP)"),
+    ]
+    right = [
+        Pin("VBUS"), Pin("VSYS"), Pin("GND", "gnd"), Pin("EN"), Pin("3V3", "3v3"),
+        Pin("SCK  GPIO20", "sck"), Pin("MOSI GPIO21", "mosi"), Pin("GND"),
+        Pin("RST  GPIO22", "rst"), Pin("DC   GPIO23", "dc"), Pin("RUN"),
+        Pin("CS   GPIO26", "cs"), Pin("GND"), Pin("BL   GPIO27", "bl"),
+        Pin("GPIO32"), Pin("GPIO33"), Pin("GPIO46"), Pin("GND"), Pin("GPIO47"), Pin("GPIO48"),
+    ]
     pins = source_pins("esp32p4_pico", "GPIO")
-    funcs = {"tx": "U0_TX", "rx": "U0_RX"} | ENC_FUNCS
-    left, right = grouped(left_labels(pins, funcs), right_labels(pins), ("GND", "3V3"))
+    check_header("esp32p4_pico", left + right, pins, skip_nets={"tx", "rx"})
     return Board(
         out="wiring_esp32p4_pico.svg",
-        title="VMX Deck — ESP32-P4 Hardware Wiring Schematic",
-        subtitle=f"Waveshare ESP32-P4-Pico (ESP32-P4, 3.3 V logic) + GMT020-02 2.0-inch IPS LCD (ST7789VW, 320×240) + {SUB_TAIL}",
-        aria="Waveshare ESP32-P4-Pico to GMT020-02 ST7789 LCD, Dual Rotary Encoders, and UART0 Wiring Diagram",
+        title="VMX Deck — ESP32-P4-Pico Hardware Wiring Schematic",
+        subtitle="Waveshare ESP32-P4-Pico (ESP32-P4, 3.3 V logic, top view) + GMT020-02 2.0-inch IPS LCD (ST7789VW, 320×240) + Dual 5-Pin Rotary Encoders + Onboard USB-C UART0",
+        aria="Waveshare ESP32-P4-Pico to GMT020-02 ST7789 LCD, Dual Rotary Encoders, and Onboard UART0 Wiring Diagram",
         name="Waveshare ESP32-P4-Pico",
-        usb="USB",
+        usb="USB-C (UART0)",
         chip=("ESP32-P4", "2× RISC-V", "16 MB flash"),
         left=left,
         right=right,
         pins=pins,
-        bottom_box="JTAG: GPIO2–5",
+        bottom_box="USB-HS OTG: 4-pin MX1.25",
         lcd_sub="ST7789VW · 320×240 Landscape · 3.3 V SPI2 (20 MHz GDMA)",
         bl_note="LEDC ch 0 20 kHz PWM",
         enc1_sub="PCNT · K1 (Left Knob)",
         enc2_sub="PCNT · K2 (Right Knob)",
         uart="UART0",
         legend_tag={"bl": "LEDC", "e1a": "PCNT", "e1b": "PCNT", "e2a": "PCNT", "e2b": "PCNT"},
-        footer="GDMA=SPI2 TX | esp_timer tick · LEDC · PCNT · all via the GPIO matrix",
+        footer="GDMA=SPI2 TX | esp_timer · LEDC · PCNT | UART0 on top USB-C",
         footnote=f"*Omit encoder +3.3V wire if using bare EC11 switches without pull-up breakout boards (ESP32-P4 internal pull-ups enabled on {pull_ups(pins)}).",
-        notes=[f"LED {pins['led']}"] + GROUPED_NOTE,
+        notes=["LED GPIO54"],
+        onboard_uart_note=(
+            "Onboard USB-C UART0 (CH343P)",
+            "GPIO37 (TX) / GPIO38 (RX) · 115200 8N1",
+            "No USB-TTL adapter needed; deck link uses bottom USB-HS",
+        ),
     )
 
 
 def esp32s3_feather() -> Board:
+    # Adafruit ESP32-S3 Feather physical headers (16 left + 12 right bottom-aligned), top view, USB-C at top.
+    # Left (16 pins, rows 0..15): RST, 3V, 3V, GND, A0..A5 (encoders), SCK, MO, MI, RX, TX, D8/NC.
+    # Right (12 pins, rows 4..15): VBAT, EN, USB, D13 (LED), D12..D5 (LCD in exact 1:1 order!), SCL, SDA.
     gpio = source_pins("esp32s3_feather", "GPIO")
-    # The Feather's silkscreen names for the header pins the deck uses.
-    silk = {"GPIO35": "MO", "GPIO36": "SCK", "GPIO18": "A0", "GPIO17": "A1", "GPIO16": "A2", "GPIO15": "A3",
-            "GPIO14": "A4", "GPIO8": "A5", "GPIO39": "TX", "GPIO38": "RX"}
+    left: list[Pin | None] = [
+        Pin("RST"),
+        Pin("3V", "3v3"),
+        Pin("3V"),
+        Pin("GND", "gnd"),
+        Pin("A0/18 E2_SW", "e2sw"),
+        Pin("A1/17 E2_A", "e2a"),
+        Pin("A2/16 E2_B", "e2b"),
+        Pin("A3/15 E1_A", "e1a"),
+        Pin("A4/14 E1_B", "e1b"),
+        Pin("A5/8  E1_SW", "e1sw"),
+        Pin("SCK  GPIO36"),
+        Pin("MO   GPIO35"),
+        Pin("MI   GPIO37"),
+        Pin("RX/38 U0_RX", "rx"),
+        Pin("TX/39 U0_TX", "tx"),
+        Pin("TXD0"),
+    ]
+    right: list[Pin | None] = [
+        None, None, None, None,
+        Pin("VBAT"),
+        Pin("EN"),
+        Pin("USB"),
+        Pin("D13 GPIO13", led=True),
+        Pin("SCK  D12/12", "sck"),
+        Pin("MOSI D11/11", "mosi"),
+        Pin("RST  D10/10", "rst"),
+        Pin("DC   D9/9", "dc"),
+        Pin("CS   D6/6", "cs"),
+        Pin("BL   D5/5", "bl"),
+        Pin("SCL  GPIO4"),
+        Pin("SDA  GPIO3"),
+    ]
+    # Validate every net against board_pins.py (labels use shorthand digits like A0/18, D12/12).
+    for col in (left, right):
+        for row in col:
+            if not row:
+                continue
+            nums = re.findall(r"\d+", row.label)
+            if row.net in gpio:
+                expected_num = gpio[row.net].removeprefix("GPIO")
+                if expected_num not in nums:
+                    raise SystemExit(f"esp32s3_feather: row {row.label!r} does not match {row.net} ({gpio[row.net]})")
+            if row.led:
+                expected_num = gpio["led"].removeprefix("GPIO")
+                if expected_num not in nums:
+                    raise SystemExit(f"esp32s3_feather: LED row {row.label!r} does not match {gpio['led']}")
+
+    silk = {
+        "GPIO18": "A0", "GPIO17": "A1", "GPIO16": "A2", "GPIO15": "A3", "GPIO14": "A4", "GPIO8": "A5",
+        "GPIO12": "D12", "GPIO11": "D11", "GPIO10": "D10", "GPIO9": "D9", "GPIO6": "D6", "GPIO5": "D5",
+        "GPIO39": "TX", "GPIO38": "RX",
+    }
     pins = {n: f"{silk[g]}/{g}" if g in silk else g for n, g in gpio.items() if n != "led"}
-    funcs = {"tx": "U0_TX", "rx": "U0_RX"} | ENC_FUNCS
-    left, right = grouped(left_labels(pins, funcs), right_labels(pins), ("GND", "3V"))
-    # The modules and the legend name the Feather's silkscreen pins.
-    short = {n: p.split("/")[0] if p.startswith(("A", "TX", "RX", "MO", "SCK")) else p for n, p in pins.items()}
-    legend = {n: p.replace("/", " ") for n, p in pins.items()}
+    short = {n: silk.get(g, g) for n, g in gpio.items() if n != "led"}
+    legend = {n: f"{silk[g]} {g}" if g in silk else g for n, g in gpio.items() if n != "led"}
     return Board(
         out="wiring_esp32s3_feather.svg",
         title="VMX Deck — ESP32-S3 Feather Hardware Wiring Schematic",
-        subtitle=f"Adafruit ESP32-S3 Feather (ESP32-S3, 3.3 V logic) + GMT020-02 2.0-inch IPS LCD (ST7789VW, 320×240) + {SUB_TAIL}",
+        subtitle=f"Adafruit ESP32-S3 Feather (ESP32-S3, 3.3 V logic, top view) + GMT020-02 2.0-inch IPS LCD (ST7789VW, 320×240) + {SUB_TAIL}",
         aria="Adafruit ESP32-S3 Feather to GMT020-02 ST7789 LCD, Dual Rotary Encoders, and UART0 Wiring Diagram",
         name="Adafruit ESP32-S3 Feather",
         usb="USB-C",
@@ -331,9 +439,11 @@ def esp32s3_feather() -> Board:
         enc2_sub="PCNT · K2 (Right Knob)",
         uart="UART0",
         legend_tag={"bl": "LEDC", "e1a": "PCNT", "e1b": "PCNT", "e2a": "PCNT", "e2b": "PCNT"},
-        footer="GDMA=SPI2 TX | esp_timer tick · LEDC · PCNT · all via the GPIO matrix",
+        footer="GDMA=SPI2 TX (D12/D11 native FSPI) | esp_timer · LEDC · PCNT",
         footnote=f"*Omit encoder +3.3V wire if using bare EC11 switches without pull-up breakout boards (ESP32-S3 internal pull-ups enabled on {pull_ups({n: silk[gpio[n]] for n in ENC_NETS})}).",
-        notes=[f"LED {gpio['led']} (red)"] + GROUPED_NOTE,
+        row_y0=166,
+        row_dy=33,
+        notes=["LED D13 (red)"],
         legend_pins=legend,
     )
 
@@ -357,50 +467,95 @@ class Seg:
         return self.x1 == self.x2
 
 
-def row_y(i: int) -> int:
-    return ROW_Y0 + ROW_DY * i
+def row_y(board: Board, i: int) -> int:
+    return board.row_y0 + board.row_dy * i
 
 
-def net_rows(col: list[Pin | None]) -> dict[str, int]:
-    return {p.net: row_y(i) for i, p in enumerate(col) if p and p.net}
+def net_rows(board: Board, col: list[Pin | None]) -> dict[str, int]:
+    return {p.net: row_y(board, i) for i, p in enumerate(col) if p and p.net}
 
 
 def route(board: Board) -> list[Seg]:
-    left, right = net_rows(board.left), net_rows(board.right)
-    missing = [n for n in NETS if n not in left and n not in right]
+    left, right = net_rows(board, board.left), net_rows(board, board.right)
+    required = set(NETS) - (set(UART_NETS) if board.onboard_uart_note else set())
+    missing = [n for n in required if n not in left and n not in right]
     if missing:
         raise SystemExit(f"{board.out}: no header row for {', '.join(missing)}")
     lcd_y = {n: LCD_PIN_Y0 + LCD_PIN_DY * i for i, n in enumerate(LCD_ORDER)}
     segs: list[Seg] = []
 
-    # Power: GND down the left rail to the adapter, across the top to the
-    # LCD, and down the right rail to the encoders; 3V3 likewise.
-    gy, py = right["gnd"], right["3v3"]
-    if not (gy < lcd_y["gnd"] and py < lcd_y["3v3"]):
-        raise SystemExit(f"{board.out}: GND and 3V3 must sit above the LCD's pins")
-    for a, b in zip(sorted({90, 114, gy, 234}), sorted({90, 114, gy, 234})[1:]):
-        segs.append(Seg("gnd", 616, a, 616, b))
+    # Power: GND and 3V3 may sit on the right header (Black Pill, G474, Pico 2,
+    # ESP32-P4-Pico) or on the left header (ESP32-S3 Feather).
+    gnd_on_right = "gnd" in right
+    v33_on_right = "3v3" in right
+
+    # Right-side power trunk for LCD + encoders.
+    gy = right["gnd"] if gnd_on_right else 90
+    py = right["3v3"] if v33_on_right else 136
+
+    if gnd_on_right:
+        gnd_pts = sorted({90, 114, gy, lcd_y["gnd"]})
+        for a, b in zip(gnd_pts, gnd_pts[1:]):
+            segs.append(Seg("gnd", 616, a, 616, b))
+        segs.append(Seg("gnd", PIN_R_X, gy, 616, gy))
+    else:
+        ly = left["gnd"]
+        # Route from left GND out to dedicated outer GND rail (x=48) and up to top rail (y=90).
+        segs.append(Seg("gnd", 48, ly, PIN_L_X, ly))
+        gnd_pts = sorted({90, 114, lcd_y["gnd"]})
+        for a, b in zip(gnd_pts, gnd_pts[1:]):
+            segs.append(Seg("gnd", 616, a, 616, b))
+
+    # Shared GND rails: left rail down to UART (when external), top bridge, right rail to encoders.
+    left_gnd_bottom = UART_PIN_Y["gnd"] if not board.onboard_uart_note else (left["gnd"] if not gnd_on_right else 90)
+    if left_gnd_bottom > 90:
+        segs.append(Seg("gnd", 48, 90, 48, left_gnd_bottom))
+        segs.append(Seg("gnd", 48, 90, 616, 90))
+    if not board.onboard_uart_note:
+        segs.append(Seg("gnd", 48, UART_PIN_Y["gnd"], UART_PIN_X, UART_PIN_Y["gnd"]))
+
     segs += [
-        Seg("gnd", 48, 90, 48, 970), Seg("gnd", 1474, 114, 1474, 560),
+        Seg("gnd", 1474, 114, 1474, 560),
         Seg("gnd", ENC_POWER_X["enc1"][1], 560, ENC_POWER_X["enc1"][1], 584),
         Seg("gnd", ENC_POWER_X["enc2"][1], 560, ENC_POWER_X["enc2"][1], 584),
-        Seg("gnd", 48, 90, 616, 90), Seg("gnd", 48, 970, UART_PIN_X, 970),
-        Seg("gnd", PIN_R_X, gy, 616, gy), Seg("gnd", 616, 114, 1474, 114),
-        Seg("gnd", 920, 560, 1474, 560), Seg("gnd", 616, 234, LCD_PIN_X, 234),
+        Seg("gnd", 616, 114, 1474, 114),
+        Seg("gnd", ENC_POWER_X["enc1"][1], 560, 1474, 560),
+        Seg("gnd", 616, lcd_y["gnd"], LCD_PIN_X, lcd_y["gnd"]),
     ]
-    for a, b in zip(sorted({136, py, 266}), sorted({136, py, 266})[1:]):
-        segs.append(Seg("3v3", 576, a, 576, b))
+
+    if v33_on_right:
+        v33_pts = sorted({136, py, lcd_y["3v3"]})
+        for a, b in zip(v33_pts, v33_pts[1:]):
+            segs.append(Seg("3v3", 576, a, 576, b))
+        segs.append(Seg("3v3", PIN_R_X, py, 576, py))
+    else:
+        ly = left["3v3"]
+        # Route from left 3V pin out to x=226, up to y=94 (between GND at y=86 and USB-C at y=98) across to x=576.
+        top_3v_y = 95
+        segs += [
+            Seg("3v3", 226, ly, PIN_L_X, ly),
+            Seg("3v3", 226, top_3v_y, 226, ly),
+            Seg("3v3", 226, top_3v_y, 576, top_3v_y),
+            Seg("3v3", 576, top_3v_y, 576, lcd_y["3v3"]),
+        ]
+
     segs += [
         Seg("3v3", 1446, 136, 1446, 538),
         Seg("3v3", ENC_POWER_X["enc1"][0], 538, ENC_POWER_X["enc1"][0], 584),
         Seg("3v3", ENC_POWER_X["enc2"][0], 538, ENC_POWER_X["enc2"][0], 584),
-        Seg("3v3", PIN_R_X, py, 576, py), Seg("3v3", 576, 136, 1446, 136),
-        Seg("3v3", 810, 538, 1446, 538), Seg("3v3", 576, 266, LCD_PIN_X, 266),
+        Seg("3v3", 576, 136, 1446, 136),
+        Seg("3v3", ENC_POWER_X["enc1"][0], 538, 1446, 538),
+        Seg("3v3", 576, lcd_y["3v3"], LCD_PIN_X, lcd_y["3v3"]),
     ]
 
     # LCD: one trunk per wire between the board and the LCD, in header order.
-    for rank, net in enumerate(sorted(LCD_NETS, key=lambda n: right[n])):
-        x, ym, yl = LCD_TRUNK_X0 + LCD_TRUNK_DX * rank, right[net], lcd_y[net]
+    # Sort trunks so signals matching LCD order top->bottom get clean non-crossing trunks!
+    ordered_lcd = sorted(LCD_NETS, key=lambda n: right[n])
+    for rank, net in enumerate(ordered_lcd):
+        ym, yl = right[net], lcd_y[net]
+        # If ym >= yl (pins below LCD pins), lower pin goes further right -> rank ascending works;
+        # if ym < yl, higher pin goes further right -> pick trunk x cleanly.
+        x = LCD_TRUNK_X0 + LCD_TRUNK_DX * rank
         segs += [Seg(net, x, min(ym, yl), x, max(ym, yl)), Seg(net, PIN_R_X, ym, x, ym), Seg(net, x, yl, LCD_PIN_X, yl)]
 
     # Encoders: nested down the left side, the lowest header pin innermost.
@@ -408,10 +563,11 @@ def route(board: Board) -> list[Seg]:
         x, y, bus, ex = ENC_TRUNK_X0 - ENC_TRUNK_DX * rank, left[net], ENC_BUS_Y0 + ENC_BUS_DY * rank, ENC_PIN_X[net]
         segs += [Seg(net, x, y, x, bus), Seg(net, ex, ENC_PIN_Y, ex, bus), Seg(net, x, y, PIN_L_X, y), Seg(net, x, bus, ex, bus)]
 
-    # UART: outside the encoder wires, down to the adapter.
-    for rank, net in enumerate(sorted(UART_NETS, key=lambda n: -left[n])):
-        x, y, ay = UART_TRUNK_X0 - UART_TRUNK_DX * rank, left[net], UART_PIN_Y[net]
-        segs += [Seg(net, x, y, x, ay), Seg(net, x, y, PIN_L_X, y), Seg(net, x, ay, UART_PIN_X, ay)]
+    # UART: outside the encoder wires, down to the external adapter (if used).
+    if not board.onboard_uart_note:
+        for rank, net in enumerate(sorted(UART_NETS, key=lambda n: -left[n])):
+            x, y, ay = UART_TRUNK_X0 - UART_TRUNK_DX * rank, left[net], UART_PIN_Y[net]
+            segs += [Seg(net, x, y, x, ay), Seg(net, x, y, PIN_L_X, y), Seg(net, x, ay, UART_PIN_X, ay)]
     return segs
 
 
@@ -472,8 +628,8 @@ def render(board: Board) -> str:
     add(f"      .subtitle {{ font-family: {SANS}; font-size: 13px; fill: #8b949e; }}")
     add(f"      .mod-title {{ font-family: {SANS}; font-size: 14px; font-weight: 700; fill: #f0f6fc; }}")
     add(f"      .mod-sub {{ font-family: {MONO}; font-size: 11px; fill: #8b949e; }}")
-    add(f"      .pin-lbl {{ font-family: {MONO}; font-size: 11px; font-weight: 600; fill: #e6edf3; }}")
-    add(f"      .pin-dim {{ font-family: {MONO}; font-size: 10.5px; fill: #6e7681; }}")
+    add(f"      .pin-lbl {{ font-family: {MONO}; font-size: 10.5px; font-weight: 600; fill: #e6edf3; }}")
+    add(f"      .pin-dim {{ font-family: {MONO}; font-size: 10px; fill: #6e7681; }}")
     add(f"      .rail-lbl {{ font-family: {MONO}; font-size: 10px; font-weight: 700; letter-spacing: 1px; }}")
     add(f"      .legend-txt {{ font-family: {SANS}; font-size: 12px; fill: #e6edf3; }}")
     add("      .board-body { fill: #161b22; stroke: #30363d; stroke-width: 2; }")
@@ -492,8 +648,9 @@ def render(board: Board) -> str:
     add(f'  <text x="36" y="64" class="subtitle">{board.subtitle}</text>')
     add('  <line x1="36" y1="80" x2="1484" y2="80" stroke="#30363d" stroke-width="1"/>\n')
     add("  <!-- Dedicated Outer Power Rail Zone Shading & Labels -->")
-    add('  <rect x="20" y="80" width="38" height="904" rx="6" fill="#94a3b8" fill-opacity="0.04" stroke="#94a3b8" stroke-opacity="0.16" stroke-dasharray="4 4"/>')
-    add('  <text x="34" y="545" text-anchor="middle" transform="rotate(-90 34 545)" class="rail-lbl" fill="#94a3b8">DEDICATED GND RAIL</text>\n')
+    if not board.onboard_uart_note or "gnd" not in net_rows(board, board.right):
+        add('  <rect x="20" y="80" width="38" height="904" rx="6" fill="#94a3b8" fill-opacity="0.04" stroke="#94a3b8" stroke-opacity="0.16" stroke-dasharray="4 4"/>')
+        add('  <text x="34" y="545" text-anchor="middle" transform="rotate(-90 34 545)" class="rail-lbl" fill="#94a3b8">DEDICATED GND RAIL</text>\n')
     add('  <rect x="1418" y="102" width="82" height="474" rx="6" fill="#ef4444" fill-opacity="0.04" stroke="#94a3b8" stroke-opacity="0.18" stroke-dasharray="4 4"/>')
     add('  <text x="1433" y="340" text-anchor="middle" transform="rotate(-90 1433 340)" class="rail-lbl" fill="#ef4444">3.3V RAIL</text>')
     add('  <text x="1489" y="340" text-anchor="middle" transform="rotate(-90 1489 340)" class="rail-lbl" fill="#94a3b8">GND RAIL</text>\n')
@@ -535,12 +692,12 @@ def pin_dot(x: int, y: int, net: str | None, led: bool = False) -> str:
 def mcu_group(b: Board) -> list[str]:
     o = [f"  <!-- ======================== TOP-LEFT: {b.name.upper()} =========== -->", '  <g id="mcu-board">']
     o.append('    <rect x="240" y="112" width="264" height="624" rx="10" class="mcu-body"/>')
-    usb_w = max(60, 8 + 6 * len(b.usb))
+    usb_w = max(60, 12 + 6 * len(b.usb))
     o.append(f"    <!-- {b.usb} Port (Top) -->")
     o.append(f'    <rect x="{372 - usb_w // 2}" y="98" width="{usb_w}" height="24" rx="5" fill="#30363d" stroke="#8b949e" stroke-width="1.5"/>')
     o.append(f'    <text x="372" y="114" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#e6edf3">{b.usb}</text>\n')
     o.append("    <!-- Board Title -->")
-    o.append(f'    <text x="372" y="140" text-anchor="middle" class="mod-title">{b.name}</text>\n')
+    o.append(f'    <text x="372" y="139" text-anchor="middle" class="mod-title">{b.name}</text>\n')
     o.append("    <!-- Center Chip Silhouette -->")
     o.append('    <g transform="translate(372, 224) rotate(45)">')
     o.append('      <rect x="-26" y="-26" width="52" height="52" rx="4" class="pcb-ic"/>')
@@ -554,26 +711,26 @@ def mcu_group(b: Board) -> list[str]:
         o.append(f'    <circle cx="{x}" cy="{y}" r="4" fill="{LED_BLUE}"/>')
         o.append(f'    <text x="{x + 10}" y="{y + 4}" font-family="ui-monospace, monospace" font-size="9.5" fill="{LED_BLUE}">LED</text>')
     for i, line in enumerate(b.notes):
-        y = 626 + 18 * i
+        y = 696 - 16 * (len(b.notes) - 1 - i)
         if i == 0 and line.startswith("LED"):
             width = 5.7 * len(line)
             x0 = 372 - (width + 10) / 2
             o.append(f'    <circle cx="{n(round(x0 + 4))}" cy="{y - 4}" r="4" fill="{LED_BLUE}"/>')
-            o.append(f'    <text x="{n(round(x0 + 14))}" y="{y}" font-family="ui-monospace, monospace" font-size="9.5" fill="{LED_BLUE}">{line}</text>')
+            o.append(f'    <text x="{n(round(x0 + 14))}" y="{y}" font-family="ui-monospace, monospace" font-size="9.5" fill="{LED_BLUE}">{xml_escape(line)}</text>')
         else:
-            o.append(f'    <text x="372" y="{y}" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#8b949e">{line}</text>')
+            o.append(f'    <text x="372" y="{y}" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#8b949e">{xml_escape(line)}</text>')
     box_w = max(96, 14 + round(5.8 * len(b.bottom_box)))
     o.append(f'    <rect x="{372 - box_w // 2}" y="708" width="{box_w}" height="20" rx="3" fill="#1f2937" stroke="#30363d"/>')
     o.append(f'    <text x="372" y="722" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#8b949e">{b.bottom_box}</text>\n')
     for side, col, x in (("left", b.left, PIN_L_X), ("right", b.right, PIN_R_X)):
-        o.append(f"    <!-- {side.capitalize()} Header (x = {x}, y = {ROW_Y0}..{row_y(ROWS - 1)} step {ROW_DY}) -->")
+        o.append(f"    <!-- {side.capitalize()} Physical Header (x = {x}, y = {b.row_y0} step {b.row_dy}) -->")
         o.append(f'    <g id="mcu-{side}-pins">')
         for i, p in enumerate(col):
             if p is None:
                 continue
-            y = row_y(i)
-            cls = "pin-lbl" if p.net else "pin-dim"
-            tx = f'<text x="264" y="{y + 4}" class="{cls}">' if side == "left" else f'<text x="480" y="{y + 4}" text-anchor="end" class="{cls}">'
+            y = row_y(b, i)
+            cls = "pin-lbl" if (p.net or p.led) else "pin-dim"
+            tx = f'<text x="263" y="{y + 3.5}" class="{cls}">' if side == "left" else f'<text x="481" y="{y + 3.5}" text-anchor="end" class="{cls}">'
             o.append(f"      {pin_dot(x, y, p.net, p.led)}{tx}{p.label}</text>")
         o.append("    </g>\n" if side == "left" else "    </g>")
     o.append("  </g>\n")
@@ -642,9 +799,9 @@ LCD_PREVIEW = """    <!-- Authentic Landscape Screen Bezel & UI Preview (Right H
 def encoder_groups(b: Board) -> list[str]:
     o: list[str] = []
     specs = (
-        ("enc1", "BOTTOM-RIGHT 1: ENCODER 1 (SELECT / MUTE)", 704, "#22c55e", "756 644", "Encoder 1 — Select / Mode",
+        ("enc1", "BOTTOM-RIGHT 1: ENCODER 1 (SELECT / MODE)", 704, "#22c55e", "756 644", "Encoder 1 — Select / Mode",
          b.enc1_sub, "Sel · Push: Mode · Hold: Sleep", (("e1sw", "SW"), ("e1b", "DT"), ("e1a", "CLK"))),
-        ("enc2", "BOTTOM-RIGHT 2: ENCODER 2 (VOLUME / MODE)", 1066, "#3b82f6", "1132 651", "Encoder 2 — Volume / Mute",
+        ("enc2", "BOTTOM-RIGHT 2: ENCODER 2 (VOLUME / MUTE)", 1066, "#3b82f6", "1132 651", "Encoder 2 — Volume / Mute",
          b.enc2_sub, "Turn: Volume · Push: Mute", (("e2b", "DT"), ("e2a", "CLK"), ("e2sw", "SW"))),
     )
     for gid, banner, x0, colour, tip, title, sub, sub2, sigs in specs:
@@ -676,6 +833,16 @@ def encoder_groups(b: Board) -> list[str]:
 
 
 def uart_group(b: Board) -> list[str]:
+    if b.onboard_uart_note:
+        t1, t2, t3 = b.onboard_uart_note
+        o = ["  <!-- ======================== BOTTOM-LEFT: ONBOARD USB-C UART =========== -->", '  <g id="uart-module">']
+        o.append('    <rect x="148" y="892" width="440" height="98" rx="10" class="board-body"/>')
+        o.append(f'    <text x="168" y="924" class="mod-title">{t1}</text>')
+        o.append(f'    <text x="168" y="946" class="mod-sub">{t2}</text>')
+        o.append(f'    <text x="168" y="968" class="mod-sub">{t3}</text>')
+        o.append("  </g>\n")
+        return o
+
     rx, tx = b.pins["rx"], b.pins["tx"]
     w = max(len(rx), len(tx))
     o = ["  <!-- ======================== BOTTOM-LEFT: USB-TTL SERIAL ADAPTER ======== -->", '  <g id="uart-module">']
@@ -701,12 +868,14 @@ def legend(b: Board) -> list[str]:
     tag = {k: f" {v}" for k, v in b.legend_tag.items()}
     t = lambda net: tag.get(net, "")  # noqa: E731
     p = pins
+    uart_tx_lbl = f"{b.uart} TX ({p['tx']} onboard)" if b.onboard_uart_note else f"{b.uart} TX ({p['tx']}→RXD)"
+    uart_rx_lbl = f"{b.uart} RX ({p['rx']} onboard)" if b.onboard_uart_note else f"{b.uart} RX ({p['rx']}←TXD)"
     items = [
         ("sck", f"SCL / SCK ({p['sck']})"), ("mosi", f"SDA / MOSI ({p['mosi']})"), ("rst", f"LCD RST ({p['rst']})"),
         ("dc", f"LCD DC ({p['dc']})"), ("cs", f"LCD CS ({p['cs']})"), ("bl", f"BL PWM ({p['bl']}{t('bl')})"),
         ("e1a", f"Enc1 CLK ({p['e1a']}{t('e1a')})"), ("e1b", f"Enc1 DT ({p['e1b']}{t('e1b')})"), ("e1sw", f"Enc1 SW ({p['e1sw']})"),
         ("e2a", f"Enc2 CLK ({p['e2a']}{t('e2a')})"), ("e2b", f"Enc2 DT ({p['e2b']}{t('e2b')})"), ("e2sw", f"Enc2 SW ({p['e2sw']})"),
-        ("tx", f"{b.uart} TX ({p['tx']}→RXD)"), ("rx", f"{b.uart} RX ({p['rx']}←TXD)"),
+        ("tx", uart_tx_lbl), ("rx", uart_rx_lbl),
         ("3v3", "3.3 V Power Rail"), ("gnd", "GND Power Rail"),
     ]
     o = ["  <!-- ======================== LEGEND & SCHEMATIC SYMBOLS ================= -->"]
@@ -728,8 +897,8 @@ def legend(b: Board) -> list[str]:
         dash = ' stroke-dasharray="6 3"' if NETS[net][2] else ""
         o.append(f'  <line x1="{x}" y1="{y}" x2="{x + 26}" y2="{y}" class="wire" stroke="{NETS[net][0]}" stroke-width="3"{dash}/><text x="{x + 34}" y="{y + 4}" class="legend-txt">{text}</text>')
     o.append("\n  <!-- Footer Note -->")
-    o.append(f'  <text x="1464" y="1114" text-anchor="end" class="mod-sub">{b.footer}</text>')
-    o.append(f'  <text x="56" y="1130" class="mod-sub">{b.footnote}</text>')
+    o.append(f'  <text x="1464" y="1114" text-anchor="end" class="mod-sub">{xml_escape(b.footer)}</text>')
+    o.append(f'  <text x="56" y="1130" class="mod-sub">{xml_escape(b.footnote)}</text>')
     return o
 
 
@@ -748,6 +917,12 @@ def main() -> int:
             continue
         path.write_text(svg, encoding="utf-8")
         print(f"wrote {path.relative_to(REPO_ROOT)}")
+
+    # Also generate / check the per-board dual-30-row breadboard diagrams.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import generate_breadboard  # noqa: E402
+    stale += generate_breadboard.run(check=args.check)
+
     if stale:
         print("Out of date (run tools/docs/generate_wiring.py): " + ", ".join(stale), file=sys.stderr)
         return 1

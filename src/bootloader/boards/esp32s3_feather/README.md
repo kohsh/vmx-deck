@@ -17,7 +17,7 @@ board's own values:
 
 - `include/vmxdeck/bootloader_board/bl_board_params.h`: board ID `0xE5325301`,
   the 4 MB flash, the USB product ID, the update button (the VOL knob's
-  switch, GPIO8, active low) and the crash instruction. `bl_bsp.c`'s
+  switch, A0 / GPIO18, active low) and the crash instruction. `bl_bsp.c`'s
   `vmxDeckBlBsp()` and `embrBootEspidfConfigure()` (the test key in slot 0
   and the release key in slot 1) are compiled into both the 2nd-stage
   bootloader and update mode (`src/client/boards/esp32_common/family.cmake`).
@@ -28,3 +28,5 @@ board's own values:
 
 The bootloader has no screen on this board (no ESP display port in Embr Boot
 yet).
+
+API: [`vmxdeck_bootloader_board`](https://kohsh.github.io/vmx-deck/group__vmxdeck__bootloader__board.html).

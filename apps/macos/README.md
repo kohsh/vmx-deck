@@ -5,9 +5,10 @@ the output device and every app playing on it, each with volume, mute and a
 live level meter, and the status of each connection. **Add Device…** there
 shows a pairing code without opening Settings, and a network client waiting to
 be approved is listed with **Approve**, which pairs it without a code. A deck
-running older firmware than the app bundles (`Contents/Resources/client.embr`)
-is listed with **Update Firmware**, and the update's progress shows below the
-connections. It is also the host for
+running older firmware than the app bundles (`Contents/Resources/firmware/`,
+containing packages for all six supported boards matched automatically by
+board ID) is listed with **Update Firmware**, and the update's progress shows
+below the connections. It is also the host for
 hardware decks, network clients and the web mixer, so `server` isn't needed
 alongside it.
 

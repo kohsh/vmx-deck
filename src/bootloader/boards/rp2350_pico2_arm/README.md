@@ -12,3 +12,5 @@ The code, `bootloader.ld` and the flash map are the Pico 2's
 (`../rp2350_pico2_common/`, shared with the [RISC-V build](../rp2350_pico2_riscv/README.md));
 this directory holds the ISA's board ID and architecture
 (`bl_board_params.h`, `flash_map.cmake`).
+
+API: [`vmxdeck_bootloader_board`](https://kohsh.github.io/vmx-deck/group__vmxdeck__bootloader__board.html).

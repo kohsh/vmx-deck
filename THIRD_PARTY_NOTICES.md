@@ -14,8 +14,10 @@ license texts of the libraries it links, under `licenses/`.
 | [QR Code generator](https://github.com/nayuki/QR-Code-generator) | Host apps, server (pairing) | MIT (text below) |
 | [CLI11](https://github.com/CLIUtils/CLI11) | Server | BSD 3-Clause |
 | [{fmt}](https://github.com/fmtlib/fmt) | Server | MIT |
-| [FreeRTOS Kernel](https://github.com/FreeRTOS/FreeRTOS-Kernel) | Firmware | MIT |
-| [STM32CubeF4 HAL and CMSIS](https://github.com/STMicroelectronics/STM32CubeF4) | Firmware | BSD 3-Clause, Apache 2.0 |
+| [FreeRTOS Kernel](https://github.com/FreeRTOS/FreeRTOS-Kernel) | Firmware (STM32F4, STM32G4, RP2350) | MIT |
+| [STM32CubeF4](https://github.com/STMicroelectronics/STM32CubeF4) & [STM32CubeG4](https://github.com/STMicroelectronics/STM32CubeG4) HAL and CMSIS | Firmware (STM32F411CE, STM32G474CE) | BSD 3-Clause, Apache 2.0 |
+| [Raspberry Pi Pico SDK](https://github.com/raspberrypi/pico-sdk) | Firmware (RP2350 Pico 2 ARM & RISC-V) | BSD 3-Clause |
+| [ESP-IDF](https://github.com/espressif/esp-idf) | Firmware (ESP32-P4-Pico, ESP32-S3 Feather) | Apache 2.0 |
 | [.NET runtime](https://github.com/dotnet/runtime) | Windows app | MIT |
 | [Windows App SDK](https://github.com/microsoft/WindowsAppSDK) | Windows app | MIT |
 | [H.NotifyIcon](https://github.com/HavenDV/H.NotifyIcon) | Windows app | MIT |

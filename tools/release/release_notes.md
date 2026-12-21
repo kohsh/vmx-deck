@@ -5,23 +5,24 @@
 | macOS 26 (Apple silicon) | `VMX-Deck-@VERSION@-macos.dmg` | Open it and drag VMX Deck to Applications. |
 | Windows 10 (2004) and 11, x64 | `VMX-Deck-@VERSION@-windows-x64-setup.exe` | Installs for the current user; no administrator rights. `VMX-Deck-@VERSION@-windows-x64.zip` is the same app, portable. |
 | Server (command line) | `vmxdeck-server-@VERSION@-{macos-arm64,windows-x64,linux-x64}` | The host without a desktop app; `server --help`. |
-| Hardware deck (Black Pill STM32F411) | `vmxdeck-firmware-@VERSION@-blackpill-f411.embr` | The deck's firmware update. The apps carry it and offer **Update Firmware** to a deck running older firmware; Settings > Devices installs it or any other release on any deck with the bootloader; or `server --update-firmware <file>`. |
-| | `vmxdeck-firmware-@VERSION@-blackpill-f411-full.hex` | The USB bootloader with this firmware installed, for the one-time install over SWD (below). `….elf` holds the symbols. |
+| Hardware deck firmware (all 6 boards) | `vmxdeck-firmware-@VERSION@-<tag>.embr` | Signed USB update packages for each supported board (`blackpill-f411`, `weact-g474`, `pico2-rp2350-arm`, `pico2-rp2350-riscv`, `esp32p4-pico`, `esp32s3-feather`). The desktop apps bundle all six and match your deck automatically by board ID; or run `server --update-firmware <file>`. |
+| Hardware deck full images (one-time install) | `vmxdeck-firmware-@VERSION@-<tag>-full.{hex,uf2,bin}` | Bootloader + app combined for first-time flashing: `.hex` over SWD (`blackpill-f411`, `weact-g474`), `.uf2` over BOOTSEL USB (`pico2-rp2350-arm`, `pico2-rp2350-riscv`), or `.bin` via `esptool` (`esp32p4-pico`, `esp32s3-feather`). `….elf` holds debug symbols. |
 
-### Decks on v0.4.0 or earlier: a one-time install
+### One-Time Bootloader Install
 
-Since v0.5.0 the deck runs a USB bootloader, which installs firmware
-updates over USB with no debug probe. A deck from v0.4.0 or earlier doesn't
-have it yet, and moves over once, with a debug probe on its SWD header
-(SWDIO, SWCLK, GND), such as the WeAct Mini Debugger:
+Every supported board runs the Embr USB bootloader so future updates go over
+USB from the desktop apps with no debug probe. For a brand-new board (or a
+Black Pill on v0.4.0 or earlier), install the matching `-full` image once:
 
-```
-python3 tools/firmware/install_bootloader.py --image vmxdeck-firmware-@VERSION@-blackpill-f411-full.hex
-```
+- **STM32F411 Black Pill / STM32G474 WeAct (SWD):**
+  `python3 tools/firmware/install_bootloader.py --mcu stm32f4|stm32g4 --image vmxdeck-firmware-@VERSION@-<tag>-full.hex`
+- **Raspberry Pi Pico 2 ARM / RISC-V (BOOTSEL USB):**
+  Hold BOOTSEL while plugging in and copy `vmxdeck-firmware-@VERSION@-pico2-rp2350-<isa>-full.uf2` onto the `RP2350` drive (or flash with `picotool`).
+- **Waveshare ESP32-P4-Pico / Adafruit ESP32-S3 Feather (`esptool`):**
+  `python3 tools/firmware/install_bootloader.py --mcu esp32p4|esp32s3 --image vmxdeck-firmware-@VERSION@-<tag>-full.bin --port <port>`
 
-(from a checkout of the repository at this tag, with OpenOCD installed; add
-`--probe stlink` for an ST-Link). After that, updates come from the apps.
-See [Flashing](https://kohsh.github.io/vmx-deck/topic_hardware.html).
+After that, updates come straight from the desktop apps. See
+[Flashing](https://kohsh.github.io/vmx-deck/topic_hardware.html#flashing).
 
 Checksums are in `SHA256SUMS`. Each file's build provenance can be checked
 with `gh attestation verify <file> -R kohsh/vmx-deck`.

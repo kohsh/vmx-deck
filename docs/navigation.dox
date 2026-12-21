@@ -43,23 +43,33 @@ What the build produces, by C4 level. Each library's API is under the
 
 VMX Deck builds directly on [Embr](https://kohsh.github.io/embr/) (pinned in
 `cmake/VmxDeckEmbr.cmake` and synced into `.embr/src` by `sim/embr_paths.py`):
-- **Firmware building blocks:** `embr::codec`, `embr::os` / `embr::os_freertos`,
-  `embr::hal` / `embr::hal_backend`, `embr::drv` (the six peripheral drivers),
-  and `embr::board_stm32f411ce_blackpill`.
+- **Firmware building blocks:** `embr::codec`, `embr::os` / `embr::os_freertos` /
+  `embr::os_espidf`, `embr::hal` / `embr::hal_backend` (`stm32f4`, `stm32g4`,
+  `rp2350`, `espidf`), `embr::drv` (the six peripheral drivers), and the bare
+  board packages (`embr::board_stm32f411ce_blackpill`,
+  `embr::board_stm32g474ce_weact`, `embr::board_rp2350_pico2`; ESP-IDF boards
+  use ESP-IDF start-up).
 - **Embr Boot:** `embr::boot_image`, `embr::boot_protocol`,
-  `embr::boot_contract`, `embr::boot_core`, `embr::boot_port_stm32f4` (and
-  `_display`), `embr::boot_app` / `embr::boot_app_stm32f4`, `embr::boot_update`
+  `embr::boot_contract`, `embr::boot_core`, the per-family bootloader ports
+  (`embr::boot_port_stm32f4`, `embr::boot_port_stm32g4`, `embr::boot_port_rp2350`
+  and their `_display` targets, plus `embr::boot_port_espidf`), `embr::boot_app`
+  and its per-family app ports (`embr::boot_app_stm32f4`, `stm32g4`, `rp2350`,
+  `espidf`), `embr::boot_update`
   (`DeviceUpdater`, `ReleaseCatalog`, `LinkByteTransport`), `embr::boot_bench`
   (`FirmwareBench`, `BenchHost`, `BenchSidebar`), and `embr_boot_tool`.
 - **Embr Link:** `embr::link_transport`, `embr::link_serial`,
   `embr::link_channel`, `embr::link_pairing`, and `embr::link_secure`.
 - **Digital twins & test support:** `embr::sim_panel` (front-panel engine),
   `embr::sim_test_support` (cross-platform PTY/socket test helpers), and Embr's
-  Renode peripheral models (`EmbrSt7789`, `EmbrQuadEncoder`, `EmbrPanelBridge`,
-  `EmbrUsbOtgFs`, `EmbrStm32F4Flash`).
+  multi-board Renode peripheral models (`EmbrSt7789`, `EmbrQuadEncoder`,
+  `EmbrRp2350PioEncoder`, `EmbrEspPcnt`, `EmbrEspLedc`, `EmbrPanelBridge`,
+  `EmbrUsbOtgFs`, `EmbrStm32UsbFs`, `EmbrRp2350Usb`, `EmbrStm32F4Flash`,
+  `EmbrStm32G4Flash`, `EmbrRp2350Flash`, `EmbrEspSpiFlash`, and the ESP32-P4/S3
+  SoC models).
 - **CMake & Python tooling:** Embr's firmware/toolchain CMake recipes
-  (`EmbrFirmwareTarget`, `EmbrArmToolchain`, `EmbrStm32`, `EmbrBootApp`,
-  `EmbrFirmwareVsBridge`) and Python packages (`embr.workbench` powering
+  (`EmbrFirmwareTarget`, `EmbrArmToolchain`, `EmbrRiscvToolchain`, `EmbrStm32`,
+  `EmbrPicoSdk`, `EmbrEspIdf`, `EmbrBootApp`, `EmbrFirmwareVsBridge`) and
+  Python packages (`embr.workbench` powering
   `vmxdeck.py`, `embr.e2e`, `embr.emulator`, `embr.tour`, `embr.board_spec`,
   `embr.renode.boot_e2e`, `embr.boot.*`, `embr.docs.*`, `embr.format_code`,
   `embr.release`).
@@ -76,6 +86,9 @@ VMX Deck builds directly on [Embr](https://kohsh.github.io/embr/) (pinned in
 - @subpage target_src_web_service
 - @subpage target_src_web_assets
 - @subpage target_src_bootloader_boards_stm32f411ce_blackpill
+- @subpage target_src_bootloader_boards_stm32g474ce_weact
+- @subpage target_src_bootloader_boards_rp2350_pico2_arm
+- @subpage target_src_bootloader_boards_rp2350_pico2_riscv
 - @subpage target_src_bootloader_boards_esp32p4_pico
 - @subpage target_src_bootloader_boards_esp32s3_feather
 */

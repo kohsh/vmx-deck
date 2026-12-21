@@ -14,7 +14,7 @@ tiers and lists every suite.
 | `support/` | `WebSocketTestClient` for `WebListenerTest` (cross-platform PTY and socket test helpers come from Embr's `embr::sim_test_support`) |
 
 ```console
-ctest --preset host-debug                 # also host-release, host-asan, host-tsan
-python3 sim/renode/run_e2e.py             # Tier 5: the firmware in Renode (10 checks)
-python3 sim/renode/run_bootloader_e2e.py  # Tier 5: bootloader & deck updates in Renode (E1-E14)
+ctest --preset host-debug                               # also host-release, host-asan, host-tsan
+python3 sim/renode/run_e2e.py --board <board>           # Tier 5: firmware in Renode (10 checks, any of 6 boards)
+python3 sim/renode/run_bootloader_e2e.py --board <board> # Tier 5: bootloader & deck updates in Renode (E1-E14)
 ```

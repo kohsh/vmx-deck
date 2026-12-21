@@ -15,16 +15,25 @@ Embr Boot's C11 libraries (host and firmware), and this deck's board:
 - [Embr Boot Protocol](https://github.com/kohsh/embr/blob/main/src/boot/protocol/README.md): the frozen wire protocol
 - [Embr Boot Contract](https://github.com/kohsh/embr/blob/main/src/boot/contract/README.md): the slot words, mailbox and info block
 - [Embr Boot Core](https://github.com/kohsh/embr/blob/main/src/boot/core/README.md): the boot decision and the update session
-- [Bootloader Board](boards/stm32f411ce_blackpill/README.md): the Black Pill's flash map, and (firmware) its BSP for the port
+- Bootloader Boards (flash map and firmware BSP per board):
+  - [WeAct STM32F411CE Black Pill](boards/stm32f411ce_blackpill/README.md)
+  - [WeAct STM32G474CE](boards/stm32g474ce_weact/README.md)
+  - [Raspberry Pi Pico 2 (ARM)](boards/rp2350_pico2_arm/README.md)
+  - [Raspberry Pi Pico 2 (RISC-V)](boards/rp2350_pico2_riscv/README.md)
+  - [Waveshare ESP32-P4-Pico](boards/esp32p4_pico/README.md)
+  - [Adafruit ESP32-S3 Feather](boards/esp32s3_feather/README.md)
 
 Embr Boot's host side (C++20):
 
 - [Embr Boot Update](https://github.com/kohsh/embr/blob/main/src/boot/update/README.md): packages, the protocol client, the updater
 - [Embr Boot Tool](https://github.com/kohsh/embr/blob/main/src/boot/tool/README.md): the test host CLI
 
-Firmware (STM32F411):
+Firmware:
 
-- [Embr Boot Port: STM32F4](https://github.com/kohsh/embr/blob/main/src/boot/port/stm32f4/README.md): the lite HAL the firmware runs on
+- Embr Boot Ports: [STM32F4](https://github.com/kohsh/embr/blob/main/src/boot/port/stm32f4/README.md),
+  [STM32G4](https://github.com/kohsh/embr/blob/main/src/boot/port/stm32g4/README.md),
+  [RP2350](https://github.com/kohsh/embr/blob/main/src/boot/port/rp2350/README.md), and
+  [ESP-IDF](https://github.com/kohsh/embr/blob/main/src/boot/port/espidf/README.md)
 - [Bootloader Firmware](firmware/bootloader/README.md): the bootloader image
 - [Bootloader Test Apps](firmware/test_app/README.md): five apps that exercise the boot contract
 

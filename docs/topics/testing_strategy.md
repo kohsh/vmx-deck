@@ -4,7 +4,7 @@ Layered five-tier verification strategy spanning pure C11 wire & embedded client
 
 ## Overview & Five-Tier Validation Pyramid
 
-VMX Deck is architected so that every defect is caught at the fastest, cheapest layer capable of exposing it — from sub-millisecond sanitizer-instrumented C11 unit tests all the way up to full ARM Cortex-M4F instruction-level FreeRTOS emulation with virtual ST7789VW SPI LCD and rotary encoders — without requiring physical STM32 hardware or active OS audio playback.
+VMX Deck is architected so that every defect is caught at the fastest, cheapest layer capable of exposing it — from sub-millisecond sanitizer-instrumented C11 unit tests all the way up to instruction-level FreeRTOS emulation across all six supported boards (Cortex-M4F, Cortex-M33, Hazard3/ESP32-P4 RISC-V, and Xtensa LX7) with virtual ST7789VW SPI LCD and rotary encoders — without requiring physical hardware or active OS audio playback.
 *(Click any box in the diagrams below to jump directly to its API documentation.)*
 
 @dot "Five-Tier Validation Pyramid"
@@ -15,11 +15,11 @@ digraph testing_pyramid {
     edge [fontname="Helvetica", fontsize=10, color="#6272a4"];
 
     subgraph cluster_l5 {
-        label="Tier 5: Full-ELF STM32F411CE Emulation (Renode + Real server)";
+        label="Tier 5: Full-ELF Multi-Board Emulation (Renode + Real server)";
         style="rounded,dashed";
         color="#ec4899";
         fontcolor="#6272a4";
-        renode_e2e [label="sim/renode/run_e2e.py (10 Automated E2E Checks) & sim/run_emulator.py (Interactive SDL2)\nExact ARM Cortex-M4F client.elf + FreeRTOS V11.3.3 <-> USART1 or USB OTG_FS <-> server --mock-mixer\n(verifies NVIC, TIM11, SPI1+DMA2 ST7789VW, TIM3/4 encoders, PB3/8 debounce, TIM2 PWM, PC13 LED)", fillcolor="#fce7f3", color="#db2777", URL="\ref client/main.c"];
+        renode_e2e [label="sim/renode/run_e2e.py (10 Automated E2E Checks) & sim/run_emulator.py (Interactive SDL2)\nExact board firmware + FreeRTOS (6 targets: STM32F4/G4, RP2350 ARM/RISC-V, ESP32-P4/S3) <-> UART or USB <-> server --mock-mixer\n(verifies IRQs, timebase, SPI+DMA ST7789VW, quadrature encoders, button debounce, PWM/LEDC backlight, status LED)", fillcolor="#fce7f3", color="#db2777", URL="\ref client/main.c"];
     }
 
     subgraph cluster_l4 {
@@ -83,11 +83,11 @@ digraph testing_pyramid {
 | :--- | :---: | :---: |
 | Buffer overruns, integer overflows, UB, strip-clipping OOB | **Yes** (instant ASan/UBSan on every build) | Secondary |
 | Snapshot ordering, cursor persistence, peak-hold decay, volume coalescing & hold | **Yes** (deterministic millisecond-exact unit tests) | Verified end-to-end |
-| FreeRTOS `V11.3.3` scheduling, `SVC`/`PendSV`/`SysTick`, mutexes, task stack HWM | No (host has no RTOS) | **Yes** (real Cortex-M4F kernel execution) |
-| NVIC interrupt priority nesting (`>= configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY`), `TIM11` HAL timebase | No | **Yes** (real NVIC & timer IRQs) |
-| `USART1` RXNE/TXE ISRs, `SPI1` + `DMA2_Stream3` + `__REV16` byte-swap, ST7789VW commands | No | **Yes** (real peripheral register & DMA path) |
-| USB `OTG_FS` through the STM32 HAL PCD driver: enumeration, CDC bulk data, suspend and resume | Driver logic tested in Embr (`embr_drv_tests`, mock PCD) | **Yes** (HAL IRQ handler against `EmbrUsbOtgFs.cs`) |
-| `TIM3`/`TIM4` quadrature encoder counters, `PB3`/`PB8` debouncer, `TIM2_CH2` PWM backlight duty | No | **Yes** (real GPIO/timer reads & `CCR2` inspection) |
+| FreeRTOS scheduling (`V11.3.3` / ESP-IDF SMP), context switches, mutexes, task stack HWM | No (host has no RTOS) | **Yes** (real MCU execution across all 6 boards) |
+| Interrupt priority nesting and HAL timebase timer | No | **Yes** (real NVIC / CLIC / Xtensa IRQs & timebase) |
+| UART ISRs, SPI + DMA/GDMA + byte-swap, ST7789VW commands | No | **Yes** (real peripheral register & DMA path) |
+| USB device controller through Embr's PCD drivers: enumeration, CDC bulk data, suspend and resume | Driver logic tested in Embr (`embr_drv_tests`, mock PCD) | **Yes** (real IRQ handler against each board's USB twin) |
+| Quadrature encoder counters (`TIM` / `PIO0` / `PCNT`), button debouncer, PWM/LEDC backlight duty | No | **Yes** (real GPIO/timer/PCNT/PWM reads & inspection) |
 
 ---
 
@@ -145,7 +145,7 @@ Key fault-injection capabilities exercised by Tiers 1–3:
   (every mode, all three Diagnostics pages, every Settings row, scrolled lists, mute / read-only rows,
   waiting overlays, sleep) and compares a 64-bit FNV-1a hash of each framebuffer with values
   recorded from the reference layout. It also pins `vmxDeckUiPeakDirtyMask()` per mode. Any change to
-  what the Black Pill panel shows fails it; a deliberate visual change updates the table, and the
+  what the 320×240 deck panel shows fails it; a deliberate visual change updates the table, and the
   failure message prints the new hash.
 
 ---
@@ -197,25 +197,22 @@ digraph twoprocess_topologies {
 
 ## Full-ELF Hardware-in-the-Loop Emulation (Tier 5)
 
-Tier 5 runs on every deck board: `run_e2e.py` and `run_bootloader_e2e.py`
-take `--board` (default `stm32f411ce_blackpill`), and CI runs both suites on
-all six boards ([Emulation](emulation.md#other-boards) lists each board's
-twin). The walkthrough below is the Black Pill's; the other boards' checks
-are the same, on their own peripherals (the G474's `TIM`s and `USB_FS`, the
-RP2350's PIO encoders and `UART0`, the ESP32s' PCNT, LEDC and DWC2 USB, with
-the ESP32 twins booting from the chip's real mask ROM).
+Tier 5 runs identically across all six deck boards: `run_e2e.py` and
+`run_bootloader_e2e.py` take `--board <board>`, and CI runs both suites on
+all six boards ([Emulation](emulation.md#supported-board-twins) lists each
+board's twin).
 
-Tier 5 closes the gap between host-compiled unit tests and physical Black Pill hardware by loading the
-**exact cross-compiled firmware** (with zero `#ifdef SIMULATOR` branches) into
+Tier 5 closes the gap between host-compiled unit tests and physical bench hardware by loading each
+board's **exact cross-compiled firmware** (with zero `#ifdef SIMULATOR` branches) into
 [Renode](https://renode.io/), as a deck runs it: the USB bootloader, which starts
-`build/firmware-debug/src/client/client.bin` on trial from its slot, loaded from the full image a
+`build/<preset>/src/client/client.bin` on trial from its slot, loaded from the full image a
 release ships (`sim/renode/deck_firmware.py`), so the app must keep the bootloader's watchdog fed
-and confirm itself. The emulated STM32F411CE executes real ARM Cortex-M4F
-instructions, boots **FreeRTOS `V11.3.3`** (`ProtocolTask`, `InputTask`, `DisplayTask`), talks over
-emulated `USART1` (`PA9`/`PA10`), or USB-C through an emulated `OTG_FS` controller and computer
-(`EmbrUsbOtgFs.cs`), to the real host `server` executable, drives `SPI1` + `DMA2_Stream3`
-into a custom C# `ST7789VW` SPI peripheral (`EmbrPanelBridge.cs`), reads hardware quadrature counters
-(`TIM3`/`TIM4`) and pushbuttons (`PB3`/`PB8`), and updates `TIM2_CH2` PWM (`PA1`) and `PC13`.
+and confirm itself. The emulated MCU executes real target instructions, boots FreeRTOS
+(`ProtocolTask`, `InputTask`, `DisplayTask`, `HealthTask`), talks over its emulated debug UART or
+USB device controller to the real host `server` executable, drives SPI + DMA/GDMA into Embr's C#
+`ST7789VW` SPI peripheral (`EmbrSt7789.cs` + `EmbrPanelBridge.cs`), reads hardware quadrature
+counters (`TIM3`/`TIM4`, `PIO0`, or `PCNT`) and pushbuttons, and updates its PWM/LEDC backlight
+and status LED.
 
 @dot "Tier 5 Full-ELF Renode Emulation Topology"
 digraph renode_hil {
@@ -227,38 +224,38 @@ digraph renode_hil {
     srv [label="Host server process\n(--mock-mixer or CoreAudio/WASAPI)\n127.0.0.1:9000", fillcolor="#dbeafe", color="#2563eb", URL="\ref server/main.cpp"];
 
     subgraph cluster_renode {
-        label="Renode STM32F411CE Emulator (stm32f411ce_vmxdeck.repl)";
+        label="Renode Multi-Board Emulator (sim/renode/<board>.repl)";
         style="rounded";
         color="#db2777";
         fontcolor="#9d174d";
 
-        elf [label="Exact client.elf (ARM Cortex-M4F)\nFreeRTOS V11.3.3 | TIM11 | vmxdeck_client_core\nProtocolTask | InputTask | DisplayTask", fillcolor="#fce7f3", color="#db2777", URL="\ref client/main.c"];
-        usart [label="STM32_UART (USART1) or EmbrUsbOtgFs.cs (OTG_FS)\nRXNE/TXE ISRs or USB CDC bulk endpoints", fillcolor="#ffedd5", color="#ea580c", URL="https://kohsh.github.io/embr/group__embr__drv__serial__usb.html"];
-        hw [label="Embr Renode Panel Models\nEmbrSt7789.cs (SPI1+DMA2) | EmbrQuadEncoder.cs (TIM3/4)\nEmbrPanelBridge.cs (PB3/8 + TIM2 CCR2 + PC13)", fillcolor="#fef3c7", color="#d97706", URL="https://kohsh.github.io/embr/topic_digital_twins.html"];
+        elf [label="Exact Board Firmware (6 Targets)\nFreeRTOS | Timebase | vmxdeck_client_core\nProtocolTask | InputTask | DisplayTask | HealthTask", fillcolor="#fce7f3", color="#db2777", URL="\ref client/main.c"];
+        usart [label="Board UART (USART1 / UART0) or USB Twin\nUART ISRs or USB CDC bulk endpoints", fillcolor="#ffedd5", color="#ea580c", URL="https://kohsh.github.io/embr/group__embr__drv__serial__usb.html"];
+        hw [label="Embr Renode Panel Models\nEmbrSt7789.cs (SPI+DMA) | Quadrature Twin (TIM/PIO/PCNT)\nEmbrPanelBridge.cs (Switches + PWM/LEDC + Status LED)", fillcolor="#fef3c7", color="#d97706", URL="https://kohsh.github.io/embr/topic_digital_twins.html"];
 
-        usart -> elf [label="IRQ 37", dir=both];
-        elf -> hw [label="SPI1/DMA2/GPIO/TIM", dir=both];
+        usart -> elf [label="IRQ", dir=both];
+        elf -> hw [label="SPI/DMA/GPIO/PWM", dir=both];
     }
 
     panel [label="client_front_panel_sim (SDL2 GUI)\nor run_e2e.py (Headless 10-Check Suite)\n127.0.0.1:9100", fillcolor="#d1fae5", color="#059669", URL="\ref client_front_panel_sim/main.cpp"];
 
-    srv -> usart [label="COBS + CRC-16\n(TCP UART relay)", dir=both];
+    srv -> usart [label="COBS + CRC-16\n(TCP relay)", dir=both];
     hw -> panel [label="RGB565 + BL + LED ->\n<- Knob detents & SW", dir=both];
 }
 @enddot
 
-The automated headless suite [`sim/renode/run_e2e.py`](https://github.com/kohsh/vmx-deck/blob/main/sim/renode/run_e2e.py) verifies 10 full-system assertions against the deck:
-1. **FreeRTOS Boot & Initial Display Flush:** Confirms `client.elf` boots `vTaskStartScheduler()`, runs Embr's `embrDrvSt7789Init()`, flushes all 10 ping-pong strips over `SPI1`+`DMA2_Stream3`, and powers `TIM2_CH2` backlight to `100%`. The panel size comes from the board's `spec.h` (read by `tools/board/board_spec.py`, wrapping `embr.board_spec`), and the suite fails with an explicit message if `EmbrPanelBridge.cs` frames advertise a different size, i.e. if the `.repl` panel `width:` / `height:` drift from the board package.
-2. **Handshake & Snapshot Sync:** Connects the `USART1` relay to `server --mock-mixer`, confirms `VMXDECK_MSG_CLIENT_HELLO` → `VMXDECK_MSG_SERVER_HELLO` → `VMXDECK_MSG_SNAPSHOT_BEGIN`/`END`, asserts `PC13` LED turns solid ON, and confirms the LCD transitions from Waiting to synced Mixer List.
-3. **Hardware Encoder Volume Control:** Injects `+5` detents into `TIM3` (Encoder 2) and asserts the real `server` logs `RX SET_DEVICE_VOLUME -> ACK(OK)`.
-4. **Hardware Pushbutton Mute Toggle:** Drives `PB3` low/high across the `20 ms` debouncer (Embr's `embrDrvEncoderPoll()`) and asserts the real `server` logs `RX SET_DEVICE_MUTE -> ACK(OK)`.
-5. **Settings PWM Backlight Control:** Cycles to Settings mode via `PB8`, navigates to `LCD Backlight PWM`, turns Encoder 2 `-3` detents, and verifies real `TIM2->CCR2` drops from `100%` to `70%`.
-6. **All 5 Modes Distinctly Rendered:** Cycles through Mixer List, Focus Big VU, Console Fader Bank, Settings, and Link Diagnostics, verifying SHA-256 distinct 320×240 RGB565 framebuffers decoded off the `SPI1` wire.
-7. **Long-Press Sleep & Wake:** Holds `PB8` low past `VMXDECK_BTN_LONG_PRESS_MS` (`700 ms`), asserts `TIM2->CCR2 == 0%` and an all-black framebuffer, then nudges Encoder 1 and verifies immediate wake back to `70%` backlight.
+The automated headless suite [`sim/renode/run_e2e.py`](https://github.com/kohsh/vmx-deck/blob/main/sim/renode/run_e2e.py) verifies 10 full-system assertions against every deck board:
+1. **FreeRTOS Boot & Initial Display Flush:** Confirms the firmware boots FreeRTOS, runs Embr's `embrDrvSt7789Init()`, flushes all 10 ping-pong strips over SPI+DMA, and powers the PWM/LEDC backlight to `100%`. The panel size comes from the board's `spec.h` (read by `tools/board/board_spec.py`, wrapping `embr.board_spec`), and the suite fails with an explicit message if `EmbrPanelBridge.cs` frames advertise a different size, i.e. if the `.repl` panel `width:` / `height:` drift from the board package.
+2. **Handshake & Snapshot Sync:** Connects the debug UART relay to `server --mock-mixer`, confirms `VMXDECK_MSG_CLIENT_HELLO` → `VMXDECK_MSG_SERVER_HELLO` → `VMXDECK_MSG_SNAPSHOT_BEGIN`/`END`, asserts the status LED turns solid ON, and confirms the LCD transitions from Waiting to synced Mixer List.
+3. **Hardware Encoder Volume Control:** Injects `+5` detents into Encoder 2 (K2) and asserts the real `server` logs `RX SET_DEVICE_VOLUME -> ACK(OK)`.
+4. **Hardware Pushbutton Mute Toggle:** Drives Encoder 2's switch low/high across the `20 ms` debouncer (Embr's `embrDrvEncoderPoll()`) and asserts the real `server` logs `RX SET_DEVICE_MUTE -> ACK(OK)`.
+5. **Settings PWM Backlight Control:** Cycles to Settings mode via Encoder 1's switch, navigates to `LCD Backlight PWM`, turns Encoder 2 `-3` detents, and verifies real PWM/LEDC duty drops from `100%` to `70%`.
+6. **All 5 Modes Distinctly Rendered:** Cycles through Mixer List, Focus Big VU, Console Fader Bank, Settings, and Link Diagnostics, verifying SHA-256 distinct 320×240 RGB565 framebuffers decoded off the SPI wire.
+7. **Long-Press Sleep & Wake:** Holds Encoder 1's switch low past `VMXDECK_BTN_LONG_PRESS_MS` (`700 ms`), asserts backlight duty `== 0%` and an all-black framebuffer, then nudges Encoder 1 and verifies immediate wake back to `70%` backlight.
 
-Checks 8-10 boot the deck again on USB-C (`vmxdeck_client_usb.resc`): `EmbrUsbOtgFs.cs` models the `OTG_FS` controller and the computer on the other end of the cable, and the server runs with a 3 s heartbeat timeout.
+Checks 8-10 boot the deck again on USB (`vmxdeck_client_usb.resc` + each board's `vmxdeck_usb_*.resc`): Embr's USB device and host twins model the board's USB controller and the computer on the other end of the cable, and the server runs with a 3 s heartbeat timeout.
 
-8. **USB Enumeration:** The firmware finds the `OTG_FS` core, picks USB over `USART1`, and the emulated computer configures its CDC device (descriptors, address, `SET_CONFIGURATION`).
+8. **USB Enumeration:** The firmware detects the USB controller, picks USB over its debug UART, and the emulated computer configures its CDC device (descriptors, address, `SET_CONFIGURATION`).
 9. **Idle Suspend, Then Open:** The computer suspends the bus before any app has the port open (macOS does this to an idle device), then an app opens it (resume, `SET_LINE_CODING`, DTR): the deck must say hello and sync.
 10. **Sleep and Wake:** The computer suspends the bus for longer than the heartbeat timeout (a closed laptop lid), so the server drops the session, then resumes it without reconfiguring the deck or repeating DTR, as a real host does: the deck must say hello again and resync.
 
@@ -297,7 +294,7 @@ Both 9 and 10 fail on the firmware before the suspend fix (it forgot its configu
 | **4** | **Tools.FirmwareTools** ([`tests/tools/test_firmware_tools.py`](https://github.com/kohsh/vmx-deck/blob/main/tests/tools/test_firmware_tools.py)) | `tools/firmware/full_image.py`, `install_bootloader.py`, `validate_images.py` | Verifies VMX Deck's thin wrappers around Embr's `embr.boot.full_image`, `embr.boot.install_bootloader` and `embr.boot.validate_images` (whose full rule checks live in Embr's `BootTools.Python`): reading each board's flash map into a valid full image (Intel HEX, RP2350 UF2, ESP32 whole-flash `.bin`), delegating `--dry-run` output with VMX Deck wording, and finding the deck's images in a build (and in a Visual Studio build's inner Ninja tree). |
 | **4** | **Tools.ReleasePackage** ([`tests/tools/test_release_package.py`](https://github.com/kohsh/vmx-deck/blob/main/tests/tools/test_release_package.py)) | `tools/release/package.py` | The multi-board release: the board table matches `BoardCatalog.cpp`'s release tags and `release.yml`'s firmware matrix, each board's assets are named by its tag with the right full-image format, and packaging refuses a release missing a board's asset or carrying a package whose header names another board. |
 | **4** | **Tools.Boards** ([`tests/tools/test_boards.py`](https://github.com/kohsh/vmx-deck/blob/main/tests/tools/test_boards.py)) | `tools/board/boards.py`, `tools/board/board_pins.py`, `tools/docs/generate_wiring.py` | The one table of deck boards: every board has its presets, its board package, its flash map and its Renode scripts, with unique names and release tags; the pins read back from each board package wire every signal once, like boards (the two STM32 boards, the two Pico 2 builds) share their wiring, and the wiring diagrams are current with the pins (`generate_wiring.py --check`). |
-| **5** | **Renode Full-ELF E2E** ([`sim/renode/run_e2e.py`](https://github.com/kohsh/vmx-deck/blob/main/sim/renode/run_e2e.py)) | The bootloader + exact `client` + `server/main.cpp` | 10-check hardware-in-the-loop verification of the real firmware inside Renode, on every board (`--board`; the Black Pill's peripherals named here): boot & ST7789VW SPI1+DMA2 flush, `USART1` handshake/snapshot + `PC13` LED, `TIM3` encoder volume & `PB3` mute commands, `TIM2_CH2` PWM dimming, all 5 mode framebuffers, and `PB8` long-press sleep/wake; then, on USB-C through `EmbrUsbOtgFs.cs`: enumeration, sync after an idle suspend and a later open, and resync after a suspend longer than the heartbeat. Every check runs on the client started on trial by the real bootloader from its slot, loaded from the full image a release ships (`tools/firmware/full_image.py`, `load_bootloader_slot.resc`), so the app must keep its watchdog fed throughout. |
+| **5** | **Renode Full-ELF E2E** ([`sim/renode/run_e2e.py`](https://github.com/kohsh/vmx-deck/blob/main/sim/renode/run_e2e.py)) | The bootloader + exact `client` + `server/main.cpp` | 10-check hardware-in-the-loop verification of the real firmware inside Renode across all six boards (`--board <board>`): boot & ST7789VW SPI+DMA flush, UART handshake/snapshot + status LED, Encoder 2 volume & mute commands, PWM/LEDC backlight dimming, all 5 mode framebuffers, and Encoder 1 long-press sleep/wake; then, on USB through each board's USB twin: enumeration, sync after an idle suspend and a later open, and resync after a suspend longer than the heartbeat. Every check runs on the client started on trial by the real bootloader from its slot, loaded from the full image a release ships (`tools/firmware/full_image.py`), so the app must keep its watchdog fed throughout. |
 
 
 ### WebAssembly (Emscripten + Node)
@@ -336,7 +333,7 @@ The USB bootloader ([design](https://github.com/kohsh/embr/blob/main/docs/design
 | Suite | Target | What it covers |
 | :--- | :--- | :--- |
 | **vmxdeck_bootloader_tests** ([`tests/bootloader/`](https://github.com/kohsh/vmx-deck/blob/main/tests/bootloader/README.md)) | `host_service`, `bootloader_board` | VMX Deck's own bootloader host integration tests: bootloader USB identity strings avoiding released-host matches and staying in sync with `usb_identity.h`; `DeckFirmwareUpdate` wiring VMX Deck's `VXD-` / `VXB-` identity and busy hint onto `embr::boot::DeviceUpdater` against a simulated deck; and `ClientHost::updateFirmware()` (D08: pausing the serial source, running the update, and resuming). Generic Embr Boot core, protocol, image, power-cut (X01-X04), transport, and `DeviceUpdater` host tests live in Embr (`embr_boot_tests`). |
-| **Renode bootloader e2e** ([`sim/renode/run_bootloader_e2e.py`](https://github.com/kohsh/vmx-deck/blob/main/sim/renode/run_bootloader_e2e.py)) | `vmxdeck_bootloader`, `vmxdeck_test_app_*`, `client`, `embr_boot_tool` | The real bootloader and test apps on the emulated board (every board, `--board`; the F411 here), updated by `embr_boot_tool` over the emulated USB cable: Embr Boot's scenarios (`embr.renode.boot_e2e`, E1-E9) on the deck's board (a fresh board, first install, the 1200-baud touch, an upgrade, a forged signature refused, a reset mid-upload then resumed without erasing, a hanging app ending in failed trials, a crashing app ending in a crash loop, and recovery), then E10: the deck's own image, `client`, installed through the bootloader and saying `CLIENT_HELLO` over USB; E11: the deck feeds the watchdog and confirms itself after 10 s healthy (`CLIENT_HELLO`'s capability bits); E12: the deck's own 1200-baud touch handler; E13: `server --update-firmware` installs a new image through the bootloader and the deck comes back running it; E14: the release key's slot (key ID 1) refuses a package signed with the test key (locally, `--release-key` also installs a release-signed one). Runs in CI after the deck's e2e. `EmbrStm32F4Flash.cs` replaces Renode's flash interface with the F411's real sector map, asynchronous erases and real option bytes (WRP, BOR). |
+| **Renode bootloader e2e** ([`sim/renode/run_bootloader_e2e.py`](https://github.com/kohsh/vmx-deck/blob/main/sim/renode/run_bootloader_e2e.py)) | `vmxdeck_bootloader`, `vmxdeck_test_app_*`, `client`, `embr_boot_tool` | The real bootloader and test apps on every emulated board (`--board <board>`), updated by `embr_boot_tool` over the emulated USB cable: Embr Boot's scenarios (`embr.renode.boot_e2e`, E1-E9) on the deck's board (a fresh board, first install, the 1200-baud touch, an upgrade, a forged signature refused, a reset mid-upload then resumed without erasing, a hanging app ending in failed trials, a crashing app ending in a crash loop, and recovery), then E10: the deck's own image, `client`, installed through the bootloader and saying `CLIENT_HELLO` over USB; E11: the deck feeds the watchdog and confirms itself after 10 s healthy (`CLIENT_HELLO`'s capability bits); E12: the deck's own 1200-baud touch handler; E13: `server --update-firmware` installs a new image through the bootloader and the deck comes back running it; E14: the release key's slot (key ID 1) refuses a package signed with the test key, and a cross-board package is refused (locally, `--release-key` also installs a release-signed one). Runs in CI after the deck's e2e using each board's flash twin (`EmbrStm32F4Flash.cs`, `EmbrStm32G4Flash.cs` with 2 KB ECC pages, `EmbrRp2350Flash.cs` with 4 KB QSPI sectors, or `EmbrEspSpiFlash.cs` with the real mask ROM). |
 
 ---
 
@@ -363,9 +360,7 @@ The workflows are laid out for wall-clock time without dropping coverage:
 - **A known failure stays visible without failing the run.** A caller of
   `_reusable-renode.yml` can pass `e2e_known_failure` (an issue's URL) for a
   board: its 10-check suite still runs, a failure becomes a warning that links
-  the issue, and the bootloader e2e still counts. Only the STM32G474 on macOS
-  runners has one, for
-  [#49](https://github.com/kohsh/vmx-deck/issues/49); remove it with the fix.
+  the issue, and the bootloader e2e still counts. None is currently active.
 - **Jobs GitHub never starts are retried.** When GitHub runs short of macOS arm64 runners it cancels a queued job after about 15 minutes ("The job was not acquired by Runner of type hosted"). `rerun-unacquired.yml` runs after each CI workflow that ends failed or cancelled, and reruns it (at most twice) only if one of its jobs never got a runner; real failures and runs superseded by a newer push are left alone (`.github/scripts/rerun_unacquired.py`, which takes `--dry-run`).
 - **On Windows, bash is Git's.** The MSVC environment step adds only vcvars' new directories to `PATH`, and a guard step fails the job if `bash` would resolve to the WSL launcher in `WindowsApps`.
 - **Superseded pull-request runs are cancelled** when a new commit is pushed to the PR; every push to `main` runs in full.

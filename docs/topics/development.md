@@ -24,8 +24,8 @@ python3 vmxdeck.py --plain   # a numbered menu instead
 - Items whose targets or tools aren't ready are grayed out with a
   `[needs: ...]` badge; `Enter` on one offers to build or install it.
 - Keys: `↑`/`↓` (`k`/`j`) move, `Enter` runs, `Tab` switches between Debug
-  and Release, `b` picks presets to build, `p` opens the prerequisite
-  installer.
+  and Release, `m` switches the active board, `b` picks presets to build, `p`
+  opens the prerequisite installer.
 
 ## Prerequisites
 
@@ -35,23 +35,28 @@ The workbench checks for these on start and installs what's missing (`p`):
 | :-- | :-- |
 | Git, CMake 3.21 or later, a C++20 compiler | Everything (MSVC and the Windows SDK on Windows, Apple Clang from the Command Line Tools on macOS, GCC or Clang on Linux) |
 | Python 3 | `vmxdeck.py`, the integration tests and the emulator launcher |
-| Arm GNU Toolchain (`arm-none-eabi-gcc`) | The firmware. Optional: CMake fetches Arm GNU Toolchain 13.2.rel1 when it's absent |
-| Renode 1.17 or later | The emulator and the end-to-end tests |
-| OpenOCD (or `probe-rs`, `pyocd`, `dfu-util`) | Flashing a real board |
+| Arm GNU Toolchain (`arm-none-eabi-gcc`) | ARM firmware builds (Black Pill STM32F411, WeAct STM32G474, Pico 2 ARM). Optional: CMake fetches Arm GNU Toolchain 13.2.rel1 when absent |
+| RISC-V GCC Toolchain (`riscv-none-elf-gcc`) | Pico 2 RISC-V (Hazard3) firmware builds. Optional: workbench installs into `.tools/riscv-gcc/` or CMake auto-fetches |
+| Raspberry Pi `picotool` | Pico 2 (ARM & RISC-V) UF2 generation, image validation and BOOTSEL flashing. Workbench installs into `.tools/picotool/` |
+| ESP-IDF v5.4.5 (with `esptool`) | Waveshare ESP32-P4-Pico and Adafruit ESP32-S3 Feather firmware builds, image validation and flashing. Workbench installs into `.espidf/` |
+| Ninja | Required for ESP-IDF firmware builds on every host; optional elsewhere (`--run gate` uses it for CI parity) |
+| Renode 1.17 or later | Multi-MCU emulation and end-to-end tests across all six boards |
+| OpenOCD (or `probe-rs`, `pyocd`, `dfu-util`) | One-time SWD flashing on STM32F411 / STM32G474 (and optional SWD on Pico 2) |
 | Swift 6 | The macOS app (macOS 26 or later; Xcode isn't needed) |
 | .NET 10 SDK (or later), and Visual Studio with C++/CLI support and the .NET SDK component | The Windows app. The Visual Studio must have the MSBuild the .NET SDK asks for: Visual Studio 2026 (MSBuild 18) for .NET 10, which needs CMake 4.2 or later |
 | Emscripten and Node 22 or later | The web mixer's `.wasm` and its tests. On Windows and Linux the workbench installs emsdk 7.0.5 (the version CI uses) into `.emsdk/`, which the builds find without `EMSDK` set |
 | Doxygen and Graphviz | These docs |
 | clang-format and clang-tidy | `--run format`, `--run format-check`, `--run lint` |
-| Ninja | Optional: `--run gate` also builds and tests with it, as CI does |
 
 CMake fetches every library with `FetchContent`, using an installed copy when
 there is one: Embr (which supplies the firmware HAL/OS/drivers/board/codec,
 Embr Boot, Embr Link, simulator libraries, Renode models, and toolchain CMake
 recipes), vmx, Asio, Monocypher, Nayuki QR Code generator, CLI11, fmt, FTXUI,
-Crow, GoogleTest, SDL2, stm32-cmake, STM32CubeF4's CMSIS and HAL, and
-FreeRTOS-Kernel. On Windows the firmware builds under the Visual Studio
-generator too, through Embr's `EmbrFirmwareVsBridge` Ninja bridge.
+Crow, GoogleTest, SDL2, stm32-cmake, STM32CubeF4/G4 CMSIS and HAL, the
+Raspberry Pi Pico SDK, and FreeRTOS-Kernel (ESP-IDF is installed externally
+into `.espidf/`). On Windows the STM32 and RP2350 firmware builds work under
+the Visual Studio generator too, through Embr's `EmbrFirmwareVsBridge` Ninja
+bridge; ESP-IDF presets use Ninja directly.
 
 ## Presets
 
@@ -59,7 +64,12 @@ generator too, through Embr's `EmbrFirmwareVsBridge` Ninja bridge.
 | :-- | :-- |
 | `host-debug`, `host-release` | The host programs, libraries and tests |
 | `host-asan`, `host-tsan` | The same, with AddressSanitizer and UBSan, or ThreadSanitizer |
-| `firmware-debug`, `firmware-release` | `client.elf` (plus `client.embr` when `EMBR_BOOT_TOOL` is set), `vmxdeck_bootloader` (`.elf`/`.bin`/`.hex`), and `vmxdeck_test_app_*` for the STM32F411CE |
+| `firmware-debug`, `firmware-release` | WeAct Black Pill (`stm32f411ce_blackpill`, STM32F411CE): `client.elf` (+ `client.embr`), `vmxdeck_bootloader`, and `vmxdeck_test_app_*` |
+| `firmware-g474-debug`, `firmware-g474-release` | WeAct STM32G474CE (`stm32g474ce_weact`, STM32G474CE): `client.elf` (+ `client.embr`), `vmxdeck_bootloader`, and `vmxdeck_test_app_*` |
+| `firmware-pico2-arm-debug`, `firmware-pico2-arm-release` | Raspberry Pi Pico 2, ARM (`rp2350_pico2_arm`, RP2350 Cortex-M33): `client.elf` (+ `client.embr`), `vmxdeck_bootloader`, and `vmxdeck_test_app_*` |
+| `firmware-pico2-riscv-debug`, `firmware-pico2-riscv-release` | Raspberry Pi Pico 2, RISC-V (`rp2350_pico2_riscv`, RP2350 Hazard3): `client.elf` (+ `client.embr`), `vmxdeck_bootloader`, and `vmxdeck_test_app_*` |
+| `firmware-esp32p4-debug`, `firmware-esp32p4-release` | Waveshare ESP32-P4-Pico (`esp32p4_pico`, ESP32-P4, ESP-IDF): `client.elf` / `client.bin` (+ `client.embr`), merged `vmxdeck_bootloader-full.bin`, and `vmxdeck_test_app_*` |
+| `firmware-esp32s3-debug`, `firmware-esp32s3-release` | Adafruit ESP32-S3 Feather (`esp32s3_feather`, ESP32-S3, ESP-IDF): `client.elf` / `client.bin` (+ `client.embr`), merged `vmxdeck_bootloader-full.bin`, and `vmxdeck_test_app_*` |
 | `web` | The web mixer's `.wasm`, and the C tests under Node (Emscripten) |
 | `macos-app` | The macOS app, through SwiftPM |
 | `windows-app` | The Windows app, through `dotnet` |
@@ -79,25 +89,29 @@ Every workbench action is also a recipe; `python3 vmxdeck.py --list-recipes`
 lists them all. The most used:
 
 ```console
-python3 vmxdeck.py --check                   # check prerequisites only
-python3 vmxdeck.py --build standard          # host-debug and firmware-debug
-python3 vmxdeck.py --run e2e                 # the Renode end-to-end tests
-python3 vmxdeck.py --run emu-mock            # the emulator on the mock mixer
-python3 vmxdeck.py --run flash               # bootloader + client over SWD (once)
-python3 vmxdeck.py --run flash-usb           # update the client over USB
-python3 vmxdeck.py --run paired-tcp-mock     # server and test client over TCP
-python3 vmxdeck.py --run web-mixer           # serve the web mixer on port 8080
-python3 vmxdeck.py --run macos-app-open      # build and open the macOS app
-python3 vmxdeck.py --run windows-app-open    # build and start the Windows app
-python3 vmxdeck.py --run docs                # build these docs
-python3 vmxdeck.py --run format              # format, then --run format-check
-python3 vmxdeck.py --run lint                # clang-tidy, one process per core
+python3 vmxdeck.py --check                             # check prerequisites only
+python3 vmxdeck.py --board <board> --build standard    # host-debug and the selected board's firmware
+python3 vmxdeck.py --board <board> --run e2e           # 10-check Renode end-to-end suite
+python3 vmxdeck.py --board <board> --run boot-e2e      # 14-check Renode bootloader suite (E1-E14)
+python3 vmxdeck.py --board <board> --run emu-mock      # emulator + SDL2 front panel on the mock mixer
+python3 vmxdeck.py --board <board> --run flash         # one-time bootloader + client install (SWD / UF2 / esptool)
+python3 vmxdeck.py --board <board> --run flash-usb     # update the client over USB
+python3 vmxdeck.py --run paired-tcp-mock               # server and test client over TCP
+python3 vmxdeck.py --run web-mixer                     # serve the web mixer on port 8080
+python3 vmxdeck.py --run macos-app-open                # build and open the macOS app
+python3 vmxdeck.py --run windows-app-open              # build and start the Windows app
+python3 vmxdeck.py --run docs                          # build these docs
+python3 vmxdeck.py --run format                        # format, then --run format-check
+python3 vmxdeck.py --run lint                          # clang-tidy, one process per core
+python3 vmxdeck.py --run gate-all-boards               # build + Renode E2E across all boards with installed toolchains
 ```
 
 ## Before Committing
 
-Every change passes the local gate, `python3 vmxdeck.py --run gate`
-([`AGENTS.md`](../../AGENTS.md)): formatting, both firmware builds, the host
-build and tests, both Renode end-to-end suites, the docs and their site check,
-clang-tidy and the wasm tests. `--run gate-full` adds the sanitizer presets,
-for threading or memory changes.
+Every change passes the local gate, `python3 vmxdeck.py --run gate` (pass
+`--board <board>` to target any board, or `--run gate-all-boards` for all
+installed boards; [`AGENTS.md`](../../AGENTS.md)): formatting, the board's
+debug and release firmware builds, the host build and tests, both Renode
+end-to-end suites, the docs and their site check, clang-tidy and the wasm
+tests. `--run gate-full` adds the sanitizer presets, for threading or memory
+changes.

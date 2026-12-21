@@ -55,6 +55,11 @@ EXPECTED = [
     "wiring_rp2350_pico2.svg",
     "wiring_esp32p4_pico.svg",
     "wiring_esp32s3_feather.svg",
+    "breadboard_wiring_diagram.svg",
+    "breadboard_stm32g474ce_weact.svg",
+    "breadboard_rp2350_pico2.svg",
+    "breadboard_esp32p4_pico.svg",
+    "breadboard_esp32s3_feather.svg",
 ]
 
 

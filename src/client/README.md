@@ -1,7 +1,10 @@
 # Firmware
 
-**Container.** `client.elf`, the hardware deck's firmware: FreeRTOS on the
-STM32F411CE, drawing the screen and reading the knobs, and speaking the wire
+**Container.** `client.elf`, the hardware deck's firmware: FreeRTOS across
+all six supported boards (WeAct STM32F411CE Black Pill, WeAct STM32G474CE,
+Raspberry Pi Pico 2 ARM & RISC-V, Waveshare ESP32-P4-Pico, and Adafruit
+ESP32-S3 Feather; see [Hardware](../../docs/topics/hardware.md)), drawing the
+320×240 screen, reading the two rotary encoders, and speaking the wire
 protocol to the host over USB.
 
 ![The firmware's screens](../../docs/firmware_modes.png)
@@ -32,8 +35,9 @@ build's `embr_boot_tool`, the build also packs `client.bin` into
 (`VMXDECK_FIRMWARE_SIGNING_KEY` and `_KEY_ID` name another, as the release
 workflow does with the release key; see
 [Releasing](../../docs/topics/releasing.md#deck-firmware-the-release-key)).
-A deck gets the bootloader once, over SWD, then takes updates over USB
-([Hardware](../../docs/topics/hardware.md)).
+A deck gets its bootloader once (SWD on STM32, BOOTSEL UF2 on Pico 2, or
+`esptool` on ESP32), then takes updates over USB
+([Hardware](../../docs/topics/hardware.md#flashing)).
 
 ## Inside
 
@@ -57,17 +61,19 @@ A deck gets the bootloader once, over SWD, then takes updates over USB
   [Wire Protocol](../wire_protocol/README.md) (over Embr's `embr::codec`), and
   Embr's firmware modules:
   [drivers](https://github.com/kohsh/embr/blob/main/src/drv/README.md) (`embr::drv`),
-  [HAL](https://github.com/kohsh/embr/blob/main/src/hal/README.md) (`embr::hal_backend`),
-  [OS](https://github.com/kohsh/embr/blob/main/src/os/README.md) (`embr::os_freertos`),
-  [bare Black Pill board](https://github.com/kohsh/embr/blob/main/src/board/stm32f411ce_blackpill/README.md) (`embr::board_stm32f411ce_blackpill`),
-  and [Boot App](https://github.com/kohsh/embr/blob/main/src/boot/README.md) (`embr::boot_app`, `embr::boot_app_stm32f4`).
+  [HAL](https://github.com/kohsh/embr/blob/main/src/hal/README.md) (`embr::hal_backend`: `stm32f4`, `stm32g4`, `rp2350`, or `espidf`),
+  [OS](https://github.com/kohsh/embr/blob/main/src/os/README.md) (`embr::os_freertos` or `embr::os_espidf`),
+  the selected bare board (`embr::board_*`, or ESP-IDF start-up),
+  and [Boot App](https://github.com/kohsh/embr/blob/main/src/boot/README.md) (`embr::boot_app`, `embr::boot_app_*`).
 
 The UI renders into 320×24 strips sent to the screen by DMA.
 
 ## Building and Running
 
 ```console
-cmake --preset firmware-debug && cmake --build --preset firmware-debug --parallel
+python3 vmxdeck.py --board <board> --build firmware
+# or directly with any board's preset (see docs/topics/development.md):
+cmake --preset <board-preset> && cmake --build --preset <board-preset> --parallel
 ```
 
 [Hardware](../../docs/topics/hardware.md) covers wiring and flashing, and

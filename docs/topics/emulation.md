@@ -1,10 +1,11 @@
 # Emulation
 
-Rather than a separate simulator build, the deck's exact firmware runs in
-[Renode](https://renode.io/), an emulator of the deck's chip (every board's: see Other Boards,
-below), with no simulator-only code in it, and as a deck runs it: the
+Rather than a separate simulator build, each supported board's exact firmware
+runs unmodified in [Renode](https://renode.io/), a multi-MCU emulator covering
+all six deck targets (STM32F411CE, STM32G474CE, RP2350 ARM & RISC-V, ESP32-P4,
+ESP32-S3) with no simulator-only code in it, and as a real deck runs it: the
 [bootloader](../../src/bootloader/README.md) starts the app
-(`build/firmware-debug/src/client/client.bin`, packed with the test key and
+(`build/<preset>/src/client/client.bin`, packed with the test key and
 installed in its slot from the same full image a release ships;
 `sim/renode/deck_firmware.py`). Any other ELF built for the board runs alone
 with `--elf`, the bootloader with an empty slot and its test apps included.
@@ -14,34 +15,33 @@ with `--elf`, the bootloader with an empty slot and its test apps included.
 ## Running It
 
 ```console
-python3 sim/run_emulator.py --mock-mixer   # server on the mock mixer, Renode, and the front panel
-python3 sim/run_emulator.py                # the same on this computer's real mixer
-python3 sim/run_emulator.py --no-server    # attach to a server already on 127.0.0.1:9000
-python3 sim/run_emulator.py --uart         # the deck on USART1 instead of USB-C
-python3 sim/run_emulator.py --mock-mixer \
-    --elf build/firmware-release/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf
-                                           # the bootloader alone, to update and break by hand
-python3 sim/renode/run_e2e.py              # the 10 headless end-to-end checks (uses embr.e2e)
-python3 sim/renode/run_e2e.py --usb-only   # only the USB-C checks (8-10)
-python3 sim/renode/run_bootloader_e2e.py   # the 14 bootloader e2e checks (E1-E14, built on embr.renode.boot_e2e)
+python3 sim/run_emulator.py --board <board> --mock-mixer   # server on the mock mixer, Renode, and the front panel
+python3 sim/run_emulator.py --board <board>                # the same on this computer's real mixer
+python3 sim/run_emulator.py --board <board> --no-server    # attach to a server already on 127.0.0.1:9000
+python3 sim/run_emulator.py --board <board> --uart         # the deck on its debug UART instead of USB
+python3 sim/run_emulator.py --board <board> --mock-mixer \
+    --elf build/<release-preset>/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf
+                                                           # the bootloader alone, to update and break by hand
+python3 sim/renode/run_e2e.py --board <board>              # the 10 headless end-to-end checks (uses embr.e2e)
+python3 sim/renode/run_e2e.py --board <board> --usb-only   # only the USB checks (8-10)
+python3 sim/renode/run_bootloader_e2e.py --board <board>   # the 14 bootloader e2e checks (E1-E14, built on embr.renode.boot_e2e)
 ```
 
-The deck runs on USB-C, as on the bench: an emulated computer enumerates it,
+The deck runs on USB, as on the bench: an emulated computer enumerates it,
 opens its serial port and relays the bytes to a real `server`, so the
 emulated deck controls the mock mixer or the computer's own audio. The
 panel's **Host Controls** sidebar (below) puts that computer to sleep (USB
 suspend) and wakes it, to try what the deck does when a laptop lid closes
 and opens, and drives firmware updates.
 
-## Other Boards
+## Supported Board Twins
 
-Every deck board has a Renode twin, and every script above takes
-`--board <board>` (default `stm32f411ce_blackpill`) and then uses that
-board's build (`build/<preset>/`), platform and scripts, all from the board
-table in `tools/board/boards.py`. `python3 vmxdeck.py --board
-<board> --run e2e` (or `boot-e2e`, `emu-mock`) does the same from the
-workbench, and `--run gate-all-boards` runs the build and both e2e suites on
-every board whose toolchain is installed.
+Every deck board has a first-class Renode twin, and every script above takes
+`--board <board>` (choosing that board's `build/<preset>/`, platform and
+scripts from the single board table in `tools/board/boards.py`).
+`python3 vmxdeck.py --board <board> --run e2e` (or `boot-e2e`, `emu-mock`)
+does the same from the workbench, and `--run gate-all-boards` runs the build
+and both e2e suites on every board whose toolchain is installed.
 
 | Board | Platform (`sim/renode/`) | Board and USB scripts | How the firmware loads |
 | :-- | :-- | :-- | :-- |
@@ -60,61 +60,62 @@ than the Cortex-M twins, so their suites take minutes rather than seconds;
 the bootloader e2e allows each step longer there. The ESP32-S3 twin needs
 Embr v2.5.0 or later.
 
-The sections below describe the Black Pill twin; the other boards' twins
-model the same parts (screen, encoders, backlight, USB-C, flash and reset
-causes) on their own peripherals, in Embr's `renode/` models.
-
 ## What Is Emulated
 
-- **The chip** ([`sim/renode/stm32f411ce_vmxdeck.repl`](../../sim/renode/stm32f411ce_vmxdeck.repl),
-  extending Embr's bare Black Pill [`renode/boards/stm32f411ce_blackpill.repl`](https://github.com/kohsh/embr/blob/main/renode/boards/stm32f411ce_blackpill.repl)
-  resolved via `sim/embr_paths.py`):
-  a Cortex-M4F with FPU, 512 KB flash, 128 KB SRAM, the NVIC and SysTick at
-  96 MHz, the `TIM11` HAL timebase, `USART1`, `SPI1` with `DMA2_Stream3`, the
-  `TIM3`/`TIM4` encoder timers, `TIM2_CH2` PWM and `GPIOA`/`B`/`C`.
+Every board twin composes the same four layers from Embr's `renode/` models
+(resolved via `sim/embr_paths.py`):
+
+- **The MCU and board** (`sim/renode/<board>.repl`, extending Embr's bare-board
+  `renode/boards/<board>.repl`): CPU core(s) and interrupt controller
+  (STM32F4/G4 Cortex-M4F + NVIC; RP2350 Cortex-M33 or Hazard3 RISC-V; ESP32-P4
+  dual RISC-V + CLIC; ESP32-S3 dual Xtensa LX7 + interrupt matrix), memory map,
+  clocks/timebase, debug UART (`USART1` on STM32, `UART0` on RP2350 and ESP32),
+  SPI + DMA/GDMA, quadrature hardware (STM32 `TIM3`/`TIM4`, RP2350 `PIO0`,
+  ESP32 `PCNT`), PWM/LEDC backlight, and GPIO.
 - **The front panel** (Embr's [`EmbrSt7789.cs`](https://github.com/kohsh/embr/blob/main/renode/models/EmbrSt7789.cs),
-  [`EmbrQuadEncoder.cs`](https://github.com/kohsh/embr/blob/main/renode/models/EmbrQuadEncoder.cs) and
-  [`EmbrPanelBridge.cs`](https://github.com/kohsh/embr/blob/main/renode/models/EmbrPanelBridge.cs),
-  composed in [`stm32f411ce_vmxdeck.repl`](../../sim/renode/stm32f411ce_vmxdeck.repl)):
-  decodes the ST7789VW's SPI commands into a framebuffer (sized by the
-  panel's `width:` and `height:` in the `.repl`), reads the backlight's PWM
-  duty and the `PC13` LED, streams them to
+  [`EmbrQuadEncoder.cs`](https://github.com/kohsh/embr/blob/main/renode/models/EmbrQuadEncoder.cs) /
+  [`EmbrRp2350PioEncoder.cs`](https://github.com/kohsh/embr/blob/main/renode/models/EmbrRp2350PioEncoder.cs) /
+  [`EmbrEspPcnt.cs`](https://github.com/kohsh/embr/blob/main/renode/models/EmbrEspPcnt.cs),
+  and [`EmbrPanelBridge.cs`](https://github.com/kohsh/embr/blob/main/renode/models/EmbrPanelBridge.cs)):
+  decodes the ST7789VW's SPI commands into a framebuffer (sized by the panel's
+  `width:` and `height:` in the `.repl`), reads the backlight's PWM/LEDC duty
+  and the board's status LED, streams them to
   [`client_front_panel_sim`](../../src/client_front_panel_sim/README.md) over
   localhost TCP, and feeds knob turns and presses back into the chip.
-- **USB-C and the computer** (Embr's [`EmbrUsbOtgFs.cs`](https://github.com/kohsh/embr/blob/main/renode/models/EmbrUsbOtgFs.cs),
-  loaded by [`vmxdeck_client_usb.resc`](../../sim/renode/vmxdeck_client_usb.resc)):
-  enough of the `OTG_FS` controller at `0x50000000` (IRQ 67) for the STM32
-  HAL's PCD driver: core reset, the RX and TX FIFOs, EP0 control transfers,
-  the CDC bulk endpoints, and the reset, enumeration, suspend and wakeup
+- **USB and the emulated computer** (`vmxdeck_client_usb.resc` + each board's
+  `vmxdeck_usb_*.resc`, layered on Embr's [`EmbrUsbHostServer.cs`](https://github.com/kohsh/embr/blob/main/renode/models/EmbrUsbHostServer.cs)
+  with `EmbrUsbOtgFs.cs` for STM32F4 / ESP32-P4 / ESP32-S3, `EmbrStm32UsbFs.cs`
+  for STM32G4, or `EmbrRp2350Usb.cs` for RP2350):
+  models the device controller's control/bulk transfers and suspend/resume
   interrupts. The computer on the other end of the cable resets the bus and
   enumerates the deck when the firmware connects. On its command port
   (`state`, `open`, `close`, `suspend`, `resume`, `touch`, `reset`,
   `powercycle`, one per line) it opens and closes the serial port
-  (`SET_LINE_CODING`, then DTR, as macOS does), suspends and resumes the
-  bus, sends the 1200-baud touch, and resets the board (`reset`, as the
-  reset pin does) or cuts its power (`powercycle`, which also clears SRAM);
-  its data port carries the CDC bytes. The newest connection to the data
-  port owns it, as an updater takes a serial port over from the app that
-  had it, and the one before gets it back when it closes.
-- **The rest of the board** ([`vmxdeck_board_f411.resc`](../../sim/renode/vmxdeck_board_f411.resc),
-  which loads Embr's [`embr_stm32f411.resc`](https://github.com/kohsh/embr/blob/main/renode/embr_stm32f411.resc)
-  and [`EmbrStm32F4Flash.cs`](https://github.com/kohsh/embr/blob/main/renode/models/EmbrStm32F4Flash.cs)):
-  the flash controller (sector erase, programming and option bytes), the
-  reset causes in `RCC_CSR` (software, watchdog, pin and power-on, which
-  Renode doesn't keep) and the vector table at `0x08000000`, so a
-  bootloader starts first and jumps to its app. Its
-  `CID` reads as a real core's, so the firmware picks USB, as on the board;
-  without it (`vmxdeck_client.resc`) the firmware falls back to `USART1`.
+  (`SET_LINE_CODING`, then DTR, as macOS does), suspends and resumes the bus,
+  sends the 1200-baud touch, and resets the board (`reset`, as the reset pin
+  does) or cuts its power (`powercycle`, which also clears SRAM); its data port
+  carries the CDC bytes. The newest connection to the data port owns it, as an
+  updater takes a serial port over from the app that had it, and the one before
+  gets it back when it closes. Without the USB script (`vmxdeck_client.resc`),
+  the firmware detects that USB is absent and falls back to the board's debug
+  UART.
+- **Flash, reset causes, and bootloader startup** (`vmxdeck_board_*.resc`,
+  loading Embr's `embr_*.resc` and flash twins: `EmbrStm32F4Flash.cs`,
+  `EmbrStm32G4Flash.cs` with 2 KB pages & strict 64-bit ECC,
+  `EmbrRp2350Flash.cs` with 4 KB QSPI sectors & BootROM, or
+  `EmbrEspSpiFlash.cs` with the real mask ROM and flash MMU):
+  models real erase/program semantics, persistent reset causes across resets,
+  and starting from the bootloader before jumping into the app slot.
 
 ## Front-Panel Controls
 
-| Control | Mouse | Keys | Firmware sees |
+| Control | Mouse | Keys | Firmware sees (board pins in [Hardware](hardware.md#wiring)) |
 | :-- | :-- | :-- | :-- |
-| K1 turn (select, page) | Wheel over K1, or drag | `W`/`S`, `↑`/`↓` | Quadrature on `TIM4` (`PB6`/`PB7`) |
-| K1 press (next mode) | Click K1 | `Tab`, `Enter` | `PB8` low, 20 ms debounce |
-| K1 long press (sleep, wake) | Hold K1 700 ms, or right-click | `L` | `PB8` held 700 ms or more |
-| K2 turn (volume, adjust) | Wheel over K2, or drag | `A`/`D`, `←`/`→` | Quadrature on `TIM3` (`PB4`/`PB5`) |
-| K2 press (mute, apply) | Click K2 | `M`, `Space` | `PB3` low, 20 ms debounce |
+| K1 turn (select, page) | Wheel over K1, or drag | `W`/`S`, `↑`/`↓` | Encoder 1 quadrature (`TIM4`, `PIO0 SM0`, or `PCNT`) |
+| K1 press (next mode) | Click K1 | `Tab`, `Enter` | Encoder 1 switch low, 20 ms debounce |
+| K1 long press (sleep, wake) | Hold K1 700 ms, or right-click | `L` | Encoder 1 switch held 700 ms or more |
+| K2 turn (volume, adjust) | Wheel over K2, or drag | `A`/`D`, `←`/`→` | Encoder 2 quadrature (`TIM3`, `PIO0 SM1`, or `PCNT`) |
+| K2 press (mute, apply) | Click K2 | `M`, `Space` | Encoder 2 switch low, 20 ms debounce |
 | Computer sleep, wake | **SLEEP** in the sidebar | `H` | USB suspend; resume (wakeup interrupt) |
 | Screenshot | — | `F12` | Saves `vmxdeck_lcd_capture.bmp` |
 
