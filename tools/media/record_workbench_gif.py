@@ -153,6 +153,12 @@ def record_cast(cast_path: Path) -> None:
         send(b"p", 1.7)
         send(b"\x1b", 0.6)
 
+        # 3b. Press 'm' -> Multi-board target picker
+        send(b"m", 0.9)
+        send(b"\x1b[B", 0.45)
+        send(b"\x1b[B", 0.45)
+        send(b"\x1b", 0.6)
+
         # 4. Press 'b' -> Build CMake Presets Multi-Select Checklist
         send(b"b", 1.0)
         send(b"\x1b[B", 0.24)

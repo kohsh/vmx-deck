@@ -328,6 +328,8 @@ class WorkspaceState:
     @property
     def has_cxx(self) -> bool:        return self._found("cxx")
     @property
+    def has_ninja(self) -> bool:      return self._found("ninja")
+    @property
     def has_arm(self) -> bool:        return self._found("arm_gcc")
     @property
     def has_riscv(self) -> bool:      return self._found("riscv_gcc")
@@ -383,7 +385,7 @@ def _preset_specs(host_preset: str, fw_preset: str, statuses: list[PrereqStatus]
         ),
         PresetSpec(
             "firmware-debug",
-            "STM32F411CE Debug ELF (FreeRTOS + vmxdeck_client_core -> client.elf)",
+            "WeAct Black Pill STM32F411CE Debug ELF (FreeRTOS + vmxdeck_client_core -> client.elf)",
             lambda: bool(find_built_binary("firmware-debug", "src/client", "client.elf")),
             lambda: ws.has_cmake,
         ),
@@ -395,7 +397,7 @@ def _preset_specs(host_preset: str, fw_preset: str, statuses: list[PrereqStatus]
         ),
         PresetSpec(
             "firmware-release",
-            "STM32F411CE Release ELF (-Os size-optimized client.elf)",
+            "WeAct Black Pill STM32F411CE Release ELF (-Os size-optimized client.elf)",
             lambda: bool(find_built_binary("firmware-release", "src/client", "client.elf")),
             lambda: ws.has_cmake,
         ),
@@ -439,25 +441,25 @@ def _preset_specs(host_preset: str, fw_preset: str, statuses: list[PrereqStatus]
             "firmware-esp32p4-debug",
             "ESP32-P4-Pico Debug app (ESP-IDF + vmxdeck_client_core -> client.elf / client.bin)",
             lambda: bool(find_built_binary("firmware-esp32p4-debug", "src/client", "client.elf")),
-            lambda: ws.has_cmake and ws.has_esp_idf,
+            lambda: ws.has_cmake and ws.has_esp_idf and ws.has_ninja,
         ),
         PresetSpec(
             "firmware-esp32p4-release",
             "ESP32-P4-Pico Release app (-Os client.elf / client.bin)",
             lambda: bool(find_built_binary("firmware-esp32p4-release", "src/client", "client.elf")),
-            lambda: ws.has_cmake and ws.has_esp_idf,
+            lambda: ws.has_cmake and ws.has_esp_idf and ws.has_ninja,
         ),
         PresetSpec(
             "firmware-esp32s3-debug",
             "ESP32-S3 Feather Debug app (ESP-IDF + vmxdeck_client_core -> client.elf / client.bin)",
             lambda: bool(find_built_binary("firmware-esp32s3-debug", "src/client", "client.elf")),
-            lambda: ws.has_cmake and ws.has_esp_idf,
+            lambda: ws.has_cmake and ws.has_esp_idf and ws.has_ninja,
         ),
         PresetSpec(
             "firmware-esp32s3-release",
             "ESP32-S3 Feather Release app (-Os client.elf / client.bin)",
             lambda: bool(find_built_binary("firmware-esp32s3-release", "src/client", "client.elf")),
-            lambda: ws.has_cmake and ws.has_esp_idf,
+            lambda: ws.has_cmake and ws.has_esp_idf and ws.has_ninja,
         ),
     ]
     if not IS_WINDOWS:
@@ -764,15 +766,34 @@ def recipe_macos_app(open_app: bool = False) -> int:
     if sys.platform != "darwin":
         print(c_red("  The macOS app builds only on macOS."))
         return 1
-    package = find_built_binary("firmware-release", "src/client", "client.embr")
-    if package and not os.environ.get("VMXDECK_FIRMWARE_PACKAGE"):
-        os.environ["VMXDECK_FIRMWARE_PACKAGE"] = str(package)
-        print(c_cyan(f"  Bundling the deck firmware: {package}"))
-    if not configure_and_build_preset("macos-app"):
-        return 1
-    if open_app:
-        return run_cmd_live(["open", str(MACOS_APP_BUNDLE)])
-    return 0
+    staged_dir: Optional[tempfile.TemporaryDirectory[str]] = None
+    prev_fw_dir = os.environ.get("VMXDECK_FIRMWARE_DIR")
+    try:
+        if not prev_fw_dir and not os.environ.get("VMXDECK_FIRMWARE_PACKAGE"):
+            found_pkgs: list[tuple[str, Path]] = []
+            for b in deck_boards.BOARDS:
+                pkg = find_built_binary(b.release_preset, "src/client", "client.embr")
+                if pkg:
+                    found_pkgs.append((b.release_tag, pkg))
+            if found_pkgs:
+                staged_dir = tempfile.TemporaryDirectory(prefix="vmxdeck-fw-bundle-")
+                for tag, pkg in found_pkgs:
+                    shutil.copy2(pkg, Path(staged_dir.name) / f"vmxdeck-firmware-{tag}.embr")
+                os.environ["VMXDECK_FIRMWARE_DIR"] = staged_dir.name
+                tags = ", ".join(tag for tag, _ in found_pkgs)
+                print(c_cyan(f"  Bundling deck firmware packages ({len(found_pkgs)}): {tags}"))
+        if not configure_and_build_preset("macos-app"):
+            return 1
+        if open_app:
+            return run_cmd_live(["open", str(MACOS_APP_BUNDLE)])
+        return 0
+    finally:
+        if staged_dir is not None:
+            if prev_fw_dir is None:
+                os.environ.pop("VMXDECK_FIRMWARE_DIR", None)
+            else:
+                os.environ["VMXDECK_FIRMWARE_DIR"] = prev_fw_dir
+            staged_dir.cleanup()
 
 
 def windows_app_check() -> bool:
@@ -994,13 +1015,18 @@ def find_debug_uart_port(host_preset: str) -> Optional[str]:
 def recipe_debug_uart(host_preset: str, port: str = "", baud: int = 115200) -> int:
     target = port or find_debug_uart_port(host_preset) or ""
     if not target:
-        print(c_red("  No Mini Debugger / serial debug UART port detected."))
-        print(c_dim("  Connect WeAct Mini Debugger (TX->PA10, RX->PA9, GND->GND; leave 3V3 unplugged when USB-C powered)."))
+        print(c_red("  No debug UART serial port detected."))
+        print(
+            c_dim(
+                "  Connect a 3.3 V USB-TTL / SWD debug probe to the board's debug UART "
+                "(STM32 USART1 PA9/PA10, Pico 2 UART0 GP0/GP1, ESP32-S3 TX/RX, or ESP32-P4 top USB-C)."
+            )
+        )
         return 1
 
-    print(c_cyan(f"\n  STM32F411CE Firmware Debug Console (USART1 @ {baud} 8N1)"))
+    print(c_cyan(f"\n  Deck Firmware Debug Console (UART @ {baud} 8N1)"))
     print(f"    Port   : {c_bold(target)}")
-    print("    Policy : Dedicated debug console (production VMX Deck link runs exclusively on Black Pill USB-C)")
+    print("    Policy : Dedicated debug console (production VMX Deck protocol runs over the board's USB deck link)")
     print("    Exit   : Press Ctrl-C to disconnect\n")
 
     if IS_WINDOWS:
@@ -1149,7 +1175,11 @@ def _render_status_strip(host_preset: str, fw_preset: str, statuses: list[Prereq
         [
             status_pill("CMake", ws.has_cmake),
             status_pill("C++20", ws.has_cxx),
+            status_pill("Ninja", ws.has_ninja, opt=True),
             status_pill("ArmGCC", ws.has_arm, opt=True),
+            status_pill("RiscvGCC", ws.has_riscv, opt=True),
+            status_pill("picotool", ws.has_picotool, opt=True),
+            status_pill("ESP-IDF", ws.has_esp_idf, opt=True),
             status_pill("Renode", ws.has_renode),
             status_pill("SWD", ws.has_flash_tool, opt=True),
             status_pill("Doxygen", ws.has_docs_tools, opt=True),
@@ -1171,6 +1201,8 @@ def _render_status_strip(host_preset: str, fw_preset: str, statuses: list[Prereq
 def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
     hp = ws.host_preset
     fp = ws.fw_preset
+    active_board = board_for_firmware_preset(fp)
+    active_deck = deck_boards.board(active_board.name)
 
     def gate(
         need_server: bool = False,
@@ -1280,21 +1312,21 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
 
     def _run_flash_form() -> None:
         action_choices = [
-            "Bootloader + client over SWD (one-time install / recovery)",
+            "One-time full install / recovery (SWD / BOOTSEL UF2 / esptool)",
             "Update the client over USB (no probe)",
         ]
         probe_choices = [
-            "WeAct Mini Debugger / CMSIS-DAP (OpenOCD)",
+            "CMSIS-DAP / WeAct Mini Debugger (OpenOCD)",
             "ST-Link V2/V2-1/V3 (OpenOCD)",
         ]
         probe_map = {probe_choices[0]: "cmsis-dap", probe_choices[1]: "stlink"}
         form = tui_form(
-            "Put Firmware on the STM32F411CE Deck",
-            "SWD: SWDIO->PA13, SWCLK->PA14, GND->GND (3V3 only if not USB-powered). USB: the deck's USB-C port; quit the VMX Deck app first.",
+            f"Put Firmware on {active_board.label}",
+            "STM32: SWD probe + USB-C power. Pico 2: BOOTSEL UF2 / picotool. ESP32: esptool (BOOT+RESET). Later updates go over USB.",
             [
-                FormField("preset", "Firmware Preset", fp, choices=list(FIRMWARE_PRESETS), help_text="firmware-debug, or the size-optimized firmware-release."),
-                FormField("action", "Action", action_choices[0], choices=action_choices, help_text="A deck gets the bootloader once over SWD; after that, updates go over USB."),
-                FormField("probe", "Debug Probe (SWD)", probe_choices[0], choices=probe_choices, help_text="The WeAct Mini Debugger is CMSIS-DAP."),
+                FormField("preset", "Firmware Preset", fp, choices=list(FIRMWARE_PRESETS), help_text="Select any supported board's debug or release preset."),
+                FormField("action", "Action", action_choices[0], choices=action_choices, help_text="Install the bootloader + client once with the board's native flasher; later updates go over USB."),
+                FormField("probe", "Debug Probe (SWD boards)", probe_choices[0], choices=probe_choices, help_text="Used for STM32 / RP2350 SWD flashing (ignored for ESP32 esptool)."),
                 FormField("speed", "SWD Clock (kHz)", "1000", choices=["1000", "2000", "4000", "480"], help_text="1000 kHz is safe for jumper wires; drop to 480 kHz if unreliable."),
             ],
             submit_label="Go",
@@ -1316,10 +1348,10 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
         ports = ([detected] if detected else []) + [p for p in list_serial_ports() if p != detected]
         default_port = ports[0] if ports else ("COM4" if IS_WINDOWS else "/dev/cu.usbmodem1102")
         form = tui_form(
-            "Firmware Debug Console (Mini Debugger USART1)",
-            "Two-cable dev setup: USART1 (PA9/PA10) is dedicated to debug logs; Black Pill USB-C runs production VMX Deck traffic.",
+            "Firmware Debug Console (Board Debug UART)",
+            "Dedicated 115200 8N1 debug console (STM32 USART1, Pico 2 / ESP32 UART0); production deck protocol runs over USB.",
             [
-                FormField("port", "Debugger Serial Port", default_port, choices=ports if len(ports) > 1 else [], help_text="Auto-selects ST-Link / CMSIS-DAP debugger CDC UART."),
+                FormField("port", "Debug UART Serial Port", default_port, choices=ports if len(ports) > 1 else [], help_text="Select the USB-TTL adapter, SWD debugger CDC UART, or ESP32-P4 onboard CH343P port."),
                 FormField("baud", "Baud Rate", "115200", choices=["115200", "230400", "460800"]),
             ],
             submit_label="Open Debug Console",
@@ -1370,9 +1402,9 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
         ports = ["auto"] + list_serial_ports()
         form = tui_form(
             "Standalone Host Server",
-            "Run `server` directly for physical STM32 USB-C / serial hardware or TCP clients (Ctrl-C to stop).",
+            "Run `server` directly for physical VMX Deck USB / serial hardware or TCP clients (Ctrl-C to stop).",
             [
-                FormField("transport", "Transport", "Auto-Detect USB-C / Serial", choices=["Auto-Detect USB-C / Serial", "Serial (Manual Port)", "TCP", "Auto-Detect Serial + TCP"], help_text="Auto-detect Black Pill USB-C CDC, open an explicit serial port, listen on TCP, or serve serial and TCP together."),
+                FormField("transport", "Transport", "Auto-Detect USB / Serial", choices=["Auto-Detect USB / Serial", "Serial (Manual Port)", "TCP", "Auto-Detect Serial + TCP"], help_text="Auto-detect attached VMX Deck boards over USB CDC, open an explicit serial port, listen on TCP, or serve both."),
                 FormField("tcp_port", "TCP Port (TCP mode)", "9000", help_text="TCP listen port on 127.0.0.1."),
                 FormField("serial", "Serial Device (Manual Serial)", ports[0], choices=ports if len(ports) > 1 else [], help_text="Use 'auto' or pick a specific serial device path."),
                 FormField("baud", "Baud Rate (Serial mode)", "115200", choices=["115200", "230400", "460800", "921600"]),
@@ -1461,15 +1493,25 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
             pause_after_command()
 
     both_built = bool(ws.server_bin and ws.test_client_bin and ws.unit_tests_bin and ws.client_elf)
+    build_missing_tools: list[str] = []
+    if not ws.has_cmake:
+        build_missing_tools.append("cmake")
+    if not ws.has_cxx:
+        build_missing_tools.append("cxx")
+    if active_deck.is_esp:
+        if not ws.has_esp_idf:
+            build_missing_tools.append("esp_idf")
+        if not ws.has_ninja:
+            build_missing_tools.append("ninja")
     items: list[WorkbenchItem] = [
         WorkbenchItem(
             key="build_standard",
             section="BUILD & SETUP",
             label=f"Build Active Full Stack ({hp} + {fp})",
-            description="Configure & compile active host and STM32F411CE firmware CMake presets in parallel.",
-            enabled=ws.has_cmake and ws.has_cxx,
-            missing_tools=[] if (ws.has_cmake and ws.has_cxx) else ["cmake", "cxx"],
-            badge="rebuild" if both_built else "recommended",
+            description=f"Configure & compile active host ({hp}) and {active_board.label} firmware ({fp}) presets.",
+            enabled=not build_missing_tools,
+            missing_tools=build_missing_tools,
+            badge=("rebuild" if both_built else "recommended") if not build_missing_tools else f"needs: {', '.join(build_missing_tools)}",
             kind="build",
             on_run=lambda: [configure_and_build_preset(p) for p in (hp, fp)],
         ),
@@ -1554,13 +1596,14 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
         )
     )
 
+    emu_section = "DECK EMULATION (RENODE) & HARDWARE FLASHING"
     ok, mp, mt, bdg = gate(need_server=True, need_panel=True, need_elf=True, need_renode=True)
     items.append(
         WorkbenchItem(
             key="emu_mock",
-            section="STM32F411CE EMULATION (RENODE) & HARDWARE FLASHING",
+            section=emu_section,
             label="Renode Emulator + SDL2 Front Panel  (Mock Mixer)",
-            description="Runs the exact ARM Cortex-M4F client + FreeRTOS, started by the USB bootloader, in Renode bridged to server --mock-mixer + virtual knobs.",
+            description=f"Runs {active_board.label} firmware (bootloader + client) in Renode bridged to server --mock-mixer + virtual knobs.",
             enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
             on_run=lambda: recipe_renode_gui(hp, fp, "mock"),
         )
@@ -1568,9 +1611,9 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
     items.append(
         WorkbenchItem(
             key="emu_live",
-            section="STM32F411CE EMULATION (RENODE) & HARDWARE FLASHING",
+            section=emu_section,
             label="Renode Emulator + SDL2 Front Panel  (Live OS Audio)",
-            description="Control your real macOS CoreAudio or Windows WASAPI audio mixer live from the emulated STM32!",
+            description="Control your real macOS CoreAudio or Windows WASAPI audio mixer live from the emulated deck!",
             enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
             on_run=lambda: recipe_renode_gui(hp, fp, "live"),
         )
@@ -1579,7 +1622,7 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
     items.append(
         WorkbenchItem(
             key="emu_attach",
-            section="STM32F411CE EMULATION (RENODE) & HARDWARE FLASHING",
+            section=emu_section,
             label="Renode Emulator + SDL2 Front Panel  (Attach to Server...)",
             description="Connect the emulated deck's USB serial port to an already-running host server on a custom localhost TCP port.",
             enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
@@ -1590,9 +1633,9 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
     items.append(
         WorkbenchItem(
             key="renode_e2e",
-            section="STM32F411CE EMULATION (RENODE) & HARDWARE FLASHING",
-            label="Headless 7-Check Full-ELF Renode E2E Suite",
-            description="Boots the deck (bootloader + client) against server --mock-mixer and verifies all 10 HIL checks (no SDL2 required).",
+            section=emu_section,
+            label="Headless 10-Check Full-ELF Renode E2E Suite",
+            description="Boots the active board (bootloader + client) against server --mock-mixer and verifies all 10 HIL checks (no SDL2 required).",
             enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
             on_run=_run_renode_e2e_form, pause_after=False,
         )
@@ -1601,9 +1644,9 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
     items.append(
         WorkbenchItem(
             key="flash_hw",
-            section="STM32F411CE EMULATION (RENODE) & HARDWARE FLASHING",
-            label="Put Firmware on Hardware...  (SWD install / USB update)",
-            description="Two-cable dev setup: Black Pill USB-C (power + production link) + Mini Debugger SWD (leave 3V3 unplugged).",
+            section=emu_section,
+            label="Put Firmware on Hardware...  (Install / USB update)",
+            description="One-time bootloader + client install (SWD / BOOTSEL UF2 / esptool) or probe-free USB firmware update.",
             enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
             on_run=_run_flash_form, pause_after=False,
         )
@@ -1611,9 +1654,9 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
     items.append(
         WorkbenchItem(
             key="debug_uart",
-            section="STM32F411CE EMULATION (RENODE) & HARDWARE FLASHING",
-            label="Firmware Debug Console...  (Mini Debugger USART1 @ 115200)",
-            description="Attach to the Mini Debugger CDC UART (PA9/PA10) for live STM32F411CE debug logs alongside native USB-C.",
+            section=emu_section,
+            label="Firmware Debug Console...  (Board Debug UART @ 115200)",
+            description="Attach to the board's debug UART (USART1 / UART0 / CH343P USB-C) for live firmware logs alongside USB.",
             enabled=True, badge="ready",
             on_run=_run_debug_uart_form, pause_after=False,
         )
@@ -1738,7 +1781,7 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
             key="standalone_server",
             section="STANDALONE TOOLS & AUTOMATED TESTS",
             label="Standalone Host Server...  (TCP or Physical Serial)",
-            description="Interactive form to launch server for physical STM32 Black Pill hardware (auto-lists COM / /dev/cu.* ports).",
+            description="Interactive form to launch server for physical VMX Deck hardware (auto-lists COM / /dev/cu.* ports).",
             enabled=ok, missing_presets=mp, missing_tools=mt, badge=bdg,
             on_run=_run_standalone_server_form, pause_after=False,
         )
@@ -1796,11 +1839,11 @@ def deck_recipes() -> RecipeBook:
              lambda a: recipe_renode_e2e(a.host_preset, a.firmware_preset, board=getattr(a, "board", "")))
     book.add("boot-e2e", "Headless Renode Bootloader E2E Suite (E1-E14)",
              lambda a: recipe_bootloader_e2e(a.host_preset, a.firmware_preset, board=getattr(a, "board", "")))
-    book.add("flash", "Bootloader + client over SWD (ESP32: esptool), then the option bytes (one-time install / recovery)",
+    book.add("flash", "One-time full install: bootloader + client (SWD / BOOTSEL UF2 / esptool)",
              lambda a: recipe_flash_bootloader(a.host_preset, a.firmware_preset, board=getattr(a, "board", "")))
     book.add("flash-usb", "Update the deck's client over USB through its bootloader (no probe)",
              lambda a: recipe_update_usb(a.host_preset, a.firmware_preset, board=getattr(a, "board", "")))
-    book.add("debug-uart", "Stream STM32F411CE debug logs from Mini Debugger USART1",
+    book.add("debug-uart", "Stream deck firmware debug logs from the board's debug UART (115200 8N1)",
              lambda a: recipe_debug_uart(a.host_preset))
     book.add("paired-tcp-mock", "Paired Server (Mock Mixer) + Interactive TUI over TCP",
              lambda a: recipe_paired_tcp(a.host_preset, mock_mixer=True, headless=False))

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
 Record a pixel-accurate, palette-optimized animated GIF (`docs/emulator_demo.gif`)
-directly from the live STM32F411CE client running real FreeRTOS in Renode (started
-by the USB bootloader from its slot, as on a deck; sim/renode/deck_firmware.py),
+directly from the live deck firmware running FreeRTOS in Renode (started by the
+USB bootloader from its slot, as on hardware; sim/renode/deck_firmware.py),
 connected to `server --mock-mixer`.
 
-Hardware control mapping (matching `src/client/boards/stm32f411ce_blackpill/board_config.c` and `KnobController.cpp`):
-  - K1 (NAV, TIM4 + PB8):  Turn = Select / Page   |  Push = Cycle 5 Modes  |  Hold (>=700 ms) = Sleep
-  - K2 (VOL, TIM3 + PB3):  Turn = Volume / Adjust |  Push = Mute / Apply
+Hardware control mapping (`src/client/boards/stm32_common/board_config.c` and `KnobController.cpp`):
+  - K1 (NAV):  Turn = Select / Page   |  Push = Cycle 5 Modes  |  Hold (>=700 ms) = Sleep
+  - K2 (VOL):  Turn = Volume / Adjust |  Push = Mute / Apply
 """
 
 from __future__ import annotations
@@ -322,11 +322,11 @@ class PanelRecorder:
         draw = ImageDraw.Draw(img)
 
         # Top hardware bezel header
-        draw.text((30, 10), "STM32F411CE + GMT020-02  (RENODE FULL-ELF · FreeRTOS V11.3.3)", fill=(139, 148, 158), font=FONT_SM)
+        draw.text((30, 10), "VMX DECK + GMT020-02  (RENODE FULL-ELF · FreeRTOS V11.3.3)", fill=(139, 148, 158), font=FONT_SM)
 
         led_col = (56, 189, 248) if led_on else (30, 41, 59)
         draw.ellipse((492, 11, 504, 23), fill=led_col, outline=(71, 85, 105))
-        draw.text((510, 10), "PC13", fill=(139, 148, 158), font=FONT_SM)
+        draw.text((510, 10), "LED", fill=(139, 148, 158), font=FONT_SM)
         draw.text((552, 10), f"BL:{bl_pct:3d}%", fill=(245, 158, 11), font=FONT_SM)
         draw.text((616, 10), "EMU:LIVE", fill=(52, 211, 153), font=FONT_SM)
 

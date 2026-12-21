@@ -54,7 +54,8 @@ MEDIA_TARGETS: dict[str, dict[str, object]] = {
         "watch": [
             "tools/media/record_emulator_gif.py",
             "src/client/main.c",
-            "src/client/boards/stm32f411ce_blackpill/board_config.c",
+            "src/client/boards/stm32_common/board_config.c",
+            "src/client/boards/stm32f411ce_blackpill/board_params.h",
             "src/client_core/client_ui.c",
             "src/client_core/client_app.c",
             "src/client_core/include/vmxdeck/client_core/client_ui.h",

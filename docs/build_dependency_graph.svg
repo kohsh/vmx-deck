@@ -562,12 +562,12 @@
   <rect x="333" y="1541" width="65" height="17" rx="4" fill="#334155" fill-opacity="0.9"/>
   <text x="365" y="1553" text-anchor="middle" class="box-meta">EXT (FW)</text>
   <text x="301" y="1578" text-anchor="middle" class="box-title" fill="#cbd5e1">FreeRTOS-Kernel V11.3.3</text>
-  <text x="301" y="1600" text-anchor="middle" class="box-sub">GCC_ARM_CM4F · heap_4</text>
+  <text x="301" y="1600" text-anchor="middle" class="box-sub">CM4F · CM33 · RV32 · ESP-IDF</text>
   <rect x="448" y="1534" width="222" height="84" rx="8" fill="#161b22" stroke="#6e7681" stroke-width="2" stroke-dasharray="5 4"/>
   <rect x="597" y="1541" width="65" height="17" rx="4" fill="#334155" fill-opacity="0.9"/>
   <text x="629" y="1553" text-anchor="middle" class="box-meta">EXT (FW)</text>
-  <text x="559" y="1578" text-anchor="middle" class="box-title" fill="#cbd5e1">STM32Cube &amp; Pico SDK</text>
-  <text x="559" y="1600" text-anchor="middle" class="box-sub">arm-none-eabi · riscv32-elf</text>
+  <text x="559" y="1578" text-anchor="middle" class="box-title" fill="#cbd5e1">STM32 · Pico · ESP-IDF</text>
+  <text x="559" y="1600" text-anchor="middle" class="box-sub">arm · riscv32 · xtensa</text>
   <rect x="1310" y="1534" width="148" height="84" rx="8" fill="#161b22" stroke="#6e7681" stroke-width="2" stroke-dasharray="5 4"/>
   <rect x="1372" y="1541" width="78" height="17" rx="4" fill="#334155" fill-opacity="0.9"/>
   <text x="1411" y="1553" text-anchor="middle" class="box-meta">EXT (HOST)</text>

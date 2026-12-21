@@ -70,8 +70,8 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
 
     # ---- Tier 0: External Libraries & Toolchains (y = 1304, h = 84) ---------
     # Col 1 (OS) | Col 2 (STM32) | Host Libraries aligned right under consumers
-    ext_rtos = add(Box("ext_rtos", 196, 1304, 210, 84, "FreeRTOS-Kernel V11.3.3", "GCC_ARM_CM4F · heap_4", "EXT (FW)", "external", True))
-    ext_stm = add(Box("ext_stm", 448, 1304, 222, 84, "STM32Cube & Pico SDK", "arm-none-eabi · riscv32-elf", "EXT (FW)", "external", True))
+    ext_rtos = add(Box("ext_rtos", 196, 1304, 210, 84, "FreeRTOS-Kernel V11.3.3", "CM4F · CM33 · RV32 · ESP-IDF", "EXT (FW)", "external", True))
+    ext_stm = add(Box("ext_stm", 448, 1304, 222, 84, "STM32 · Pico · ESP-IDF", "arm · riscv32 · xtensa", "EXT (FW)", "external", True))
     ext_sdl = add(Box("ext_sdl", 1310, 1304, 148, 84, "SDL2 2.32.10", "Desktop GUI (or Sys)", "EXT (HOST)", "external", True))
     ext_vmx = add(Box("ext_vmx", 1470, 1304, 208, 84, "vmx v0.5.2 (vmx::core)", "CoreAudio · WASAPI bridge", "EXT (HOST)", "external", True))
     ext_asio = add(Box("ext_asio", 1690, 1304, 206, 84, "Standalone Asio 1.36.0", "Threads · IOKit / setupapi", "EXT (HOST)", "external", True))
