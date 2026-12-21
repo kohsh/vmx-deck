@@ -18,7 +18,7 @@ spi1:
 
 panel: Miscellaneous.EmbrSt7789 @ spi1
     // Must match VMXDECK_BOARD_DISPLAY_WIDTH / _HEIGHT in
-    // src/client/boards/stm32f411ce_blackpill/include/vmxdeck/board/spec.h
+    // src/board_spec/include/vmxdeck/board/spec.h
     // (run_e2e.py checks the frames Renode sends against that header).
     width: 320
     height: 240

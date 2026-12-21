@@ -5,7 +5,7 @@
 test apps. The deck's firmware runs from the bootloader's slot; nothing
 outside `src/bootloader/` and `tests/bootloader/` links
 `vmxdeck::bootloader_board` or `vmxdeck::bootloader_bsp` (the deck's `client`
-includes `boards/<board>/flash_map.cmake` and links Embr's `embr::boot_app`,
+links with `boards/<board>/flash_map.cmake` and links Embr's `embr::boot_app`,
 while `host_service`, `app_core` and `client_front_panel_sim` link Embr's
 `embr::boot_update` and `embr::boot_bench`).
 
@@ -28,9 +28,13 @@ Firmware (STM32F411):
 - [Bootloader Firmware](firmware/bootloader/README.md): the bootloader image
 - [Bootloader Test Apps](firmware/test_app/README.md): five apps that exercise the boot contract
 
-The board's flash map for the apps it starts is in
-`boards/<board>/flash_map.cmake`: the deck's `client` and the test apps
-link with it, and `bl_board.c` checks it against `bl_board.h`.
+Each board's directory in `boards/` holds only its own values: its
+`flash_map.cmake` (the map the deck's `client` and the test apps link with,
+which the root CMakeLists.txt loads with the board), its
+`bl_board_params.h` (board ID, sectors, clocks, pins) and its chip's port
+headers. The code is its family's, built by `boards/CMakeLists.txt`:
+`stm32_common/`, `rp2350_pico2_common/` or `esp32_common/` (`bl_board.c`,
+which checks the flash map against `bl_board.h`, and `bl_bsp.c`).
 
 Tested by the host simulator in [tests/bootloader](../../tests/bootloader/README.md)
 and in Renode by `sim/renode/run_bootloader_e2e.py` (Embr Boot's scenarios on

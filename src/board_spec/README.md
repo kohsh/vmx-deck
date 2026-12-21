@@ -1,9 +1,9 @@
 # Board Spec
 
-**Component** (header only, host and firmware). The active board's display geometry, `<vmxdeck/board/spec.h>` from
-`src/client/boards/<VMXDECK_BOARD>/include/`, and nothing else: no HAL, OS or
-driver headers. That lets host programs size themselves from the board
-without depending on firmware code.
+**Component** (header only, host and firmware). The deck's display geometry, `<vmxdeck/board/spec.h>` (`include/`): the
+GMT020-02 panel every board drives, and nothing else: no HAL, OS or driver
+headers. That lets host programs size themselves from the panel without
+depending on firmware code.
 
 Used by the [Firmware](../client/README.md) and the [Front-Panel Simulator](../client_front_panel_sim/README.md).
 

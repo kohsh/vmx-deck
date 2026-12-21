@@ -252,7 +252,7 @@ class DeckFirmwareEspTest(unittest.TestCase):
         self.assertIn("$boardResc=@sim/renode/vmxdeck_board_esp32p4.resc", renode)
         self.assertIn("$usbResc=@sim/renode/vmxdeck_usb_esp32p4.resc", renode)
         self.assertIn("$uartPeriph=sysbus.uart0", renode)
-        self.assertIn("$loader=@sim/renode/load_flash_esp32p4.resc", renode)
+        self.assertIn("$loader=@sim/renode/load_flash_esp32.resc", renode)
         self.assertEqual(deck_firmware.default_build_dir("esp32p4_pico", "release").name,
                          "firmware-esp32p4-release")
 
@@ -270,7 +270,7 @@ class DeckFirmwareEspTest(unittest.TestCase):
         self.assertIn("$boardResc=@sim/renode/vmxdeck_board_esp32s3.resc", renode)
         self.assertIn("$usbResc=@sim/renode/vmxdeck_usb_esp32s3.resc", renode)
         self.assertIn("$uartPeriph=sysbus.uart0", renode)
-        self.assertIn("$loader=@sim/renode/load_flash_esp32s3.resc", renode)
+        self.assertIn("$loader=@sim/renode/load_flash_esp32.resc", renode)
         self.assertEqual(deck_firmware.default_build_dir("esp32s3_feather", "release").name,
                          "firmware-esp32s3-release")
 

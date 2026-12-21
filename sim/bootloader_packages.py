@@ -25,18 +25,6 @@ import full_image  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 TEST_KEY = REPO / "tests/bootloader/keys/test_signing_seed.hex"
 DEFAULT_BOARD = full_image.DEFAULT_BOARD
-BOARD_ID = "0x0F411B01"
-LOAD_ADDRESS = "0x08010200"
-SLOT_SIZE = 448 * 1024
-
-BOARD_PRESET_PREFIX: dict[str, str] = {
-    "stm32f411ce_blackpill": "firmware",
-    "stm32g474ce_weact": "firmware-g474",
-    "rp2350_pico2_arm": "firmware-pico2-arm",
-    "rp2350_pico2_riscv": "firmware-pico2-riscv",
-    "esp32p4_pico": "firmware-esp32p4",
-    "esp32s3_feather": "firmware-esp32s3",
-}
 
 
 def board_spec(board: str = DEFAULT_BOARD, firmware: Path | None = None) -> Board:
@@ -59,7 +47,7 @@ def build(fwtool: Path, firmware: Path, out: Path, board: str = DEFAULT_BOARD) -
 
 
 def default_firmware(board: str = DEFAULT_BOARD) -> Path:
-    prefix = BOARD_PRESET_PREFIX.get(board, "firmware")
+    prefix = full_image.boards.board(board).preset_prefix
     for cfg in ("release", "debug"):
         path = REPO / f"build/{prefix}-{cfg}/src/bootloader/firmware"
         if (path / "test_app/vmxdeck_test_app_good.bin").exists():
@@ -69,7 +57,7 @@ def default_firmware(board: str = DEFAULT_BOARD) -> Path:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--board", default=DEFAULT_BOARD, choices=sorted(BOARD_PRESET_PREFIX))
+    parser.add_argument("--board", default=DEFAULT_BOARD, choices=sorted(full_image.boards.NAMES))
     parser.add_argument("--fwtool", type=Path, default=REPO / "build/host-debug/_embr/src/boot/tool/embr_boot_tool")
     parser.add_argument("--firmware", type=Path, default=None,
                         help="the firmware build's src/bootloader/firmware")

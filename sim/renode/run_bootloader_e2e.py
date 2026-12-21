@@ -161,15 +161,7 @@ def pack_with_key(bench: Bench, body: Path, version: str, key: Path, key_id: int
 def deck_scenarios(client_bin: Path, server: Path, board_name: str,
                    release_key: Path | None,
                    response_timeout_ms: int = EMULATOR_RESPONSE_TIMEOUT_MS) -> Callable[[Bench, Renode], None]:
-    other_board_map = {
-        "stm32f411ce_blackpill": "stm32g474ce_weact",
-        "stm32g474ce_weact": "stm32f411ce_blackpill",
-        "rp2350_pico2_arm": "rp2350_pico2_riscv",
-        "rp2350_pico2_riscv": "rp2350_pico2_arm",
-        "esp32p4_pico": "stm32f411ce_blackpill",
-        "esp32s3_feather": "esp32p4_pico",
-    }
-    other_board = other_board_map.get(board_name, "stm32f411ce_blackpill")
+    other_board = deck_firmware.boards.board(board_name).cross_board
     other_board_id, other_load_addr = deck_firmware.board_flash_params(other_board)
 
     def e10(bench: Bench, renode: Renode) -> None:
@@ -257,7 +249,7 @@ def main() -> int:
     repo = Path(__file__).resolve().parents[2]
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     parser.add_argument("--board", default=deck_firmware.DEFAULT_BOARD,
-                        choices=sorted(deck_firmware.BOARD_PRESET_PREFIX))
+                        choices=sorted(deck_firmware.boards.NAMES))
     parser.add_argument("--firmware-dir", default=None)
     parser.add_argument("--client-bin", default=None)
     parser.add_argument("--fwtool",
@@ -275,31 +267,8 @@ def main() -> int:
         return 2
     board_id, load_address = deck_firmware.board_flash_params(args.board)
     renode_vars = deck_firmware.board_renode_vars(args.board)
-    expected_opt = (
-        "0xaa0007"
-        if args.board == "stm32f411ce_blackpill"
-        else ("0x3000000" if args.board.startswith("rp2350_") else None)
-    )
-    response_timeout_ms = EMULATOR_RESPONSE_TIMEOUT_MS
-    if args.board.startswith("rp2350_"):
-        reset_cause_addr = "0x4010002C"
-        reset_cause_pin = "0x00040000"
-    elif args.board == "esp32p4_pico":
-        # LP_CLKRST_RESET_CAUSE through the LP_AON twin: POWERON on both cores.
-        reset_cause_addr = "0x50111010"
-        reset_cause_pin = "0x4080"
-        # The twin runs the real mask ROM and two harts in serial: on a loaded
-        # host it falls well behind the Cortex-M twins (as in Embr's profile).
-        response_timeout_ms = 20000
-    elif args.board == "esp32s3_feather":
-        # RTC_CNTL_RESET_STATE through the RTC_CNTL twin: POWERON on both cores.
-        reset_cause_addr = "0x60008038"
-        reset_cause_pin = "0x41"
-        # The real mask ROM and two Xtensa cores in serial, like the ESP32-P4.
-        response_timeout_ms = 20000
-    else:
-        reset_cause_addr = "0x60000004"
-        reset_cause_pin = "0x04000000"
+    spec = deck_firmware.boards.board(args.board)
+    response_timeout_ms = spec.response_timeout_ms or EMULATOR_RESPONSE_TIMEOUT_MS
     # On ESP32 Renode loads the bootloader's merged flash image (ESP-IDF's
     # 2nd-stage bootloader, the partition table and update mode).
     bootloader_elf = firmware / "bootloader/vmxdeck_bootloader.elf"
@@ -307,7 +276,7 @@ def main() -> int:
         renode_script=f"{renode_path_add()}; {renode_vars}; include @sim/renode/vmxdeck_client_usb.resc",
         bootloader_elf=(
             deck_firmware.bootloader_image(bootloader_elf, args.board)
-            if args.board in deck_firmware.FLASH_IMAGE_LOADER
+            if spec.is_esp
             else bootloader_elf
         ),
         test_app=lambda kind: firmware / f"test_app/vmxdeck_test_app_{kind}.bin",
@@ -315,9 +284,9 @@ def main() -> int:
         board_id=board_id,
         load_address=load_address,
         name=args.board,
-        expected_option_bytes=expected_opt,
-        reset_cause_address=reset_cause_addr,
-        reset_cause_pin=reset_cause_pin,
+        expected_option_bytes=spec.expected_option_bytes,
+        reset_cause_address=spec.reset_cause_address,
+        reset_cause_pin=spec.reset_cause_pin,
         response_timeout_ms=response_timeout_ms,
     )
     return run(repo, board, Path(args.fwtool),

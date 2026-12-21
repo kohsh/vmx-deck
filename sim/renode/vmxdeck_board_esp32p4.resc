@@ -3,7 +3,7 @@
 # Embr's ESP32-P4 twin (the real mask ROM, which loads ESP-IDF's 2nd-stage
 # bootloader from flash; renode/embr_esp32p4.resc) with the deck's panel,
 # knobs and panel bridge (esp32p4_pico.repl). Load a flash image after it
-# (load_flash_esp32p4.resc).
+# (load_flash_esp32.resc).
 #
 # Variables:
 #   $rom, $romelf - The ROM image and its symbols (default: Embr's

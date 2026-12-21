@@ -66,7 +66,7 @@ HEADER_STRIP_BYTES = 0
 
 
 def configure_geometry(repo: Path, board: str) -> None:
-    """Take the panel size from src/client/boards/<board>/include/vmxdeck/board/spec.h."""
+    """Take the panel size from src/board_spec/include/vmxdeck/board/spec.h."""
     global LCD_W, LCD_H, FRAME_BYTES, HEADER_STRIP_BYTES
     spec = read_display_spec(repo, board)
     LCD_W, LCD_H = spec.width, spec.height
@@ -189,7 +189,7 @@ def main() -> int:
     parser.add_argument("--server", default=str(repo / "build/host-debug/src/server/server"))
     parser.add_argument("--capture-dir", default="", help="Optional directory to dump PPM frames of all 5 modes")
     parser.add_argument("--board", default=DEFAULT_BOARD,
-                        choices=sorted(deck_firmware.BOARD_PRESET_PREFIX),
+                        choices=sorted(deck_firmware.boards.NAMES),
                         help="Board package whose spec.h and flash map drive the test")
     parser.add_argument("--usb-only", action="store_true", help="Run only the USB-C checks (8-10)")
     parser.add_argument("--bootloader-elf", default=None)
@@ -265,7 +265,7 @@ def main() -> int:
         frame_ok = panel.wait_for(lambda n, led, bl, fb: n >= 1 and bl == 100, 25.0, "initial frame + 100% BL")
         assert panel.size_mismatch is None, (
             f"Renode panel sends {panel.size_mismatch[0]}x{panel.size_mismatch[1]} frames but "
-            f"{args.board}/include/vmxdeck/board/spec.h declares {LCD_W}x{LCD_H}: fix the .repl panel width/height"
+            f"src/board_spec/include/vmxdeck/board/spec.h declares {LCD_W}x{LCD_H}: fix the .repl panel width/height"
         )
         assert frame_ok, "no initial frame"
         _, _, _, fb_wait = panel.snapshot()

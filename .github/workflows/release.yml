@@ -314,6 +314,10 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+  # The deck boards (tools/board/boards.py), for the firmware matrix.
+  boards:
+    uses: ./.github/workflows/_reusable-boards.yml
+
   # The deck firmware, one job per board: each signs its package with the
   # release key, and tools/release/package.py makes the board's .embr, its
   # -full image (.hex for STM32, .uf2 for RP2350, .bin for ESP32), its .elf
@@ -321,18 +325,12 @@ jobs:
   # collects them into release-firmware).
   firmware:
     name: Firmware (${{ matrix.tag }})
-    needs: version
+    needs: [ version, boards ]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { board: stm32f411ce_blackpill, tag: blackpill-f411,     preset: firmware-release }
-          - { board: stm32g474ce_weact,     tag: weact-g474,         preset: firmware-g474-release }
-          - { board: rp2350_pico2_arm,      tag: pico2-rp2350-arm,   preset: firmware-pico2-arm-release }
-          - { board: rp2350_pico2_riscv,    tag: pico2-rp2350-riscv, preset: firmware-pico2-riscv-release }
-          - { board: esp32p4_pico,          tag: esp32p4-pico,       preset: firmware-esp32p4-release }
-          - { board: esp32s3_feather,       tag: esp32s3-feather,    preset: firmware-esp32s3-release }
+        include: ${{ fromJSON(needs.boards.outputs.release) }}
     steps:
       - uses: actions/checkout@v7
 

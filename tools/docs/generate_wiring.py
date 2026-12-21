@@ -9,9 +9,10 @@ the header rows the signals sit on: LCD wires take a trunk each between the
 board and the LCD, encoder and UART wires nest down the left side, and a
 horizontal wire that crosses another net's vertical gets a jump bridge.
 
-The pin tables come from `src/client/boards/<board>/board_config.c`, the
-source of truth; keep them in step when a board's pins change. The Black
-Pill's header rows are its physical header. The other boards are drawn with
+The pins come from the board packages themselves (each board's
+`board_config.c` and `board_params.h`, read by tools/board/board_pins.py), so
+a board whose pins change gets a stale diagram, which `--check` reports. The
+Black Pill's header rows are its physical header, checked against its pins. The other boards are drawn with
 their pins grouped by function (the diagram says so), since their headers
 don't put the LCD and encoder pins on opposite sides.
 
@@ -24,12 +25,16 @@ Usage (from anywhere):
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DOCS = REPO_ROOT / "docs"
+
+sys.path.insert(0, str(REPO_ROOT / "tools/board"))
+from board_pins import read_pins  # noqa: E402
 
 # ==== Layout (the canvas of the original hand-drawn Black Pill schematic) ====
 
@@ -140,6 +145,30 @@ def right_labels(pins: dict[str, str]) -> dict[str, str]:
     return {n: f"{names[n]:<4} {pins[n]}" for n in names}
 
 
+def source_pins(board: str, prefix: str) -> dict[str, str]:
+    """`board`'s nets and pin names, from its board package: `prefix`, the
+    port letter (STM32) and the pin number, e.g. PA7, GP3, GPIO29."""
+    return {net: f"{prefix}{p.port or ''}{p.pin}" for net, p in read_pins(board).items()}
+
+
+def pull_ups(pins: dict[str, str]) -> str:
+    """The encoder pins' span, e.g. PB3–PB8, for the pull-up footnote."""
+    def key(name: str) -> tuple[str, int]:
+        return re.sub(r"\d+", "", name), int(re.sub(r"\D+", "", name))
+    names = sorted((pins[n] for n in ENC_NETS), key=key)
+    return f"{names[0]}–{names[-1]}"
+
+
+def check_header(board: str, rows: list[Pin | None], pins: dict[str, str]) -> None:
+    """Fail if a physical header row's net isn't on the pin the board's
+    firmware drives it from (or the LED row isn't its LED)."""
+    for row in rows:
+        if row and row.net in pins and pins[row.net] not in row.label.split():
+            raise SystemExit(f"{board}: header row {row.label!r} is not {row.net} ({pins[row.net]})")
+        if row and row.led and row.label != pins["led"]:
+            raise SystemExit(f"{board}: the LED row {row.label!r} is not the LED ({pins['led']})")
+
+
 ENC_FUNCS = {"e1a": "ENC1_A", "e1b": "ENC1_B", "e1sw": "ENC1_SW", "e2a": "ENC2_A", "e2b": "ENC2_B", "e2sw": "ENC2_SW"}
 GROUPED_NOTE = ["Pins grouped by function,", "not in header order"]
 SUB_TAIL = "Dual 5-Pin Rotary Encoders + Debug UART"
@@ -161,6 +190,8 @@ def black_pill() -> Board:
         Pin("DC   PA3", "dc"), Pin("CS   PA2", "cs"), Pin("BL   PA1", "bl"), Pin("(KEY) PA0"),
         Pin("NRST"), Pin("PC15"), Pin("PC14"), Pin("PC13", led=True), Pin("VBAT"),
     ]
+    pins = source_pins("stm32f411ce_blackpill", "P")
+    check_header("stm32f411ce_blackpill", left + right, pins)
     return Board(
         out="wiring_diagram.svg",
         title="VMX Deck — STM32F411CE Hardware Wiring Schematic",
@@ -171,9 +202,7 @@ def black_pill() -> Board:
         chip=("STM32F411", "CEU6 · 96MHz", "512K / 128K"),
         left=left,
         right=right,
-        pins={"mosi": "PA7", "sck": "PA5", "rst": "PA4", "dc": "PA3", "cs": "PA2", "bl": "PA1",
-              "e1a": "PB6", "e1b": "PB7", "e1sw": "PB8", "e2a": "PB4", "e2b": "PB5", "e2sw": "PB3",
-              "tx": "PA9", "rx": "PA10"},
+        pins=pins,
         bottom_box="SWD: PA13/14",
         lcd_sub="ST7789VW · 320×240 Landscape · 3.3 V SPI1 (24 MHz DMA)",
         bl_note="TIM2_CH2 20 kHz PWM",
@@ -182,15 +211,13 @@ def black_pill() -> Board:
         uart="USART1",
         legend_tag={"bl": "TIM2", "e1a": "TIM4", "e1b": "TIM4", "e2a": "TIM3", "e2b": "TIM3"},
         footer="DMA2: Str2/7=USART1 · Str3=SPI1 | Timers: SysTick · TIM11 · TIM2 · TIM3 · TIM4",
-        footnote="*Omit encoder +3.3V wire if using bare EC11 switches without pull-up breakout boards (STM32 internal pull-ups enabled on PB3–PB8).",
+        footnote=f"*Omit encoder +3.3V wire if using bare EC11 switches without pull-up breakout boards (STM32 internal pull-ups enabled on {pull_ups(pins)}).",
         led_mark=(386, 662),
     )
 
 
 def weact_g474() -> Board:
-    pins = {"mosi": "PA7", "sck": "PA5", "rst": "PA4", "dc": "PA3", "cs": "PA2", "bl": "PA1",
-            "e1a": "PB6", "e1b": "PB7", "e1sw": "PB8", "e2a": "PB4", "e2b": "PB5", "e2sw": "PB3",
-            "tx": "PA9", "rx": "PA10"}
+    pins = source_pins("stm32g474ce_weact", "P")
     funcs = {"tx": "U1_TX", "rx": "U1_RX", "e1a": "T4_CH1", "e1b": "T4_CH2", "e1sw": "ENC1_SW",
              "e2a": "T3_CH1", "e2b": "T3_CH2", "e2sw": "ENC2_SW"}
     left, right = grouped(left_labels(pins, funcs), right_labels(pins), ("GND", "3V3"))
@@ -213,15 +240,14 @@ def weact_g474() -> Board:
         uart="USART1",
         legend_tag={"bl": "TIM2", "e1a": "TIM4", "e1b": "TIM4", "e2a": "TIM3", "e2b": "TIM3"},
         footer="DMA1 Ch1 (DMAMUX)=SPI1 TX | Timers: TIM6 tick · TIM2 · TIM3 · TIM4",
-        footnote="*Omit encoder +3.3V wire if using bare EC11 switches without pull-up breakout boards (STM32 internal pull-ups enabled on PB3–PB8).",
-        notes=["LED PC6"] + GROUPED_NOTE,
+        footnote=f"*Omit encoder +3.3V wire if using bare EC11 switches without pull-up breakout boards (STM32 internal pull-ups enabled on {pull_ups(pins)}).",
+        notes=[f"LED {pins['led']}"] + GROUPED_NOTE,
     )
 
 
 def pico2() -> Board:
-    pins = {"mosi": "GP3", "sck": "GP2", "rst": "GP4", "dc": "GP5", "cs": "GP6", "bl": "GP7",
-            "e1a": "GP10", "e1b": "GP11", "e1sw": "GP12", "e2a": "GP13", "e2b": "GP14", "e2sw": "GP15",
-            "tx": "GP0", "rx": "GP1"}
+    # The ARM and RISC-V builds share the board package (rp2350_pico2_common).
+    pins = source_pins("rp2350_pico2_arm", "GP")
     funcs = {"tx": "U0_TX", "rx": "U0_RX"} | ENC_FUNCS
     left, right = grouped(left_labels(pins, funcs), right_labels(pins), ("GND", "3V3 OUT"))
     return Board(
@@ -243,15 +269,13 @@ def pico2() -> Board:
         uart="UART0",
         legend_tag={"bl": "PWM3", "e1a": "PIO0", "e1b": "PIO0", "e2a": "PIO0", "e2b": "PIO0"},
         footer="DMA ch0=SPI0 TX | TIMER0 tick · PWM slice 3 · PIO0 SM0/SM1",
-        footnote="*Omit encoder +3.3V wire if using bare EC11 switches without pull-up breakout boards (RP2350 internal pull-ups enabled on GP10–GP15).",
-        notes=["LED GP25"] + GROUPED_NOTE,
+        footnote=f"*Omit encoder +3.3V wire if using bare EC11 switches without pull-up breakout boards (RP2350 internal pull-ups enabled on {pull_ups(pins)}).",
+        notes=[f"LED {pins['led']}"] + GROUPED_NOTE,
     )
 
 
 def esp32p4_pico() -> Board:
-    pins = {"mosi": "GPIO29", "sck": "GPIO28", "rst": "GPIO30", "dc": "GPIO31", "cs": "GPIO32", "bl": "GPIO33",
-            "e1a": "GPIO45", "e1b": "GPIO46", "e1sw": "GPIO47", "e2a": "GPIO48", "e2b": "GPIO49", "e2sw": "GPIO50",
-            "tx": "GPIO37", "rx": "GPIO38"}
+    pins = source_pins("esp32p4_pico", "GPIO")
     funcs = {"tx": "U0_TX", "rx": "U0_RX"} | ENC_FUNCS
     left, right = grouped(left_labels(pins, funcs), right_labels(pins), ("GND", "3V3"))
     return Board(
@@ -273,15 +297,17 @@ def esp32p4_pico() -> Board:
         uart="UART0",
         legend_tag={"bl": "LEDC", "e1a": "PCNT", "e1b": "PCNT", "e2a": "PCNT", "e2b": "PCNT"},
         footer="GDMA=SPI2 TX | esp_timer tick · LEDC · PCNT · all via the GPIO matrix",
-        footnote="*Omit encoder +3.3V wire if using bare EC11 switches without pull-up breakout boards (ESP32-P4 internal pull-ups enabled on GPIO45–GPIO50).",
-        notes=["LED GPIO51"] + GROUPED_NOTE,
+        footnote=f"*Omit encoder +3.3V wire if using bare EC11 switches without pull-up breakout boards (ESP32-P4 internal pull-ups enabled on {pull_ups(pins)}).",
+        notes=[f"LED {pins['led']}"] + GROUPED_NOTE,
     )
 
 
 def esp32s3_feather() -> Board:
-    pins = {"mosi": "MO/GPIO35", "sck": "SCK/GPIO36", "rst": "GPIO5", "dc": "GPIO6", "cs": "GPIO9", "bl": "GPIO10",
-            "e1a": "A0/GPIO18", "e1b": "A1/GPIO17", "e1sw": "A2/GPIO16", "e2a": "A3/GPIO15", "e2b": "A4/GPIO14",
-            "e2sw": "A5/GPIO8", "tx": "TX/GPIO39", "rx": "RX/GPIO38"}
+    gpio = source_pins("esp32s3_feather", "GPIO")
+    # The Feather's silkscreen names for the header pins the deck uses.
+    silk = {"GPIO35": "MO", "GPIO36": "SCK", "GPIO18": "A0", "GPIO17": "A1", "GPIO16": "A2", "GPIO15": "A3",
+            "GPIO14": "A4", "GPIO8": "A5", "GPIO39": "TX", "GPIO38": "RX"}
+    pins = {n: f"{silk[g]}/{g}" if g in silk else g for n, g in gpio.items() if n != "led"}
     funcs = {"tx": "U0_TX", "rx": "U0_RX"} | ENC_FUNCS
     left, right = grouped(left_labels(pins, funcs), right_labels(pins), ("GND", "3V"))
     # The modules and the legend name the Feather's silkscreen pins.
@@ -306,8 +332,8 @@ def esp32s3_feather() -> Board:
         uart="UART0",
         legend_tag={"bl": "LEDC", "e1a": "PCNT", "e1b": "PCNT", "e2a": "PCNT", "e2b": "PCNT"},
         footer="GDMA=SPI2 TX | esp_timer tick · LEDC · PCNT · all via the GPIO matrix",
-        footnote="*Omit encoder +3.3V wire if using bare EC11 switches without pull-up breakout boards (ESP32-S3 internal pull-ups enabled on A0–A5).",
-        notes=["LED GPIO13 (red)"] + GROUPED_NOTE,
+        footnote=f"*Omit encoder +3.3V wire if using bare EC11 switches without pull-up breakout boards (ESP32-S3 internal pull-ups enabled on {pull_ups({n: silk[gpio[n]] for n in ENC_NETS})}).",
+        notes=[f"LED {gpio['led']} (red)"] + GROUPED_NOTE,
         legend_pins=legend,
     )
 

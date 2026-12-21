@@ -42,12 +42,16 @@ A deck gets the bootloader once, over SWD, then takes updates over USB
 - `tasks/`: the FreeRTOS tasks: protocol, input and display, and the health
   task that feeds the bootloader's watchdog while the other three check in,
   then confirms the image (`task_health.c`).
-- `boards/stm32f411ce_blackpill/board_boot.c`: the app's side of the
-  bootloader contract on this board (Embr's `embr::boot_app` and
-  `embr::boot_app_stm32f4`): the flash map, and the fault hook that records a
-  crash.
-- `board.h` and `boards/stm32f411ce_blackpill/`: the board package
-  (`vmxdeck::board`), the only place pins and peripherals are named.
+- `board.h` and `boards/`: the board package (`vmxdeck::board`), the only
+  place pins and peripherals are named. Each board's directory holds its
+  `board.cmake` and its own values (`board_params.h`); the code is its
+  family's, shared by the family's boards: `boards/stm32_common/`,
+  `boards/rp2350_pico2_common/` or `boards/esp32_common/` (`board_config.c`,
+  the descriptor; `board_irqs.c`, the vectors; `board_boot.c`, the app's
+  side of the bootloader contract, through Embr's `embr::boot_app`: the
+  flash map, and the fault hook that records a crash), with the family's
+  `family.cmake` and, on STM32 and RP2350, its FreeRTOS and vendor HAL
+  configs (`config/`).
 - Built from [Client Core](../client_core/README.md),
   [Board Spec](../board_spec/README.md),
   [Wire Protocol](../wire_protocol/README.md) (over Embr's `embr::codec`), and

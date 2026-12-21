@@ -1,14 +1,12 @@
 # ==== Options & Cache Variables ===============================================
 
-# VMXDECK_BOARD is declared in the root CMakeLists.txt.
-if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${VMXDECK_BOARD}/CMakeLists.txt")
-  message(FATAL_ERROR "Unsupported VMXDECK_BOARD '${VMXDECK_BOARD}' (missing src/client/boards/${VMXDECK_BOARD}/CMakeLists.txt)")
-endif()
+# VMXDECK_BOARD is declared, and loaded, in the root CMakeLists.txt
+# (cmake/VmxDeckBoard.cmake).
 
 # ==== Dependencies (FetchContent / find_package) ==============================
 
 # Active board support package (`vmxdeck::board`).
-add_subdirectory("boards/${VMXDECK_BOARD}")
+add_subdirectory(boards)
 
 # ==== Sources =================================================================
 
@@ -85,18 +83,15 @@ function(vmxdeck_add_client_image target)
 
   vmxdeck_print_size_of_target(${target})
 
-  # The raw .bin beside the ELF: what embr_boot_tool packs.
+  # The raw .bin beside the ELF: what embr_boot_tool packs (ESP-IDF writes
+  # its own app image).
   if(NOT EMBR_HAL_BACKEND STREQUAL "espidf")
-    vmxdeck_generate_binary_file(${target})
-  endif()
-  if(COMMAND pico_add_extra_outputs)
-    pico_add_extra_outputs(${target})
+    vmxdeck_add_firmware_outputs(${target})
   endif()
 endfunction()
 
 vmxdeck_enable_strict_c_warnings_on_sources(${vmxdeck_client_app_sources})
 
-include("${PROJECT_SOURCE_DIR}/src/bootloader/boards/${VMXDECK_BOARD}/flash_map.cmake")
 vmxdeck_add_client_image(client)
 embr_boot_app_link(client
   SLOT_ADDRESS  ${VMXDECK_FLASH_SLOT_ADDRESS}

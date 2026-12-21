@@ -46,7 +46,7 @@ def main() -> int:
     repo_root = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(description="Launch STM32F411CE full-ELF Renode emulator + SDL2 front panel")
     parser.add_argument("--board", default=deck_firmware.DEFAULT_BOARD,
-                        choices=sorted(deck_firmware.BOARD_PRESET_PREFIX))
+                        choices=sorted(deck_firmware.boards.NAMES))
     parser.add_argument("--elf", default="", help="Run this ELF alone instead of the deck")
     parser.add_argument("--client-bin", default=None)
     parser.add_argument("--bootloader-elf", default=None)

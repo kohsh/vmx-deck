@@ -7,6 +7,9 @@ the release are packaged."""
 
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import re
 import sys
 import tempfile
@@ -38,7 +41,7 @@ class ReleaseBoardsTest(unittest.TestCase):
 
     def test_every_release_board_has_presets_and_a_flash_map(self) -> None:
         for board in package.RELEASE_TAGS:
-            self.assertIn(board, package.deck_firmware.BOARD_PRESET_PREFIX)
+            self.assertIn(board, package.full_image.boards.BY_NAME)
             self.assertTrue(package.release_preset(board).endswith("-release"))
             self.assertGreater(board_id(board), 0)
         self.assertEqual(package.release_preset("stm32f411ce_blackpill"), "firmware-release")
@@ -46,10 +49,22 @@ class ReleaseBoardsTest(unittest.TestCase):
 
     def test_the_release_workflow_builds_every_board(self) -> None:
         workflow = (REPO / ".github/workflows/release.yml").read_text(encoding="utf-8")
-        rows = re.findall(r"\{ board: (\S+), +tag: (\S+), +preset: (\S+) \}", workflow)
+        self.assertIn("include: ${{ fromJSON(needs.boards.outputs.release) }}", workflow)
+        boards = package.full_image.boards
+        rows = [(r["board"], r["tag"], r["preset"]) for r in self._matrix(boards, "release-matrix")]
         self.assertEqual([(b, t) for b, t, _ in rows], list(package.RELEASE_TAGS.items()))
         for board, _, preset in rows:
             self.assertEqual(preset, package.release_preset(board))
+        self.assertEqual(self._matrix(boards, "names"), list(package.RELEASE_TAGS))
+        self.assertEqual(self._matrix(boards, "default"), [package.DEFAULT_BOARD])
+
+    @staticmethod
+    def _matrix(boards, command: str) -> list:
+        """What `boards.py <command>` prints for the workflows, parsed."""
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            boards.main([command])
+        return json.loads(out.getvalue())
 
     def test_full_image_formats_per_board(self) -> None:
         expected = {

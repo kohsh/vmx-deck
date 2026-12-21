@@ -9,8 +9,8 @@ if(NOT VMXDECK_TARGET MATCHES "^(host|firmware|web)$")
   message(FATAL_ERROR "VMXDECK_TARGET must be 'host', 'firmware' or 'web' (got '${VMXDECK_TARGET}').")
 endif()
 
-# Board package (src/client/boards/<VMXDECK_BOARD>). Host builds read only its
-# toolchain-agnostic display spec (`vmxdeck::board_spec`).
+# Board package (src/client/boards/<VMXDECK_BOARD>). Host builds use only its
+# bootloader flash map, for the bootloader simulator (vmxdeck::bootloader_board).
 set(VMXDECK_BOARD "stm32f411ce_blackpill" CACHE STRING "Board package (src/client/boards/<VMXDECK_BOARD>)")
 
 # The USB bootloader set (src/bootloader/): its firmware, test apps and their
@@ -33,14 +33,12 @@ endif()
 
 # ==== Toolchain (must precede project()) ======================================
 
-# Board descriptor first: sets VMXDECK_BOARD_HAL_BACKEND, VMXDECK_BOARD_OS_BACKEND,
-# VMXDECK_BOARD_CONFIG_DIR, and target names before Embr's toolchain recipes run.
-if(NOT EXISTS "${CMAKE_CURRENT_LIST_DIR}/src/client/boards/${VMXDECK_BOARD}/board.cmake")
-  message(FATAL_ERROR
-    "Unsupported VMXDECK_BOARD '${VMXDECK_BOARD}' "
-    "(missing src/client/boards/${VMXDECK_BOARD}/board.cmake)")
-endif()
-include("${CMAKE_CURRENT_LIST_DIR}/src/client/boards/${VMXDECK_BOARD}/board.cmake")
+# Board descriptor first (cmake/VmxDeckBoard.cmake): its board.cmake and
+# family.cmake set VMXDECK_BOARD_HAL_BACKEND, VMXDECK_BOARD_OS_BACKEND,
+# VMXDECK_BOARD_CONFIG_DIR and target names before Embr's toolchain recipes
+# run, and its flash_map.cmake the VMXDECK_FLASH_* every image links with.
+include("${CMAKE_CURRENT_LIST_DIR}/cmake/VmxDeckBoard.cmake")
+vmxdeck_load_board()
 
 # Embr next: its recipes set the firmware toolchain (stm32-cmake, pico-sdk,
 # ESP-IDF, etc.) before the project is declared. Visual Studio generators hand

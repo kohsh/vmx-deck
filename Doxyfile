@@ -19,6 +19,7 @@ INPUT                  = docs/index.md \
                          tests/README.md \
                          tests/bootloader/README.md \
                          src/board_spec/README.md \
+                         src/board_spec/include \
                          src/client/README.md \
                          src/wire_protocol \
                          src/client_core \

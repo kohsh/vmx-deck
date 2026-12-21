@@ -34,27 +34,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # The board's presets (sim/renode/deck_firmware.py BOARD_PRESET_PREFIX),
-      # and what its toolchain needs. ESP-IDF builds with Ninja on every host
-      # (not Visual Studio).
+      # The board's presets and generator (tools/board/boards.py; ESP-IDF
+      # builds with Ninja on every host, not Visual Studio).
       - name: Resolve the board's presets
         shell: bash
         run: |
-          case "${{ inputs.board }}" in
-            stm32f411ce_blackpill) prefix=firmware ;;
-            stm32g474ce_weact)     prefix=firmware-g474 ;;
-            rp2350_pico2_arm)      prefix=firmware-pico2-arm ;;
-            rp2350_pico2_riscv)    prefix=firmware-pico2-riscv ;;
-            esp32p4_pico)          prefix=firmware-esp32p4 ;;
-            esp32s3_feather)       prefix=firmware-esp32s3 ;;
-            *) echo "unknown board ${{ inputs.board }}"; exit 1 ;;
-          esac
-          echo "FW_DEBUG=${prefix}-debug" >> "$GITHUB_ENV"
-          echo "FW_RELEASE=${prefix}-release" >> "$GITHUB_ENV"
-          gen=""
-          case "${{ inputs.board }}" in esp32*) gen="-G Ninja" ;; esac
-          echo "FW_GENERATOR=$gen" >> "$GITHUB_ENV"
-          if [[ "$RUNNER_OS" == Windows ]]; then echo "PY=python" >> "$GITHUB_ENV"; else echo "PY=python3" >> "$GITHUB_ENV"; fi
+          if [[ "$RUNNER_OS" == Windows ]]; then PY=python; else PY=python3; fi
+          echo "PY=$PY" >> "$GITHUB_ENV"
+          $PY -B tools/board/boards.py presets "${{ inputs.board }}" >> "$GITHUB_ENV"
 
       - name: Ensure Ninja is installed
         shell: bash

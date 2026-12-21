@@ -25,8 +25,6 @@ function(_vmxdeck_crc32_mpeg2_words out_var)
   set(${out_var} "${crc}" PARENT_SCOPE)
 endfunction()
 
-include("${PROJECT_SOURCE_DIR}/src/bootloader/boards/${VMXDECK_BOARD}/flash_map.cmake")
-
 math(EXPR _vmxdeck_bl_version
   "(${VMXDECK_BL_VERSION_MAJOR} << 24) | (${VMXDECK_BL_VERSION_MINOR} << 16) | ${VMXDECK_BL_VERSION_PATCH}"
   OUTPUT_FORMAT HEXADECIMAL)
@@ -152,8 +150,4 @@ target_link_options(vmxdeck_bootloader PRIVATE -Wl,--no-warn-rwx-segments)
 # ==== Tests / Install / Custom Commands =======================================
 
 vmxdeck_print_size_of_target(vmxdeck_bootloader)
-vmxdeck_generate_binary_file(vmxdeck_bootloader)
-vmxdeck_generate_hex_file(vmxdeck_bootloader)
-if(COMMAND pico_add_extra_outputs)
-  pico_add_extra_outputs(vmxdeck_bootloader)
-endif()
+vmxdeck_add_firmware_outputs(vmxdeck_bootloader HEX)

@@ -3,7 +3,7 @@
 # Embr's ESP32-S3 twin (the real mask ROM, which loads ESP-IDF's 2nd-stage
 # bootloader from flash; renode/embr_esp32s3.resc) with the deck's panel,
 # knobs and panel bridge (esp32s3_feather.repl). Load a flash image after it
-# (load_flash_esp32s3.resc).
+# (load_flash_esp32.resc).
 #
 # Variables:
 #   $rom, $drom, $romelf - The ROM image, its data-bus view and its symbols

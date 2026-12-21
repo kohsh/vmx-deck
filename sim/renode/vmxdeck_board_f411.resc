@@ -1,0 +1,80 @@
+#
+# vmxdeck_board_f411.resc - The VMX Deck board (STM32F411CE Black Pill), without its
+# firmware or its serial connection: included by vmxdeck_client.resc (USART1)
+# and vmxdeck_client_usb.resc (USB-C), which load any ELF built for it.
+#
+# On top of stm32f411ce_vmxdeck.repl it gives the board what firmware that
+# writes flash or survives resets (the USB bootloader) needs:
+#  - Embr's EmbrStm32F4Flash.cs in place of Renode's flash interface, whose
+#    sector map isn't the F411's;
+#  - resets that restart from flash with RAM kept, and real reset causes;
+#  - option bytes and a unique device ID.
+#
+
+mach create "vmxdeck_stm32f411"
+
+include @renode/models/EmbrSt7789.cs
+include @renode/models/EmbrQuadEncoder.cs
+include @renode/models/EmbrPanelBridge.cs
+include @renode/models/EmbrStm32F4Flash.cs
+
+machine LoadPlatformDescription @sim/renode/stm32f411ce_vmxdeck.repl
+
+sysbus Unregister sysbus.flash_controller
+machine LoadPlatformDescriptionFromString "flash_ctl: MTD.EmbrStm32F4Flash @ sysbus 0x40023C00 { flash: flash }"
+
+logLevel 3 sysbus.dma2
+logLevel 3 sysbus.flash_ctl
+logLevel 3 sysbus.rcc
+logLevel 3 sysbus.timer2
+
+# Resets (SYSRESETREQ, the watchdog) restart from the vector table in flash,
+# as BOOT0 = 0 maps it; flash and RAM keep their contents (the mailbox).
+sysbus.cpu VectorTableOffset 0x08000000
+
+# Reset causes. Renode's RCC_CSR always reads POR | PIN | BOR and ignores
+# RMVF, which would make every reset look like a power cycle. These hooks
+# keep the flags in scratch memory the firmware never touches (0x60000000,
+# the FMC region, unused on the F411:
+# CSR flags, +4: the cause of the next reset, +8: a reset happened):
+# SYSRESETREQ marks a software reset, the test may mark a pin reset
+# (write 0x04000000 to +4 first), and anything else is the watchdog.
+sysbus WriteDoubleWord 0x60000000 0x0E000000
+sysbus SetHookAfterPeripheralRead sysbus.rcc """
+if offset == 0x74:
+    bus = self.GetMachine().SystemBus
+    flags = bus.ReadDoubleWord(0x60000000)
+    if bus.ReadDoubleWord(0x60000008) != 0:
+        cause = bus.ReadDoubleWord(0x60000004)
+        flags = flags | 0x04000000 | (cause if cause != 0 else 0x20000000)
+        bus.WriteDoubleWord(0x60000000, flags)
+        bus.WriteDoubleWord(0x60000004, 0)
+        bus.WriteDoubleWord(0x60000008, 0)
+    value = (value & 0x00FFFFFF) | flags
+"""
+sysbus SetHookBeforePeripheralWrite sysbus.rcc """
+if offset == 0x74 and (value & 0x01000000) != 0:
+    self.GetMachine().SystemBus.WriteDoubleWord(0x60000000, 0)
+"""
+sysbus SetHookBeforePeripheralWrite sysbus.nvic """
+if offset == 0xD0C and (value >> 16) == 0x05FA and (value & 4) != 0:
+    self.GetMachine().SystemBus.WriteDoubleWord(0x60000004, 0x10000000)
+"""
+macro reset
+"""
+    sysbus.cpu VectorTableOffset 0x08000000
+    sysbus WriteDoubleWord 0x60000008 1
+"""
+
+# The option bytes of a board that has had the bootloader's one-time install
+# (Embr's embr_boot_design.md D11): WRP on sectors 0-2, BOR level 3 (BOR_LEV 0b00), RDP level 0,
+# software watchdog.
+sysbus WriteDoubleWord 0x40023C08 0x08192A3B
+sysbus WriteDoubleWord 0x40023C08 0x4C5D6E7F
+sysbus WriteDoubleWord 0x40023C14 0x0FF8AAE2
+sysbus WriteDoubleWord 0x40023C14 0x0FF8AAE1
+
+# A unique device ID (Renode's system memory there reads as zeros).
+sysbus WriteDoubleWord 0x1FFF7A10 0x00360031
+sysbus WriteDoubleWord 0x1FFF7A14 0x34385105
+sysbus WriteDoubleWord 0x1FFF7A18 0x33373037

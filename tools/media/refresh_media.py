@@ -61,7 +61,7 @@ MEDIA_TARGETS: dict[str, dict[str, object]] = {
             "src/client_core/include/vmxdeck/client_core/client_app.h",
             "src/client_front_panel_sim/DeckPanelSpec.cpp",
             "src/client_front_panel_sim/DeckPanelRenderer.cpp",
-            "sim/renode/vmxdeck_board.resc",
+            "sim/renode/vmxdeck_board_f411.resc",
             "cmake/VmxDeckEmbr.cmake",
             "sim/renode/stm32f411ce_vmxdeck.repl",
         ],
