@@ -1,0 +1,315 @@
+name: Host build
+description: Builds and tests host presets, with ccache.
+
+inputs:
+  preset:
+    description: The CMake preset to build and test
+    required: true
+  generator:
+    description: Its generator, if not the preset's own
+    default: ""
+  extra_presets:
+    description: >-
+      More presets (space-separated) to build and test after it in the same
+      job, which saves runners where they are scarce. "<preset>+ninja" builds
+      that preset with Ninja, in build/<preset>-ninja.
+    default: ""
+  targets:
+    description: Build only these targets of the preset (space-separated), and run no tests
+    default: ""
+  run_tests:
+    description: Run CTest after each build ("true" or "false")
+    default: "true"
+  use_msvc_env:
+    description: Set up the MSVC developer environment first ("true" or "false")
+    default: "false"
+  stage_dir:
+    description: Copy the server and embr_boot_tool here, for the Renode suites
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    # ccache: the fetched dependencies and unchanged sources compile once,
+    # then come from the cache saved by earlier runs. The compiler's version,
+    # not its file's timestamp, says whether an object is reusable: macOS
+    # images carry the same compiler under different timestamps. (cl has no
+    # --version; Windows keys the cache on the image instead.) The working
+    # directory isn't part of the key: the build's paths are the same on every
+    # run, and CMake's configure checks each run in a new, randomly named
+    # directory.
+    - name: Set up the environment
+      shell: bash
+      run: |
+        {
+          echo "CCACHE_DIR=${{ github.workspace }}/.ccache"
+          echo "CCACHE_BASEDIR=${{ github.workspace }}"
+          echo "CCACHE_MAXSIZE=1G"
+          echo "CCACHE_COMPILERCHECK=${{ runner.os == 'Windows' && 'mtime' || '%compiler% --version' }}"
+          echo "CCACHE_NOHASHDIR=1"
+          echo "HOMEBREW_NO_AUTO_UPDATE=1"
+          echo "HOMEBREW_NO_INSTALL_CLEANUP=1"
+        } >> "$GITHUB_ENV"
+
+    # One build job per core. A bare `--parallel` is `make -j` with no limit,
+    # which has run macOS runners out of processes.
+    - name: Limit builds to one job per core
+      shell: bash
+      run: echo "CMAKE_BUILD_PARALLEL_LEVEL=${NUMBER_OF_PROCESSORS:-$(getconf _NPROCESSORS_ONLN)}" >> "$GITHUB_ENV"
+
+    - name: Install ccache
+      if: runner.os != 'Windows'
+      shell: bash
+      run: |
+        if ! command -v ccache >/dev/null 2>&1; then
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            # A third-party source in the image (packages.microsoft.com)
+            # sometimes fails; ccache comes from Ubuntu's own archive.
+            sudo apt-get update -qq || echo "::warning::apt-get update failed; installing from the cached package lists"
+            sudo apt-get install -y -qq ccache
+          else
+            brew install ccache
+          fi
+        fi
+        for lang in C CXX OBJC OBJCXX; do
+          echo "CMAKE_${lang}_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+        done
+
+    # Windows: ccache's own build. Ninja takes it as the compiler launcher;
+    # the Visual Studio generator has no launchers, so MSBuild is pointed at
+    # a copy named cl.exe (which runs the real cl.exe) and made to compile
+    # one file per call. ccache can't cache /Zi's shared PDB, so objects
+    # carry their debug info (/Z7) instead.
+    - name: Install ccache (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $v = "4.14.4"
+        $zip = "$env:RUNNER_TEMP\ccache.zip"
+        Invoke-WebRequest "https://github.com/ccache/ccache/releases/download/v$v/ccache-$v-windows-x86_64.zip" -OutFile $zip
+        Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\ccache"
+        $exe = (Get-ChildItem "$env:RUNNER_TEMP\ccache" -Recurse -Filter ccache.exe | Select-Object -First 1).FullName
+        Add-Content $env:GITHUB_PATH (Split-Path $exe)
+        $cfgArgs = "-DCMAKE_POLICY_DEFAULT_CMP0141=NEW -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded"
+        if ("${{ inputs.generator }}" -eq "") {
+          $clDir = "$env:RUNNER_TEMP\ccache-cl"
+          New-Item -ItemType Directory -Force $clDir | Out-Null
+          Copy-Item $exe "$clDir\cl.exe"
+          $clDir = $clDir -replace '\\', '/'
+          Add-Content $env:GITHUB_ENV "VMXDECK_VS_GLOBALS=CLToolExe=cl.exe;CLToolPath=$clDir;TrackFileAccess=false;UseMultiToolTask=true"
+        } else {
+          $launcher = $exe -replace '\\', '/'
+          Add-Content $env:GITHUB_ENV "CMAKE_C_COMPILER_LAUNCHER=$launcher"
+          Add-Content $env:GITHUB_ENV "CMAKE_CXX_COMPILER_LAUNCHER=$launcher"
+        }
+        Add-Content $env:GITHUB_ENV "VMXDECK_CONFIGURE_ARGS=$cfgArgs"
+
+    # Runner images roll out gradually, so jobs land on different compiler
+    # and SDK versions; objects from one don't match another. Keying the
+    # cache on the toolchain keeps one cache per toolchain.
+    - name: Fingerprint the toolchain
+      id: toolchain
+      shell: bash
+      run: |
+        {
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            echo "$ImageOS $ImageVersion"
+          else
+            cc --version; c++ --version
+          fi
+          if [[ "$RUNNER_OS" == macOS ]]; then xcrun --show-sdk-version; xcrun --show-sdk-build-version; fi
+        } > "$RUNNER_TEMP/toolchain.txt" 2>&1
+        cat "$RUNNER_TEMP/toolchain.txt"
+        sum=$( (sha256sum "$RUNNER_TEMP/toolchain.txt" 2>/dev/null || shasum -a 256 "$RUNNER_TEMP/toolchain.txt") | sed 's/^\\//' | cut -c1-12)
+        echo "id=$sum" >> "$GITHUB_OUTPUT"
+
+    - name: Restore ccache
+      uses: actions/cache@v6
+      with:
+        path: .ccache
+        key: ccache2-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.id }}-${{ inputs.preset }}-${{ inputs.generator }}${{ inputs.extra_presets != '' && '-multi' || '' }}${{ inputs.targets != '' && '-targets' || '' }}-${{ github.sha }}
+        restore-keys: |
+          ccache2-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.id }}-${{ inputs.preset }}-${{ inputs.generator }}${{ inputs.extra_presets != '' && '-multi' || '' }}${{ inputs.targets != '' && '-targets' || '' }}-
+
+    - name: Reset ccache statistics
+      shell: bash
+      run: ccache --zero-stats
+
+    - name: Initialize MSVC developer environment
+      if: inputs.use_msvc_env == 'true'
+      shell: pwsh
+      run: |
+        $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+        $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+        if (-not $vsPath) { throw "Visual Studio C++ tools not found via vswhere.exe" }
+        $vcvars = Join-Path $vsPath "VC\Auxiliary\Build\vcvars64.bat"
+        if (-not (Test-Path $vcvars)) { throw "vcvars64.bat not found at $vcvars" }
+        $envLines = cmd.exe /d /s /c "`"$vcvars`" >nul && set"
+        if ($LASTEXITCODE -ne 0) { throw "vcvars64.bat failed with exit code $LASTEXITCODE" }
+        # vcvars' Path is the runner's whole PATH plus the compiler's
+        # directories. Only the new directories go to GITHUB_PATH: writing
+        # them all reorders PATH (the runner prepends each line, last line
+        # first) and can put WindowsApps, whose bash.exe is the WSL
+        # launcher, ahead of Git's bash. They're written in reverse so they
+        # keep vcvars' order.
+        $current = $env:Path -split ';'
+        foreach ($line in $envLines) {
+          if ($line -match '^([^=]+)=(.*)$') {
+            $k = $matches[1]
+            $v = $matches[2]
+            if ($k -ieq 'Path') {
+              $new = @($v -split ';' | Where-Object { $_ -and ($current -notcontains $_) })
+              [array]::Reverse($new)
+              $new | ForEach-Object { Add-Content -Path $env:GITHUB_PATH -Value $_ }
+            } else {
+              Add-Content -Path $env:GITHUB_ENV -Value "$k=$v"
+            }
+          }
+        }
+        Add-Content -Path $env:GITHUB_ENV -Value "CC=cl"
+        Add-Content -Path $env:GITHUB_ENV -Value "CXX=cl"
+
+    # The bash steps must get Git's bash, never the WSL launcher.
+    - name: Check bash is Git's
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $bash = (Get-Command bash -ErrorAction Stop).Source
+        Write-Output "bash: $bash"
+        if ($bash -match 'WindowsApps') { throw "bash resolves to the WSL launcher ($bash): PATH order is wrong" }
+
+    - name: Ensure Ninja is installed
+      if: inputs.generator == 'Ninja' || contains(inputs.extra_presets, '+ninja')
+      shell: bash
+      run: |
+        if ! command -v ninja >/dev/null 2>&1; then
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            sudo apt-get update
+            sudo apt-get install -y ninja-build
+          elif [[ "$RUNNER_OS" == macOS ]]; then
+            brew install ninja
+          elif [[ "$RUNNER_OS" == Windows ]]; then
+            choco install -y ninja
+          fi
+        fi
+        ninja --version
+
+    - name: Configure (${{ inputs.preset }})
+      shell: bash
+      run: |
+        args=( $VMXDECK_CONFIGURE_ARGS )
+        if [[ -n "$VMXDECK_VS_GLOBALS" ]]; then args+=( "-DCMAKE_VS_GLOBALS=$VMXDECK_VS_GLOBALS" ); fi
+        if [[ -n "${{ inputs.generator }}" ]]; then
+          cmake --preset "${{ inputs.preset }}" -G "${{ inputs.generator }}" "${args[@]}"
+        else
+          cmake --preset "${{ inputs.preset }}" "${args[@]}"
+        fi
+
+    - name: Build (${{ inputs.preset }})
+      shell: bash
+      run: cmake --build --preset ${{ inputs.preset }} ${{ inputs.targets != '' && format('--target {0}', inputs.targets) || '' }}
+
+    - name: Verify client_front_panel_sim GUI binary (${{ inputs.preset }})
+      if: inputs.targets == ''
+      shell: bash
+      run: |
+        cfg=$([[ "${{ inputs.preset }}" == *release* ]] && echo "Release" || echo "Debug")
+        base="build/${{ inputs.preset }}/src/client_front_panel_sim"
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          if [[ -f "${base}/${cfg}/client_front_panel_sim.exe" ]]; then
+            dir="${base}/${cfg}"
+          elif [[ -f "${base}/client_front_panel_sim.exe" ]]; then
+            dir="${base}"
+          else
+            echo "ERROR: client_front_panel_sim.exe not found under ${base}" >&2
+            exit 1
+          fi
+          test -f "${dir}/SDL2.dll"
+          ls -lh "${dir}/client_front_panel_sim.exe" "${dir}/SDL2.dll"
+        else
+          if [[ -x "${base}/${cfg}/client_front_panel_sim" ]]; then
+            bin="${base}/${cfg}/client_front_panel_sim"
+          elif [[ -x "${base}/client_front_panel_sim" ]]; then
+            bin="${base}/client_front_panel_sim"
+          else
+            echo "ERROR: client_front_panel_sim binary not found under ${base}" >&2
+            exit 1
+          fi
+          ls -lh "${bin}"
+        fi
+
+    - name: ccache statistics
+      shell: bash
+      run: ccache --show-stats -v
+
+    - name: Test (${{ inputs.preset }})
+      if: inputs.run_tests == 'true' && inputs.targets == ''
+      shell: bash
+      run: ctest --preset ${{ inputs.preset }}
+
+    - name: Stage server and embr_boot_tool for the Renode suites
+      if: inputs.stage_dir != ''
+      shell: bash
+      env:
+        STAGE: ${{ inputs.stage_dir }}
+      run: |
+        cfg=$([[ "${{ inputs.preset }}" == *release* ]] && echo "Release" || echo "Debug")
+        base="build/${{ inputs.preset }}/src/server"
+        mkdir -p "$STAGE"
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          if [[ -f "${base}/${cfg}/server.exe" ]]; then
+            cp "${base}/${cfg}/server.exe" "$STAGE"/server.exe
+          else
+            cp "${base}/server.exe" "$STAGE"/server.exe
+          fi
+          ls -lh "$STAGE"/server.exe
+        else
+          if [[ -x "${base}/${cfg}/server" ]]; then
+            cp "${base}/${cfg}/server" "$STAGE"/server
+          else
+            cp "${base}/server" "$STAGE"/server
+          fi
+          ls -lh "$STAGE"/server
+        fi
+        # embr_boot_tool, for the Renode bootloader e2e.
+        tool="build/${{ inputs.preset }}/_embr/src/boot/tool"
+        for f in "${tool}/${cfg}/embr_boot_tool.exe" "${tool}/embr_boot_tool.exe" \
+                 "${tool}/${cfg}/embr_boot_tool" "${tool}/embr_boot_tool"; do
+          if [[ -f "$f" ]]; then cp "$f" "$STAGE"/; break; fi
+        done
+        ls -lh "$STAGE"/embr_boot_tool*
+
+    - name: Build and test (${{ inputs.extra_presets }})
+      if: inputs.extra_presets != ''
+      shell: bash
+      run: |
+        for entry in ${{ inputs.extra_presets }}; do
+          preset="${entry%+ninja}"
+          echo "::group::$entry"
+          if [[ "$entry" == *+ninja ]]; then
+            dir="build/${preset}-ninja"
+            cmake --preset "$preset" -G Ninja -B "$dir"
+            cmake --build "$dir"
+            if [[ "${{ inputs.run_tests }}" == true ]]; then
+              ctest --test-dir "$dir" --output-on-failure --parallel
+            fi
+          else
+            cmake --preset "$preset"
+            cmake --build --preset "$preset"
+            if [[ "${{ inputs.run_tests }}" == true ]]; then ctest --preset "$preset"; fi
+          fi
+          echo "::endgroup::"
+        done
+
+    - name: ccache statistics (all builds)
+      if: inputs.extra_presets != ''
+      shell: bash
+      run: ccache --show-stats
+
+    # Later steps of the job (cross-compiled firmware, the Swift app) build
+    # without ccache.
+    - name: Leave ccache to this action
+      if: always() && runner.os != 'Windows'
+      shell: bash
+      run: |
+        for lang in C CXX OBJC OBJCXX; do echo "CMAKE_${lang}_COMPILER_LAUNCHER=" >> "$GITHUB_ENV"; done

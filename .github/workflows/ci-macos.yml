@@ -18,103 +18,129 @@ on:
       - 'README.md'
       - '.github/workflows/docs.yml'
   # Nightly, so main's slow macOS checks (and every deck board) run even on
-  # a quiet day.
+  # a quiet day. GitHub starts these up to ten hours late, and its macOS arm64
+  # runners run short from about 13:00 to 22:00 UTC: this time stays clear of
+  # that whether the run is on time or late.
   schedule:
-    - cron: '0 9 * * *'
+    - cron: '7 22 * * *'
   workflow_dispatch:
 
 # macOS runners are scarce: 5 at a time for the whole account (vmx-deck, embr
-# and vmx share them), and GitHub's own arm64 pool runs short at times.
+# and vmx share them), and GitHub's own arm64 pool runs short in the busy hours,
+# when it cancels about a third of the jobs after 15 minutes without a runner
+# (rerun-unacquired.yml retries those). Jobs asked for together fare worst: of
+# those asked for alone it lost 18%, with three more waiting 60%. So a pull
+# request needs one runner, and a full run two, one after the other, each going
+# through its builds and boards in turn.
 #
 # A new push to a pull request cancels that PR's older run. Runs on main
 # (pushes, the nightly run, dispatches) queue one behind another instead of
-# overlapping, so merging several pull requests in a row doesn't start several
-# full runs at once; no run is dropped (queue: max holds up to 100).
+# overlapping; no run is dropped (queue: max holds up to 100).
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   queue: ${{ github.event_name == 'pull_request' && 'single' || 'max' }}
 
 jobs:
-  # A pull request runs four macOS jobs: host-release, firmware (the Black
-  # Pill), the app and host-debug. Main and the nightly run add the slow ones,
-  # whose checks the Ubuntu workflow also runs on every pull request:
-  # host-debug again with Ninja (in the host-debug job), host-asan and
-  # host-tsan (one job), the firmware of every other deck board, and the
-  # Renode e2e of every board.
-
-  # The server for the Renode E2E, in its own job so the E2E starts as soon
-  # as this and the firmware are built, not after every host build.
-  host-release:
-    uses: ./.github/workflows/_reusable-host.yml
-    with:
-      os: macos-latest
-      preset: host-release
-      run_tests: true
-      upload_server_artifact: vmxdeck-server-macos
-
-  # The menu bar app (needs macOS 26 and its SDK): the macos-app preset
-  # builds the app SDK, the Swift package and the bundle (signed ad hoc), and
-  # its tests are the Swift suites.
-  macos-app:
-    name: macOS app
+  # A pull request builds and tests host-release, host-debug, the app and the
+  # Black Pill's firmware. A full run (main, nightly, by hand) adds host-debug
+  # with Ninja, host-asan and host-tsan, the other boards, and every board's
+  # Renode suites, all of which the Ubuntu workflow runs on every pull request.
+  # A failure in one step or board doesn't stop the ones after it.
+  host-and-mcu:
+    name: host + app + ${{ github.event_name != 'pull_request' && 'STM32 and RP2350 boards' || 'stm32f411ce_blackpill' }}
     runs-on: macos-26
-    env:
-      VMXDECK_SIGN_IDENTITY: "-"
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
 
-      - name: Configure (macos-app)
-        run: cmake --preset macos-app
+      - name: Host builds and tests
+        uses: ./.github/actions/host-build
+        with:
+          preset: host-release
+          extra_presets: ${{ github.event_name != 'pull_request' && 'host-debug host-debug+ninja host-asan host-tsan' || 'host-debug' }}
+          stage_dir: ci-artifacts/host-tools
 
-      - name: Build (macos-app)
-        run: cmake --build --preset macos-app --parallel
-
-      - name: Test (macos-app)
-        run: ctest --preset macos-app
-
-      - name: Zip VMX Deck.app
-        run: ditto -c -k --keepParent "build/macos-app/VMX Deck.app" build/macos-app/VMX-Deck-macos.zip
+      # The menu bar app (needs macOS 26 and its SDK): the macos-app preset
+      # builds the app SDK, the Swift package and the bundle (signed ad hoc),
+      # and its tests are the Swift suites.
+      - name: Build and test the app (macos-app)
+        if: ${{ !cancelled() }}
+        env:
+          VMXDECK_SIGN_IDENTITY: "-"
+        run: |
+          cmake --preset macos-app
+          cmake --build --preset macos-app
+          ctest --preset macos-app
+          ditto -c -k --keepParent "build/macos-app/VMX Deck.app" build/macos-app/VMX-Deck-macos.zip
 
       - name: Upload VMX Deck.app
+        if: ${{ !cancelled() && hashFiles('build/macos-app/VMX-Deck-macos.zip') != '' }}
         uses: actions/upload-artifact@v7
         with:
           name: vmxdeck-mixer-macos
           path: build/macos-app/VMX-Deck-macos.zip
-          if-no-files-found: error
           retention-days: 14
 
-  host-debug:
-    uses: ./.github/workflows/_reusable-host.yml
-    with:
-      os: macos-latest
-      preset: host-debug
-      run_tests: true
-      also_ninja: ${{ github.event_name != 'pull_request' }}
+      - name: stm32f411ce_blackpill
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/firmware-board
+        with:
+          board: stm32f411ce_blackpill
+          run_renode: ${{ github.event_name != 'pull_request' }}
 
-  sanitizers:
-    if: ${{ github.event_name != 'pull_request' }}
-    uses: ./.github/workflows/_reusable-host.yml
-    with:
-      os: macos-latest
-      preset: host-asan
-      extra_presets: host-tsan
-      run_tests: true
+      - name: stm32g474ce_weact
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        uses: ./.github/actions/firmware-board
+        with:
+          board: stm32g474ce_weact
+          run_renode: true
 
-  # The Black Pill on a pull request (firmware only); every deck board on
-  # main, nightly and by hand (firmware + Renode in one job per board,
-  # LPT-ordered and capped at 4 parallel macOS runners so we stay inside the
-  # 5-runner account limit and cut runner acquisitions in half).
-  firmware:
-    needs: [ host-release ]
-    strategy:
-      fail-fast: false
-      max-parallel: 4
-      matrix:
-        board: ${{ fromJSON(github.event_name == 'pull_request' && '["stm32f411ce_blackpill"]' || '["esp32p4_pico", "esp32s3_feather", "rp2350_pico2_riscv", "rp2350_pico2_arm", "stm32g474ce_weact", "stm32f411ce_blackpill"]') }}
-    uses: ./.github/workflows/_reusable-firmware.yml
-    with:
-      os: macos-latest
-      board: ${{ matrix.board }}
-      run_renode: ${{ github.event_name != 'pull_request' }}
-      server_artifact: vmxdeck-server-macos
+      - name: rp2350_pico2_arm
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        uses: ./.github/actions/firmware-board
+        with:
+          board: rp2350_pico2_arm
+          run_renode: true
+
+      - name: rp2350_pico2_riscv
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        uses: ./.github/actions/firmware-board
+        with:
+          board: rp2350_pico2_riscv
+          run_renode: true
+
+  # The ESP32 twins run the real mask ROM and two cores in serial, several
+  # times slower than the others: a job of their own, so a retry repeats only
+  # the half that needs it. It waits for the other job only to ask for one
+  # runner at a time; it runs whatever that job's result, and builds the host
+  # tools it needs.
+  esp32:
+    name: ESP32 boards
+    needs: [ host-and-mcu ]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: macos-26
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Host tools
+        uses: ./.github/actions/host-build
+        with:
+          preset: host-release
+          targets: server embr_boot_tool
+          stage_dir: ci-artifacts/host-tools
+
+      - name: esp32p4_pico
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/firmware-board
+        with:
+          board: esp32p4_pico
+          run_renode: true
+
+      - name: esp32s3_feather
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/firmware-board
+        with:
+          board: esp32s3_feather
+          run_renode: true

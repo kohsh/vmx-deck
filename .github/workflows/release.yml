@@ -29,6 +29,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # One build job per core (a bare `--parallel` is `make -j` with no limit).
+  CMAKE_BUILD_PARALLEL_LEVEL: 4
   HOMEBREW_NO_AUTO_UPDATE: "1"
   HOMEBREW_NO_INSTALL_CLEANUP: "1"
 
@@ -91,7 +93,7 @@ jobs:
       - name: Build (web)
         run: |
           cmake --preset web -DVMXDECK_BUILD_TESTS=OFF
-          cmake --build --preset web --parallel --target vmxdeck_web_client_wasm
+          cmake --build --preset web --target vmxdeck_web_client_wasm
 
       - uses: actions/upload-artifact@v7
         with:
@@ -156,12 +158,12 @@ jobs:
           VMXDECK_FIRMWARE_PACKAGE: ${{ runner.temp }}/firmware/vmxdeck-firmware-${{ needs.version.outputs.version }}-blackpill-f411.embr
         run: |
           cmake --preset macos-app -DVMXDECK_BUILD_WEB_CLIENT=OFF
-          cmake --build --preset macos-app --parallel
+          cmake --build --preset macos-app
 
       - name: Build the server (host-release)
         run: |
           cmake --preset host-release -DVMXDECK_BUILD_WEB_CLIENT=OFF -DVMXDECK_BUILD_TESTS=OFF -DVMXDECK_BUILD_SERVER_TEST_CLIENT=OFF
-          cmake --build --preset host-release --parallel --target server
+          cmake --build --preset host-release --target server
 
       - name: Sign the server
         if: env.HAS_SIGNING == 'true'
@@ -225,12 +227,12 @@ jobs:
       - name: Build the app (windows-app)
         run: |
           cmake --preset windows-app -DVMXDECK_BUILD_WEB_CLIENT=OFF
-          cmake --build --preset windows-app --parallel
+          cmake --build --preset windows-app
 
       - name: Build the server (host-release)
         run: |
           cmake --preset host-release -DVMXDECK_BUILD_WEB_CLIENT=OFF -DVMXDECK_BUILD_TESTS=OFF -DVMXDECK_BUILD_SERVER_TEST_CLIENT=OFF
-          cmake --build --preset host-release --parallel --target server
+          cmake --build --preset host-release --target server
 
       # Azure Artifact Signing (formerly Trusted Signing); off until the
       # secrets exist. Signs the files the archives and installer carry.
@@ -303,7 +305,7 @@ jobs:
       - name: Build the server (host-release)
         run: |
           cmake --preset host-release -DVMXDECK_BUILD_WEB_CLIENT=OFF -DVMXDECK_BUILD_TESTS=OFF -DVMXDECK_BUILD_SERVER_TEST_CLIENT=OFF
-          cmake --build --preset host-release --parallel --target server
+          cmake --build --preset host-release --target server
 
       - name: Package
         run: python3 tools/release/package.py linux --out dist
@@ -360,7 +362,7 @@ jobs:
       - name: Build embr_boot_tool (host-release)
         run: |
           cmake --preset host-release -DVMXDECK_BUILD_WEB_CLIENT=OFF -DVMXDECK_BUILD_TESTS=OFF -DVMXDECK_BUILD_SERVER_TEST_CLIENT=OFF
-          cmake --build --preset host-release --parallel --target embr_boot_tool
+          cmake --build --preset host-release --target embr_boot_tool
 
       # The release signing key (key ID 1). This workflow only runs by hand,
       # never for a pull request. Without the secret the package is signed
@@ -383,7 +385,7 @@ jobs:
           [[ -x "$tool" ]] || { echo "::error::no embr_boot_tool"; exit 1; }
           # shellcheck disable=SC2086 # the generator and signing arguments are lists
           cmake --preset "${{ matrix.preset }}" ${FW_GENERATOR:-} -DEMBR_BOOT_TOOL="$PWD/$tool" $VMXDECK_SIGNING_ARGS
-          cmake --build --preset "${{ matrix.preset }}" --parallel
+          cmake --build --preset "${{ matrix.preset }}"
           "$tool" inspect "build/${{ matrix.preset }}/src/client/client.embr"
 
       - name: Remove the firmware signing key

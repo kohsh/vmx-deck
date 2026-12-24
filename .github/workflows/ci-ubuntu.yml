@@ -26,6 +26,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# One build job per core (a bare `--parallel` is `make -j` with no limit).
+env:
+  CMAKE_BUILD_PARALLEL_LEVEL: 4
+
 jobs:
   # The server and embr_boot_tool for the Renode E2E, in their own job so
   # the combined board jobs start as soon as host-release is built.
@@ -43,7 +47,7 @@ jobs:
       os: ubuntu-latest
       preset: host-debug
       run_tests: true
-      also_ninja: true
+      extra_presets: host-debug+ninja
 
   sanitizers:
     uses: ./.github/workflows/_reusable-host.yml
@@ -124,7 +128,7 @@ jobs:
       - name: Build and test (web)
         run: |
           cmake --preset web
-          cmake --build --preset web --parallel
+          cmake --build --preset web
           ctest --preset web
 
       - name: Web mixer against the server
@@ -134,7 +138,7 @@ jobs:
         run: |
           # ON: fail rather than fall back if the inner .wasm build is not set up.
           cmake --preset host-debug -DVMXDECK_BUILD_WEB_CLIENT=ON
-          cmake --build --preset host-debug --parallel --target server
+          cmake --build --preset host-debug --target server
           ccache --show-stats
           ctest --preset host-debug -R '^Integration\.WebMixer$' --no-tests=error | tee webmixer.log
           # Skipped means the server was built without the .wasm.
@@ -197,7 +201,7 @@ jobs:
           CMAKE_CXX_COMPILER_LAUNCHER: ccache
         run: |
           cmake --preset host-debug
-          cmake --build --preset host-debug --parallel
+          cmake --build --preset host-debug
           ccache --show-stats
 
       - name: clang-tidy

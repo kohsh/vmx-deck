@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks a deck firmware build's images with the vendor tools, as CI does
-after every firmware build (.github/workflows/_reusable-firmware.yml).
+after every firmware build (.github/actions/firmware-board).
 
 Thin wrapper around Embr's `embr.boot.validate_images` checks, pointed at
 the deck's own images (the bootloader, test apps and client under `src/`):
