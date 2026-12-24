@@ -97,6 +97,26 @@ def wait_virtual(clock: RenodeClock, virtual_s: float) -> None:
     wait_until(lambda: (clock.now() or start) - start >= virtual_s, virtual_s + 10.0, clock=clock)
 
 
+def log_machine_state(run: Processes, board: str) -> None:
+    """Asks Renode what the panel really got and where the CPUs are; the
+    answers land in its log tail. Tells a firmware that never drew from a
+    test that never saw it."""
+    renode = run.by_name.get("renode")
+    if renode is None or renode.poll() is not None or renode.stdin is None:
+        return
+    esp32 = board.startswith("esp32")
+    panel = f"sysbus.{'spi2' if esp32 else 'spi1'}.panel"
+    asks = [f"{panel} {ask}" for ask in ("IsDisplayOn", "GetPixelsWritten", "GetNonBlackPixels")]
+    asks += ["sysbus.cpu PC"] + (["sysbus.cpu1 PC"] if esp32 else [])
+    try:
+        for ask in asks:
+            renode.stdin.write(ask + "\n")
+        renode.stdin.flush()
+    except (OSError, ValueError):
+        return
+    time.sleep(3.0)
+
+
 def run_usb_phase(repo: Path, renode_bin: str, firmware: str, server_path: Path) -> bool:
     """Checks 8-10: the deck on USB-C, and the computer suspending the bus."""
     srv_port = 19020
@@ -133,7 +153,7 @@ def run_usb_phase(repo: Path, renode_bin: str, firmware: str, server_path: Path)
         usb = UsbHostControl(cmd_port)
 
         # 8. The firmware finds the OTG_FS core (CID) and enumerates.
-        assert wait_until(lambda: usb.send("state")["configured"], 30.0), (
+        assert wait_until(lambda: usb.send("state")["configured"], 30.0, clock=clock), (
             "the deck never got configured over USB"
         )
         print("[e2e] PASS 8/10: the deck chose USB-C; the emulated computer configured its CDC device", flush=True)
@@ -144,8 +164,8 @@ def run_usb_phase(repo: Path, renode_bin: str, firmware: str, server_path: Path)
         assert usb.send("suspend")["suspended"]
         time.sleep(1.0)
         assert not usb.send("open")["suspended"], "opening the port did not wake the bus"
-        assert wait_until(lambda: usb.send("state")["dtr"], 10.0), "the deck never accepted DTR"
-        assert wait_until(lambda: count("TX SNAPSHOT") >= 1, 20.0), (
+        assert wait_until(lambda: usb.send("state")["dtr"], 10.0, clock=clock), "the deck never accepted DTR"
+        assert wait_until(lambda: count("TX SNAPSHOT") >= 1, 20.0, clock=clock), (
             "no snapshot after opening a port the computer had suspended while idle"
         )
         print("[e2e] PASS 9/10: Idle USB suspend, then the app opens the port -> deck syncs", flush=True)
@@ -158,7 +178,7 @@ def run_usb_phase(repo: Path, renode_bin: str, firmware: str, server_path: Path)
             "the server never dropped the session while the computer slept"
         )
         assert not usb.send("resume")["suspended"]
-        assert wait_until(lambda: count("TX SNAPSHOT") >= 2, 20.0), "no resync after the computer woke"
+        assert wait_until(lambda: count("TX SNAPSHOT") >= 2, 20.0, clock=clock), "no resync after the computer woke"
         print("[e2e] PASS 10/10: Computer sleep (USB suspend) past the heartbeat, then wake -> deck resyncs", flush=True)
         print(f"[e2e] Emulator speed: {clock.speed()}", flush=True)
         ok = True
@@ -274,7 +294,7 @@ def main() -> int:
 
         # 3. Connect USART1 relay -> server handshake & snapshot
         relay.start()
-        wait_until(lambda: has_log("TX SNAPSHOT"), 20.0)
+        wait_until(lambda: has_log("TX SNAPSHOT"), 20.0, clock=clock)
         assert has_log("TX SNAPSHOT"), f"Missing TX SNAPSHOT in server logs: {run.tail('server')}"
         assert panel.wait_for(
             lambda n, led, bl, fb: led and hashlib.sha256(fb).hexdigest() != h_wait,
@@ -289,17 +309,17 @@ def main() -> int:
 
         # 4. Turn Encoder 2 (+5 detents) -> verify server receives SET_DEVICE_VOLUME
         panel.turn_encoder(2, 5)
-        wait_until(lambda: has_log("SET_DEVICE_VOLUME"), 10.0)
+        wait_until(lambda: has_log("SET_DEVICE_VOLUME"), 10.0, clock=clock)
         assert has_log("SET_DEVICE_VOLUME"), f"Missing SET_DEVICE_VOLUME in server logs: {run.tail('server', 10)}"
         print("[e2e] PASS 3/10: Encoder 2 rotation triggered real SET_DEVICE_VOLUME over USART1", flush=True)
 
         # 5. Push Encoder 2 -> verify server receives SET_DEVICE_MUTE
         panel.press_button(2, virtual_ms=80)
-        wait_until(lambda: has_log("SET_DEVICE_MUTE"), 12.0)
+        wait_until(lambda: has_log("SET_DEVICE_MUTE"), 12.0, clock=clock)
         assert has_log("SET_DEVICE_MUTE"), f"Missing SET_DEVICE_MUTE in server logs: {run.tail('server', 10)}"
         # Unmute cleanly so Focus/Fader captures look vibrant
         panel.press_button(2, virtual_ms=80)
-        wait_until(lambda: has_log("muted=false"), 12.0)
+        wait_until(lambda: has_log("muted=false"), 12.0, clock=clock)
         assert has_log("muted=false"), f"Missing unmute ACK in server logs: {run.tail('server', 10)}"
         print("[e2e] PASS 4/10: Encoder 2 pushbutton triggered real SET_DEVICE_MUTE over USART1", flush=True)
 
@@ -409,6 +429,7 @@ def main() -> int:
         if not passed:
             if clock is not None:
                 print(f"\n[e2e] Emulator speed: {clock.speed()}", file=sys.stderr)
+            log_machine_state(run, args.board)
             for title in ("server", "renode"):
                 if run.tail(title):
                     print(f"\n--- {title} log tail ---", file=sys.stderr)
