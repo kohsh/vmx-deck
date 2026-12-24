@@ -18,20 +18,20 @@ on:
       - 'README.md'
       - '.github/workflows/docs.yml'
   # Nightly, so main's slow macOS checks (and every deck board) run even on
-  # a quiet day. GitHub starts these up to ten hours late, and its macOS arm64
-  # runners run short from about 13:00 to 22:00 UTC: this time stays clear of
-  # that whether the run is on time or late.
+  # a quiet day. GitHub starts these six to ten hours late, which lands the run
+  # between 02:00 and 09:00 UTC, when its macOS arm64 runners are plentiful
+  # (2 of 707 jobs lost, December 2026). On time it would lose about one in ten.
   schedule:
     - cron: '7 22 * * *'
   workflow_dispatch:
 
 # macOS runners are scarce: 5 at a time for the whole account (vmx-deck, embr
-# and vmx share them), and GitHub's own arm64 pool runs short in the busy hours,
-# when it cancels about a third of the jobs after 15 minutes without a runner
-# (rerun-unacquired.yml retries those). Jobs asked for together fare worst: of
-# those asked for alone it lost 18%, with three more waiting 60%. So a pull
-# request needs one runner, and a full run two, one after the other, each going
-# through its builds and boards in turn.
+# and vmx share them), and GitHub's own arm64 pool runs short, worst from about
+# 14:00 to 21:00 UTC, when it cancels about a quarter of the jobs after 15
+# minutes without a runner (rerun-unacquired.yml retries those). Jobs asked for
+# together fare worst: of those asked for alone in busy hours it lost 18%, with
+# three more waiting 60%. So a pull request needs one runner, and a full run two,
+# one after the other, each going through its builds and boards in turn.
 #
 # A new push to a pull request cancels that PR's older run. Runs on main
 # (pushes, the nightly run, dispatches) queue one behind another instead of
@@ -51,7 +51,13 @@ jobs:
     name: host + app + ${{ github.event_name != 'pull_request' && 'STM32 and RP2350 boards' || 'stm32f411ce_blackpill' }}
     runs-on: macos-26
     timeout-minutes: 120
+    outputs:
+      started: ${{ steps.started.outputs.started }}
     steps:
+      # Empty if GitHub never gave this job a runner (see esp32).
+      - id: started
+        run: echo "started=true" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v7
 
       - name: Host builds and tests
@@ -113,12 +119,13 @@ jobs:
   # The ESP32 twins run the real mask ROM and two cores in serial, several
   # times slower than the others: a job of their own, so a retry repeats only
   # the half that needs it. It waits for the other job only to ask for one
-  # runner at a time; it runs whatever that job's result, and builds the host
-  # tools it needs.
+  # runner at a time: it runs even if that job fails, and builds the host tools
+  # it needs. If that job never got a runner, this one is skipped, since retrying
+  # that job repeats the ones that need it and would throw this one's pass away.
   esp32:
     name: ESP32 boards
     needs: [ host-and-mcu ]
-    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.host-and-mcu.outputs.started == 'true' }}
     runs-on: macos-26
     timeout-minutes: 150
     steps:
