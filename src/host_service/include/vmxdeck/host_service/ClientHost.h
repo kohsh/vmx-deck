@@ -92,6 +92,13 @@ class ClientHost
     /** @brief Stops every source and disconnects every client. */
     void stop();
 
+    /**
+     * @brief Runs one housekeeping pass on every live client session and
+     *        drains any resulting worker status updates. Used when
+     *        `ClientHostConfig::bManualHousekeeping` is true.
+     */
+    void runHousekeeping();
+
     /** @brief True between `start()` and `stop()`. */
     [[nodiscard]] bool isRunning() const;
 

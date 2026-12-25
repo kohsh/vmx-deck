@@ -110,8 +110,27 @@ ServerSession::start()
         return false;
     }
 
-    m_housekeepingThread = std::thread([this] { housekeepingLoop(); });
+    if (!m_config.bManualHousekeeping)
+    {
+        m_housekeepingThread = std::thread([this] { housekeepingLoop(); });
+    }
     return true;
+}
+
+void
+ServerSession::runHousekeeping()
+{
+    if (!m_bRunning.load(std::memory_order_acquire) ||
+        m_bStopping.load(std::memory_order_acquire))
+    {
+        return;
+    }
+    std::unique_lock<std::mutex> lock(m_stateMutex);
+    if (m_bStopping.load(std::memory_order_acquire))
+    {
+        return;
+    }
+    housekeepingStep(lock);
 }
 
 void
@@ -211,7 +230,7 @@ ServerSession::onTransportConnected()
     {
         const std::scoped_lock lock(m_stateMutex);
         m_bLinkUp        = true;
-        m_linkUpAt       = std::chrono::steady_clock::now();
+        m_linkUpAt       = now();
         m_bAuthenticated = false;
         m_bRejected      = false;
         m_authFailures   = 0U;
@@ -316,10 +335,10 @@ ServerSession::onFrameDecoded
         return;
     }
 
-    const auto now = std::chrono::steady_clock::now();
+    const auto current = now();
     {
         const std::scoped_lock lock(m_stateMutex);
-        m_lastClientActivity = now;
+        m_lastClientActivity = current;
     }
 
     if ((msg.header.msgType == VMXDECK_MSG_AUTH) ||
@@ -466,7 +485,7 @@ ServerSession::handleClientHello
     const vmxDeckMessage_t &msg
 )
 {
-    const auto now           = std::chrono::steady_clock::now();
+    const auto current       = now();
     const bool bWasConnected = isSessionConnected();
 
     std::chrono::milliseconds activePeriod = m_config.defaultPeakPeriod;
@@ -491,8 +510,8 @@ ServerSession::handleClientHello
 
     {
         const std::scoped_lock lock(m_stateMutex);
-        m_lastClientActivity = now;
-        m_lastPeakFlush      = now;
+        m_lastClientActivity = current;
+        m_lastPeakFlush      = current;
         m_activePeakPeriod   = activePeriod;
         snapshotId           = ++m_nextSnapshotId;
     }
@@ -825,6 +844,58 @@ ServerSession::transitionToDisconnected
 }
 
 void
+ServerSession::housekeepingStep
+(
+    std::unique_lock<std::mutex> &lock
+)
+{
+    const auto current = now();
+    if (m_config.bRequireAuth && m_bLinkUp && !m_bAuthenticated &&
+        !m_bRejected && (m_config.authTimeout.count() > 0) &&
+        ((current - m_linkUpAt) > m_config.authTimeout))
+    {
+        lock.unlock();
+        reject("did not authenticate in time");
+        lock.lock();
+        return;
+    }
+
+    if (!isSessionConnected())
+    {
+        return;
+    }
+
+    // Check heartbeat timeout (detects silent UART unplug / MCU hang).
+    if ((m_config.heartbeatTimeout.count() > 0) &&
+        ((current - m_lastClientActivity) > m_config.heartbeatTimeout))
+    {
+        lock.unlock();
+        transitionToDisconnected("heartbeat timeout");
+        lock.lock();
+        return;
+    }
+
+    // Flush coalesced PEAK_BATCH frames at activePeakPeriod.
+    if ((m_activePeakPeriod.count() > 0) &&
+        ((current - m_lastPeakFlush) >= m_activePeakPeriod))
+    {
+        m_lastPeakFlush = current;
+        lock.unlock();
+        const auto batches = m_pBridge->drainPeakBatches();
+        for (const auto &batch : batches)
+        {
+            if (!isSessionConnected() ||
+                m_bStopping.load(std::memory_order_acquire))
+            {
+                break;
+            }
+            sendMessage(batch);
+        }
+        lock.lock();
+    }
+}
+
+void
 ServerSession::housekeepingLoop()
 {
     std::unique_lock<std::mutex> lock(m_stateMutex);
@@ -840,53 +911,14 @@ ServerSession::housekeepingLoop()
             break;
         }
 
-        if (m_config.bRequireAuth && m_bLinkUp && !m_bAuthenticated &&
-            !m_bRejected && (m_config.authTimeout.count() > 0) &&
-            ((std::chrono::steady_clock::now() - m_linkUpAt) >
-             m_config.authTimeout))
-        {
-            lock.unlock();
-            reject("did not authenticate in time");
-            lock.lock();
-            continue;
-        }
-
-        if (!isSessionConnected())
-        {
-            continue;
-        }
-
-        const auto now = std::chrono::steady_clock::now();
-
-        // Check heartbeat timeout (detects silent UART unplug / MCU hang).
-        if ((m_config.heartbeatTimeout.count() > 0) &&
-            ((now - m_lastClientActivity) > m_config.heartbeatTimeout))
-        {
-            lock.unlock();
-            transitionToDisconnected("heartbeat timeout");
-            lock.lock();
-            continue;
-        }
-
-        // Flush coalesced PEAK_BATCH frames at activePeakPeriod.
-        if ((m_activePeakPeriod.count() > 0) &&
-            ((now - m_lastPeakFlush) >= m_activePeakPeriod))
-        {
-            m_lastPeakFlush = now;
-            lock.unlock();
-            const auto batches = m_pBridge->drainPeakBatches();
-            for (const auto &batch : batches)
-            {
-                if (!isSessionConnected() ||
-                    m_bStopping.load(std::memory_order_acquire))
-                {
-                    break;
-                }
-                sendMessage(batch);
-            }
-            lock.lock();
-        }
+        housekeepingStep(lock);
     }
+}
+
+std::chrono::steady_clock::time_point
+ServerSession::now() const
+{
+    return m_config.clock ? m_config.clock() : std::chrono::steady_clock::now();
 }
 
 void

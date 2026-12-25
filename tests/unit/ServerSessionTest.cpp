@@ -1228,3 +1228,112 @@ TEST(
     AuthFixture f(200ms);
     EXPECT_TRUE(f.sawStatus(SessionStatusKind::Rejected));
 }
+
+TEST(
+    ServerSessionTest,
+    ManualHousekeepingAndClockDriveTimeoutsAndPeaks
+)
+{
+    const auto pMixer = std::make_shared<FakeVolumeMixer>();
+    const auto pDev   = std::make_shared<FakeAudioDevice>("Speakers", true);
+    pMixer->addFakeDevice("d1", pDev);
+
+    std::chrono::steady_clock::time_point now(1000s);
+
+    {
+        auto [pServerTransport, pClientTransport] =
+            InMemoryTransport::createPair();
+        const auto          pBridge = std::make_shared<VmxBridge>(pMixer);
+        StatusLog           statusLog;
+        ServerSessionConfig cfg;
+        cfg.defaultPeakPeriod = 50ms;
+        cfg.heartbeatTimeout  = 500ms;
+        cfg.clock             = [&now]
+        {
+            return now;
+        };
+        cfg.bManualHousekeeping = true;
+        cfg.statusCallback      = statusLog.callback();
+
+        ServerSession  session(pServerTransport, pBridge, cfg);
+        MockWireClient client(pClientTransport);
+        ASSERT_TRUE(session.start());
+        ASSERT_TRUE(client.start());
+
+        client.sendHello();
+        ASSERT_TRUE(client.waitUntil(
+            [](const auto &msgs)
+            { return hasMsgType(msgs, VMXDECK_MSG_SNAPSHOT_END); }
+        ));
+        client.takeMessages();
+
+        pDev->emitPeak(0.5F);
+        // Wait for FakeVolumeMixer's dispatcher to deliver the peak to VmxBridge.
+        const auto deadline = std::chrono::steady_clock::now() + 2s;
+        while (std::chrono::steady_clock::now() < deadline)
+        {
+            now += 40ms;
+            session.runHousekeeping();
+            EXPECT_FALSE(
+                hasMsgType(client.copyMessages(), VMXDECK_MSG_PEAK_BATCH)
+            );
+            now += 20ms;
+            session.runHousekeeping();
+            if (hasMsgType(client.copyMessages(), VMXDECK_MSG_PEAK_BATCH))
+            {
+                break;
+            }
+            std::this_thread::sleep_for(2ms);
+        }
+        EXPECT_TRUE(hasMsgType(client.takeMessages(), VMXDECK_MSG_PEAK_BATCH));
+        EXPECT_TRUE(session.isSessionConnected());
+
+        // Advance past heartbeatTimeout -> manual housekeeping drops the session.
+        now += 600ms;
+        session.runHousekeeping();
+        EXPECT_FALSE(session.isSessionConnected());
+        const auto statuses = statusLog.waitFor(3U);
+        ASSERT_GE(statuses.size(), 3U);
+        EXPECT_EQ(statuses.back().kind, SessionStatusKind::SessionClosed);
+        EXPECT_EQ(statuses.back().reason, "heartbeat timeout");
+
+        session.stop();
+        client.stop();
+    }
+
+    // Auth timeout driven by fake clock and manual housekeeping.
+    {
+        auto [pServerTransport, pClientTransport] =
+            InMemoryTransport::createPair();
+        StatusLog           statusLog;
+        ServerSessionConfig cfg;
+        cfg.bRequireAuth = true;
+        cfg.authTimeout  = 10s;
+        cfg.clock        = [&now]
+        {
+            return now;
+        };
+        cfg.bManualHousekeeping = true;
+        cfg.statusCallback      = statusLog.callback();
+
+        ServerSession session(
+            pServerTransport, std::make_shared<VmxBridge>(pMixer), cfg
+        );
+        MockWireClient client(pClientTransport);
+        ASSERT_TRUE(session.start());
+        ASSERT_TRUE(client.start());
+
+        now += 9s;
+        session.runHousekeeping();
+        EXPECT_EQ(statusLog.waitFor(2U, 20ms).size(), 1U);
+
+        now += 2s;
+        session.runHousekeeping();
+        const auto statuses = statusLog.waitFor(2U);
+        ASSERT_EQ(statuses.size(), 2U);
+        EXPECT_EQ(statuses[1].kind, SessionStatusKind::Rejected);
+
+        session.stop();
+        client.stop();
+    }
+}

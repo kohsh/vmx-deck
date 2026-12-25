@@ -13,6 +13,7 @@
 #include <embr/link/pairing/PairingStore.h>
 #include <embr/link/secure/SecureClientTransport.h>
 #include <embr/link/transport/ITransport.h>
+#include <embr/link/transport/InMemoryTransport.h>
 #include <embr/link/transport/TcpClientTransport.h>
 #include <embr/sim/test_support/PseudoTerminal.h>
 #include <gtest/gtest.h>
@@ -47,6 +48,7 @@ namespace
 {
 
 using namespace std::chrono_literals;
+using embr::link::InMemoryTransport;
 using embr::link::ITransport;
 using embr::link::SecureClientTransport;
 using embr::link::SerialPortInfo;
@@ -1107,4 +1109,82 @@ TEST(
     );
     host.stop();
     EXPECT_EQ(host.snapshot().web.state, WebSourceState::Off);
+}
+
+TEST(
+    ClientHostTest,
+    ManualHousekeepingAndClockDriveSessions
+)
+{
+    std::shared_ptr<FakeAudioDevice>      pDevice;
+    const auto                            pMixer = makeMixer(pDevice);
+    std::chrono::steady_clock::time_point now(1000s);
+
+    std::function<void(std::shared_ptr<ITransport>)> acceptFn;
+    ClientHostConfig                                 cfg;
+    cfg.tcp.bEnabled       = true;
+    cfg.tcp.maxConnections = 1U;
+    cfg.tcp.acceptor       = [&acceptFn](auto cb)
+    {
+        acceptFn = std::move(cb);
+        return true;
+    };
+    cfg.pPairing =
+        std::make_shared<embr::link::PairingStore>(VMXDECK_PAIRING_FILE_TAG);
+    cfg.bRequirePairing  = true;
+    cfg.heartbeatTimeout = 500ms;
+    cfg.clock            = [&now]
+    {
+        return now;
+    };
+    cfg.bManualHousekeeping = true;
+
+    ClientHost host(pMixer, cfg);
+    ASSERT_TRUE(host.start());
+    ASSERT_TRUE(acceptFn);
+
+    // 1. Unauthenticated client exceeds default authTimeout (120 s).
+    auto [pSrv1, pCli1] = InMemoryTransport::createPair();
+    MockWireClient cli1(pCli1);
+    ASSERT_TRUE(cli1.start());
+    acceptFn(pSrv1);
+    host.runHousekeeping();
+    EXPECT_EQ(host.snapshot().clients.size(), 1U);
+
+    now += 121s;
+    host.runHousekeeping();
+    EXPECT_TRUE(host.snapshot().clients.empty());
+    cli1.stop();
+
+    // 2. Paired client hits heartbeatTimeout under manual housekeeping.
+    auto [pSrv2, pCli2] = InMemoryTransport::createPair();
+    MockWireClient cli2(pCli2);
+    ASSERT_TRUE(cli2.start());
+    acceptFn(pSrv2);
+    host.runHousekeeping();
+    ASSERT_EQ(host.snapshot().clients.size(), 1U);
+
+    const auto code = cfg.pPairing->beginPairing();
+    ASSERT_TRUE(code.has_value());
+    vmxDeckMessage_t pair{};
+    pair.header.msgType = VMXDECK_MSG_PAIR;
+    pair.body.pair.code = code->code;
+    vmxDeckCopyName(pair.body.pair.name, &pair.body.pair.nameLen, "Deck", 4U);
+    (void)cli2.send(pair);
+    ASSERT_TRUE(
+        cli2.waitUntil([](const auto &msgs)
+                       { return hasMsgType(msgs, VMXDECK_MSG_AUTH_RESULT); })
+    );
+    ASSERT_TRUE(handshake(cli2, *pCli2));
+    host.runHousekeeping();
+    EXPECT_EQ(host.snapshot().clients[0].state, ClientState::Connected);
+
+    now += 600ms;
+    host.runHousekeeping();
+    ASSERT_EQ(host.snapshot().clients.size(), 1U);
+    EXPECT_EQ(host.snapshot().clients[0].state, ClientState::LinkUp);
+    EXPECT_EQ(host.snapshot().clients[0].lastReason, "heartbeat timeout");
+
+    host.stop();
+    cli2.stop();
 }

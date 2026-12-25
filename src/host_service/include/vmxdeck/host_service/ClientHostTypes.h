@@ -49,6 +49,13 @@ struct TcpSourceConfig
     std::string bindHost = "127.0.0.1"; /**< `0.0.0.0` serves the network. */
     uint16_t    port     = 0U;          /**< 0 picks an ephemeral port. */
     size_t      maxConnections = 8U;    /**< Live TCP clients allowed. */
+    /** @brief Custom connection source replacing `embr::link::TcpListener` when
+     *         set (tests). Receives the accept callback when the TCP source
+     *         starts and returns false if starting failed. Like the listener,
+     *         it keeps to `maxConnections` itself. */
+    std::function<
+        bool(std::function<void(std::shared_ptr<embr::link::ITransport>)>)>
+        acceptor = {};
 };
 
 /** @brief The web source: the mixer page over HTTP, clients over WebSocket. */
@@ -86,6 +93,13 @@ struct ClientHostConfig
     /** @brief Client inactivity timeout (`0ms` disables it). */
     std::chrono::milliseconds heartbeatTimeout =
         std::chrono::milliseconds(3000);
+    /** @brief Optional monotonic clock passed to every `ServerSession`; empty
+     *         uses `std::chrono::steady_clock::now()`. */
+    std::function<std::chrono::steady_clock::time_point()> clock = {};
+    /** @brief When true, sessions run no housekeeping threads; call
+     *         `ClientHost::runHousekeeping()` to drive timeouts and peak
+     *         flushes by hand. */
+    bool bManualHousekeeping = false;
     /** @brief Optional sink for the host's and every session's log lines.
      *         Called from several threads; must be thread-safe. */
     std::function<void(const std::string &)> logCallback;

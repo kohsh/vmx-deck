@@ -234,6 +234,43 @@ ClientHost::stop()
     );
 }
 
+void
+ClientHost::runHousekeeping()
+{
+    if (!m_pImpl->bRunning.load())
+    {
+        return;
+    }
+    m_pImpl->worker.run(
+        [this]
+        {
+            if (!m_pImpl->bRunning.load())
+            {
+                return;
+            }
+            std::vector<vmxdeck::server::ServerSession *> sessions;
+            {
+                const std::scoped_lock lock(m_pImpl->clientsMutex);
+                sessions.reserve(m_pImpl->clients.size());
+                for (const auto &[id, entry] : m_pImpl->clients)
+                {
+                    if (entry.pSession)
+                    {
+                        sessions.push_back(entry.pSession.get());
+                    }
+                }
+            }
+            for (auto *pSession : sessions)
+            {
+                pSession->runHousekeeping();
+            }
+        }
+    );
+    // Drain status updates (such as Rejected -> removeClient) posted back to
+    // the worker during runHousekeeping().
+    m_pImpl->worker.run([] {});
+}
+
 bool
 ClientHost::isRunning() const
 {
@@ -649,27 +686,56 @@ ClientHost::Impl::startTcp()
         );
         return true;
     }
+    const uint64_t generation = tcpGeneration;
+    auto           acceptHandler =
+        [this, generation](std::shared_ptr<embr::link::ITransport> pTransport)
+    {
+        worker.post(
+            [this, generation, pTransport = std::move(pTransport)]
+            {
+                if (generation == tcpGeneration)
+                {
+                    onNetworkAccepted(ClientKind::Tcp, pTransport);
+                }
+                else
+                {
+                    pTransport->stop();
+                }
+            }
+        );
+    };
+    if (cfg.acceptor)
+    {
+        const auto endpoint =
+            "tcp://" + cfg.bindHost + ":" + std::to_string(cfg.port);
+        if (!cfg.acceptor(std::move(acceptHandler)))
+        {
+            model.setTcp(
+                {
+                    .state    = TcpSourceState::Error,
+                    .endpoint = {},
+                    .error    = "could not listen on " + endpoint,
+                }
+            );
+            return false;
+        }
+        log("ServerSession started on " + endpoint);
+        model.setTcp(
+            {
+                .state    = TcpSourceState::Listening,
+                .endpoint = endpoint,
+                .error    = {},
+            }
+        );
+        return true;
+    }
     pListener =
         std::make_unique<embr::link::TcpListener>(embr::link::TcpListenerConfig{
             .bindHost       = cfg.bindHost,
             .port           = cfg.port,
             .maxConnections = cfg.maxConnections,
         });
-    const uint64_t generation = tcpGeneration;
-    pListener->setAcceptHandler(
-        [this, generation](std::shared_ptr<embr::link::ITransport> pTransport)
-        {
-            worker.post(
-                [this, generation, pTransport = std::move(pTransport)]
-                {
-                    if (generation == tcpGeneration)
-                    {
-                        onNetworkAccepted(ClientKind::Tcp, pTransport);
-                    }
-                }
-            );
-        }
-    );
+    pListener->setAcceptHandler(std::move(acceptHandler));
     if (!pListener->start())
     {
         const auto endpoint = pListener->endpointDescription();
@@ -1016,10 +1082,12 @@ ClientHost::Impl::addClient
     status.id         = id;
 
     vmxdeck::server::ServerSessionConfig sessionCfg;
-    sessionCfg.defaultPeakPeriod = config.defaultPeakPeriod;
-    sessionCfg.heartbeatTimeout  = config.heartbeatTimeout;
-    sessionCfg.logCallback       = logFn;
-    sessionCfg.epochSource       = [this]
+    sessionCfg.defaultPeakPeriod   = config.defaultPeakPeriod;
+    sessionCfg.heartbeatTimeout    = config.heartbeatTimeout;
+    sessionCfg.clock               = config.clock;
+    sessionCfg.bManualHousekeeping = config.bManualHousekeeping;
+    sessionCfg.logCallback         = logFn;
+    sessionCfg.epochSource         = [this]
     {
         return ++epochCounter;
     };

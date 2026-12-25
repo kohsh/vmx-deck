@@ -108,6 +108,9 @@ struct ServerSessionStatus
 /** @brief Tuning and diagnostic callback options for ServerSession. */
 struct ServerSessionConfig
 {
+    /** @brief Supplies monotonic time; empty uses `std::chrono::steady_clock`. */
+    using Clock = std::function<std::chrono::steady_clock::time_point()>;
+
     std::chrono::milliseconds defaultPeakPeriod =
         std::chrono::milliseconds(125); /**< Default peak sampling interval when
                                              client requests 0. */
@@ -117,6 +120,11 @@ struct ServerSessionConfig
     std::chrono::milliseconds housekeepingTick =
         std::chrono::milliseconds(20); /**< Internal poll cadence for peak
                                             flushing and timeout checks. */
+    Clock clock; /**< Optional time source; tests replace it for
+                      deterministic timeouts and peak ticks. */
+    bool  bManualHousekeeping = false; /**< When true, `start()` runs no
+                                           housekeeping thread; call
+                                           `runHousekeeping()` by hand. */
     std::function<void(const std::string &)>
         logCallback; /**< Optional sink for live server client-impression log
                         lines. */
@@ -192,6 +200,12 @@ class ServerSession
      */
     void stop();
 
+    /**
+     * @brief Runs one housekeeping pass (auth timeout, heartbeat timeout, and
+     *        peak flushing) on the caller's thread. Thread-safe.
+     */
+    void runHousekeeping();
+
     /** @brief Returns the current protocol session state. Thread-safe. */
     [[nodiscard]] SessionState state() const;
 
@@ -240,7 +254,9 @@ class ServerSession
     bool sendMessage(vmxDeckMessage_t msg);
 
     void transitionToDisconnected(const std::string &reason);
+    void housekeepingStep(std::unique_lock<std::mutex> &lock);
     void housekeepingLoop();
+    [[nodiscard]] std::chrono::steady_clock::time_point now() const;
     void log(const std::string &line) const;
     void reportStatus(
         SessionStatusKind  kind,
