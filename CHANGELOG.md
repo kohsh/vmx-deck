@@ -3,6 +3,36 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## 0.6.3 - 2026-12-25
+
+### Fixed
+
+- **deck:** A deck no longer gets stuck while syncing. If the end of the
+  mixer's state was lost on the way, it ignored its knobs until the desktop
+  app gave up on it. It now starts over after a second.
+- **deck:** A deck that lost part of the mixer's state asks for it again. It
+  used to look ready with an app or a device missing until it reconnected.
+- **server, apps:** A volume or mute change made while a deck was syncing no
+  longer gets undone on the deck.
+- **updates:** Going back to the installed firmware works after power was lost
+  in the first moments of an update. Firmware that was unplugged three times
+  before it confirmed itself can be installed again; that used to report
+  success and change nothing. Updating again right after an update was cut off
+  waits for the erase still running. The apps handle all three for decks with
+  an older bootloader too.
+- **pairing:** A damaged line with an impossible time in the pairing file is
+  skipped, like any other damaged line.
+- **web mixer:** Only a port may follow a bracketed address in a request's
+  `Host`.
+- **release:** Every download carries the full licence text of each library
+  it contains, and the release refuses one that doesn't.
+
+### Changed
+
+- **deps:** Update to Embr `v2.6.4` and vmx `v0.5.3`. In vmx, an observer that
+  throws no longer costs the others their first notifications, and on Windows
+  a program's description is read with every offset checked.
+
 ## 0.6.2 - 2026-12-21
 
 ### Fixed
