@@ -164,6 +164,19 @@ LINK_STUB_SAMPLE = (
     "You may obtain a copy of the license [here](https://opensource.org/licenses/BSD-3-Clause).\n"
 )
 
+#: What the Windows app says it ships.
+DEPS_JSON = json.dumps({"targets": {".NETCoreApp,Version=v10.0/win-x64": {
+    "VmxDeckMixer/9.9.9": {"runtime": {"VmxDeckMixer.dll": {}}},
+    "Microsoft.Web.WebView2/1.0.9": {"runtime": {"WebView2.dll": {}}},
+    "System.Drawing.Common/10.0.16": {"runtime": {"System.Drawing.Common.dll": {}}},
+    "Only.For.Building/1.0.0": {"dependencies": {}},
+}}, "libraries": {
+    "VmxDeckMixer/9.9.9": {"type": "project"},
+    "Microsoft.Web.WebView2/1.0.9": {"type": "package"},
+    "System.Drawing.Common/10.0.16": {"type": "package"},
+    "Only.For.Building/1.0.0": {"type": "package"},
+}})
+
 TINYSHA1_HEADER = (
     "/*\n"
     " * Copyright (c) 2012-22 SAURAV MOHAPATRA <mohaps@gmail.com>\n"
@@ -437,6 +450,14 @@ class LicenseCollectionTest(unittest.TestCase):
             '<package><metadata><license type="expression">MIT</license></metadata></package>', encoding="utf-8"
         )
 
+        webview = nuget / "microsoft.web.webview2" / "1.0.9"
+        webview.mkdir(parents=True)
+        (webview / "LICENSE.txt").write_text(
+            "Redistributions in binary form must reproduce the above\n" + MIT_SAMPLE, encoding="utf-8")
+        app = self.build / "windows-app" / "VmxDeckMixer"
+        app.mkdir(parents=True)
+        (app / "VmxDeckMixer.deps.json").write_text(DEPS_JSON, encoding="utf-8")
+
         fw_dir = self.root / "fw_zips"
         fw_dir.mkdir()
         for board, tag in package.RELEASE_TAGS.items():
@@ -454,6 +475,13 @@ class LicenseCollectionTest(unittest.TestCase):
         with mock.patch.object(package, "BUILD", self.build), mock.patch.dict(os.environ, env, clear=False):
             package.with_licenses(out, "windows-app", kind="windows", firmware_dir_path=fw_dir)
         self.assertEqual(package.check_notices_dir(out, kind="windows"), [])
+        # What the app ships because something else needs it counts too.
+        self.assertTrue((out / "licenses/nuget/microsoft.web.webview2/LICENSE.txt").is_file())
+        record = json.loads((out / "licenses" / package.components.RECORD).read_text(encoding="utf-8"))
+        self.assertEqual(record["nuget:Microsoft.Web.WebView2"]["license"], "BSD-3-Clause")
+        self.assertNotIn("nuget:System.Drawing.Common", record)
+        self.assertNotIn("nuget:Only.For.Building", record)
+        self.assertNotIn("cli11", record)
 
         # Missing a NuGet package fails immediately naming the library.
         shutil.rmtree(nuget / "system.drawing.common")
@@ -575,6 +603,10 @@ class LicenseCheckTest(unittest.TestCase):
 
         win_dir = self.dir / "win"
         _populate_valid_notices_dir(win_dir, "windows")
+        (win_dir / "VmxDeckMixer.deps.json").write_text(DEPS_JSON, encoding="utf-8")
+        for name in ("microsoft.web.webview2", "system.drawing.common"):
+            (win_dir / "licenses" / "nuget" / name).mkdir(parents=True)
+            (win_dir / "licenses" / "nuget" / name / "LICENSE").write_text(MIT_SAMPLE, encoding="utf-8")
         win_zip = self.dir / f"VMX-Deck-{VERSION}-windows-x64.zip"
         _write_zip_from_dir(win_dir, win_zip, wrapper="VMX Deck")
 
@@ -586,6 +618,12 @@ class LicenseCheckTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
         code_dir, _, err_dir = self._run_cli("--kind", "macos", str(mac_dir))
         self.assertEqual(code_dir, 0, err_dir)
+
+        shutil.rmtree(win_dir / "licenses" / "nuget" / "microsoft.web.webview2")
+        _write_zip_from_dir(win_dir, win_zip, wrapper="VMX Deck")
+        code, _, err = self._run_cli(str(win_zip))
+        self.assertEqual(code, 1)
+        self.assertIn("Microsoft.Web.WebView2: shipped without its licence", err)
 
     def test_reports_all_problem_kinds_not_just_first(self) -> None:
         bad = self.dir / "bad_g4"

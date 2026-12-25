@@ -13,6 +13,13 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
 - **docs:** `SECURITY.md` says how to report a vulnerability in private, and
   `CONTRIBUTING.md` how to work on a change.
 
+### Fixed
+
+- **release:** The Windows app comes with the licence of every package in it.
+  WebView2, Windows ML and the Windows SDK's .NET files, which the Windows App
+  SDK brings along, were missing theirs. The release now takes the list from
+  the app itself and refuses a package without a licence.
+
 ### Changed
 
 - **deps:** Update to Embr `v2.6.5` and vmx `v0.5.4`, which come with bills of

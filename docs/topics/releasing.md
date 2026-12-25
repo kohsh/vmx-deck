@@ -97,6 +97,11 @@ from `THIRD_PARTY_NOTICES.md`, or `VMX Deck.app/Contents/Resources/Licenses/`
 is missing in a macOS disk image. The Release workflow runs `license-check` on
 every artifact before anything is published or uploaded, including dry runs.
 
+The Windows app ships packages that others bring along. .NET lists them all in
+`VmxDeckMixer.deps.json`, so packaging collects each one's licence into
+`licenses/nuget/<package>/` from that list, and `license-check` compares the
+finished archive with it.
+
 ### Software Bill of Materials
 
 While packaging, [`components.py`](../../tools/release/components.py) records the

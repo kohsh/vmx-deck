@@ -170,7 +170,7 @@ def check_record(label: str, record: Record, expected: Iterable[str]) -> list[st
     """What keeps @p record from describing a download that ships @p expected."""
     problems = [f"{label}: {lib}: not in {RECORD}" for lib in expected if lib not in record]
     for lib, found in sorted(record.items()):
-        if lib not in LIBRARIES:
+        if lib not in LIBRARIES and not (lib.startswith("nuget:") and found.get("license")):
             problems.append(f"{label}: {lib}: unknown to components.py")
         if not found.get("version"):
             problems.append(f"{label}: {lib}: no version recorded")
@@ -181,7 +181,16 @@ def _add(sbom: Sbom, whole: str, record: Record) -> None:
     from embr.sbom import Component, github_purl
 
     for lib, found in sorted(record.items()):
-        info, version, inside = LIBRARIES[lib], found["version"], found.get("inside", "")
+        version, inside = found["version"], found.get("inside", "")
+        if lib.startswith("nuget:"):
+            name = lib.removeprefix("nuget:")
+            info = Library(name, found["license"], found.get("supplier", ""),
+                           f"https://www.nuget.org/packages/{name}/{version}", name)
+            if info.license.startswith("LicenseRef-"):
+                sbom.license_text(info.license, f"{name}'s licence",
+                                  f"The full text is in the download's licenses/nuget/{name.lower()}/ folder.")
+        else:
+            info = LIBRARIES[lib]
         purl = f"pkg:nuget/{info.nuget}@{version}" if info.nuget else github_purl(info.url, version)
         sbom.contains(whole, sbom.add(Component(
             name=info.name, version=version, license=info.license, supplier=info.supplier, url=info.url,

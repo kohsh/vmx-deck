@@ -114,6 +114,9 @@ HOST_LIBRARIES: tuple[str, ...] = (
     "vmx",
 )
 
+#: What the desktop apps link. The other two are the server's.
+APP_LIBRARIES: tuple[str, ...] = tuple(lib for lib in HOST_LIBRARIES if lib not in ("cli11", "fmt"))
+
 BOARD_LIBRARIES: dict[str, tuple[str, ...]] = {
     "stm32f411ce_blackpill": (
         "arm_gnu_toolchain",
@@ -204,6 +207,7 @@ LIBRARY_NOTICE_PATTERNS: dict[str, tuple[str, ...]] = {
     "stm32-hal-g4": ("stm32cubeg4",),
     "system_drawing_common": ("system.drawing.common",),
     "vmx": ("vmx",),
+    "nuget": ("microsoft.web.webview2", "microsoft.windows.ai.machinelearning", "microsoft.windows.sdk.net.ref"),
     "windows_app_sdk": ("microsoft.windowsappsdk", "microsoft software license terms"),
 }
 
@@ -582,6 +586,77 @@ def _windows_nuget_roots_and_versions() -> tuple[list[Path], dict[str, str]]:
     return dedup_roots, versions
 
 
+def shipped_nuget_packages(deps_json: str) -> dict[str, str]:
+    """{package: version} of the packages whose files an app ships, from the
+    list .NET writes beside it (<app>.deps.json)."""
+    deps = json.loads(deps_json)
+    # The rest are our own projects, and single files out of a package.
+    kinds = {key: entry["type"] for key, entry in deps["libraries"].items()}
+    packages: dict[str, str] = {}
+    for target in deps["targets"].values():
+        for key, entry in target.items():
+            ships = any(entry.get(kind) for kind in ("runtime", "native", "resources"))
+            if ships and kinds[key] in ("package", "runtimepack"):
+                name, version = key.split("/", 1)
+                packages[name.removeprefix("runtimepack.")] = version
+    return packages
+
+
+def _windows_app_packages() -> dict[str, str]:
+    path = BUILD / "windows-app" / "VmxDeckMixer" / "VmxDeckMixer.deps.json"
+    if not path.is_file():
+        sys.exit(f"{path}: not found, so the packages the app ships are unknown")
+    return shipped_nuget_packages(path.read_text(encoding="utf-8"))
+
+
+def _nuget_license(package_dir: Path) -> tuple[str, str]:
+    """(SPDX licence, authors) a package declares. A licence it only has as a
+    file gets the name LicenseRef-NuGet-<package>."""
+    nuspecs = sorted(package_dir.glob("*.nuspec"))
+    text = nuspecs[0].read_text(encoding="utf-8-sig", errors="replace") if nuspecs else ""
+    authors = re.search(r"<authors>([^<]+)</authors>", text)
+    expression = re.search(r'<license type="expression">([^<]+)</license>', text)
+    if expression:
+        licence = expression[1].strip()
+    elif "Redistributions in binary form must reproduce" in "".join(
+        p.read_text(encoding="utf-8", errors="replace") for p in package_dir.glob("LICENSE*")
+    ):
+        licence = "BSD-3-Clause"
+    else:
+        licence = f"LicenseRef-NuGet-{package_dir.parent.name}"
+    return licence, authors[1].strip() if authors else ""
+
+
+def _collect_nuget_packages(folder: Path) -> None:
+    """The licence of every package the Windows app ships, in licenses/nuget/<package>/."""
+    roots, _ = _windows_nuget_roots_and_versions()
+    for name, version in sorted(_windows_app_packages().items()):
+        source = _find_nuget_package_dir(roots, name, version)
+        if source is None or source.name != version:
+            sys.exit(f"{name} {version}: not found in the NuGet package cache")
+        target = folder / "licenses" / "nuget" / name.lower()
+        texts = [p for p in sorted(source.iterdir()) if p.is_file()
+                 and (LICENSE_NAME.match(p.name) or re.search(r"third-?party-?notices", p.name, re.I))]
+        for text in texts:
+            _copy_if_different_or_new(text, target / text.name)
+        licence, authors = _nuget_license(source)
+        if any(LICENSE_NAME.match(p.name) for p in texts):
+            continue
+        # The package has no licence file of its own.
+        if licence == "MIT" and authors.lower() == "havendv":
+            fallback = NOTICES_DIR / "h_notifyicon" / "LICENSE.md"
+        elif licence == "MIT" and authors == "Microsoft":
+            runtime = _find_nuget_package_dir(roots, "microsoft.netcore.app.runtime.win-x64", None)
+            fallback = runtime / "LICENSE.TXT" if runtime else Path()
+        elif name.lower() == "microsoft.windows.sdk.net.ref":
+            fallback = NOTICES_DIR / "windows_sdk" / "NOTICE.txt"
+        else:
+            sys.exit(f"{name} {version}: no licence text in the package, and none known for it")
+        if not fallback.is_file():
+            sys.exit(f"{name} {version}: {fallback} not found")
+        _copy_if_different_or_new(fallback, target / fallback.name)
+
+
 def _find_nuget_package_dir(roots: list[Path], pkg_id: str, preferred_version: str | None) -> Path | None:
     pkg_lower = pkg_id.lower()
     for root in roots:
@@ -738,9 +813,9 @@ def recorded_libraries(kind: str, board: str | None = None) -> tuple[str, ...]:
     """The libraries an artifact's own record has to name. The apps' firmware
     comes with records of its own."""
     if kind == "macos":
-        return HOST_LIBRARIES
+        return APP_LIBRARIES
     if kind == "windows":
-        return tuple(sorted(set(HOST_LIBRARIES) | set(WINDOWS_APP_LIBRARIES)))
+        return tuple(sorted(set(APP_LIBRARIES) | set(WINDOWS_APP_LIBRARIES)))
     return expected_libraries(kind, board)
 
 
@@ -750,6 +825,8 @@ def component_record(
     """The version of every library built into an artifact, from its sources."""
     record: components.Record = {lib: components.source_version(src) for lib, src in deps.items()}
     record["embr"] = components.source_version(_locate_embr_dir(presets))
+    if kind in ("macos", "windows"):
+        record = {lib: found for lib, found in record.items() if lib not in HOST_LIBRARIES or lib in APP_LIBRARIES}
     if kind in ("server", "macos", "windows"):
         stamp = folder / "licenses" / "emscripten" / "emscripten-version.txt"
         record["emscripten"] = {"version": stamp.read_text(encoding="utf-8").strip().strip('"')} if stamp.is_file() else {}
@@ -788,6 +865,12 @@ def _windows_package_versions() -> components.Record:
         found = _find_nuget_package_dir(roots, package, versions.get(package))
         version = versions.get(package) or (found.name if found else "")
         record[lib] = {"version": version} if version else {}
+    named = {components.LIBRARIES[lib].nuget.lower() for lib in WINDOWS_APP_LIBRARIES}
+    for name, version in _windows_app_packages().items():
+        source = _find_nuget_package_dir(roots, name, version)
+        if name.lower() not in named and source is not None:
+            licence, authors = _nuget_license(source)
+            record[f"nuget:{name}"] = {"version": version, "license": licence, "supplier": authors}
     return record
 
 
@@ -846,6 +929,7 @@ def with_licenses(
         _merge_firmware_license_zips(folder, firmware_dir_path)
     if kind == "windows" or include_windows_packages:
         _collect_windows_packages(folder)
+        _collect_nuget_packages(folder)
 
     # 4. What was built, for the release's SBOM.
     record = component_record(folder, presets, seen_deps, kind, board)
@@ -1253,7 +1337,14 @@ def _check_zip_archive(path: Path, kind: str, board: str | None) -> list[str]:
             rel = name[len(prefix) :]
             if rel in LICENSE_FILES or rel.startswith("licenses/"):
                 files[rel] = archive.read(name).decode("utf-8", errors="replace")
-    return _check_notices_mapping(files, kind=kind, board=board, label=path.name)
+        apps = [n for n in names if n.endswith("/VmxDeckMixer.deps.json")] if kind == "windows" else []
+        shipped = shipped_nuget_packages(archive.read(apps[0]).decode("utf-8-sig")) if apps else {}
+    problems = _check_notices_mapping(files, kind=kind, board=board, label=path.name)
+    if kind == "windows" and not apps:
+        problems.append(f"{path.name}: no VmxDeckMixer.deps.json, so the packages it ships are unknown")
+    problems += [f"{path.name}: {name}: shipped without its licence" for name in sorted(shipped)
+                 if not any(f.startswith(f"licenses/nuget/{name.lower()}/") for f in files)]
+    return problems
 
 
 def _check_tar_archive(path: Path, kind: str, board: str | None) -> list[str]:

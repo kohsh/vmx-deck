@@ -1,0 +1,7 @@
+Microsoft.Windows.SDK.NET.Ref: the .NET projection of the Windows SDK
+(Microsoft.Windows.SDK.NET.dll and WinRT.Runtime.dll).
+
+Copyright (c) Microsoft Corporation. All rights reserved.
+
+The package carries no licence text. It names the terms it is under:
+https://aka.ms/WinSDKLicenseURL

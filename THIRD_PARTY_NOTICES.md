@@ -25,6 +25,10 @@ archive carries the license texts of the libraries it links, under `licenses/`.
 | [Microsoft.WindowsAppSDK](https://github.com/microsoft/WindowsAppSDK) | Windows app | Microsoft Software License Terms |
 | [H.NotifyIcon](https://github.com/HavenDV/H.NotifyIcon) | Windows app | MIT |
 | [System.Drawing.Common](https://github.com/dotnet/winforms) | Windows app | MIT |
+| [Microsoft.Web.WebView2](https://www.nuget.org/packages/Microsoft.Web.WebView2) | Windows app (part of the Windows App SDK) | BSD 3-Clause |
+| [Microsoft.Windows.AI.MachineLearning](https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning) | Windows app (part of the Windows App SDK) | Microsoft Software License Terms |
+| [Microsoft.Windows.SDK.NET.Ref](https://www.nuget.org/packages/Microsoft.Windows.SDK.NET.Ref) | Windows app | [Microsoft Windows SDK terms](https://aka.ms/WinSDKLicenseURL) |
+| [Microsoft.Win32.SystemEvents](https://www.nuget.org/packages/Microsoft.Win32.SystemEvents), [System.Numerics.Tensors](https://www.nuget.org/packages/System.Numerics.Tensors) | Windows app | MIT |
 | Microsoft Visual C++ runtime | Windows app, server | Microsoft Visual Studio redistributable terms |
 
 ## Documentation Site
