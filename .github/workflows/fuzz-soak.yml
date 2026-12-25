@@ -30,6 +30,14 @@ jobs:
           - df07_origin
           - df08_websocket
           - df09_client_host
+          - df10_client_proto
+          - df11_client_state
+          - df12_client_ui
+          - df13_web_client
+          - df14_convergence
+          - df15_options
+          - df16_links_boards
+          - df17_app_core
     steps:
       - uses: actions/checkout@v7
 

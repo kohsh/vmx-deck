@@ -16,5 +16,6 @@ Long-form plans that AI agents have already **executed** during this project. Th
 | [`reuse_extraction_remaining.md`](reuse_extraction_remaining.md) | The final two reuse extraction milestones: `ReleaseCatalog` in `embr::boot_update` (Embr 1.6.0, PR #37), and panel simulator layout/multi-knob/CLI/bench sidebar & `BenchHost` extraction with the 1:1 digital twin pattern in `embr::sim_panel` / `embr::boot_bench` (Embr 1.7.0) |
 | [`multi_board_plan.md`](multi_board_plan.md) | Five more deck boards on Embr v2.x: STM32G474CE, Raspberry Pi Pico 2 (RP2350 ARM and RISC-V), ESP32-P4 and ESP32-S3, with their bootloaders, Renode twins and e2e suites, multi-board app updates, the six-board CI matrix and multi-board releases (vmx-deck v2.5.0). The hardware bench bring-up (section 5) is still open |
 | [`licensing_compliance_plan.md`](licensing_compliance_plan.md) | Every release artifact carries the full licence text of what it ships, and `package.py license-check` refuses one that does not, checked by a release dry run on all platforms |
+| [`fuzzing_plan.md`](fuzzing_plan.md) | Fuzzers for the wire protocol, the server's sessions and web checks, the deck's client code, convergence, and local input (DF-01 to DF-17), with corpus replay in CTest and CI workflows |
 
 When a plan in [`../future_work/`](../future_work/) is fully executed, move it here and add a row.

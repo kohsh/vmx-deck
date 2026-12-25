@@ -797,7 +797,7 @@
   <rect x="2810" y="130" width="440" height="86" rx="8" fill="#181326" stroke="#9333ea" stroke-width="2"/>
   <rect x="3158" y="137" width="84" height="17" rx="4" fill="#581c87" fill-opacity="0.9"/>
   <text x="3200" y="149" text-anchor="middle" class="box-meta">FUZZ SUITES</text>
-  <text x="3030" y="174" text-anchor="middle" class="box-title" fill="#e9d5ff">Fuzz harnesses (df01..df09)</text>
+  <text x="3030" y="174" text-anchor="middle" class="box-title" fill="#e9d5ff">Fuzz harnesses (df01..df17)</text>
   <text x="3030" y="196" text-anchor="middle" class="box-sub">host-fuzz (libFuzzer) · FuzzCorpus.* CTest replay</text>
   <rect x="4330" y="1316" width="270" height="84" rx="8" fill="#1c1917" stroke="#d97706" stroke-width="2"/>
   <rect x="4502" y="1323" width="90" height="17" rx="4" fill="#78350f" fill-opacity="0.9"/>

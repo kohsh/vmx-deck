@@ -62,12 +62,64 @@ embr_add_fuzzer(df09_client_host
   CORPUS corpus/df09_client_host
 )
 
+embr_add_fuzzer(df10_client_proto
+  SOURCES df10_client_proto.cpp
+  LIBS vmxdeck::client_core
+  CORPUS corpus/df10_client_proto
+)
+
+embr_add_fuzzer(df11_client_state
+  SOURCES df11_client_state.cpp
+  LIBS vmxdeck::client_core
+  CORPUS corpus/df11_client_state
+)
+
+embr_add_fuzzer(df12_client_ui
+  SOURCES df12_client_ui.cpp
+  LIBS vmxdeck::client_core vmxdeck::board_spec
+  CORPUS corpus/df12_client_ui
+)
+
+embr_add_fuzzer(df13_web_client
+  SOURCES df13_web_client.cpp
+  LIBS vmxdeck::web_client vmxdeck::secure_identity embr::link_pairing
+  CORPUS corpus/df13_web_client
+)
+
+embr_add_fuzzer(df14_convergence
+  SOURCES df14_convergence.cpp
+  LIBS vmxdeck::server_core vmxdeck::client_core vmx::mock embr::link_transport
+  CORPUS corpus/df14_convergence
+)
+
+if(TARGET vmxdeck_server_test_client_app)
+  embr_add_fuzzer(df15_options
+    SOURCES df15_options.cpp
+    LIBS vmxdeck_server_app vmxdeck_server_test_client_app
+    CORPUS corpus/df15_options
+  )
+endif()
+
+embr_add_fuzzer(df16_links_boards
+  SOURCES df16_links_boards.cpp
+  LIBS vmxdeck::host_service
+  CORPUS corpus/df16_links_boards
+)
+
+embr_add_fuzzer(df17_app_core
+  SOURCES df17_app_core.cpp
+  LIBS vmxdeck::app_core
+  CORPUS corpus/df17_app_core
+)
+
 # ==== Include Directories & Link Libraries ====================================
 
 if(VMXDECK_BUILD_FUZZERS)
   set(_df08_target df08_websocket)
+  set(_df15_target df15_options)
 else()
   set(_df08_target df08_websocket_replay)
+  set(_df15_target df15_options_replay)
 endif()
 
 target_include_directories(${_df08_target}
@@ -76,3 +128,10 @@ target_include_directories(${_df08_target}
 target_link_libraries(${_df08_target}
   PRIVATE crow_headers
 )
+
+if(TARGET ${_df15_target})
+  target_include_directories(${_df15_target}
+    PRIVATE ${PROJECT_SOURCE_DIR}/src/server
+    PRIVATE ${PROJECT_SOURCE_DIR}/src/server_test_client
+  )
+endif()

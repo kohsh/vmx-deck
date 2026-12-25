@@ -1,7 +1,6 @@
 # Fuzzing Plan: VMX Deck
 
-**Status:** in progress (2026-12-25). DF-01 to DF-09 are built; the table under
-[Order](#order) has the rest.
+**Status:** done (2026-12-25). DF-01 to DF-17 are built, tested, and wired into CI.
 
 The desktop side can listen on the network: TCP for decks, and HTTP and
 WebSocket for the web mixer. With `--web`, `server` listens on all interfaces
@@ -130,9 +129,9 @@ artifacts, P1 targets included. A failing job uploads its minimized input.
 | :-- | :-- | :-- | :-- | :-- |
 | 1 | The preset, the recipe, corpus replay, DF-01, DF-02, DF-03 | Embr's phase 1 released and pinned | Each finds a planted bug, then runs 1 h with no findings | **Done** (`host-fuzz`, `vmxdeck.py --run fuzz`, `FuzzCorpus.*`, `df01_decode`..`df03_frames`) |
 | 2 | DF-07, the session clock, DF-04, DF-05 | Phase 1 | Same, with DF-04 run for 8 h once | **Done** (`df07_origin`; only a port may follow a bracketed address, `Clock` & `bManualHousekeeping` in `ServerSessionConfig`/`ClientHostConfig`, `df04_session_locked`, `df05_session_open`) |
-| 3 | DF-10, DF-11, DF-12 | Phase 1 | Same, on every supported panel size | Pending |
-| 4 | DF-06, DF-08, DF-13, DF-14 | Phases 2 and 3 | Same, with DF-08 clean under TSan | **Partial** (`df06_bridge` & `df08_websocket` done; DF-13 & DF-14 pending) |
-| 5 | DF-09, DF-15, DF-16, DF-17 | Phase 2 | In CI | **Partial** (`df09_client_host`, `fuzz-pr.yml` & `fuzz-soak.yml` done; DF-15..DF-17 pending) |
+| 3 | DF-10, DF-11, DF-12 | Phase 1 | Same, on every supported panel size | **Done** (`df10_client_proto`, `df11_client_state`, `df12_client_ui`) |
+| 4 | DF-06, DF-08, DF-13, DF-14 | Phases 2 and 3 | Same, with DF-08 clean under TSan | **Done** (`df06_bridge`, `df08_websocket`, `df13_web_client`, `df14_convergence`) |
+| 5 | DF-09, DF-15, DF-16, DF-17 | Phase 2 | In CI | **Done** (`df09_client_host`, `df15_options`, `df16_links_boards`, `df17_app_core`, `fuzz-pr.yml` & `fuzz-soak.yml`) |
 
 For every target, look at line coverage of the code it aims at and explain what
 it can't reach. When every row is done, move this plan to

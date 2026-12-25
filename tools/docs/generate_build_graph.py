@@ -464,7 +464,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
 
     fuzz_tests = add(Box(
         "fuzz_tests", 2810, 130, 440, 86,
-        "Fuzz harnesses (df01..df09)",
+        "Fuzz harnesses (df01..df17)",
         "host-fuzz (libFuzzer) · FuzzCorpus.* CTest replay",
         "FUZZ SUITES", "test",
     ))
