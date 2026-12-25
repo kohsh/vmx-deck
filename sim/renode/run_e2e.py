@@ -301,6 +301,16 @@ def main() -> int:
             15.0,
             "synced Mixer List framebuffer + Status LED ON",
         )
+
+        def led_steady() -> bool:
+            """The LED blinks (half a second on) until the deck is ready for input."""
+            for _ in range(14):
+                if not panel.snapshot()[1]:
+                    return False
+                wait_virtual(clock, 0.05)
+            return True
+
+        assert wait_until(led_steady, 15.0, clock=clock), "the deck never got ready (its Status LED kept blinking)"
         wait_virtual(clock, 0.25)  # Allow all strips + live peak bars to draw
         _, _, _, fb_mode1 = panel.snapshot()
         if capture_dir:
