@@ -686,6 +686,67 @@ TEST(
 
 TEST(
     ClientCoreTest,
+    AsksAgainForASnapshotThatNeverEnds
+)
+{
+    vmxDeckClientState_t state{};
+    vmxDeckClientStateInit(&state);
+    CaptureTx            tx;
+    vmxDeckClientProto_t proto{};
+    vmxDeckClientProtoInit(&proto, &state, &CaptureTx::txFn, &tx);
+
+    vmxDeckMessage_t msg{};
+    msg.header.version = VMXDECK_PROTOCOL_VERSION;
+    msg.header.msgType = VMXDECK_MSG_SERVER_HELLO;
+    feedMessage(proto, msg, 1000U);
+    msg                               = {};
+    msg.header.version                = VMXDECK_PROTOCOL_VERSION;
+    msg.header.msgType                = VMXDECK_MSG_SNAPSHOT_BEGIN;
+    msg.body.snapshotBegin.snapshotId = 1U;
+    feedMessage(proto, msg, 1100U);
+    tx.sent.clear();
+
+    // SNAPSHOT_END is lost, but peaks keep coming, so the link looks alive.
+    msg                                  = {};
+    msg.header.version                   = VMXDECK_PROTOCOL_VERSION;
+    msg.header.msgType                   = VMXDECK_MSG_PEAK_BATCH;
+    msg.body.peakBatch.count             = 1U;
+    msg.body.peakBatch.entries[0]        = {};
+    msg.body.peakBatch.entries[0].handle = 10U;
+    std::vector<uint32_t> requestedAt;
+    for (uint32_t nowMs = 1150U; nowMs <= 3200U; nowMs += 50U)
+    {
+        feedMessage(proto, msg, nowMs);
+        (void)vmxDeckClientProtoTick(&proto, nowMs);
+        for (const auto &sent : tx.sent)
+        {
+            EXPECT_EQ(sent.header.msgType, VMXDECK_MSG_REQUEST_SNAPSHOT);
+            requestedAt.push_back(nowMs);
+        }
+        tx.sent.clear();
+    }
+    EXPECT_EQ(requestedAt, (std::vector<uint32_t>{2100U, 3100U}));
+    EXPECT_EQ(proto.linkState, VMXDECK_LINK_SYNCING);
+
+    // Once one arrives whole, the deck is ready and asks no more.
+    msg                               = {};
+    msg.header.version                = VMXDECK_PROTOCOL_VERSION;
+    msg.header.msgType                = VMXDECK_MSG_SNAPSHOT_BEGIN;
+    msg.body.snapshotBegin.snapshotId = 2U;
+    feedMessage(proto, msg, 3250U);
+    msg.header.msgType              = VMXDECK_MSG_SNAPSHOT_END;
+    msg.body.snapshotEnd.snapshotId = 2U;
+    feedMessage(proto, msg, 3260U);
+    EXPECT_EQ(proto.linkState, VMXDECK_LINK_READY);
+    (void)vmxDeckClientProtoTick(&proto, 4500U);
+    for (const auto &sent : tx.sent)
+    {
+        EXPECT_NE(sent.header.msgType, VMXDECK_MSG_REQUEST_SNAPSHOT);
+    }
+}
+
+TEST(
+    ClientCoreTest,
     InstantDisconnectOnServerGoodbyeAndDtrDrop
 )
 {

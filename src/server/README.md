@@ -28,7 +28,9 @@ decks can come and go. When the server stops, even by crashing, each deck
 returns to **Waiting for Host** at once: the server says goodbye
 (`VMXDECK_MSG_SERVER_GOODBYE`) when it can, the USB serial DTR line drops
 when the port closes (the OS does this even after a crash), and a 500 ms
-ping with an 1800 ms timeout catches anything else.
+ping with an 1800 ms timeout catches anything else. A deck that never gets
+the end of a snapshot, because bytes were lost, asks for a new one after a
+second.
 
 Clients on the network must pair before they connect (see
 [Security](../../docs/topics/security.md)); clients on this computer and decks

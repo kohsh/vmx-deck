@@ -28,6 +28,7 @@ typedef struct rxCtx
 static bool s_sendMessage(vmxDeckClientProto_t *pProto, vmxDeckMessage_t *pMsg);
 static bool s_sendClientHello(vmxDeckClientProto_t *pProto, uint32_t nowMs);
 static bool s_sendClientInfo(vmxDeckClientProto_t *pProto);
+static bool s_requestSnapshot(vmxDeckClientProto_t *pProto);
 static void s_flushPendingVolume(vmxDeckClientProto_t *pProto, uint32_t nowMs);
 static void s_holdVolume(
     vmxDeckClientProto_t *pProto,
@@ -130,6 +131,15 @@ vmxDeckClientProtoTick
         (void)vmxDeckClientProtoNotifyLinkDown(pProto, nowMs);
         (void)s_sendClientHello(pProto, nowMs);
         return true;
+    }
+
+    /* The end of the snapshot got lost: peaks keep the link alive, so nothing
+     * else would end the wait. */
+    if ((pProto->linkState == VMXDECK_LINK_SYNCING) &&
+        ((nowMs - pProto->syncSinceMs) >= VMXDECK_CLIENT_SYNC_RETRY_MS))
+    {
+        pProto->syncSinceMs = nowMs;
+        (void)s_requestSnapshot(pProto);
     }
 
     /* Flush any coalesced volume command once throttle window elapses. */
@@ -428,12 +438,7 @@ vmxDeckClientProtoSendSnapshotRequest
     {
         return false;
     }
-
-    vmxDeckMessage_t msg;
-    memset(&msg, 0, sizeof(msg));
-    msg.header.msgType = (uint8_t)VMXDECK_MSG_REQUEST_SNAPSHOT;
-    msg.header.flags   = VMXDECK_FLAG_NONE;
-    return s_sendMessage(pProto, &msg);
+    return s_requestSnapshot(pProto);
 }
 
 bool
@@ -657,6 +662,19 @@ s_flushPendingVolume
     }
 }
 
+static bool
+s_requestSnapshot
+(
+    vmxDeckClientProto_t *pProto
+)
+{
+    vmxDeckMessage_t msg;
+    memset(&msg, 0, sizeof(msg));
+    msg.header.msgType = (uint8_t)VMXDECK_MSG_REQUEST_SNAPSHOT;
+    msg.header.flags   = VMXDECK_FLAG_NONE;
+    return s_sendMessage(pProto, &msg);
+}
+
 static void
 s_onDecodedFrame
 (
@@ -687,6 +705,7 @@ s_onDecodedFrame
             pProto->linkState          = VMXDECK_LINK_SYNCING;
             pProto->diag.linkState     = VMXDECK_LINK_SYNCING;
             pProto->lastPingTxMs       = pCtx->nowMs;
+            pProto->syncSinceMs        = pCtx->nowMs;
             pProto->bStateDirty        = true;
             pProto->serverCapabilities = msg.body.serverHello.capabilities;
             if ((msg.body.serverHello.capabilities &
@@ -764,7 +783,8 @@ s_onDecodedFrame
 
         case VMXDECK_MSG_SNAPSHOT_BEGIN:
             /* A fresh snapshot is the host's whole truth: nothing to hold. */
-            pProto->bVolHeld = false;
+            pProto->bVolHeld    = false;
+            pProto->syncSinceMs = pCtx->nowMs;
             if ((pProto->pState != NULL) &&
                 vmxDeckClientStateApplyMessage(pProto->pState, &msg))
             {
