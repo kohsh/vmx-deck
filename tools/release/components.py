@@ -111,7 +111,18 @@ def source_version(folder: Path) -> dict[str, str]:
     from embr.sbom import git_source
 
     found = git_source(folder)
-    return {"version": found[0], "commit": found[1]} if found else {}
+    if not found:
+        return {}
+    version, commit, _ = found
+    # A checkout updated to a newer pin may lack its tag.
+    return {"version": pinned_releases().get(commit, version), "commit": commit}
+
+
+def pinned_releases(repo: Path = Path(__file__).resolve().parents[2]) -> dict[str, str]:
+    """{commit: release} of the pins written as `GIT_TAG <commit> # <release>`."""
+    files = [*(repo / "cmake").glob("*.cmake"), *(repo / "src").glob("*/CMakeLists.txt")]
+    return {match[1]: match[2] for path in files
+            for match in re.finditer(r"GIT_TAG\s+([0-9a-f]{40}) # (\S+)", path.read_text(encoding="utf-8"))}
 
 
 def espidf_version(folder: Path) -> dict[str, str]:

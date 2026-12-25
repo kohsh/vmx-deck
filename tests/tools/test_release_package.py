@@ -534,6 +534,13 @@ class SbomTest(unittest.TestCase):
         self.assertIn("windows-x64.zip: crow: not in components.json", str(refused.exception))
         self.assertIn("linux-x64.tar.gz: missing", str(refused.exception))
 
+    def test_names_the_release_beside_a_pin(self) -> None:
+        releases = package.components.pinned_releases()
+        self.assertGreaterEqual(len(releases), 5)
+        commit, release = next(iter(releases.items()))
+        with mock.patch("embr.sbom.git_source", return_value=(commit, commit, "")):
+            self.assertEqual(package.components.source_version(self.out), {"version": release, "commit": commit})
+
     def test_knows_every_shipped_library(self) -> None:
         shipped = {lib for libs in package.ARTIFACT_LIBRARIES.values() for lib in libs}
         self.assertEqual(shipped - set(package.components.LIBRARIES), set())
