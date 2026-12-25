@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      max-parallel: 8 # Leaves runners for pull requests and releases.
       matrix:
         target:
           - df01_decode
