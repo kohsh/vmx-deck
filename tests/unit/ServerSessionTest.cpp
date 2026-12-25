@@ -1328,23 +1328,18 @@ TEST(
         client.takeMessages();
 
         pDev->emitPeak(0.5F);
-        // Wait for FakeVolumeMixer's dispatcher to deliver the peak to VmxBridge.
-        const auto deadline = std::chrono::steady_clock::now() + 2s;
-        while (std::chrono::steady_clock::now() < deadline)
-        {
-            now += 40ms;
-            session.runHousekeeping();
-            EXPECT_FALSE(
-                hasMsgType(client.copyMessages(), VMXDECK_MSG_PEAK_BATCH)
-            );
-            now += 20ms;
-            session.runHousekeeping();
-            if (hasMsgType(client.copyMessages(), VMXDECK_MSG_PEAK_BATCH))
-            {
-                break;
-            }
-            std::this_thread::sleep_for(2ms);
-        }
+        // VMX reports changes in order: once the volume is here, the bridge has
+        // the peak. The clock stands still until then.
+        pDev->emitVolume(0.25F);
+        ASSERT_TRUE(client.waitUntil(
+            [](const auto &msgs)
+            { return hasMsgType(msgs, VMXDECK_MSG_DEVICE_UPDATED); }
+        ));
+        now += 40ms;
+        session.runHousekeeping();
+        EXPECT_FALSE(hasMsgType(client.copyMessages(), VMXDECK_MSG_PEAK_BATCH));
+        now += 20ms;
+        session.runHousekeeping();
         EXPECT_TRUE(hasMsgType(client.takeMessages(), VMXDECK_MSG_PEAK_BATCH));
         EXPECT_TRUE(session.isSessionConnected());
 

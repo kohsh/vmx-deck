@@ -53,10 +53,10 @@ class DispatcherFence
             std::string name
         ) override
         {
-            {
-                const std::scoped_lock lock(m_pOwner->m_mutex);
-                m_pOwner->m_lastSeen = std::move(name);
-            }
+            // Signals with the lock held: once it is free, flush() may return
+            // and the fence be gone.
+            const std::scoped_lock lock(m_pOwner->m_mutex);
+            m_pOwner->m_lastSeen = std::move(name);
             m_pOwner->m_cv.notify_all();
         }
 
