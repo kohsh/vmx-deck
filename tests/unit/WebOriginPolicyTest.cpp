@@ -32,6 +32,7 @@ TEST(
     EXPECT_FALSE(WebOriginPolicy::isAllowedHost(""));
     EXPECT_FALSE(WebOriginPolicy::isAllowedHost("evil.example.com"));
     EXPECT_FALSE(WebOriginPolicy::isAllowedHost("evil.example.com:8080"));
+    EXPECT_FALSE(WebOriginPolicy::isAllowedHost("[::1].evil.example.com"));
     EXPECT_FALSE(WebOriginPolicy::isAllowedHost("bad host:80"));
 }
 

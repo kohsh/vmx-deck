@@ -33,7 +33,8 @@ lower
     return out;
 }
 
-/** @brief @p host without its `:port` (an IPv6 literal keeps its brackets). */
+/** @brief @p host without its `:port` (an IPv6 literal keeps its brackets);
+ *         empty if anything but a port follows the address. */
 std::string_view
 withoutPort
 (
@@ -43,8 +44,10 @@ withoutPort
     if (host.starts_with('['))
     {
         const auto close = host.find(']');
-        return (close == std::string_view::npos) ? std::string_view{}
-                                                 : host.substr(0U, close + 1U);
+        const bool bOnlyPort =
+            (close != std::string_view::npos) &&
+            (((close + 1U) == host.size()) || (host[close + 1U] == ':'));
+        return bOnlyPort ? host.substr(0U, close + 1U) : std::string_view{};
     }
     const auto colon = host.rfind(':');
     return (colon == std::string_view::npos) ? host : host.substr(0U, colon);
