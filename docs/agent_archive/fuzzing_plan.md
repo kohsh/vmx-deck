@@ -4,7 +4,9 @@
 pull request and for an hour each week. The first hour-long runs, and DF-04's
 eight hours, are still to come. Fuzzing found that a change made while a
 snapshot was being sent could reach the deck before it, which then undid the
-change; `ServerSessionTest.AChangeDuringASnapshotArrivesAfterIt` covers it.
+change; `ServerSessionTest.AChangeDuringASnapshotArrivesAfterIt` covers it. Two more
+fixes followed from the work: a deck that lost the end of a snapshot, or items
+in it, asks for it again (`ClientCoreTest`).
 
 The desktop side can listen on the network: TCP for decks, and HTTP and
 WebSocket for the web mixer. With `--web`, `server` listens on all interfaces
