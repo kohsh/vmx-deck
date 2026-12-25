@@ -1,8 +1,8 @@
 # Licensing Compliance Plan: VMX Deck
 
-**Status:** implemented (2026-12-25), not yet verified on a full release build.
-Every item is in place. Still to do from [Verification](#verification): a
-release dry run, which builds and checks every artifact on its own platform.
+**Status:** done (2026-12-25). A release dry run built and checked every artifact
+on its own platform, and the macOS image's signature verifies with the notices
+inside the app. The releases up to v0.6.2 still lack them.
 For DL-09, both STM32 HAL headers were written afresh (the G4 one also followed
 ST's template); the firmware's object files came out identical.
 
