@@ -32,6 +32,7 @@ Platforms and what each needs built first (CMake presets):
                   another board
   macos-licenses  macos-app + $VMXDECK_FIRMWARE_DIR -> VMX Deck.app/Contents/Resources/Licenses
   web-licenses    Emscripten -> staged licenses/emscripten/ for host jobs without Emscripten
+  sbom            every download in --out -> vmxdeck-<v>.spdx.json (components.py)
   license-check   inspects finished release artifacts (or an unpacked directory with --kind)
                   for missing libraries, empty files, bare link stubs, and THIRD_PARTY_NOTICES.md
 
@@ -68,6 +69,9 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/firmware"))
 import full_image  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import components  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 BUILD = REPO / "build"
@@ -513,6 +517,7 @@ def _collect_emscripten(folder: Path, presets: tuple[str, ...]) -> None:
         (em_root / "LICENSE", "LICENSE"),
         (em_root / "system" / "lib" / "libc" / "musl" / "COPYRIGHT", "musl-COPYRIGHT"),
         (em_root / "system" / "lib" / "compiler-rt" / "LICENSE.TXT", "compiler-rt-LICENSE.TXT"),
+        (em_root / "emscripten-version.txt", "emscripten-version.txt"),
     )
     for src, dst_name in files:
         if not src.is_file():
@@ -729,6 +734,63 @@ def _preset_dep_dirs(preset: str) -> dict[str, Path]:
     return deps
 
 
+def recorded_libraries(kind: str, board: str | None = None) -> tuple[str, ...]:
+    """The libraries an artifact's own record has to name. The apps' firmware
+    comes with records of its own."""
+    if kind == "macos":
+        return HOST_LIBRARIES
+    if kind == "windows":
+        return tuple(sorted(set(HOST_LIBRARIES) | set(WINDOWS_APP_LIBRARIES)))
+    return expected_libraries(kind, board)
+
+
+def component_record(
+    folder: Path, presets: tuple[str, ...], deps: dict[str, Path], kind: str | None, board: str | None
+) -> components.Record:
+    """The version of every library built into an artifact, from its sources."""
+    record: components.Record = {lib: components.source_version(src) for lib, src in deps.items()}
+    record["embr"] = components.source_version(_locate_embr_dir(presets))
+    if kind in ("server", "macos", "windows"):
+        stamp = folder / "licenses" / "emscripten" / "emscripten-version.txt"
+        record["emscripten"] = {"version": stamp.read_text(encoding="utf-8").strip().strip('"')} if stamp.is_file() else {}
+    if kind == "windows":
+        record.update(_windows_package_versions())
+    if kind in ("server", "windows") and sys.platform == "win32":
+        record["msvc_runtime"] = {"version": msvc_runtime_dlls()[0].parents[2].name}
+    if kind == "firmware" and board:
+        if full_image.is_esp_board(board):
+            idf = components.espidf_version(_locate_espidf_dir(presets))
+            record["esp-idf"] = idf
+            for lib in ("freertos_kernel", "newlib"):
+                record[lib] = {"version": f"esp-idf-{idf.get('version', '')}", "inside": "ESP-IDF"} if idf else {}
+        else:
+            compiler = next((c for c in (_compiler(preset) for preset in presets) if c), "")
+            runtime = "newlib" if "newlib" in expected_libraries("firmware", board) else "arm_gnu_toolchain"
+            record[runtime] = components.gcc_version(compiler)
+    return record
+
+
+def _compiler(preset: str) -> str:
+    """The C compiler @p preset was built with."""
+    for found in sorted((BUILD / preset / "CMakeFiles").glob("*/CMakeCCompiler.cmake")):
+        match = re.search(r'set\(CMAKE_C_COMPILER "([^"]+)"\)', found.read_text(encoding="utf-8"))
+        if match:
+            return match[1]
+    return ""
+
+
+def _windows_package_versions() -> components.Record:
+    """The restored version of each NuGet package the Windows app ships."""
+    roots, versions = _windows_nuget_roots_and_versions()
+    record: components.Record = {}
+    for lib in WINDOWS_APP_LIBRARIES:
+        package = components.LIBRARIES[lib].nuget.lower()
+        found = _find_nuget_package_dir(roots, package, versions.get(package))
+        version = versions.get(package) or (found.name if found else "")
+        record[lib] = {"version": version} if version else {}
+    return record
+
+
 def with_licenses(
     folder: Path,
     *presets: str,
@@ -785,9 +847,14 @@ def with_licenses(
     if kind == "windows" or include_windows_packages:
         _collect_windows_packages(folder)
 
-    # 4. Strict verification against the manifest table when kind is specified.
+    # 4. What was built, for the release's SBOM.
+    record = component_record(folder, presets, seen_deps, kind, board)
+    components.write_record(folder, record)
+
+    # 5. Strict verification against the manifest table when kind is specified.
     if kind is not None:
         problems = check_notices_dir(folder, kind=kind, board=board, label=folder.name)
+        problems += components.check_record(folder.name, record, recorded_libraries(kind, board))
         if problems:
             sys.exit("\n".join(problems))
 
@@ -890,6 +957,8 @@ def package_macos(version: str, out: Path, work: Path) -> None:
     (stage / "Licenses").mkdir()
     with_licenses(stage / "Licenses", "macos-app", kind="macos", firmware_dir_path=fw_dir)
     dmg = out / f"VMX-Deck-{version}-macos.dmg"
+    # The release job can't open a disk image, so the record goes with it.
+    shutil.copy2(stage / "Licenses" / "licenses" / components.RECORD, out / f"{dmg.name}.{components.RECORD}")
     subprocess.run(["hdiutil", "create", "-volname", f"VMX Deck {version}", "-srcfolder", str(stage),
                     "-fs", "HFS+", "-format", "UDZO", "-ov", str(dmg)], check=True)
     folder = server_folder(work, find("host-release", "src/server", "server"), version)
@@ -1353,6 +1422,43 @@ def run_license_check(argv: list[str]) -> int:
     return 0
 
 
+def package_sbom(version: str, out: Path, work: Path) -> None:
+    """The SBOM of every download in @p out: vmxdeck-<v>.spdx.json."""
+    del work
+    downloads: dict[Path, components.Record] = {}
+    problems: list[str] = []
+
+    def add(paths: list[Path], record: components.Record | None, kind: str, board: str | None = None) -> None:
+        for path in paths:
+            if not path.is_file():
+                problems.append(f"{path.name}: missing")
+        if record is None:
+            problems.append(f"{paths[0].name}: no {components.RECORD}")
+            return
+        problems.extend(components.check_record(paths[0].name, record, recorded_libraries(kind, board)))
+        downloads.update({path: record for path in paths if path.is_file()})
+
+    packages: list[Path] = []
+    for board in RELEASE_TAGS:
+        embr, full, elf, licenses = (out / name for name in firmware_names(version, board))
+        add([embr, full, elf], components.read_record(licenses) if licenses.is_file() else None, "firmware", board)
+        packages.append(embr)
+    for name in ("macos-arm64.zip", "windows-x64.zip", "linux-x64.tar.gz"):
+        server = out / f"vmxdeck-server-{version}-{name}"
+        add([server], components.read_record(server) if server.is_file() else None, "server")
+    portable, setup = (out / f"VMX-Deck-{version}-windows-x64{end}" for end in (".zip", "-setup.exe"))
+    add([portable, setup], components.read_record(portable) if portable.is_file() else None, "windows")
+    dmg = out / f"VMX-Deck-{version}-macos.dmg"
+    beside = out / f"{dmg.name}.{components.RECORD}"
+    add([dmg], json.loads(beside.read_text(encoding="utf-8")) if beside.is_file() else None, "macos")
+    if problems:
+        sys.exit("\n".join(problems))
+
+    document = components.make_sbom(version, downloads, {app: packages for app in (dmg, portable, setup)})
+    (out / f"vmxdeck-{version}.spdx.json").write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+    beside.unlink()
+
+
 PACKAGERS = {
     "macos": package_macos,
     "windows": package_windows,
@@ -1361,6 +1467,7 @@ PACKAGERS = {
     "firmware-check": check_firmware,
     "macos-licenses": package_macos_licenses,
     "web-licenses": package_web_licenses,
+    "sbom": package_sbom,
 }
 
 

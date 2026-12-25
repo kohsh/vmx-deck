@@ -1,0 +1,37 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please report vulnerabilities [in private](https://github.com/kohsh/vmx-deck/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: And what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce it
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: 0.6.4, or a commit
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Operating system, and the deck board if one is involved
+      placeholder: macOS 26, Black Pill F411
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      render: text

@@ -45,6 +45,7 @@ started by hand. Nothing is released on a push.
 | `vmxdeck-firmware-<v>-<tag>.elf` | the board's release preset | The app, linked in the bootloader's slot: for its symbols (debuggers, crash addresses), not for flashing; plus a licenses archive (`-<tag>-licenses.zip`) |
 | `vmxdeck-firmware-<v>-<tag>.embr` | the same, with `EMBR_BOOT_TOOL` | The deck's image as an update package, signed with the release key (see Signing, below); both apps carry every board's in their `firmware/` folder, and the Black Pill's also as `client.embr`, and offer them to older decks |
 | `vmxdeck-firmware-<v>-<tag>-full.hex` / `.uf2` / `.bin` | the same, and the bootloader | The bootloader with that package installed in its slot (built via `tools/firmware/full_image.py` / Embr's `embr.boot.full_image`), for the one-time install: Intel HEX over SWD on STM32, UF2 over BOOTSEL on RP2350, a whole-flash image for esptool on ESP32 (`tools/firmware/install_bootloader.py` / `embr.boot.install_bootloader`; [Hardware](hardware.md#flashing)) |
+| `vmxdeck-<v>.spdx.json` | the `licenses/components.json` in each package | The software bill of materials (SPDX 2.3): every download with its checksum, and each library in it with its version, commit and licence |
 | `SHA256SUMS` | | Checksums of everything above |
 
 The firmware assets come once per deck board, `<tag>` being its release tag:
@@ -95,6 +96,21 @@ text, any bundled sub-component notice (`Crow` `TinySHA1` / `http-parser`,
 from `THIRD_PARTY_NOTICES.md`, or `VMX Deck.app/Contents/Resources/Licenses/`
 is missing in a macOS disk image. The Release workflow runs `license-check` on
 every artifact before anything is published or uploaded, including dry runs.
+
+### Software Bill of Materials
+
+While packaging, [`components.py`](../../tools/release/components.py) records the
+version and commit of every library, read from the sources that were built, in
+`licenses/components.json`. The Release workflow then runs
+
+```sh
+python3 tools/release/package.py sbom --out dist
+```
+
+which checks the records against the same table as the licence check and writes
+one SPDX document for all downloads. The apps contain the six boards' firmware,
+so the document says that too. It refuses a download without a record, a
+library nobody recorded, and one without a version.
 
 The release notes are the version's
 [`CHANGELOG.md`](../../CHANGELOG.md) section, followed by

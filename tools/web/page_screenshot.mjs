@@ -55,8 +55,11 @@ try {
   const pending = new Map();
   socket.onmessage = (event) => {
     const message = JSON.parse(event.data);
-    pending.get(message.id)?.(message);
+    const resolve = pending.get(message.id);
     pending.delete(message.id);
+    if (typeof resolve === "function") {
+      resolve(message);
+    }
   };
   const send = (method, params = {}) =>
     new Promise((resolve) => {

@@ -12,8 +12,7 @@ include(FetchContent)
 FetchContent_Declare(
   crow
   GIT_REPOSITORY https://github.com/CrowCpp/Crow.git
-  GIT_TAG        v1.3.5
-  GIT_SHALLOW    TRUE
+  GIT_TAG        fcf0c360b15fc245d884c71340b08ac20403ba36 # v1.3.5
   SOURCE_SUBDIR  do-not-build
 )
 vmxdeck_make_third_party_available(crow)

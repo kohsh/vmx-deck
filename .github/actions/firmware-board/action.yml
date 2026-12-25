@@ -59,7 +59,7 @@ runs:
     - name: Cache ESP-IDF v5.4.5
       if: startsWith(inputs.board, 'esp32') && env.CI_ESPIDF_READY != 'true'
       id: cache-espidf
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .espidf
         key: espidf-v5.4.5-esp32p4-esp32s3-${{ runner.os }}-${{ runner.arch }}-v1
@@ -150,7 +150,7 @@ runs:
     - name: Cache picotool
       if: startsWith(inputs.board, 'rp2350') && runner.os != 'Windows'
       id: cache-picotool
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .tools/picotool
         key: picotool-${{ runner.os }}-${{ runner.arch }}-v1
@@ -221,7 +221,7 @@ runs:
     - name: Cache Renode v1.17.1 portable runtime
       if: inputs.run_renode == 'true' && env.CI_RENODE_READY != 'true'
       id: cache-renode
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .renode-portable
         key: renode-1.17.1-${{ runner.os }}-${{ runner.arch }}-portable-v1

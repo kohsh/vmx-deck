@@ -30,6 +30,9 @@ concurrency:
 env:
   CMAKE_BUILD_PARALLEL_LEVEL: 4
 
+permissions:
+  contents: read
+
 jobs:
   # The server and embr_boot_tool for the Renode E2E, in their own job so
   # the combined board jobs start as soon as host-release is built.
@@ -88,15 +91,15 @@ jobs:
       CCACHE_MAXSIZE: 500M
       CCACHE_NOHASHDIR: "1"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 24
 
       - name: Cache Emscripten ${{ env.EMSDK_VERSION }}
         id: cache-emsdk
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .emsdk
           key: emsdk-${{ env.EMSDK_VERSION }}-${{ runner.os }}-${{ runner.arch }}-v1
@@ -118,7 +121,7 @@ jobs:
           fi
 
       - name: Restore ccache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .ccache
           key: ccache-ubuntu-web-host-debug-${{ github.sha }}
@@ -160,14 +163,14 @@ jobs:
       CCACHE_BASEDIR: ${{ github.workspace }}
       CCACHE_MAXSIZE: 500M
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.13'
 
       - name: Cache LLVM pip wheels
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/pip
           key: pip-llvm-23.1.5-23.1.6-${{ runner.os }}-${{ runner.arch }}
@@ -181,7 +184,7 @@ jobs:
           clang-tidy --version
 
       - name: Restore ccache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .ccache
           key: ccache-ubuntu-clang-host-debug-${{ matrix.shard }}-${{ github.sha }}

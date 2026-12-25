@@ -7,6 +7,7 @@
 | Server (command line) | `vmxdeck-server-@VERSION@-{macos-arm64,windows-x64,linux-x64}` | The host without a desktop app; `server --help`. |
 | Hardware deck firmware (all 6 boards) | `vmxdeck-firmware-@VERSION@-<tag>.embr` | Signed USB update packages for each supported board (`blackpill-f411`, `weact-g474`, `pico2-rp2350-arm`, `pico2-rp2350-riscv`, `esp32p4-pico`, `esp32s3-feather`). The desktop apps bundle all six and match your deck automatically by board ID; or run `server --update-firmware <file>`. |
 | Hardware deck full images (one-time install) | `vmxdeck-firmware-@VERSION@-<tag>-full.{hex,uf2,bin}` | Bootloader + app combined for first-time flashing: `.hex` over SWD (`blackpill-f411`, `weact-g474`), `.uf2` over BOOTSEL USB (`pico2-rp2350-arm`, `pico2-rp2350-riscv`), or `.bin` via `esptool` (`esp32p4-pico`, `esp32s3-feather`). `….elf` holds debug symbols. |
+| Software bill of materials | `vmxdeck-@VERSION@.spdx.json` | What is in each file: every library, with its version and licence (SPDX 2.3). |
 
 ### One-Time Bootloader Install
 

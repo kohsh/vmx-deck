@@ -15,8 +15,7 @@ include(FetchContent)
 FetchContent_Declare(
   qrcodegen
   GIT_REPOSITORY https://github.com/nayuki/QR-Code-generator.git
-  GIT_TAG        v1.8.0
-  GIT_SHALLOW    TRUE
+  GIT_TAG        720f62bddb7226106071d4728c292cb1df519ceb # v1.8.0
   SOURCE_SUBDIR  do-not-build
 )
 vmxdeck_make_third_party_available(qrcodegen)

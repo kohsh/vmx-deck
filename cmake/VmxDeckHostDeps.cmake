@@ -13,7 +13,7 @@ function(vmxdeck_fetch_shared_host_deps)
   FetchContent_Declare(
     cli11
     GIT_REPOSITORY https://github.com/CLIUtils/CLI11
-    GIT_TAG        v2.7.2
+    GIT_TAG        cbd58a3696887b34c70949aef21a71735a0c2ad5 # v2.7.2
   )
   vmxdeck_make_third_party_available(cli11)
 
@@ -25,7 +25,7 @@ function(vmxdeck_fetch_shared_host_deps)
   FetchContent_Declare(
     fmt
     GIT_REPOSITORY https://github.com/fmtlib/fmt
-    GIT_TAG        12.2.1
+    GIT_TAG        208219daff58f2a7438f6931cc2ddc358acf33ef # 12.2.1
   )
   vmxdeck_make_third_party_available(fmt)
 
@@ -33,7 +33,7 @@ function(vmxdeck_fetch_shared_host_deps)
   FetchContent_Declare(
     vmx
     GIT_REPOSITORY https://github.com/kohsh/vmx.git
-    GIT_TAG        v0.5.3
+    GIT_TAG        e3cb199e4f91e2a3b212c1522a8b77f0b43d14af # v0.5.3
   )
   vmxdeck_make_third_party_available(vmx)
 endfunction()

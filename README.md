@@ -166,4 +166,13 @@ developer guides and the reference for every app, program and library:
 - [Build Architecture](docs/topics/build_architecture.md) and [Coding Style](docs/topics/coding_style.md)
 - [Releasing](docs/topics/releasing.md): packaging, installers, signing and publishing a release
 
-Contributors and coding agents start at [`AGENTS.md`](AGENTS.md).
+## Contributing and Security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md); coding agents start at [`AGENTS.md`](AGENTS.md).
+Please report vulnerabilities in private, as [SECURITY.md](SECURITY.md) describes.
+
+## Licence
+
+MIT ([LICENSE](LICENSE)). The downloads contain other projects' software, listed
+in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Each release says exactly what is in each
+file in a software bill of materials (`vmxdeck-<version>.spdx.json`).

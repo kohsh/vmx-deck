@@ -1,0 +1,21 @@
+version: 2
+updates:
+  # The actions are pinned to commits; this moves the pins.
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/*"]
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
+  - package-ecosystem: nuget
+    directories: ["/apps/windows/*"]
+    schedule:
+      interval: monthly
+    groups:
+      nuget:
+        patterns: ["*"]
+    commit-message:
+      prefix: "build(deps)"

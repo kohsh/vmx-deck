@@ -41,6 +41,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   queue: ${{ github.event_name == 'pull_request' && 'single' || 'max' }}
 
+permissions:
+  contents: read
+
 jobs:
   # A pull request builds and tests host-release, host-debug, the app and the
   # Black Pill's firmware. A full run (main, nightly, by hand) adds host-debug
@@ -58,7 +61,7 @@ jobs:
       - id: started
         run: echo "started=true" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Host builds and tests
         uses: ./.github/actions/host-build
@@ -82,7 +85,7 @@ jobs:
 
       - name: Upload VMX Deck.app
         if: ${{ !cancelled() && hashFiles('build/macos-app/VMX-Deck-macos.zip') != '' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vmxdeck-mixer-macos
           path: build/macos-app/VMX-Deck-macos.zip
@@ -129,7 +132,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Host tools
         uses: ./.github/actions/host-build

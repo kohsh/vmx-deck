@@ -265,6 +265,17 @@ class LicenseCollectionTest(unittest.TestCase):
         self.embr = self.root / "embr"
         self.embr.mkdir()
         (self.embr / "LICENSE").write_text(MIT_SAMPLE, encoding="utf-8")
+        # Folders made up here have no version of their own.
+        fake = {"version": "v1", "commit": "a" * 40}
+        for target, name, value in (
+            (package.components, "source_version", fake),
+            (package.components, "espidf_version", fake),
+            (package.components, "gcc_version", {"version": "GCC 1"}),
+            (package, "msvc_runtime_dlls", [Path("MSVC/14.0/x64/Microsoft.VC1.CRT/a.dll")]),
+        ):
+            patcher = mock.patch.object(target, name, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
@@ -294,6 +305,7 @@ class LicenseCollectionTest(unittest.TestCase):
         (em / "system" / "lib" / "libc" / "musl").mkdir(parents=True)
         (em / "system" / "lib" / "compiler-rt").mkdir(parents=True)
         (em / "LICENSE").write_text(MIT_SAMPLE, encoding="utf-8")
+        (em / "emscripten-version.txt").write_text('"7.0.5"\n', encoding="utf-8")
         (em / "system" / "lib" / "libc" / "musl" / "COPYRIGHT").write_text(
             "Copyright 2005-2020 Rich Felker, et al.\n" + MIT_SAMPLE, encoding="utf-8"
         )
@@ -454,6 +466,77 @@ class LicenseCollectionTest(unittest.TestCase):
         ):
             package.with_licenses(out2, "windows-app", kind="windows", firmware_dir_path=fw_dir)
         self.assertIn("system_drawing_common", str(raised.exception))
+
+
+class SbomTest(unittest.TestCase):
+    VERSION = "9.9.9"
+
+    def setUp(self) -> None:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.out = Path(temp.name) / "dist"
+        self.out.mkdir()
+        self.stage = Path(temp.name) / "stage"
+        for board in package.RELEASE_TAGS:
+            *files, licenses = package.firmware_names(self.VERSION, board)
+            for name in files:
+                (self.out / name).write_bytes(name.encode())
+            self.archive(licenses, "firmware", board)
+        for end in ("macos-arm64.zip", "windows-x64.zip", "linux-x64.tar.gz"):
+            self.archive(f"vmxdeck-server-{self.VERSION}-{end}", "server")
+        self.archive(f"VMX-Deck-{self.VERSION}-windows-x64.zip", "windows")
+        (self.out / f"VMX-Deck-{self.VERSION}-windows-x64-setup.exe").write_bytes(b"setup")
+        self.dmg = f"VMX-Deck-{self.VERSION}-macos.dmg"
+        (self.out / self.dmg).write_bytes(b"dmg")
+        self.beside = self.out / f"{self.dmg}.{package.components.RECORD}"
+        self.beside.write_text(json.dumps(self.record("macos")), encoding="utf-8")
+
+    def record(self, kind: str, board: str | None = None) -> dict[str, dict[str, str]]:
+        return {lib: {"version": "v1", "commit": "a" * 40} for lib in package.recorded_libraries(kind, board)}
+
+    def archive(self, name: str, kind: str, board: str | None = None, leave_out: str = "") -> None:
+        shutil.rmtree(self.stage, ignore_errors=True)
+        record = self.record(kind, board)
+        record.pop(leave_out, None)
+        package.components.write_record(self.stage, record)
+        write = _write_tar_from_dir if name.endswith(".tar.gz") else _write_zip_from_dir
+        write(self.stage, self.out / name, wrapper="top")
+
+    def make(self) -> dict:
+        package.package_sbom(self.VERSION, self.out, self.stage)
+        return json.loads((self.out / f"vmxdeck-{self.VERSION}.spdx.json").read_text(encoding="utf-8"))
+
+    def test_describes_every_download_and_what_is_in_it(self) -> None:
+        doc = self.make()
+        names = {p["SPDXID"]: p["name"] for p in doc["packages"]}
+        inside: dict[str, set[str]] = {}
+        described = set()
+        for rel in doc["relationships"]:
+            if rel["relationshipType"] == "DESCRIBES":
+                described.add(names[rel["relatedSpdxElement"]])
+            else:
+                inside.setdefault(names[rel["spdxElementId"]], set()).add(names[rel["relatedSpdxElement"]])
+        downloads = {p.name for p in self.out.iterdir()
+                     if not p.name.endswith(("-licenses.zip", ".spdx.json"))}
+        self.assertEqual(described, downloads)
+        self.assertFalse(self.beside.exists())
+        self.assertIn("Microsoft.WindowsAppSDK", inside[f"VMX-Deck-{self.VERSION}-windows-x64-setup.exe"])
+        firmware = {n for n in downloads if n.endswith(".embr")}
+        self.assertEqual(len(firmware), len(package.RELEASE_TAGS))
+        self.assertLessEqual(firmware | {"Crow", "vmx"}, inside[self.dmg])
+        self.assertIn("esp-idf", inside[f"vmxdeck-firmware-{self.VERSION}-esp32p4-pico.elf"])
+
+    def test_refuses_a_download_it_cannot_describe(self) -> None:
+        self.archive(f"vmxdeck-server-{self.VERSION}-windows-x64.zip", "server", leave_out="crow")
+        (self.out / f"vmxdeck-server-{self.VERSION}-linux-x64.tar.gz").unlink()
+        with self.assertRaises(SystemExit) as refused:
+            self.make()
+        self.assertIn("windows-x64.zip: crow: not in components.json", str(refused.exception))
+        self.assertIn("linux-x64.tar.gz: missing", str(refused.exception))
+
+    def test_knows_every_shipped_library(self) -> None:
+        shipped = {lib for libs in package.ARTIFACT_LIBRARIES.values() for lib in libs}
+        self.assertEqual(shipped - set(package.components.LIBRARIES), set())
 
 
 class LicenseCheckTest(unittest.TestCase):
