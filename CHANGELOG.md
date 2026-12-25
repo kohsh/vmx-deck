@@ -3,6 +3,22 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## 0.6.4 - 2026-12-25
+
+### Added
+
+- **release:** Each release comes with a software bill of materials
+  (`vmxdeck-0.6.4.spdx.json`, SPDX 2.3). It lists every download with its
+  checksum, and every library in it with its version, commit and licence.
+- **docs:** `SECURITY.md` says how to report a vulnerability in private, and
+  `CONTRIBUTING.md` how to work on a change.
+
+### Changed
+
+- **deps:** Update to Embr `v2.6.5` and vmx `v0.5.4`, which come with bills of
+  materials of their own. Fetched libraries and GitHub Actions are pinned to
+  commits.
+
 ## 0.6.3 - 2026-12-25
 
 ### Fixed
