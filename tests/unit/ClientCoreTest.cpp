@@ -686,7 +686,7 @@ TEST(
 
 TEST(
     ClientCoreTest,
-    AsksAgainForASnapshotThatNeverEnds
+    SaysHelloAgainWhenASnapshotNeverEnds
 )
 {
     vmxDeckClientState_t state{};
@@ -713,36 +713,31 @@ TEST(
     msg.body.peakBatch.count             = 1U;
     msg.body.peakBatch.entries[0]        = {};
     msg.body.peakBatch.entries[0].handle = 10U;
-    std::vector<uint32_t> requestedAt;
-    for (uint32_t nowMs = 1150U; nowMs <= 3200U; nowMs += 50U)
+    for (uint32_t nowMs = 1150U; nowMs < 2100U; nowMs += 50U)
+    {
+        feedMessage(proto, msg, nowMs);
+        (void)vmxDeckClientProtoTick(&proto, nowMs);
+        ASSERT_TRUE(tx.sent.empty());
+        ASSERT_EQ(proto.linkState, VMXDECK_LINK_SYNCING);
+    }
+
+    // A second after the snapshot began, the deck says hello, once a second.
+    std::vector<uint32_t> helloAt;
+    for (uint32_t nowMs = 2100U; nowMs < 4100U; nowMs += 25U)
     {
         feedMessage(proto, msg, nowMs);
         (void)vmxDeckClientProtoTick(&proto, nowMs);
         for (const auto &sent : tx.sent)
         {
-            EXPECT_EQ(sent.header.msgType, VMXDECK_MSG_REQUEST_SNAPSHOT);
-            requestedAt.push_back(nowMs);
+            EXPECT_EQ(sent.header.msgType, VMXDECK_MSG_CLIENT_HELLO);
+            helloAt.push_back(nowMs);
         }
         tx.sent.clear();
     }
-    EXPECT_EQ(requestedAt, (std::vector<uint32_t>{2100U, 3100U}));
-    EXPECT_EQ(proto.linkState, VMXDECK_LINK_SYNCING);
+    EXPECT_EQ(helloAt, (std::vector<uint32_t>{2100U, 3100U}));
 
-    // Once one arrives whole, the deck is ready and asks no more.
-    msg                               = {};
-    msg.header.version                = VMXDECK_PROTOCOL_VERSION;
-    msg.header.msgType                = VMXDECK_MSG_SNAPSHOT_BEGIN;
-    msg.body.snapshotBegin.snapshotId = 2U;
-    feedMessage(proto, msg, 3250U);
-    msg.header.msgType              = VMXDECK_MSG_SNAPSHOT_END;
-    msg.body.snapshotEnd.snapshotId = 2U;
-    feedMessage(proto, msg, 3260U);
+    performHandshakeAndSnapshot(proto, tx, 4100U);
     EXPECT_EQ(proto.linkState, VMXDECK_LINK_READY);
-    (void)vmxDeckClientProtoTick(&proto, 4500U);
-    for (const auto &sent : tx.sent)
-    {
-        EXPECT_NE(sent.header.msgType, VMXDECK_MSG_REQUEST_SNAPSHOT);
-    }
 }
 
 TEST(

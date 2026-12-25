@@ -38,7 +38,7 @@ extern "C"
 #define VMXDECK_CLIENT_HELLO_RETRY_MS   (500U)
 #define VMXDECK_CLIENT_PING_INTERVAL_MS (500U)
 #define VMXDECK_CLIENT_LINK_TIMEOUT_MS  (1800U)
-/** @brief How long a snapshot may take before it is asked for again. */
+/** @brief How long a snapshot may take before the deck says hello again. */
 #define VMXDECK_CLIENT_SYNC_RETRY_MS (1000U)
 /** @brief Max ~25 Hz volume TX rate. */
 #define VMXDECK_CLIENT_VOL_COALESCE_MS (40U)
@@ -160,7 +160,7 @@ typedef struct vmxDeckClientProto
     uint32_t lastPingTxMs;
     uint32_t lastRxMs;
     bool     bRxSeen;
-    /** @brief While syncing: when the snapshot began, or was last asked for. */
+    /** @brief While syncing: when the hello was answered, or the snapshot began. */
     uint32_t syncSinceMs;
 
     /*

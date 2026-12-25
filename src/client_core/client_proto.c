@@ -28,7 +28,6 @@ typedef struct rxCtx
 static bool s_sendMessage(vmxDeckClientProto_t *pProto, vmxDeckMessage_t *pMsg);
 static bool s_sendClientHello(vmxDeckClientProto_t *pProto, uint32_t nowMs);
 static bool s_sendClientInfo(vmxDeckClientProto_t *pProto);
-static bool s_requestSnapshot(vmxDeckClientProto_t *pProto);
 static void s_flushPendingVolume(vmxDeckClientProto_t *pProto, uint32_t nowMs);
 static void s_holdVolume(
     vmxDeckClientProto_t *pProto,
@@ -134,12 +133,14 @@ vmxDeckClientProtoTick
     }
 
     /* The end of the snapshot got lost: peaks keep the link alive, so nothing
-     * else would end the wait. */
+     * else would end the wait. Starts over with a hello, which the server takes
+     * in any state; a REQUEST_SNAPSHOT it only takes in an open session. */
     if ((pProto->linkState == VMXDECK_LINK_SYNCING) &&
         ((nowMs - pProto->syncSinceMs) >= VMXDECK_CLIENT_SYNC_RETRY_MS))
     {
         pProto->syncSinceMs = nowMs;
-        (void)s_requestSnapshot(pProto);
+        (void)s_sendClientHello(pProto, nowMs);
+        return true;
     }
 
     /* Flush any coalesced volume command once throttle window elapses. */
@@ -438,7 +439,12 @@ vmxDeckClientProtoSendSnapshotRequest
     {
         return false;
     }
-    return s_requestSnapshot(pProto);
+
+    vmxDeckMessage_t msg;
+    memset(&msg, 0, sizeof(msg));
+    msg.header.msgType = (uint8_t)VMXDECK_MSG_REQUEST_SNAPSHOT;
+    msg.header.flags   = VMXDECK_FLAG_NONE;
+    return s_sendMessage(pProto, &msg);
 }
 
 bool
@@ -660,19 +666,6 @@ s_flushPendingVolume
     {
         (void)s_sendMessage(pProto, &msg);
     }
-}
-
-static bool
-s_requestSnapshot
-(
-    vmxDeckClientProto_t *pProto
-)
-{
-    vmxDeckMessage_t msg;
-    memset(&msg, 0, sizeof(msg));
-    msg.header.msgType = (uint8_t)VMXDECK_MSG_REQUEST_SNAPSHOT;
-    msg.header.flags   = VMXDECK_FLAG_NONE;
-    return s_sendMessage(pProto, &msg);
 }
 
 static void
