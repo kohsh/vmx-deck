@@ -1,6 +1,10 @@
 # Fuzzing Plan: VMX Deck
 
-**Status:** done (2026-12-25). DF-01 to DF-17 are built, tested, and wired into CI.
+**Status:** built (2026-12-25): DF-01 to DF-17 run in CI for 30 seconds on every
+pull request and for an hour each week. The first hour-long runs, and DF-04's
+eight hours, are still to come. Fuzzing found that a change made while a
+snapshot was being sent could reach the deck before it, which then undid the
+change; `ServerSessionTest.AChangeDuringASnapshotArrivesAfterIt` covers it.
 
 The desktop side can listen on the network: TCP for decks, and HTTP and
 WebSocket for the web mixer. With `--web`, `server` listens on all interfaces

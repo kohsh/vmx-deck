@@ -31,7 +31,8 @@ using vmxdeck::host_service::ClientKind;
 using vmxdeck::host_service::ClientStatus;
 using vmxdeck::host_service::kBoardIdBlackPillF411;
 
-constexpr std::array<const char *, 5U> kJsonSnippets = {
+constexpr std::array<const char *, 6U> kJsonSnippets = {
+    R"([{"tag_name":"v0.5.8","draft":false,"prerelease":false,"assets":[{"name":"SHA256SUMS","browser_download_url":"https://example.invalid/8/SHA256SUMS"},{"name":"vmxdeck-firmware-0.5.8-blackpill-f411.embr","browser_download_url":"https://example.invalid/8.embr"}]},{"tag_name":"v0.5.7","draft":false,"prerelease":false,"assets":[{"name":"SHA256SUMS","browser_download_url":"https://example.invalid/7/SHA256SUMS"},{"name":"vmxdeck-firmware-0.5.7-blackpill-f411.embr","browser_download_url":"https://example.invalid/7.embr"}]}])",
     R"([{"tag_name":"v0.5.0","draft":false,"prerelease":false,"published_at":"2026-01-01T00:00:00Z","assets":[{"name":"SHA256SUMS","browser_download_url":"https://example.invalid/SHA256SUMS"},{"name":"vmxdeck-firmware-0.5.0-blackpill-f411.embr","browser_download_url":"https://example.invalid/fw.embr"}]}])",
     R"([{"tag_name":"v0.6.0-rc1","draft":false,"prerelease":true,"assets":[]}])",
     R"({"message":"API rate limit exceeded"})",
@@ -172,10 +173,27 @@ checkFirmwareHelpers
                 std::abort();
             }
         }
-        const std::string tag = fdp.ConsumeRandomLengthString(24U);
-        const auto        ex  = fdp.ConsumeIntegral<uint32_t>();
-        const auto        flt =
+        std::string tag = fdp.ConsumeRandomLengthString(24U);
+        auto        ex  = fdp.ConsumeIntegral<uint32_t>();
+        if (!res.releases.empty() && fdp.ConsumeBool())
+        {
+            const auto &r = res.releases[fdp.ConsumeIntegralInRange<size_t>(
+                0U, res.releases.size() - 1U
+            )];
+            tag           = r.boardTag;
+            ex            = r.versionCode;
+        }
+        const auto flt =
             AppCore::filterFirmwareReleasesForBoard(res.releases, tag, ex);
+        // Nothing else is left out.
+        const auto wanted = std::ranges::count_if(
+            res.releases, [&tag, ex](const auto &r)
+            { return (r.boardTag == tag) && (r.versionCode != ex); }
+        );
+        if (static_cast<size_t>(wanted) != flt.size())
+        {
+            std::abort();
+        }
         for (const auto &r : flt)
         {
             if ((r.boardTag != tag) || ((ex != 0U) && (r.versionCode == ex)))

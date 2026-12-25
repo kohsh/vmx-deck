@@ -275,7 +275,8 @@ exerciseSecureHandshake
     embrLinkChannelFingerprint(pHostKey->publicKey().data(), fp.data());
     if (bWrongPin)
     {
-        fp[0] ^= 0xFFU;
+        fp[fdp.ConsumeIntegralInRange<size_t>(0U, fp.size() - 1U)] ^=
+            fdp.ConsumeIntegralInRange<uint8_t>(1U, 0xFFU);
     }
     std::memcpy(vmxDeckWebClientHostKeyBuffer(pClient), fp.data(), fp.size());
 

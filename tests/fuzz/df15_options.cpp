@@ -212,6 +212,21 @@ checkParseHostPort
     const bool  bOk =
         vmxdeck::server_test_client::parseHostPort(spec, host, port);
     const size_t colon = spec.rfind(':');
+    if (bOk && (colon != std::string::npos))
+    {
+        // A port written in digits is the port, not what is left of it in
+        // 16 bits.
+        const std::string_view text = std::string_view(spec).substr(colon + 1U);
+        const bool             bDigits = std::ranges::all_of(
+            text, [](char c) { return (c >= '0') && (c <= '9'); }
+        );
+        const size_t first = text.find_first_not_of('0');
+        if (bDigits && ((first == std::string_view::npos) ||
+                        (text.substr(first) != std::to_string(port))))
+        {
+            std::abort();
+        }
+    }
     if (bOk)
     {
         if ((colon == std::string::npos) || host.empty() || (port == 0U) ||
@@ -262,7 +277,14 @@ extern "C" int LLVMFuzzerTestOneInput // NOLINT(readability-identifier-naming)
     const auto cliArgs = buildArgList(fdp, "server_test_client");
     checkTestClientOptions(cliArgs);
 
-    const std::string ep = fdp.ConsumeRandomLengthString(64U);
+    static constexpr uint64_t kPorts[] = {
+        0U, 1U, 65535U, 65536U, 65616U, 4294967376U,
+    };
+    std::string ep = fdp.ConsumeRandomLengthString(64U);
+    if (fdp.ConsumeBool())
+    {
+        ep += ":" + std::to_string(fdp.PickValueInArray(kPorts));
+    }
     checkParseHostPort(ep);
     return 0;
 }

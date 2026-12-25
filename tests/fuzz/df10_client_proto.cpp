@@ -290,11 +290,55 @@ stepTickWithTimeoutCheck
     }
 }
 
+/** @brief Asks for a volume. One that still waits for another item has to be
+ *         sent first: the user set it. */
+void
+requestVolumeAndCheck
+(
+    vmxDeckClientProto_t &proto,
+    const TxCapture      &tx,
+    bool                  bIsDevice,
+    uint16_t              handle,
+    uint16_t              volume,
+    uint32_t              nowMs
+)
+{
+    const bool    bMustSend  = proto.bVolPending &&
+                               (handle != VMXDECK_INVALID_HANDLE) &&
+                               (proto.linkState == VMXDECK_LINK_READY) &&
+                               ((proto.bVolPendingIsDevice != bIsDevice) ||
+                                (proto.volPendingHandle != handle));
+    const uint8_t oldType    = proto.bVolPendingIsDevice
+                                   ? VMXDECK_MSG_SET_DEVICE_VOLUME
+                                   : VMXDECK_MSG_SET_SESSION_VOLUME;
+    const auto    oldHandle  = proto.volPendingHandle;
+    const auto    oldVolume  = proto.volPendingValue;
+    const size_t  sentBefore = tx.sent.size();
+
+    vmxDeckClientProtoRequestVolume(&proto, bIsDevice, handle, volume, nowMs);
+    if (!bMustSend)
+    {
+        return;
+    }
+    if (tx.sent.size() <= sentBefore)
+    {
+        std::abort();
+    }
+    const auto &msg = tx.sent[sentBefore];
+    if ((msg.header.msgType != oldType) ||
+        (msg.body.setVolume.handle != oldHandle) ||
+        (msg.body.setVolume.volume != oldVolume))
+    {
+        std::abort();
+    }
+}
+
 void
 exerciseSendApi
 (
     FuzzedDataProvider   &fdp,
     vmxDeckClientProto_t &proto,
+    const TxCapture      &tx,
     uint32_t              nowMs
 )
 {
@@ -306,7 +350,7 @@ exerciseSendApi
             const bool bDev = fdp.ConsumeBool();
             const auto h    = fdp.ConsumeIntegralInRange<uint16_t>(0U, 40U);
             const auto vol  = fdp.ConsumeIntegral<uint16_t>();
-            vmxDeckClientProtoRequestVolume(&proto, bDev, h, vol, nowMs);
+            requestVolumeAndCheck(proto, tx, bDev, h, vol, nowMs);
             break;
         }
         case 2U:
@@ -436,7 +480,7 @@ extern "C" int LLVMFuzzerTestOneInput // NOLINT(readability-identifier-naming)
         }
         else
         {
-            exerciseSendApi(fdp, proto, nowMs);
+            exerciseSendApi(fdp, proto, tx, nowMs);
         }
         checkProtoAndStateInvariants(proto, state);
     }
