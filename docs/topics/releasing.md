@@ -38,7 +38,7 @@ started by hand. Nothing is released on a push.
 
 | Asset | Made from | Packaging |
 | :-- | :-- | :-- |
-| `VMX-Deck-<v>-macos.dmg` | `macos-app` preset | Disk image: the app, an Applications link, licenses |
+| `VMX-Deck-<v>-macos.dmg` | `macos-app` preset | Disk image: the app (with `Contents/Resources/Licenses/`), an Applications link, top-level `Licenses/` |
 | `VMX-Deck-<v>-windows-x64-setup.exe` | `windows-app` preset | [Inno Setup](../../apps/windows/installer/VmxDeck.iss), per-user, no admin rights |
 | `VMX-Deck-<v>-windows-x64.zip` | `windows-app` preset | The same app, portable |
 | `vmxdeck-server-<v>-<platform>.{zip,tar.gz}` | `host-release` preset | `server` and licenses (macOS arm64, Windows x64, Linux x64) |
@@ -68,7 +68,35 @@ with Emscripten and hands to the others; packaging refuses a host build
 without it, since its web mixer would only say how to add it.
 Every package carries [`LICENSE`](../../LICENSE),
 [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) and the license
-text of each library it links. The release notes are the version's
+text of each library it ships (including host dependencies, Emscripten's
+embedded web client notices, Windows NuGet/.NET packages, and—for desktop
+apps—all six firmware boards merged from the firmware `-licenses.zip`
+archives). On macOS, `tools/macos/bundle_app.sh` places those notices inside
+`VMX Deck.app/Contents/Resources/Licenses/` before code signing as well as at
+the disk image's top-level `Licenses/` folder.
+
+### License Compliance Check
+
+`tools/release/package.py license-check` verifies finished release artifacts
+against the single manifest table in `package.py`:
+
+```sh
+python3 tools/release/package.py license-check dist/vmxdeck-firmware-*.zip dist/vmxdeck-server-* dist/VMX-Deck-*
+python3 tools/release/package.py license-check --kind macos path/to/unpacked-dir
+python3 tools/release/package.py license-check --kind firmware --board esp32p4_pico path/to/dir
+```
+
+It infers the artifact kind from published filenames (or takes `--kind` and
+`--board` for an unpacked directory) and exits `1` (listing one line per
+problem naming the artifact and library) if any required library is missing
+from `licenses/`, any file is empty or only a URL stub lacking full license
+text, any bundled sub-component notice (`Crow` `TinySHA1` / `http-parser`,
+`Emscripten` `musl` / `compiler-rt`) is missing, a shipped library is absent
+from `THIRD_PARTY_NOTICES.md`, or `VMX Deck.app/Contents/Resources/Licenses/`
+is missing in a macOS disk image. The Release workflow runs `license-check` on
+every artifact before anything is published or uploaded, including dry runs.
+
+The release notes are the version's
 [`CHANGELOG.md`](../../CHANGELOG.md) section, followed by
 [`tools/release/release_notes.md`](../../tools/release/release_notes.md)
 (downloads and first-launch steps).

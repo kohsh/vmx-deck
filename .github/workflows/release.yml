@@ -95,10 +95,19 @@ jobs:
           cmake --preset web -DVMXDECK_BUILD_TESTS=OFF
           cmake --build --preset web --target vmxdeck_web_client_wasm
 
+      - name: Stage Emscripten licenses
+        run: python3 tools/release/package.py web-licenses --out build/web/licenses
+
       - uses: actions/upload-artifact@v7
         with:
           name: web-client
           path: build/web/src/web_client/vmxdeck_web_client.wasm
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-licenses
+          path: build/web/licenses/
           if-no-files-found: error
 
   macos:
@@ -143,6 +152,12 @@ jobs:
           name: web-client
           path: build/web/src/web_client
 
+      - name: Fetch the Emscripten licenses
+        uses: actions/download-artifact@v8
+        with:
+          name: web-licenses
+          path: build/web/licenses
+
       # The deck firmware the app carries and offers to older decks: every
       # board's .embr in its firmware/ folder, and the Black Pill's as
       # client.embr too, for older app builds' lookup.
@@ -174,6 +189,9 @@ jobs:
           VMXDECK_FIRMWARE_DIR: ${{ runner.temp }}/firmware
           VMXDECK_FIRMWARE_PACKAGE: ${{ runner.temp }}/firmware/vmxdeck-firmware-${{ needs.version.outputs.version }}-blackpill-f411.embr
         run: python3 tools/release/package.py macos --out dist
+
+      - name: Check licenses
+        run: python3 tools/release/package.py license-check dist/VMX-Deck-*.dmg dist/vmxdeck-server-*.zip
 
       - name: Notarize
         if: env.HAS_SIGNING == 'true' && env.HAS_NOTARY == 'true'
@@ -213,6 +231,12 @@ jobs:
         with:
           name: web-client
           path: build/web/src/web_client
+
+      - name: Fetch the Emscripten licenses
+        uses: actions/download-artifact@v8
+        with:
+          name: web-licenses
+          path: build/web/licenses
 
       # The deck firmware the app carries and offers to older decks: every
       # board's .embr in its firmware/ folder, and the Black Pill's as
@@ -267,6 +291,9 @@ jobs:
           VMXDECK_FIRMWARE_PACKAGE: ${{ runner.temp }}/firmware/vmxdeck-firmware-${{ needs.version.outputs.version }}-blackpill-f411.embr
         run: python tools/release/package.py windows --out dist
 
+      - name: Check licenses
+        run: python tools/release/package.py license-check dist/VMX-Deck-*.zip dist/vmxdeck-server-*.zip
+
       - name: Sign the installer
         if: env.HAS_SIGNING == 'true'
         uses: azure/artifact-signing-action@v2
@@ -302,6 +329,12 @@ jobs:
           name: web-client
           path: build/web/src/web_client
 
+      - name: Fetch the Emscripten licenses
+        uses: actions/download-artifact@v8
+        with:
+          name: web-licenses
+          path: build/web/licenses
+
       - name: Build the server (host-release)
         run: |
           cmake --preset host-release -DVMXDECK_BUILD_WEB_CLIENT=OFF -DVMXDECK_BUILD_TESTS=OFF -DVMXDECK_BUILD_SERVER_TEST_CLIENT=OFF
@@ -309,6 +342,9 @@ jobs:
 
       - name: Package
         run: python3 tools/release/package.py linux --out dist
+
+      - name: Check licenses
+        run: python3 tools/release/package.py license-check dist/vmxdeck-server-*.tar.gz
 
       - uses: actions/upload-artifact@v7
         with:
@@ -395,6 +431,9 @@ jobs:
       - name: Package
         run: python3 tools/release/package.py firmware --board "${{ matrix.board }}" --out dist
 
+      - name: Check licenses
+        run: python3 tools/release/package.py license-check dist/*-licenses.zip
+
       - uses: actions/upload-artifact@v7
         with:
           name: firmware-${{ matrix.tag }}
@@ -420,6 +459,9 @@ jobs:
       - name: Check every board's assets
         run: python3 tools/release/package.py firmware-check --out dist
 
+      - name: Check firmware licenses
+        run: python3 tools/release/package.py license-check dist/*-licenses.zip
+
       - uses: actions/upload-artifact@v7
         with:
           name: release-firmware
@@ -444,6 +486,9 @@ jobs:
           pattern: release-*
           path: dist
           merge-multiple: true
+
+      - name: Check licenses (archives inspectable on Linux)
+        run: python3 tools/release/package.py license-check dist/*-licenses.zip dist/vmxdeck-server-* dist/VMX-Deck-*-windows-x64.zip
 
       - name: Checksums
         working-directory: dist

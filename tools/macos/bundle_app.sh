@@ -12,9 +12,11 @@
 # timestamp, and apps/macos/Resources/VmxDeck.entitlements.
 #
 # With $VMXDECK_FIRMWARE_DIR (a directory of board *.embr packages), the app
-# bundles them under Contents/Resources/firmware/. With $VMXDECK_FIRMWARE_PACKAGE
-# (a single client.embr from a local single-board build), the app also bundles
-# it as Contents/Resources/client.embr.
+# bundles them under Contents/Resources/firmware/ and populates
+# Contents/Resources/Licenses/ (before signing) from the host, Emscripten, and
+# firmware *-licenses.zip archives. With $VMXDECK_FIRMWARE_PACKAGE (a single
+# client.embr from a local single-board build), the app also bundles it as
+# Contents/Resources/client.embr.
 set -euo pipefail
 
 bin_dir="$1"
@@ -28,7 +30,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resourc
 sed "s/@VERSION@/${version:-0.0.0}/g" "$repo/apps/macos/Resources/Info.plist" >"$app/Contents/Info.plist"
 cp "$bin_dir/VmxDeckMenuBar" "$app/Contents/MacOS/VmxDeckMenuBar"
 cp "$repo/apps/macos/Resources/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
-rm -rf "$app/Contents/Resources/client.embr" "$app/Contents/Resources/firmware"
+rm -rf "$app/Contents/Resources/client.embr" "$app/Contents/Resources/firmware" "$app/Contents/Resources/Licenses"
 if [[ -n "${VMXDECK_FIRMWARE_DIR:-}" && -d "$VMXDECK_FIRMWARE_DIR" ]]; then
   mkdir -p "$app/Contents/Resources/firmware"
   shopt -s nullglob
@@ -37,6 +39,7 @@ if [[ -n "${VMXDECK_FIRMWARE_DIR:-}" && -d "$VMXDECK_FIRMWARE_DIR" ]]; then
   if (( ${#embr_files[@]} > 0 )); then
     cp "${embr_files[@]}" "$app/Contents/Resources/firmware/"
   fi
+  python3 -B "$repo/tools/release/package.py" macos-licenses --out "$app/Contents/Resources/Licenses"
 fi
 if [[ -n "${VMXDECK_FIRMWARE_PACKAGE:-}" ]]; then
   cp "$VMXDECK_FIRMWARE_PACKAGE" "$app/Contents/Resources/client.embr"
@@ -67,5 +70,5 @@ if [[ "${VMXDECK_SIGN_HARDENED:-}" == 1 ]]; then
   hardened+=(--entitlements "$repo/apps/macos/Resources/VmxDeck.entitlements")
 fi
 codesign --force ${hardened[@]+"${hardened[@]}"} --sign "$identity" "$app"
-codesign --verify --strict "$app"
+codesign --verify --deep --strict "$app"
 echo "Built $app (signed: $identity)"
