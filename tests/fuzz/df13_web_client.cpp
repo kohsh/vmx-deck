@@ -393,7 +393,7 @@ stepFeedRawOrAuthResult
     {
         const auto fillLen = fdp.ConsumeIntegralInRange<uint32_t>(0U, rxCap);
         const auto raw     = fdp.ConsumeBytes<uint8_t>(fillLen);
-        std::memcpy(vmxDeckWebClientRxBuffer(pClient), raw.data(), raw.size());
+        std::ranges::copy(raw, vmxDeckWebClientRxBuffer(pClient));
         const auto passedLen =
             fdp.ConsumeBool()
                 ? static_cast<uint32_t>(raw.size())
