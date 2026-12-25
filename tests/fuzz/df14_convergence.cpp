@@ -500,10 +500,90 @@ stepConvergenceOp
     (void)vmxDeckClientProtoRequestHelloNow(&ctx.proto, ctx.clientNowMs);
 }
 
+/** @brief The message types in one frame, delimiter included. */
+std::vector<uint8_t>
+messageTypes
+(
+    std::span<const uint8_t> frame
+)
+{
+    vmxDeckFrameDecoder_t decoder{};
+    vmxDeckFrameDecoderInit(&decoder);
+    std::vector<uint8_t> types;
+    vmxDeckFrameDecoderFeed(
+        &decoder, frame.data(), frame.size(),
+        [](const uint8_t *pPacket, size_t packetLen, void *pUserData)
+        {
+            vmxDeckMessage_t msg{};
+            if (vmxDeckDecodePacket(pPacket, packetLen, &msg) ==
+                VMXDECK_STATUS_OK)
+            {
+                static_cast<std::vector<uint8_t> *>(pUserData)->push_back(
+                    msg.header.msgType
+                );
+            }
+        },
+        &types
+    );
+    return types;
+}
+
+/** @brief Takes the @p pick-th item out of the first snapshot in @p bytes, as a
+ *         full receive buffer would. False if there is none. */
+bool
+loseSnapshotItem
+(
+    std::vector<uint8_t> &bytes,
+    size_t                pick
+)
+{
+    std::vector<std::pair<size_t, size_t>> items;
+    bool                                   bInside = false;
+    size_t                                 begin   = 0U;
+    for (size_t i = 0U; i < bytes.size(); ++i)
+    {
+        if (bytes[i] != 0U)
+        {
+            continue;
+        }
+        const size_t len = (i + 1U) - begin;
+        for (const uint8_t type :
+             messageTypes(std::span(bytes).subspan(begin, len)))
+        {
+            if (type == VMXDECK_MSG_SNAPSHOT_BEGIN)
+            {
+                bInside = true;
+            }
+            else if (type == VMXDECK_MSG_SNAPSHOT_END)
+            {
+                bInside = false;
+            }
+            else if (bInside && ((type == VMXDECK_MSG_DEVICE_ADDED) ||
+                                 (type == VMXDECK_MSG_SESSION_ADDED)))
+            {
+                items.emplace_back(begin, len);
+            }
+        }
+        begin = i + 1U;
+    }
+    if (items.empty())
+    {
+        return false;
+    }
+    const auto [at, len] = items[pick % items.size()];
+    const auto first     = bytes.begin() + static_cast<std::ptrdiff_t>(at);
+    bytes.erase(first, first + static_cast<std::ptrdiff_t>(len));
+    return true;
+}
+
+/** @brief Runs both ends until nothing is under way. Loses an item from each of
+ *         the next @p losses snapshots. */
 void
 drainToQuiet
 (
-    ConvergenceCtx &ctx
+    ConvergenceCtx &ctx,
+    size_t          losses,
+    size_t          pick
 )
 {
     if (!ctx.pCliTransport->isConnected())
@@ -530,6 +610,10 @@ drainToQuiet
             const std::scoped_lock lock(ctx.queues.mtx);
             in.swap(ctx.queues.srvToCli);
         }
+        if ((losses > 0U) && loseSnapshotItem(in, pick))
+        {
+            --losses;
+        }
         if (!in.empty())
         {
             (void)vmxDeckClientProtoFeedBytes(
@@ -543,6 +627,7 @@ drainToQuiet
         }
         if (ctx.queues.cliToSrv.empty() && bSrvEmpty &&
             !ctx.proto.bVolPending && !ctx.proto.bVolHeld &&
+            !ctx.proto.bSnapshotShort &&
             (ctx.proto.linkState == VMXDECK_LINK_READY) &&
             ctx.session.isSessionConnected())
         {
@@ -642,7 +727,14 @@ extern "C" int LLVMFuzzerTestOneInput // NOLINT(readability-identifier-naming)
         stepConvergenceOp(fdp, ctx);
     }
 
-    drainToQuiet(ctx);
+    drainToQuiet(ctx, 0U, 0U);
+    assertDeckMatchesMixer(w, state, proto, session);
+
+    // Then the deck asks for a snapshot, and items get lost on the way.
+    const auto losses = fdp.ConsumeIntegralInRange<size_t>(0U, 2U);
+    const auto pick   = fdp.ConsumeIntegral<uint8_t>();
+    (void)vmxDeckClientProtoSendSnapshotRequest(&proto);
+    drainToQuiet(ctx, losses, pick);
     assertDeckMatchesMixer(w, state, proto, session);
 
     pCliTransport->stop();

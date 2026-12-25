@@ -40,6 +40,8 @@ extern "C"
 #define VMXDECK_CLIENT_LINK_TIMEOUT_MS  (1800U)
 /** @brief How long a snapshot may take before the deck says hello again. */
 #define VMXDECK_CLIENT_SYNC_RETRY_MS (1000U)
+/** @brief How often in a row a snapshot with items missing is asked for again. */
+#define VMXDECK_CLIENT_SNAPSHOT_RETRIES (3U)
 /** @brief Max ~25 Hz volume TX rate. */
 #define VMXDECK_CLIENT_VOL_COALESCE_MS (40U)
 /**
@@ -162,6 +164,13 @@ typedef struct vmxDeckClientProto
     bool     bRxSeen;
     /** @brief While syncing: when the hello was answered, or the snapshot began. */
     uint32_t syncSinceMs;
+    /** @brief The items the current snapshot announced. */
+    uint16_t snapshotDevices;
+    uint16_t snapshotSessions;
+    /** @brief The last snapshot came with items missing: ask for another. */
+    bool bSnapshotShort;
+    /** @brief Snapshots asked for in a row because items were missing. */
+    uint8_t snapshotRetries;
 
     /*
      * Coalesced pending volume command to avoid flooding UART on fast spins.

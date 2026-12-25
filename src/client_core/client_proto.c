@@ -28,6 +28,7 @@ typedef struct rxCtx
 static bool s_sendMessage(vmxDeckClientProto_t *pProto, vmxDeckMessage_t *pMsg);
 static bool s_sendClientHello(vmxDeckClientProto_t *pProto, uint32_t nowMs);
 static bool s_sendClientInfo(vmxDeckClientProto_t *pProto);
+static void s_checkSnapshotWhole(vmxDeckClientProto_t *pProto);
 static void s_flushPendingVolume(vmxDeckClientProto_t *pProto, uint32_t nowMs);
 static void s_holdVolume(
     vmxDeckClientProto_t *pProto,
@@ -143,6 +144,17 @@ vmxDeckClientProtoTick
         return true;
     }
 
+    /* Items got lost inside the snapshot. The deck works with what it has, and
+     * asks for the rest. */
+    if ((pProto->linkState == VMXDECK_LINK_READY) && pProto->bSnapshotShort &&
+        ((nowMs - pProto->syncSinceMs) >= VMXDECK_CLIENT_SYNC_RETRY_MS))
+    {
+        pProto->syncSinceMs    = nowMs;
+        pProto->bSnapshotShort = false;
+        pProto->snapshotRetries++;
+        (void)vmxDeckClientProtoSendSnapshotRequest(pProto);
+    }
+
     /* Flush any coalesced volume command once throttle window elapses. */
     if (pProto->bVolPending &&
         ((nowMs - pProto->lastVolTxMs) >= VMXDECK_CLIENT_VOL_COALESCE_MS))
@@ -190,10 +202,12 @@ vmxDeckClientProtoNotifyLinkDown
     {
         pProto->diag.reconnects++;
     }
-    pProto->bVolPending = false;
-    pProto->bVolHeld    = false;
-    pProto->bRxSeen     = false;
-    pProto->authState   = (uint8_t)VMXDECK_AUTH_NONE;
+    pProto->bVolPending     = false;
+    pProto->bVolHeld        = false;
+    pProto->bRxSeen         = false;
+    pProto->authState       = (uint8_t)VMXDECK_AUTH_NONE;
+    pProto->bSnapshotShort  = false;
+    pProto->snapshotRetries = 0U;
     /* Pace next automatic CLIENT_HELLO retry cleanly from nowMs. */
     pProto->lastHelloTxMs = nowMs;
     vmxDeckFrameDecoderReset(&pProto->decoder);
@@ -668,6 +682,32 @@ s_flushPendingVolume
     }
 }
 
+/** @brief Compares what the snapshot brought with what it announced, up to what
+ *         the deck has room for. */
+static void
+s_checkSnapshotWhole
+(
+    vmxDeckClientProto_t *pProto
+)
+{
+    const uint16_t devices =
+        (pProto->snapshotDevices < VMXDECK_CLIENT_MAX_DEVICES)
+            ? pProto->snapshotDevices
+            : VMXDECK_CLIENT_MAX_DEVICES;
+    const uint16_t sessions =
+        (pProto->snapshotSessions < VMXDECK_CLIENT_MAX_SESSIONS)
+            ? pProto->snapshotSessions
+            : VMXDECK_CLIENT_MAX_SESSIONS;
+    const bool bWhole = (pProto->pState->deviceCount >= devices) &&
+                        (pProto->pState->sessionCount >= sessions);
+    if (bWhole)
+    {
+        pProto->snapshotRetries = 0U;
+    }
+    pProto->bSnapshotShort =
+        !bWhole && (pProto->snapshotRetries < VMXDECK_CLIENT_SNAPSHOT_RETRIES);
+}
+
 static void
 s_onDecodedFrame
 (
@@ -776,8 +816,10 @@ s_onDecodedFrame
 
         case VMXDECK_MSG_SNAPSHOT_BEGIN:
             /* A fresh snapshot is the host's whole truth: nothing to hold. */
-            pProto->bVolHeld    = false;
-            pProto->syncSinceMs = pCtx->nowMs;
+            pProto->bVolHeld         = false;
+            pProto->syncSinceMs      = pCtx->nowMs;
+            pProto->snapshotDevices  = msg.body.snapshotBegin.deviceCount;
+            pProto->snapshotSessions = msg.body.snapshotBegin.sessionCount;
             if ((pProto->pState != NULL) &&
                 vmxDeckClientStateApplyMessage(pProto->pState, &msg))
             {
@@ -796,6 +838,7 @@ s_onDecodedFrame
                 vmxDeckClientStateApplyMessage(pProto->pState, &msg))
             {
                 pProto->bStateDirty = true;
+                s_checkSnapshotWhole(pProto);
             }
             pProto->linkState      = VMXDECK_LINK_READY;
             pProto->diag.linkState = VMXDECK_LINK_READY;

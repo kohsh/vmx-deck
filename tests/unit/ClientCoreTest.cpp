@@ -742,6 +742,81 @@ TEST(
 
 TEST(
     ClientCoreTest,
+    AsksForASnapshotAgainWhenItemsAreMissing
+)
+{
+    vmxDeckClientState_t state{};
+    vmxDeckClientStateInit(&state);
+    CaptureTx            tx;
+    vmxDeckClientProto_t proto{};
+    vmxDeckClientProtoInit(&proto, &state, &CaptureTx::txFn, &tx);
+
+    // A snapshot that announces two sessions and brings @p sessions.
+    const auto feedSnapshot = [&proto](int sessions, uint32_t nowMs)
+    {
+        vmxDeckMessage_t msg{};
+        msg.header.version                  = VMXDECK_PROTOCOL_VERSION;
+        msg.header.msgType                  = VMXDECK_MSG_SNAPSHOT_BEGIN;
+        msg.body.snapshotBegin.snapshotId   = nowMs;
+        msg.body.snapshotBegin.deviceCount  = 1U;
+        msg.body.snapshotBegin.sessionCount = 2U;
+        feedMessage(proto, msg, nowMs);
+        feedMessage(proto, makeDeviceAdded(10U, "Speakers", true, 80U), nowMs);
+        for (int i = 0; i < sessions; ++i)
+        {
+            const auto handle = static_cast<uint16_t>(101 + i);
+            feedMessage(
+                proto, makeSessionAdded(handle, 10U, "App", 60U), nowMs
+            );
+        }
+        msg                             = {};
+        msg.header.version              = VMXDECK_PROTOCOL_VERSION;
+        msg.header.msgType              = VMXDECK_MSG_SNAPSHOT_END;
+        msg.body.snapshotEnd.snapshotId = nowMs;
+        feedMessage(proto, msg, nowMs);
+    };
+    // Ticks for a second and a half, and counts the requests.
+    const auto requestsAfter = [&proto, &tx](uint32_t nowMs)
+    {
+        tx.sent.clear();
+        for (uint32_t t = 0U; t <= 1500U; t += 25U)
+        {
+            (void)vmxDeckClientProtoTick(&proto, nowMs + t);
+        }
+        return std::ranges::count_if(
+            tx.sent, [](const auto &msg)
+            { return msg.header.msgType == VMXDECK_MSG_REQUEST_SNAPSHOT; }
+        );
+    };
+
+    vmxDeckMessage_t hello{};
+    hello.header.version = VMXDECK_PROTOCOL_VERSION;
+    hello.header.msgType = VMXDECK_MSG_SERVER_HELLO;
+    feedMessage(proto, hello, 900U);
+
+    // One is missing: the deck works, and asks once.
+    feedSnapshot(1, 1000U);
+    EXPECT_EQ(proto.linkState, VMXDECK_LINK_READY);
+    EXPECT_EQ(state.sessionCount, 1U);
+    EXPECT_EQ(requestsAfter(1000U), 1);
+
+    // The next one is whole.
+    feedSnapshot(2, 2600U);
+    EXPECT_EQ(state.sessionCount, 2U);
+    EXPECT_EQ(requestsAfter(2600U), 0);
+
+    // A server that never sends what it announces is asked three times.
+    for (uint32_t i = 0U; i < 5U; ++i)
+    {
+        const uint32_t nowMs = 5000U + (i * 1600U);
+        feedSnapshot(1, nowMs);
+        EXPECT_EQ(proto.linkState, VMXDECK_LINK_READY);
+        EXPECT_EQ(requestsAfter(nowMs), (i < 3U) ? 1 : 0) << i;
+    }
+}
+
+TEST(
+    ClientCoreTest,
     InstantDisconnectOnServerGoodbyeAndDtrDrop
 )
 {
