@@ -94,6 +94,66 @@ class StatusLog
     std::vector<ServerSessionStatus> m_statuses;
 };
 
+/** @brief Passes everything on to another transport, and calls a hook when it is
+ *         asked whether it is connected, as it is before each frame. */
+class HookedTransport final : public embr::link::ITransport
+{
+  public:
+    HookedTransport(
+        std::shared_ptr<embr::link::ITransport> pInner,
+        std::function<void()>                   onQuery
+    )
+    : m_pInner(std::move(pInner)), m_onQuery(std::move(onQuery))
+    {
+    }
+
+    void setCallbacks(
+        embr::link::TransportCallbacks callbacks
+    ) override
+    {
+        m_pInner->setCallbacks(std::move(callbacks));
+    }
+
+    bool start() override
+    {
+        return m_pInner->start();
+    }
+
+    void stop() override
+    {
+        m_pInner->stop();
+    }
+
+    bool send(
+        std::span<const uint8_t> data
+    ) override
+    {
+        ++m_framesSent;
+        return m_pInner->send(data);
+    }
+
+    [[nodiscard]] bool isConnected() const override
+    {
+        m_onQuery();
+        return m_pInner->isConnected();
+    }
+
+    [[nodiscard]] std::string endpointDescription() const override
+    {
+        return m_pInner->endpointDescription();
+    }
+
+    [[nodiscard]] int framesSent() const
+    {
+        return m_framesSent;
+    }
+
+  private:
+    std::shared_ptr<embr::link::ITransport> m_pInner;
+    std::function<void()>                   m_onQuery;
+    std::atomic<int>                        m_framesSent = 0;
+};
+
 /* ==== Forward Declarations ================================================ */
 
 bool hasMsgType(const std::vector<vmxDeckMessage_t> &msgs, uint8_t type);
@@ -1336,4 +1396,65 @@ TEST(
         session.stop();
         client.stop();
     }
+}
+
+TEST(
+    ServerSessionTest,
+    AChangeDuringASnapshotArrivesAfterIt
+)
+{
+    const auto pMixer  = std::make_shared<FakeVolumeMixer>();
+    const auto pDevice = std::make_shared<FakeAudioDevice>("Speakers");
+    pMixer->addFakeDevice("d1", pDevice);
+
+    auto [pServerTransport, pClientTransport] = InMemoryTransport::createPair();
+    // After SERVER_HELLO, the next frame begins the snapshot. It was taken by
+    // now, so a change made here isn't in it. Gives the change time to be sent.
+    std::shared_ptr<HookedTransport> pHooked;
+    std::atomic<bool>                bChanged = false;
+    pHooked = std::make_shared<HookedTransport>(
+        pServerTransport,
+        [&pHooked, &bChanged, &pDevice]
+        {
+            if ((pHooked->framesSent() != 1) || bChanged.exchange(true))
+            {
+                return;
+            }
+            pDevice->emitVolume(0.125F);
+            for (int i = 0; (i < 100) && (pHooked->framesSent() == 1); ++i)
+            {
+                std::this_thread::sleep_for(1ms);
+            }
+        }
+    );
+    ServerSession session(
+        pHooked, std::make_shared<VmxBridge>(pMixer), ServerSessionConfig{}
+    );
+    MockWireClient client(pClientTransport);
+    ASSERT_TRUE(session.start());
+    ASSERT_TRUE(client.start());
+    client.sendHello();
+    ASSERT_TRUE(client.waitUntil(
+        [](const auto &msgs)
+        {
+            return hasMsgType(msgs, VMXDECK_MSG_SNAPSHOT_END) &&
+                   hasMsgType(msgs, VMXDECK_MSG_DEVICE_UPDATED);
+        }
+    ));
+
+    // The other way round, the snapshot would undo the change on the deck.
+    const auto messages = client.takeMessages();
+    const auto typeIs   = [](uint8_t type)
+    {
+        return [type](const vmxDeckMessage_t &msg)
+        {
+            return msg.header.msgType == type;
+        };
+    };
+    EXPECT_LT(
+        std::ranges::find_if(messages, typeIs(VMXDECK_MSG_SNAPSHOT_END)),
+        std::ranges::find_if(messages, typeIs(VMXDECK_MSG_DEVICE_UPDATED))
+    );
+    session.stop();
+    client.stop();
 }

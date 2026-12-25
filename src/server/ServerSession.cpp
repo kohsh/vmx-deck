@@ -553,21 +553,29 @@ ServerSession::sendSnapshot
     uint32_t snapshotId
 )
 {
-    const auto messages  = m_pBridge->buildSnapshot(snapshotId);
-    uint16_t   devCount  = 0U;
-    uint16_t   sessCount = 0U;
-    if (!messages.empty() &&
-        (messages.front().header.msgType == VMXDECK_MSG_SNAPSHOT_BEGIN))
-    {
-        devCount  = messages.front().body.snapshotBegin.deviceCount;
-        sessCount = messages.front().body.snapshotBegin.sessionCount;
-    }
+    std::vector<vmxDeckMessage_t> messages;
+    uint16_t                      devCount  = 0U;
+    uint16_t                      sessCount = 0U;
 
-    for (const auto &msg : messages)
     {
-        if (!sendMessage(msg))
+        // Hold m_txMutex across buildSnapshot() and sending all frames so a
+        // concurrent bridge delta cannot slip out before SNAPSHOT_BEGIN and be
+        // overwritten by a snapshot taken before the delta.
+        const std::scoped_lock lock(m_txMutex);
+        messages = m_pBridge->buildSnapshot(snapshotId);
+        if (!messages.empty() &&
+            (messages.front().header.msgType == VMXDECK_MSG_SNAPSHOT_BEGIN))
         {
-            break;
+            devCount  = messages.front().body.snapshotBegin.deviceCount;
+            sessCount = messages.front().body.snapshotBegin.sessionCount;
+        }
+
+        for (const auto &msg : messages)
+        {
+            if (!sendMessageLocked(msg))
+            {
+                break;
+            }
         }
     }
 
@@ -626,10 +634,24 @@ ServerSession::sendMessage
         return false;
     }
 
+    const std::scoped_lock lock(m_txMutex);
+    return sendMessageLocked(msg);
+}
+
+bool
+ServerSession::sendMessageLocked
+(
+    vmxDeckMessage_t msg
+)
+{
+    if (!m_pTransport || !m_pTransport->isConnected())
+    {
+        return false;
+    }
+
     std::array<uint8_t, VMXDECK_MAX_ENCODED_FRAME_SIZE> frame{};
     size_t                                              frameLen = 0U;
 
-    const std::scoped_lock lock(m_txMutex);
     msg.header.version = VMXDECK_PROTOCOL_VERSION;
     msg.header.seq     = m_txSeq++;
 

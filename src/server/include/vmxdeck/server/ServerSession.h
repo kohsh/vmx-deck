@@ -252,6 +252,7 @@ class ServerSession
     void
     sendAckOrNack(uint8_t refSeq, uint8_t refMsgType, vmxDeckStatus_t status);
     bool sendMessage(vmxDeckMessage_t msg);
+    bool sendMessageLocked(vmxDeckMessage_t msg);
 
     void transitionToDisconnected(const std::string &reason);
     void housekeepingStep(std::unique_lock<std::mutex> &lock);
