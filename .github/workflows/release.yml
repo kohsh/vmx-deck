@@ -292,6 +292,7 @@ jobs:
         run: python tools/release/package.py windows --out dist
 
       - name: Check licenses
+        shell: bash # PowerShell passes the patterns on unexpanded.
         run: python tools/release/package.py license-check dist/VMX-Deck-*.zip dist/vmxdeck-server-*.zip
 
       - name: Sign the installer
