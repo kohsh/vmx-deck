@@ -1,0 +1,114 @@
+name: Fuzz Soak
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds per target
+        required: false
+        default: "3600"
+
+permissions:
+  contents: read
+
+jobs:
+  soak:
+    name: Soak (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - df01_decode
+          - df02_encode
+          - df03_frames
+          - df04_session_locked
+          - df05_session_open
+          - df06_bridge
+          - df07_origin
+          - df08_websocket
+          - df09_client_host
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Clang and build tools
+        run: |
+          sudo apt-get update -qq || echo "::warning::apt-get update failed; using cached lists"
+          sudo apt-get install -y -qq clang llvm ninja-build ccache
+
+      - name: Restore target corpus
+        uses: actions/cache@v6
+        with:
+          path: build/host-fuzz/corpus-cache/${{ matrix.target }}
+          key: fuzz-soak-corpus-${{ matrix.target }}-${{ github.run_id }}
+          restore-keys: |
+            fuzz-soak-corpus-${{ matrix.target }}-
+
+      - name: Build ${{ matrix.target }}
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+        run: |
+          cmake --preset host-fuzz
+          cmake --build --preset host-fuzz --target "${{ matrix.target }}" --parallel "$(nproc)"
+
+      # In slices of ten minutes, each a new process that keeps the corpus:
+      # AddressSanitizer holds on to a few hundred bytes for every thread ever
+      # started, and most of these targets start one for each input.
+      - name: Run 1 h soak for ${{ matrix.target }}
+        id: run_fuzz
+        env:
+          ASAN_OPTIONS: external_symbolizer_path=/usr/bin/llvm-symbolizer
+          SECONDS_IN_ALL: ${{ inputs.seconds || '3600' }}
+        run: |
+          CACHE_DIR="build/host-fuzz/corpus-cache/${{ matrix.target }}"
+          ART_DIR="build/host-fuzz/artifacts/${{ matrix.target }}"
+          mkdir -p "$CACHE_DIR" "build/host-fuzz/corpus-merged/${{ matrix.target }}" "$ART_DIR"
+          for (( left = SECONDS_IN_ALL; left > 0; left -= 600 )); do
+            "./build/host-fuzz/fuzz/${{ matrix.target }}" \
+              -max_total_time="$(( left < 600 ? left : 600 ))" \
+              -artifact_prefix="$ART_DIR/" \
+              -print_final_stats=1 \
+              "$CACHE_DIR" \
+              "tests/fuzz/corpus/${{ matrix.target }}"
+          done
+
+      - name: Minimize crashing input on failure
+        if: failure()
+        env:
+          ASAN_OPTIONS: external_symbolizer_path=/usr/bin/llvm-symbolizer
+        run: |
+          ART_DIR="build/host-fuzz/artifacts/${{ matrix.target }}"
+          FIRST=$(find "$ART_DIR" -maxdepth 1 -type f ! -name 'minimized-*' | head -n 1 || true)
+          if [ -n "$FIRST" ]; then
+            ./build/host-fuzz/fuzz/${{ matrix.target }} \
+              -minimize_crash=1 -max_total_time=60 \
+              -exact_artifact_path="$ART_DIR/minimized-$(basename "$FIRST")" \
+              "$FIRST" || true
+          fi
+
+      - name: Upload crashing artifacts
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-soak-${{ matrix.target }}-artifacts
+          path: build/host-fuzz/artifacts/${{ matrix.target }}/
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Merge and compact cached corpus
+        if: always()
+        env:
+          ASAN_OPTIONS: external_symbolizer_path=/usr/bin/llvm-symbolizer
+        run: |
+          EXE="./build/host-fuzz/fuzz/${{ matrix.target }}"
+          CACHE_DIR="build/host-fuzz/corpus-cache/${{ matrix.target }}"
+          MERGED_DIR="build/host-fuzz/corpus-merged/${{ matrix.target }}"
+          if [ -x "$EXE" ] && [ -d "$CACHE_DIR" ]; then
+            mkdir -p "$MERGED_DIR"
+            "$EXE" -merge=1 "$MERGED_DIR" "$CACHE_DIR" "tests/fuzz/corpus/${{ matrix.target }}" || true
+            rm -rf "$CACHE_DIR"
+            mv "$MERGED_DIR" "$CACHE_DIR"
+          fi

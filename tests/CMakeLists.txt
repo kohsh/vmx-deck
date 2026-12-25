@@ -227,3 +227,6 @@ endif()
 if (VMXDECK_BUILD_BOOTLOADER)
   add_subdirectory(bootloader)
 endif()
+
+# Fuzz targets (libFuzzer in host-fuzz, corpus replay in normal host presets).
+add_subdirectory(fuzz)

@@ -462,6 +462,16 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     n_ut.add_seg(2270, web_client.top, 2270, 546)
     n_ut.dots.append((2270, 546))
 
+    fuzz_tests = add(Box(
+        "fuzz_tests", 2810, 130, 440, 86,
+        "Fuzz harnesses (df01..df09)",
+        "host-fuzz (libFuzzer) · FuzzCorpus.* CTest replay",
+        "FUZZ SUITES", "test",
+    ))
+    n_ut.add_seg(2790, 546, 3030, 546)
+    n_ut.dots.append((2790, 546))
+    n_ut.connect_up((3030, 546), (3030, fuzz_tests.bottom))
+
     # =========================================================================
     # 9. The USB bootloader (Embr Boot from Embr, the deck's in src/bootloader/)
     # =========================================================================

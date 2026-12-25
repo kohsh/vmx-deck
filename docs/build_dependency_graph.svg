@@ -80,6 +80,7 @@
   <path d="M 1930 622 L 1930 546" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
   <path d="M 2090 880 L 2090 546" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
   <path d="M 2270 622 L 2270 546" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
+  <path d="M 3030 546 L 3030 216" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
   <path d="M 218 1534 L 218 938" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 568 1534 L 568 1170" class="wire" stroke="#f59e0b" stroke-width="2.4" stroke-dasharray="3 5"/>
   <path d="M 648 1534 L 648 1474" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
@@ -227,6 +228,7 @@
   <path d="M 1014 1300 A 6 6 0 0 1 1026 1300" class="halo" stroke-width="5.5"/>
   <path d="M 900 1300 L 1014 1300 A 6 6 0 0 1 1026 1300 L 1076 1300" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
   <path d="M 2070 880 L 2090 880" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
+  <path d="M 2790 546 L 3030 546" class="wire" stroke="#a78bfa" stroke-width="1.7" stroke-dasharray="5 5" stroke-opacity="0.68"/>
   <path d="M 648 1474 L 758 1474" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 1714 1492 A 6 6 0 0 1 1726 1492" class="halo" stroke-width="6.199999999999999"/>
   <path d="M 1994 1492 A 6 6 0 0 1 2006 1492" class="halo" stroke-width="6.199999999999999"/>
@@ -281,7 +283,8 @@
   <path d="M 2479 500 A 6 6 0 0 1 2491 500" class="halo" stroke-width="6.0"/>
   <path d="M 2610 500 A 6 6 0 0 1 2622 500" class="halo" stroke-width="6.0"/>
   <path d="M 2696 500 A 6 6 0 0 1 2708 500" class="halo" stroke-width="6.0"/>
-  <path d="M 1745 500 L 2376 500 A 6 6 0 0 1 2388 500 L 2479 500 A 6 6 0 0 1 2491 500 L 2610 500 A 6 6 0 0 1 2622 500 L 2696 500 A 6 6 0 0 1 2708 500 L 3220 500" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
+  <path d="M 3024 500 A 6 6 0 0 1 3036 500" class="halo" stroke-width="6.0"/>
+  <path d="M 1745 500 L 2376 500 A 6 6 0 0 1 2388 500 L 2479 500 A 6 6 0 0 1 2491 500 L 2610 500 A 6 6 0 0 1 2622 500 L 2696 500 A 6 6 0 0 1 2708 500 L 3024 500 A 6 6 0 0 1 3036 500 L 3220 500" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 914 316 A 6 6 0 0 1 926 316" class="halo" stroke-width="6.199999999999999"/>
   <path d="M 620 316 L 914 316 A 6 6 0 0 1 926 316 L 1236 316" class="wire" stroke="#f59e0b" stroke-width="2.4" stroke-dasharray="3 5"/>
   <path d="M 914 294 A 6 6 0 0 1 926 294" class="halo" stroke-width="6.199999999999999"/>
@@ -427,8 +430,9 @@
   <path d="M 2479 490 A 6 6 0 0 1 2491 490" class="halo" stroke-width="6.0"/>
   <path d="M 2610 490 A 6 6 0 0 1 2622 490" class="halo" stroke-width="6.0"/>
   <path d="M 2696 490 A 6 6 0 0 1 2708 490" class="halo" stroke-width="6.0"/>
+  <path d="M 3024 490 A 6 6 0 0 1 3036 490" class="halo" stroke-width="6.0"/>
   <path d="M 3414 490 A 6 6 0 0 1 3426 490" class="halo" stroke-width="6.0"/>
-  <path d="M 838 490 L 1027 490 A 6 6 0 0 1 1039 490 L 1084 490 A 6 6 0 0 1 1096 490 L 1296 490 A 6 6 0 0 1 1308 490 L 1396 490 A 6 6 0 0 1 1408 490 L 1509 490 A 6 6 0 0 1 1521 490 L 1644 490 A 6 6 0 0 1 1656 490 L 1694 490 A 6 6 0 0 1 1706 490 L 1710 490 A 6 6 0 0 1 1722 490 L 1739 490 A 6 6 0 0 1 1751 490 L 2376 490 A 6 6 0 0 1 2388 490 L 2479 490 A 6 6 0 0 1 2491 490 L 2610 490 A 6 6 0 0 1 2622 490 L 2696 490 A 6 6 0 0 1 2708 490 L 3414 490 A 6 6 0 0 1 3426 490 L 3640 490" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
+  <path d="M 838 490 L 1027 490 A 6 6 0 0 1 1039 490 L 1084 490 A 6 6 0 0 1 1096 490 L 1296 490 A 6 6 0 0 1 1308 490 L 1396 490 A 6 6 0 0 1 1408 490 L 1509 490 A 6 6 0 0 1 1521 490 L 1644 490 A 6 6 0 0 1 1656 490 L 1694 490 A 6 6 0 0 1 1706 490 L 1710 490 A 6 6 0 0 1 1722 490 L 1739 490 A 6 6 0 0 1 1751 490 L 2376 490 A 6 6 0 0 1 2388 490 L 2479 490 A 6 6 0 0 1 2491 490 L 2610 490 A 6 6 0 0 1 2622 490 L 2696 490 A 6 6 0 0 1 2708 490 L 3024 490 A 6 6 0 0 1 3036 490 L 3414 490 A 6 6 0 0 1 3426 490 L 3640 490" class="wire" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="8 5"/>
   <path d="M 4250 896 L 4330 896" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 4250 664 L 4330 664" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
   <path d="M 3820 910 L 3980 910" class="wire" stroke="#38bdf8" stroke-width="2.4"/>
@@ -456,7 +460,9 @@
   <circle cx="1930" cy="546" r="4.0" fill="#a78bfa" fill-opacity="0.68" stroke="#0d1117" stroke-opacity="0.68" stroke-width="1.4"/>
   <circle cx="2090" cy="546" r="4.0" fill="#a78bfa" fill-opacity="0.68" stroke="#0d1117" stroke-opacity="0.68" stroke-width="1.4"/>
   <circle cx="2270" cy="546" r="4.0" fill="#a78bfa" fill-opacity="0.68" stroke="#0d1117" stroke-opacity="0.68" stroke-width="1.4"/>
+  <circle cx="2790" cy="546" r="4.0" fill="#a78bfa" fill-opacity="0.68" stroke="#0d1117" stroke-opacity="0.68" stroke-width="1.4"/>
   <polygon points="2460,216 2455,225 2465,225" fill="#a78bfa" fill-opacity="0.68"/>
+  <polygon points="3030,216 3025,225 3035,225" fill="#a78bfa" fill-opacity="0.68"/>
   <polygon points="218,938 213,947 223,947" fill="#f472b6"/>
   <polygon points="568,1170 563,1179 573,1179" fill="#f59e0b"/>
   <polygon points="758,938 753,947 763,947" fill="#f472b6"/>
@@ -788,6 +794,11 @@
   <text x="2053" y="1553" text-anchor="middle" class="box-meta">EXT (HOST)</text>
   <text x="2005" y="1578" text-anchor="middle" class="box-title" fill="#cbd5e1">Crow v1.3.5</text>
   <text x="2005" y="1600" text-anchor="middle" class="box-sub">HTTP + WebSocket headers</text>
+  <rect x="2810" y="130" width="440" height="86" rx="8" fill="#181326" stroke="#9333ea" stroke-width="2"/>
+  <rect x="3158" y="137" width="84" height="17" rx="4" fill="#581c87" fill-opacity="0.9"/>
+  <text x="3200" y="149" text-anchor="middle" class="box-meta">FUZZ SUITES</text>
+  <text x="3030" y="174" text-anchor="middle" class="box-title" fill="#e9d5ff">Fuzz harnesses (df01..df09)</text>
+  <text x="3030" y="196" text-anchor="middle" class="box-sub">host-fuzz (libFuzzer) · FuzzCorpus.* CTest replay</text>
   <rect x="4330" y="1316" width="270" height="84" rx="8" fill="#1c1917" stroke="#d97706" stroke-width="2"/>
   <rect x="4502" y="1323" width="90" height="17" rx="4" fill="#78350f" fill-opacity="0.9"/>
   <text x="4547" y="1335" text-anchor="middle" class="box-meta">STATIC (C11)</text>

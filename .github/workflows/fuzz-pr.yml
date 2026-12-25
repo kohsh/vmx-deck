@@ -1,0 +1,81 @@
+name: Fuzz PR
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-pr-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Check fuzz-relevant changes
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect changes in src/, tests/fuzz/, or pins
+        id: diff
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          elif ! git diff --quiet \
+            "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}" -- \
+            src/ tests/fuzz/ cmake/VmxDeckEmbr.cmake cmake/VmxDeckHostDeps.cmake .github/workflows/fuzz-pr.yml; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  fuzz:
+    name: Fuzz PR (${{ matrix.target }})
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - df01_decode
+          - df02_encode
+          - df03_frames
+          - df04_session_locked
+          - df05_session_open
+          - df06_bridge
+          - df07_origin
+          - df08_websocket
+          - df09_client_host
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Clang and build tools
+        run: |
+          sudo apt-get update -qq || echo "::warning::apt-get update failed; using cached lists"
+          sudo apt-get install -y -qq clang llvm ninja-build ccache
+
+      - name: Fuzz ${{ matrix.target }} (30 s)
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: ${{ vars.CMAKE_BUILD_PARALLEL_LEVEL || '4' }}
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          ASAN_OPTIONS: external_symbolizer_path=/usr/bin/llvm-symbolizer
+        run: python3 vmxdeck.py --run fuzz --target "${{ matrix.target }}" --seconds 30
+
+      - name: Upload crashing input on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-pr-${{ matrix.target }}-artifacts
+          path: build/host-fuzz/artifacts/${{ matrix.target }}/
+          if-no-files-found: ignore
+          retention-days: 14

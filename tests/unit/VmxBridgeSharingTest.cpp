@@ -20,6 +20,8 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <set>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -163,6 +165,50 @@ TEST(
 
     staying.stop();
     EXPECT_EQ(pMixer->lastPeakSamplingPeriod(), 0ms);
+}
+
+TEST(
+    VmxBridgeSharingTest,
+    MorePeaksThanFitOneBatchAllArrive
+)
+{
+    const auto pMixer = std::make_shared<FakeVolumeMixer>();
+    std::vector<std::shared_ptr<FakeAudioDevice>> devices;
+    for (size_t i = 0U; i < (2U * VMXDECK_MAX_PEAK_BATCH_ENTRIES) + 1U; ++i)
+    {
+        const std::string id = "d" + std::to_string(i);
+        devices.push_back(
+            std::make_shared<FakeAudioDevice>(id, false, 0.5F, false)
+        );
+        pMixer->addFakeDevice(id, devices.back());
+    }
+
+    VmxBridge bridge(pMixer);
+    bridge.start();
+    bridge.setActivePeakSamplingPeriod(25ms);
+    for (const auto &pDevice : devices)
+    {
+        pDevice->emitPeak(0.5F);
+    }
+
+    // The samples arrive on VMX's thread, so one drain may not have them all.
+    std::set<uint16_t> handles;
+    const auto         deadline = std::chrono::steady_clock::now() + 10s;
+    while ((handles.size() < devices.size()) &&
+           (std::chrono::steady_clock::now() < deadline))
+    {
+        // Lets them pile up into more than one batch.
+        std::this_thread::sleep_for(100ms);
+        for (const auto &batch : bridge.drainPeakBatches())
+        {
+            for (uint8_t i = 0U; i < batch.body.peakBatch.count; ++i)
+            {
+                handles.insert(batch.body.peakBatch.entries[i].handle);
+            }
+        }
+    }
+    EXPECT_EQ(handles.size(), devices.size());
+    bridge.stop();
 }
 
 TEST(

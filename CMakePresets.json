@@ -61,6 +61,23 @@
       }
     },
     {
+      "name": "host-fuzz",
+      "inherits": "host-base",
+      "displayName": "Host Fuzzers (libFuzzer + ASan + UBSan)",
+      "description": "libFuzzer targets with ASan, fatal UBSan, and coverage-instrumented libraries (Homebrew LLVM on macOS, Clang on Linux).",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "VMXDECK_BUILD_TESTS": "OFF",
+        "VMXDECK_BUILD_FUZZERS": "ON",
+        "VMXDECK_BUILD_SERVER_TEST_CLIENT": "OFF",
+        "VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM": "OFF",
+        "VMXDECK_BUILD_WEB_CLIENT": "OFF",
+        "CMAKE_C_FLAGS": "-fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -O1 -g",
+        "CMAKE_CXX_FLAGS": "-fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -O1 -g",
+        "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=address,undefined -fno-sanitize-recover=undefined"
+      }
+    },
+    {
       "name": "firmware-debug-base",
       "hidden": true,
       "inherits": "vmxdeck-base",
@@ -190,6 +207,7 @@
     { "name": "host-release", "configurePreset": "host-release", "configuration": "Release" },
     { "name": "host-asan", "configurePreset": "host-asan" },
     { "name": "host-tsan", "configurePreset": "host-tsan" },
+    { "name": "host-fuzz", "configurePreset": "host-fuzz", "configuration": "Debug" },
     { "name": "firmware-debug", "configurePreset": "firmware-debug", "configuration": "Debug" },
     {
       "name": "firmware-release",

@@ -12,6 +12,7 @@ Zero third-party Python dependencies (pure Python 3.10+ standard library).
 
 from __future__ import annotations
 
+import argparse
 import os
 import re
 import shutil
@@ -66,6 +67,7 @@ from embr.workbench.tools import (  # noqa: E402
     build_child_env,
     cmd_version,
     configure_and_build_preset,
+    find_brew_prefix,
     find_built_binary,
     find_emscripten,
     find_espidf,
@@ -73,6 +75,7 @@ from embr.workbench.tools import (  # noqa: E402
     find_free_tcp_port,
     install_openocd_portable_windows,
     list_serial_ports,
+    parallel_args,
     run_cmd_live,
     set_config,
     wait_tcp,
@@ -1164,6 +1167,75 @@ def recipe_media_refresh() -> int:
     return run_cmd_live([sys.executable, str(REPO_ROOT / "tools/media/refresh_media.py"), "--all"], env=build_child_env())
 
 
+def _fuzz_targets(target: Optional[str]) -> tuple[list[Path], dict[str, Path]]:
+    fuzz_bin_dir = REPO_ROOT / "build" / "host-fuzz" / "fuzz"
+    corpora: dict[str, Path] = {}
+    corpus_root = REPO_ROOT / "tests" / "fuzz" / "corpus"
+    if corpus_root.is_dir():
+        for corpus_dir in sorted(corpus_root.iterdir()):
+            if corpus_dir.is_dir():
+                corpora[corpus_dir.name] = corpus_dir
+    if target:
+        exe = fuzz_bin_dir / (f"{target}.exe" if IS_WINDOWS else target)
+        return ([exe] if exe.is_file() else []), corpora
+    if not fuzz_bin_dir.is_dir():
+        return [], corpora
+    bins = [
+        p
+        for p in sorted(fuzz_bin_dir.iterdir())
+        if p.is_file() and (p.stat().st_mode & 0o111) and not p.name.endswith(".dSYM")
+    ]
+    return bins, corpora
+
+
+def _build_fuzz(target: Optional[str]) -> int:
+    if not target:
+        return build_preset(CONFIG, "host-fuzz")
+    env = build_child_env()
+    cfg_cmd = ["cmake", "--preset", "host-fuzz"]
+    if IS_MACOS:
+        prefix = find_brew_prefix()
+        if prefix:
+            cfg_cmd.append(f"-DCMAKE_PREFIX_PATH={prefix}")
+    if run_cmd_live(cfg_cmd, cwd=REPO_ROOT, env=env) != 0:
+        return 1
+    return run_cmd_live(
+        ["cmake", "--build", "--preset", "host-fuzz", "--target", target, *parallel_args()],
+        cwd=REPO_ROOT,
+        env=env,
+    )
+
+
+def recipe_fuzz(target: Optional[str] = None, seconds: int = 30) -> int:
+    """Build host-fuzz and run one or all libFuzzer targets."""
+    if seconds <= 0:
+        print(c_red("--seconds must be positive."))
+        return 2
+    rc = _build_fuzz(target)
+    if rc != 0:
+        return rc
+    bins, corpora = _fuzz_targets(target)
+    if not bins:
+        print(c_red(f"No fuzz binary found for {target or 'host-fuzz'} in build/host-fuzz/fuzz/."))
+        return 1
+    env = build_child_env()
+    for exe in bins:
+        name = exe.stem
+        work_dir = REPO_ROOT / "build" / "host-fuzz" / "work" / name
+        art_dir = REPO_ROOT / "build" / "host-fuzz" / "artifacts" / name
+        work_dir.mkdir(parents=True, exist_ok=True)
+        art_dir.mkdir(parents=True, exist_ok=True)
+        cmd = [str(exe), f"-max_total_time={seconds}", f"-artifact_prefix={art_dir}/", str(work_dir)]
+        if name in corpora:
+            cmd.append(str(corpora[name]))
+        print(c_cyan(f"\nFuzzing {name} for {seconds} s..."), flush=True)
+        rc = run_cmd_live(cmd, cwd=REPO_ROOT, env=env)
+        if rc != 0:
+            return rc
+    print(c_green(f"\nFuzzed {len(bins)} target(s) cleanly."))
+    return 0
+
+
 # ==============================================================================
 # Unified Workbench Menu Items & Interactive Forms
 # ==============================================================================
@@ -1893,10 +1965,16 @@ def deck_recipes() -> RecipeBook:
              lambda _a: recipe_media_check())
     book.add("refresh-media", "Re-capture all README demo GIFs from live top-of-tree binaries",
              lambda _a: recipe_media_refresh())
+    book.add("fuzz", "Build host-fuzz and run libFuzzer targets (--target NAME, --seconds N)",
+             lambda a: recipe_fuzz(a.target, a.seconds))
     return book
 
 
 def workbench_app() -> WorkbenchApp:
+    def configure_parser(parser: argparse.ArgumentParser) -> None:
+        parser.add_argument("--target", default=None, help="Fuzz target name for --run fuzz")
+        parser.add_argument("--seconds", type=int, default=30, help="Seconds per target for --run fuzz (default: 30)")
+
     return WorkbenchApp(
         config=CONFIG,
         prereqs=PREREQS,
@@ -1908,6 +1986,7 @@ def workbench_app() -> WorkbenchApp:
         has_firmware_presets=True,
         startup_prereq_check=True,
         bare_mode="tui",
+        configure_parser=configure_parser,
         description="VMX Deck — All-in-one prerequisite bootstrapper, unified CMake builder, and keyboard TUI workbench.",
         epilog=(
             "Examples:\n"
