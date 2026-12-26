@@ -11,10 +11,10 @@ VMX Deck now works on Linux.
 
 - **server:** The Linux server controls the computer's real sound, on PipeWire
   and PulseAudio. It used to run only with `--mock-mixer`. An app's streams,
-  such as a browser's tabs, are one entry. It runs on Ubuntu 22.04, Debian 12,
-  Fedora and newer, and needs libpulse, which desktops have. This is new:
-  Bluetooth, headphone jacks and many sound cards are still untested, so please
-  report what you find.
+  such as a browser's tabs, are one entry. It runs on Ubuntu 22.04 and Debian
+  12 or newer, and needs libpulse, which desktops have. This is new: other
+  distributions, Bluetooth, headphone jacks and many sound cards are still
+  untested, so please report what you find.
 - **server:** `server --install` starts it whenever you log in, and offers to
   set up access to decks on USB. `server --uninstall` undoes it.
 - **deck, server:** Volumes above 100 %, up to 150 %, with

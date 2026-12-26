@@ -53,7 +53,7 @@ mixer is its screen. Unpack `vmxdeck-server-<version>-linux-x64.tar.gz` and run:
 ```
 
 Then plug in a deck, or open <http://127.0.0.1:8080>. It needs PipeWire or
-PulseAudio, as on Ubuntu 22.04, Debian 12, Fedora and newer.
+PulseAudio, and is tested on Ubuntu 22.04 and 24.04 and Debian 12.
 [More](src/server/README.md#on-linux)
 
 ## Off-Host Clients
