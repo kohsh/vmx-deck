@@ -218,7 +218,7 @@ WebListener::start()
             try
             {
                 result.get();
-                error = "could not listen on " + where;
+                error = kPortTaken;
             }
             catch (const std::exception &e)
             {
