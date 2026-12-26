@@ -5,7 +5,8 @@ server and test client can't drift apart: the message definitions and USB
 identity (`vmx_serial_if.h`, `usb_identity.h`), COBS framing, CRC-16, and a
 streaming frame decoder built on [Embr](https://kohsh.github.io/embr/)'s
 `embr::codec` (`<embr/codec/frame.h>`), plus a little-endian codec. Volumes and
-levels are UQ1.15 fixed point (`vmxDeckUq115_t`). Nothing allocates.
+levels are UQ1.15 fixed point (`vmxDeckUq115_t`); volumes can be above 1.0,
+peaks can't. Nothing allocates.
 
 Network clients prove who they are before `VMXDECK_MSG_CLIENT_HELLO`:
 `VMXDECK_MSG_PAIR` sends a pairing code (and the client's name),
@@ -23,6 +24,12 @@ of either age still talk. A host that also sets
 `VMXDECK_SERVER_CAP_CLIENT_BOARD` gets the long form, which adds the board ID
 from the bootloader's info block, and gets `CLIENT_INFO` again whenever the
 client's capabilities change (its image confirming itself on trial).
+
+**Volumes above 100 %** need both sides, as versions before 0.7.0 refuse a message
+with one. A client that takes them says so in its hello
+(`VMXDECK_CLIENT_CAP_VOLUME_ABOVE_ONE`); others get at most 100 %. A server where
+clients may set them offers `VMXDECK_SERVER_CAP_VOLUME_ABOVE_ONE`, and limits what it
+gets to its own maximum, 150 % at most.
 
 Used by everything that talks: the firmware, the web client, the host session library and the test client.
 

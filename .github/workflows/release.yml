@@ -320,7 +320,9 @@ jobs:
   linux:
     name: Linux
     needs: [ version, web ]
-    runs-on: ubuntu-latest
+    # The oldest system it should run on: a program needs the C library of the
+    # system it was built on, or a newer one. package.py checks.
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -335,6 +337,11 @@ jobs:
         with:
           name: web-licenses
           path: build/web/licenses
+
+      - name: Install libpulse's headers
+        run: |
+          sudo apt-get update -qq || echo "::warning::apt-get update failed; installing from the cached package lists"
+          sudo apt-get install -y -qq --no-install-recommends libpulse-dev
 
       - name: Build the server (host-release)
         run: |

@@ -3,6 +3,40 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## 0.7.0 - 2026-12-26
+
+VMX Deck now works on Linux.
+
+### Added
+
+- **server:** The Linux server controls the computer's real sound, on PipeWire
+  and PulseAudio. It used to run only with `--mock-mixer`. An app's streams,
+  such as a browser's tabs, are one entry. It runs on Ubuntu 22.04, Debian 12,
+  Fedora and newer, and needs libpulse, which desktops have. This is new:
+  Bluetooth, headphone jacks and many sound cards are still untested, so please
+  report what you find.
+- **server:** `server --install` starts it whenever you log in, and offers to
+  set up access to decks on USB. `server --uninstall` undoes it.
+- **deck, server:** Volumes above 100 %, up to 150 %, with
+  `server --max-volume 150` on Linux. Turning the knob up stops at 100 %; to go
+  on, pause and turn again. This needs new firmware on the deck. Decks with
+  older firmware keep working up to 100 %.
+- **deck, web mixer:** A volume above 100 %, set here or by another program,
+  shows its real number, highlighted in red. The web mixer's own slider ends at
+  100 %.
+- **server:** If it may not open a deck's USB port, it says so and how to fix it.
+
+### Changed
+
+- **server, apps:** With more devices or apps than a deck can hold, it now gets
+  the default device and those playing first.
+- **deps:** Update to vmx `v0.6.0`.
+
+### Fixed
+
+- **release:** The Linux server is built on Ubuntu 22.04. The earlier downloads
+  needed a newer C library than most distributions have, and didn't start.
+
 ## 0.6.4 - 2026-12-25
 
 ### Added

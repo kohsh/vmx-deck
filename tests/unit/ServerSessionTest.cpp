@@ -564,6 +564,46 @@ TEST(
 
 TEST(
     ServerSessionTest,
+    SnapshotSendsWhatMattersMostFirst
+)
+{
+    const auto pMixer  = std::make_shared<FakeVolumeMixer>();
+    const auto pIdle   = std::make_shared<FakeAudioDevice>("Idle");
+    const auto pBusy   = std::make_shared<FakeAudioDevice>("Busy");
+    const auto pMain   = std::make_shared<FakeAudioDevice>("Main", true);
+    const auto pPaused = std::make_shared<FakeAudioSession>("Paused", 1U);
+    pPaused->emitState(vmx::AudioSession::State::Inactive);
+    pIdle->addFakeSession("paused", pPaused);
+    pBusy->addFakeSession(
+        "plays", std::make_shared<FakeAudioSession>("Plays", 2U)
+    );
+    pMixer->addFakeDevice("a", pIdle);
+    pMixer->addFakeDevice("b", pBusy);
+    pMixer->addFakeDevice("c", pMain);
+
+    VmxBridge bridge(pMixer);
+    bridge.start();
+    std::vector<std::string> order;
+    for (const auto &msg : bridge.buildSnapshot(1U))
+    {
+        if (msg.header.msgType == VMXDECK_MSG_DEVICE_ADDED)
+        {
+            order.emplace_back(msg.body.deviceAdded.name);
+        }
+        else if (msg.header.msgType == VMXDECK_MSG_SESSION_ADDED)
+        {
+            order.emplace_back(msg.body.sessionAdded.name);
+        }
+    }
+    bridge.stop();
+    EXPECT_EQ(
+        order,
+        (std::vector<std::string>{"Main", "Busy", "Idle", "Plays", "Paused"})
+    );
+}
+
+TEST(
+    ServerSessionTest,
     VolumesAboveOneHundredPercentNeedBothSides
 )
 {

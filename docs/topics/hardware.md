@@ -275,7 +275,9 @@ always be recovered by repeating its one-time install above.
 
 ### Linux USB Permissions
 
-On Linux, grant your user access to the boards' USB devices:
+For using a deck, `server --install` sets up access to it (see
+[Server](../../src/server/README.md#on-linux)). For building and flashing, grant your
+user access to the boards' USB devices:
 
 - **ESP32 serial ports:** add your user to the `dialout` (or `uucp`) group.
 - **Pico 2 BOOTSEL (`2e8a:000f`):** add a udev rule if `picotool` reports a

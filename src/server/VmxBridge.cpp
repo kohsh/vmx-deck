@@ -16,6 +16,7 @@
 #include <vmxdeck/wire_protocol/codec.h>
 
 /* ==== Standard Library Includes =========================================== */
+#include <set>
 #include <utility>
 
 namespace vmxdeck::server
@@ -225,14 +226,43 @@ VmxBridge::buildSnapshot
         static_cast<uint16_t>(m_sessionsByHandle.size());
     msgs.push_back(begin);
 
-    for (const auto &[handle, rec] : m_devicesByHandle)
-    {
-        msgs.push_back(makeDeviceAddedMsg(rec));
-    }
-
+    // A deck keeps the first VMXDECK_CLIENT_MAX_DEVICES and _MAX_SESSIONS, so
+    // what matters most goes first: the default device, then what plays.
+    std::set<uint16_t> playing;
     for (const auto &[handle, rec] : m_sessionsByHandle)
     {
-        msgs.push_back(makeSessionAddedMsg(rec));
+        if (rec.state == VMXDECK_SESSION_STATE_ACTIVE)
+        {
+            playing.insert(rec.deviceHandle);
+        }
+    }
+    const auto deviceRank = [&playing](const DeviceRecord &rec)
+    {
+        if (rec.bIsDefault != 0U)
+        {
+            return 0;
+        }
+        return playing.contains(rec.handle) ? 1 : 2;
+    };
+    for (int rank = 0; rank <= 2; ++rank)
+    {
+        for (const auto &[handle, rec] : m_devicesByHandle)
+        {
+            if (deviceRank(rec) == rank)
+            {
+                msgs.push_back(makeDeviceAddedMsg(rec));
+            }
+        }
+    }
+    for (const bool bPlaying : {true, false})
+    {
+        for (const auto &[handle, rec] : m_sessionsByHandle)
+        {
+            if ((rec.state == VMXDECK_SESSION_STATE_ACTIVE) == bPlaying)
+            {
+                msgs.push_back(makeSessionAddedMsg(rec));
+            }
+        }
     }
 
     vmxDeckMessage_t end{};

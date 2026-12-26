@@ -161,6 +161,27 @@ if (VMXDECK_BUILD_SERVER_TEST_CLIENT)
       RUN_SERIAL TRUE
     )
 
+    # A real sound server, private and without a sound card, started by vmx's
+    # script. Skipped (77) where it isn't installed.
+    if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      foreach (_sound_server IN ITEMS pipewire pulseaudio)
+        add_test(
+          NAME Integration.LinuxMixer.${_sound_server}
+          COMMAND ${vmx_SOURCE_DIR}/tests/linux/sound_server.sh run
+                  ${Python3_EXECUTABLE}
+                  ${CMAKE_CURRENT_SOURCE_DIR}/integration/test_linux_mixer.py
+                  $<TARGET_FILE:server>
+                  $<TARGET_FILE:server_test_client>
+        )
+        set_tests_properties(Integration.LinuxMixer.${_sound_server} PROPERTIES
+          ENVIRONMENT "VMX_TEST_SERVER=${_sound_server};LC_ALL=C"
+          LABELS "integration"
+          SKIP_RETURN_CODE 77
+          TIMEOUT 90
+        )
+      endforeach()
+    endif()
+
     if (APPLE)
       add_test(
         NAME Integration.TwoProcessSerialPty

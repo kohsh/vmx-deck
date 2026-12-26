@@ -4,7 +4,8 @@
 it holds the mixer (this computer's, or a mock) and serves hardware decks
 over serial, clients over TCP and the web mixer over a WebSocket, several at
 once, each in its own session. The desktop apps do the same with a UI; this
-is for Linux, scripting and development.
+is for Linux, where it runs in the background, and for scripting and
+development.
 
 ## Running It
 
@@ -45,7 +46,38 @@ every run otherwise, which makes clients pair again).
 
 `--app-volumes-file <path>` makes the mixer remember each app's volume in that
 file and set it again when the app next plays (VMX's volume memory, which only
-macOS needs: Windows remembers app volumes itself); off without it.
+macOS needs: Windows and Linux remember app volumes themselves); off without it.
+
+## On Linux
+
+```console
+./server --install                                     # with the defaults below
+./server --install --max-volume 150 --web --pair       # with options of your own
+vmxdeck-server --uninstall
+```
+
+`--install` copies the program to `~/.local/share/vmxdeck`, links it as
+`~/.local/bin/vmxdeck-server`, and starts it as a systemd user service, now and
+at every login. The other options given become the service's. Without `--web`,
+`--tcp` or `--serial` it finds decks on USB and serves the web mixer to this
+computer only, at <http://127.0.0.1:8080>. Run it again to change options or to
+update.
+
+It then offers to add a udev rule, which needs the administrator password. On
+many systems only administrators may open serial ports; the rule lets the
+logged-in user open decks, recognised by name. Without it, the server says
+which deck it may not open. `--uninstall` removes everything, pairings included.
+
+The mixer is [vmx's Linux backend](https://github.com/kohsh/vmx/blob/main/docs/linux-architecture.md),
+for PipeWire and PulseAudio. It uses the system's libpulse (`libpulse0`,
+`pulseaudio-libs`), and says so if that is missing. If the sound server isn't
+running yet, the server starts with an empty mixer and waits.
+
+**Above 100 %.** Linux can amplify. `--max-volume 150` lets decks go there, for
+all of them. The knob stops at 100 % until it has rested for 0.3 seconds. A
+volume that another program raised shows as it is, also without the option; then
+it can only be turned down, to 100 % at once. The web mixer shows such volumes,
+but its slider ends at 100 %.
 
 ## Inside
 
