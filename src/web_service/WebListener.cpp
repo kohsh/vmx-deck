@@ -6,6 +6,7 @@
  */
 
 /* ==== Application Includes ================================================ */
+#include "PortProbe.h"
 #include "WebSocketTransport.h"
 
 #include <vmxdeck/web_service/WebListener.h>
@@ -37,6 +38,8 @@ namespace
 constexpr std::chrono::milliseconds kStopPollInterval{20};
 /** @brief Largest WebSocket message accepted; frames are far smaller. */
 constexpr uint64_t kMaxMessageBytes = uint64_t{64U} * 1024U;
+/** @brief The error when the port can't be had. */
+constexpr const char *kPortTaken = "the port is in use, or not allowed";
 /** @brief The page's policy: its own scripts, styles, module and socket. */
 constexpr const char *kContentSecurityPolicy =
     "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; "
@@ -166,6 +169,15 @@ WebListener::start()
     {
         return true;
     }
+    const std::string where =
+        m_pImpl->config.bindHost + ":" + std::to_string(m_pImpl->config.port);
+    if (isPortTaken(m_pImpl->config.bindHost, m_pImpl->config.port))
+    {
+        const std::scoped_lock lock(m_pImpl->mutex);
+        m_pImpl->lastError =
+            "web server on " + where + ": " + std::string(kPortTaken);
+        return false;
+    }
     auto pApp = std::make_unique<crow::SimpleApp>();
     pApp->loglevel(crow::LogLevel::Critical);
     // Crow would otherwise take SIGINT and SIGTERM for itself, stopping only
@@ -206,8 +218,7 @@ WebListener::start()
             try
             {
                 result.get();
-                error = "could not listen on " + m_pImpl->config.bindHost +
-                        ":" + std::to_string(m_pImpl->config.port);
+                error = "could not listen on " + where;
             }
             catch (const std::exception &e)
             {
@@ -226,7 +237,7 @@ WebListener::start()
     {
         // Crow says it started, but couldn't have the port, and gives up.
         bStarted = false;
-        error    = "the port is in use, or not allowed";
+        error    = kPortTaken;
         result.wait();
     }
     if (!bStarted)
@@ -244,9 +255,7 @@ WebListener::start()
             result.wait();
         }
         const std::scoped_lock lock(m_pImpl->mutex);
-        m_pImpl->lastError = "web server on " + m_pImpl->config.bindHost + ":" +
-                             std::to_string(m_pImpl->config.port) + ": " +
-                             error;
+        m_pImpl->lastError = "web server on " + where + ": " + error;
         return false;
     }
 

@@ -12,7 +12,7 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
 - **server (Linux):** After a program let go of a deck's port, another could be
   refused it for as long as a third one had it open.
 - **server:** `--web` on a port that is taken fails and says so. It claimed to
-  be listening, on port 0.
+  be listening, on port 0, or on Windows shared the port with the other program.
 - **simulator (Linux):** The front panel's title is readable. Without a display
   the panel says so, where it ran without ever showing a window, and the build
   asks for the headers that a window needs.
