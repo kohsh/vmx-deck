@@ -171,7 +171,8 @@ performHandshakeAndSnapshot
 (
     vmxDeckClientProto_t &proto,
     CaptureTx            &tx,
-    uint32_t              nowMs
+    uint32_t              nowMs,
+    uint32_t              serverCapabilities = 0U
 )
 {
     vmxDeckClientProtoTick(&proto, nowMs);
@@ -184,6 +185,7 @@ performHandshakeAndSnapshot
     hello.body.serverHello.maxFrameSize       = VMXDECK_MAX_ENCODED_FRAME_SIZE;
     hello.body.serverHello.activePeakPeriodMs = 50U;
     hello.body.serverHello.sessionEpoch       = 7U;
+    hello.body.serverHello.capabilities       = serverCapabilities;
     feedMessage(proto, hello, nowMs + 5U);
     EXPECT_EQ(proto.linkState, VMXDECK_LINK_SYNCING);
 
@@ -239,7 +241,10 @@ TEST(
     // None until the firmware says so: a host sees what older firmware sent.
     vmxDeckClientProtoTick(&proto, 0U);
     ASSERT_EQ(tx.sent.size(), 1U);
-    EXPECT_EQ(tx.sent[0].body.clientHello.capabilities, 0U);
+    EXPECT_EQ(
+        tx.sent[0].body.clientHello.capabilities,
+        VMXDECK_CLIENT_CAP_VOLUME_ABOVE_ONE
+    );
 
     vmxDeckClientProtoSetCapabilities(
         &proto, VMXDECK_CLIENT_CAP_BOOTLOADER | VMXDECK_CLIENT_CAP_CONFIRMED
@@ -248,7 +253,8 @@ TEST(
     ASSERT_EQ(tx.sent.size(), 2U);
     EXPECT_EQ(
         tx.sent[1].body.clientHello.capabilities,
-        VMXDECK_CLIENT_CAP_BOOTLOADER | VMXDECK_CLIENT_CAP_CONFIRMED
+        VMXDECK_CLIENT_CAP_BOOTLOADER | VMXDECK_CLIENT_CAP_CONFIRMED |
+            VMXDECK_CLIENT_CAP_VOLUME_ABOVE_ONE
     );
 }
 
@@ -292,7 +298,8 @@ TEST(
         EXPECT_EQ(info->body.clientInfo.firmwareVersion, 0x00050002U);
         EXPECT_EQ(info->body.clientInfo.bootloaderVersion, 0x01000000U);
         EXPECT_EQ(
-            info->body.clientInfo.capabilities, VMXDECK_CLIENT_CAP_BOOTLOADER
+            info->body.clientInfo.capabilities,
+            VMXDECK_CLIENT_CAP_BOOTLOADER | VMXDECK_CLIENT_CAP_VOLUME_ABOVE_ONE
         );
         EXPECT_FALSE(info->body.clientInfo.bHasBoardInfo);
     }
@@ -350,10 +357,14 @@ TEST(
         ASSERT_EQ(infos.size(), 2U);
         EXPECT_TRUE(infos[0].bHasBoardInfo);
         EXPECT_EQ(infos[0].boardId, 0x0F411B01U);
-        EXPECT_EQ(infos[0].capabilities, VMXDECK_CLIENT_CAP_BOOTLOADER);
         EXPECT_EQ(
-            infos[1].capabilities,
-            VMXDECK_CLIENT_CAP_BOOTLOADER | VMXDECK_CLIENT_CAP_CONFIRMED
+            infos[0].capabilities,
+            VMXDECK_CLIENT_CAP_BOOTLOADER | VMXDECK_CLIENT_CAP_VOLUME_ABOVE_ONE
+        );
+        EXPECT_EQ(
+            infos[1].capabilities, VMXDECK_CLIENT_CAP_BOOTLOADER |
+                                       VMXDECK_CLIENT_CAP_CONFIRMED |
+                                       VMXDECK_CLIENT_CAP_VOLUME_ABOVE_ONE
         );
     }
 }
@@ -606,6 +617,133 @@ TEST(
     }
     EXPECT_EQ(devicePct(state, 10U), start - (step * 5))
         << "no detent lost to a late echo";
+}
+
+namespace
+{
+
+/** @brief A deck with "Speakers" (handle 10, 80 %) selected. */
+struct KnobRig
+{
+    explicit KnobRig(
+        uint32_t serverCapabilities
+    )
+    {
+        vmxDeckClientStateInit(&state);
+        vmxDeckClientProtoInit(&proto, &state, &CaptureTx::txFn, &tx);
+        vmxDeckClientAppInit(&app);
+        performHandshakeAndSnapshot(proto, tx, 100U, serverCapabilities);
+    }
+
+    /** @brief The last volume sent to the host; 0 for none. */
+    [[nodiscard]] vmxDeckUq115_t lastSent() const
+    {
+        const auto it = std::find_if(
+            tx.sent.rbegin(), tx.sent.rend(), [](const vmxDeckMessage_t &msg)
+            { return msg.header.msgType == VMXDECK_MSG_SET_DEVICE_VOLUME; }
+        );
+        return (it == tx.sent.rend()) ? 0U : it->body.setVolume.volume;
+    }
+
+    /** @brief Time passes on a live link. */
+    void pass(
+        uint32_t ms
+    )
+    {
+        now += ms;
+        vmxDeckMessage_t pong{};
+        pong.header.msgType = VMXDECK_MSG_PONG;
+        feedMessage(proto, pong, now);
+        vmxDeckClientProtoTick(&proto, now);
+    }
+
+    /** @brief Another program sets the volume. */
+    void hostSets(
+        uint8_t percent
+    )
+    {
+        pass(VMXDECK_CLIENT_VOL_HOLD_MS); // The deck lets go of its own value
+        feedMessage(proto, makeDeviceVolume(10U, percent), now);
+    }
+
+    /** @brief Turns the knob by @p clicks after @p pauseMs; returns the volume. */
+    uint8_t turn(
+        int8_t   clicks,
+        uint32_t pauseMs
+    )
+    {
+        pass(pauseMs);
+        const vmxDeckInputEvent_t ev{
+            .kind  = VMXDECK_INPUT_VOL_DELTA,
+            .delta = clicks,
+        };
+        (void)vmxDeckClientAppHandleInput(&app, &proto, &ev, now);
+        return devicePct(state, 10U);
+    }
+
+    vmxDeckClientState_t state{};
+    CaptureTx            tx;
+    vmxDeckClientProto_t proto{};
+    vmxDeckClientApp_t   app{};
+    uint32_t             now = 200U;
+};
+
+} // namespace
+
+TEST(
+    ClientCoreTest,
+    KnobStopsAtOneHundredPercentUntilItRests
+)
+{
+    KnobRig rig(VMXDECK_SERVER_CAP_VOLUME_ABOVE_ONE);
+    EXPECT_EQ(rig.turn(9, 50U), 98U);
+    EXPECT_EQ(rig.turn(5, 50U), 100U) << "a fast turn doesn't overshoot";
+    for (int i = 0; i < 10; ++i)
+    {
+        EXPECT_EQ(rig.turn(1, 100U), 100U) << "still the same turn";
+    }
+    EXPECT_EQ(rig.turn(1, VMXDECK_APP_VOLUME_STOP_MS), 102U);
+    EXPECT_EQ(rig.turn(1, 10U), 104U) << "past the stop it turns freely";
+    EXPECT_EQ(rig.turn(100, 10U), 150U);
+    EXPECT_EQ(rig.turn(1, 1000U), 150U);
+    rig.pass(VMXDECK_CLIENT_VOL_COALESCE_MS);
+    EXPECT_EQ(rig.lastSent(), VMXDECK_VOLUME_LIMIT_ABOVE_ONE);
+    EXPECT_EQ(rig.turn(-20, 10U), 110U) << "down has no stop";
+    EXPECT_EQ(rig.turn(-20, 10U), 70U);
+}
+
+TEST(
+    ClientCoreTest,
+    WithoutTheOptionLoudVolumesShowButOnlyGoDown
+)
+{
+    KnobRig rig(0U);
+    EXPECT_EQ(rig.turn(20, 50U), 100U);
+    EXPECT_EQ(rig.turn(1, 1000U), 100U);
+
+    rig.hostSets(130U);
+    EXPECT_EQ(devicePct(rig.state, 10U), 130U) << "shown as it is";
+    rig.tx.sent.clear();
+    EXPECT_EQ(rig.turn(1, 1000U), 130U);
+    EXPECT_EQ(rig.lastSent(), 0U) << "up does nothing";
+    EXPECT_EQ(rig.turn(-1, 1000U), 100U)
+        << "down leaves the loud range at once";
+    rig.pass(VMXDECK_CLIENT_VOL_COALESCE_MS);
+    EXPECT_EQ(rig.lastSent(), VMXDECK_UQ1_15_ONE);
+}
+
+TEST(
+    ClientCoreTest,
+    PercentConversionsAreExactAboveOneHundred
+)
+{
+    for (unsigned int percent = 0U; percent < 200U; ++percent)
+    {
+        const auto pct = static_cast<uint8_t>(percent);
+        EXPECT_EQ(vmxDeckUq115ToPercent(vmxDeckUq115FromPercent(pct)), pct);
+    }
+    EXPECT_EQ(vmxDeckUq115FromPercent(150U), VMXDECK_VOLUME_LIMIT_ABOVE_ONE);
+    EXPECT_EQ(vmxDeckUq115FromPercent(255U), 0xFFFFU);
 }
 
 TEST(

@@ -45,6 +45,7 @@ makeClientHostConfig
     cfg.defaultPeakPeriod =
         std::chrono::milliseconds(opts.peakSamplingPeriodMs);
     cfg.heartbeatTimeout = std::chrono::milliseconds(opts.heartbeatTimeoutMs);
+    cfg.maxVolume        = static_cast<float>(opts.maxVolumePercent) / 100.0F;
     cfg.logCallback      = std::move(logFn);
     cfg.pPairing         = std::make_shared<embr::link::PairingStore>(
         VMXDECK_PAIRING_FILE_TAG, opts.pairingFile

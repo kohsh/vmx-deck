@@ -118,6 +118,10 @@ typedef struct vmxDeckClientApp
     uint8_t faderVisibleCols;
     /** @brief True when dimmed/asleep via long-press. */
     bool bDisplaySleeping;
+    /** @brief True once the knob changed a volume, so `lastVolumeTurnMs` holds. */
+    bool bVolumeTurned;
+    /** @brief When the knob last clicked on a volume, for the stop at 100 %. */
+    uint32_t lastVolumeTurnMs;
 } vmxDeckClientApp_t;
 
 /** @brief Side-effect hints returned by `vmxDeckClientAppHandleInput()`. */
@@ -132,6 +136,12 @@ typedef struct vmxDeckClientAppActions
     /** @brief 0 when sleeping, else `settings.backlightPct`. */
     uint8_t effectiveBacklightPct;
 } vmxDeckClientAppActions_t;
+
+/**
+ * @brief How long the knob must rest at 100 % before it turns a volume further
+ *        up, where the server allows more.
+ */
+#define VMXDECK_APP_VOLUME_STOP_MS (300U)
 
 /* ==== Public Function Declarations ======================================== */
 

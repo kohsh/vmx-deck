@@ -341,10 +341,9 @@ vmxDeckUq115ToPercent
     vmxDeckUq115_t value
 )
 {
-    uint32_t clamped = (uint32_t)vmxDeckUq115Clamp(value);
-    uint32_t pct = ((clamped * 100U) + ((uint32_t)VMXDECK_UQ1_15_ONE / 2U)) /
-                   VMXDECK_UQ1_15_ONE;
-    return (pct > 100U) ? 100U : (uint8_t)pct;
+    return (uint8_t)((((uint32_t)value * 100U) +
+                      ((uint32_t)VMXDECK_UQ1_15_ONE / 2U)) /
+                     VMXDECK_UQ1_15_ONE);
 }
 
 vmxDeckUq115_t
@@ -353,16 +352,8 @@ vmxDeckUq115FromPercent
     uint8_t percent
 )
 {
-    if (percent == 0U)
-    {
-        return VMXDECK_UQ1_15_ZERO;
-    }
-    if (percent >= 100U)
-    {
-        return VMXDECK_UQ1_15_ONE;
-    }
-    return (vmxDeckUq115_t)((((uint32_t)percent * VMXDECK_UQ1_15_ONE) + 50U) /
-                            100U);
+    uint32_t value = (((uint32_t)percent * VMXDECK_UQ1_15_ONE) + 50U) / 100U;
+    return (value > 0xFFFFU) ? (vmxDeckUq115_t)0xFFFFU : (vmxDeckUq115_t)value;
 }
 
 /* ==== Static Function Implementations ===================================== */
@@ -579,7 +570,7 @@ s_insertOrUpdateDevice
     pDev->handle     = pMsg->deviceHandle;
     pDev->state      = pMsg->state;
     pDev->bIsDefault = pMsg->bIsDefault;
-    pDev->volume     = vmxDeckUq115Clamp(pMsg->volume);
+    pDev->volume     = pMsg->volume;
     pDev->bIsMuted   = pMsg->bIsMuted;
     vmxDeckCopyName(pDev->name, &pDev->nameLen, pMsg->name, pMsg->nameLen);
 }
@@ -647,7 +638,7 @@ s_insertOrUpdateSession
     pSess->state             = pMsg->state;
     pSess->controlCapability = pMsg->controlCapability;
     pSess->bIsSystemSounds   = pMsg->bIsSystemSounds;
-    pSess->volume            = vmxDeckUq115Clamp(pMsg->volume);
+    pSess->volume            = pMsg->volume;
     pSess->bIsMuted          = pMsg->bIsMuted;
     vmxDeckCopyName(pSess->name, &pSess->nameLen, pMsg->name, pMsg->nameLen);
 }
@@ -706,7 +697,7 @@ s_applyDeviceUpdated
     }
     if ((pUpdate->fieldMask & VMXDECK_DEV_FIELD_VOLUME) != 0U)
     {
-        pDev->volume = vmxDeckUq115Clamp(pUpdate->volume);
+        pDev->volume = pUpdate->volume;
     }
     if ((pUpdate->fieldMask & VMXDECK_DEV_FIELD_MUTE) != 0U)
     {
@@ -750,7 +741,7 @@ s_applySessionUpdated
     }
     if ((pUpdate->fieldMask & VMXDECK_SESS_FIELD_VOLUME) != 0U)
     {
-        pSess->volume = vmxDeckUq115Clamp(pUpdate->volume);
+        pSess->volume = pUpdate->volume;
     }
     if ((pUpdate->fieldMask & VMXDECK_SESS_FIELD_MUTE) != 0U)
     {

@@ -24,9 +24,9 @@ toPercent
     vmxDeckUq115_t raw
 )
 {
-    const float value = vmxDeckUq115ToFloat(raw);
+    const float value = vmxDeckVolumeToFloat(raw);
     const int   pct   = static_cast<int>(std::lround(value * 100.0F));
-    return static_cast<unsigned int>(std::clamp(pct, 0, 100));
+    return static_cast<unsigned int>(std::clamp(pct, 0, 200));
 }
 
 std::string

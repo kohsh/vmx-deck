@@ -41,6 +41,12 @@ VmxBridge::VmxBridge
 {
 }
 
+float
+VmxBridge::maxVolume() const
+{
+    return m_pMixer ? m_pMixer->maxVolume() : 1.0F;
+}
+
 VmxBridge::~VmxBridge()
 {
     try
@@ -302,7 +308,7 @@ VmxBridge::executeCommand
                 return VMXDECK_STATUS_ERR_NOT_FOUND;
             }
             return pDev->changeVolume(
-                       vmxDeckUq115ToFloat(cmd.body.setVolume.volume)
+                       vmxDeckVolumeToFloat(cmd.body.setVolume.volume)
                    )
                        ? VMXDECK_STATUS_OK
                        : VMXDECK_STATUS_ERR_BACKEND_FAILED;
@@ -349,7 +355,7 @@ VmxBridge::executeCommand
                 return VMXDECK_STATUS_ERR_UNSUPPORTED;
             }
             return pSess->changeVolume(
-                       vmxDeckUq115ToFloat(cmd.body.setVolume.volume)
+                       vmxDeckVolumeToFloat(cmd.body.setVolume.volume)
                    )
                        ? VMXDECK_STATUS_OK
                        : VMXDECK_STATUS_ERR_BACKEND_FAILED;
@@ -478,7 +484,7 @@ VmxBridge::onDeviceAdded
     const std::string    name       = pDev->getName();
     const uint8_t        state      = toWireDeviceState(pDev->getState());
     const uint8_t        bIsDefault = pDev->isDefault() ? 1U : 0U;
-    const vmxDeckUq115_t volume     = vmxDeckUq115FromFloat(pDev->getVolume());
+    const vmxDeckUq115_t volume     = vmxDeckVolumeFromFloat(pDev->getVolume());
     const uint8_t        bIsMuted   = pDev->isMuted() ? 1U : 0U;
 
     uint16_t                        deviceHandle = VMXDECK_INVALID_HANDLE;
@@ -703,7 +709,7 @@ VmxBridge::onDeviceVolumeChanged
     float    volume
 )
 {
-    const vmxDeckUq115_t wireVol = vmxDeckUq115FromFloat(volume);
+    const vmxDeckUq115_t wireVol = vmxDeckVolumeFromFloat(volume);
     vmxDeckMessage_t     msg{};
     {
         const std::scoped_lock lock(m_mutex);
@@ -829,7 +835,7 @@ VmxBridge::onSessionAdded
     const uint8_t     capability =
         toWireControlCapability(pSess->getControlCapability());
     const uint8_t        bIsSystemSounds = pSess->isSystemSounds() ? 1U : 0U;
-    const vmxDeckUq115_t volume   = vmxDeckUq115FromFloat(pSess->getVolume());
+    const vmxDeckUq115_t volume   = vmxDeckVolumeFromFloat(pSess->getVolume());
     const uint8_t        bIsMuted = pSess->isMuted() ? 1U : 0U;
 
     uint16_t                         sessionHandle = VMXDECK_INVALID_HANDLE;
@@ -1009,7 +1015,7 @@ VmxBridge::onSessionVolumeChanged
     float    volume
 )
 {
-    const vmxDeckUq115_t wireVol = vmxDeckUq115FromFloat(volume);
+    const vmxDeckUq115_t wireVol = vmxDeckVolumeFromFloat(volume);
     vmxDeckMessage_t     msg{};
     {
         const std::scoped_lock lock(m_mutex);

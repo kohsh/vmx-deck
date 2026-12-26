@@ -91,8 +91,16 @@ struct MixerState
     std::map<std::string, Val> sess;
 };
 
+/** @brief What the fakes accept: more than any client may ask for. */
+constexpr float kLoudest = 2.0F;
+
 struct World
 {
+    /** @brief What clients may set, as the session is configured. */
+    vmxDeckUq115_t volumeLimit = VMXDECK_UQ1_15_ONE;
+    /** @brief The client's last hello said it takes volumes above 100 %. */
+    bool bTakesLoudVolumes = false;
+
     std::shared_ptr<FakeVolumeMixer>                         pMixer;
     std::map<std::string, std::shared_ptr<FakeAudioDevice>>  devs;
     std::map<std::string, std::shared_ptr<FakeAudioSession>> sess;
@@ -123,7 +131,7 @@ struct World
         for (const auto &[id, pDev] : devs)
         {
             const float v = pDev->getVolume();
-            if (!(v >= 0.0F) || !(v <= 1.0F))
+            if (!(v >= 0.0F) || !(v <= kLoudest))
             {
                 std::abort();
             }
@@ -131,10 +139,47 @@ struct World
         for (const auto &[id, pSess] : sess)
         {
             const float v = pSess->getVolume();
-            if (!(v >= 0.0F) || !(v <= 1.0F))
+            if (!(v >= 0.0F) || !(v <= kLoudest))
             {
                 std::abort();
             }
+        }
+    }
+
+    /** @brief A client that didn't say so never gets more than 100 %, and the
+     *         server offers more exactly when it is configured to. */
+    void checkVolumeForClient(
+        const vmxDeckMessage_t &m
+    ) const
+    {
+        uint16_t volume = 0U;
+        switch (m.header.msgType)
+        {
+            case VMXDECK_MSG_DEVICE_ADDED:
+                volume = m.body.deviceAdded.volume;
+                break;
+            case VMXDECK_MSG_DEVICE_UPDATED:
+                volume = m.body.deviceUpdated.volume;
+                break;
+            case VMXDECK_MSG_SESSION_ADDED:
+                volume = m.body.sessionAdded.volume;
+                break;
+            case VMXDECK_MSG_SESSION_UPDATED:
+                volume = m.body.sessionUpdated.volume;
+                break;
+            case VMXDECK_MSG_SERVER_HELLO:
+                if (((m.body.serverHello.capabilities &
+                      VMXDECK_SERVER_CAP_VOLUME_ABOVE_ONE) != 0U) !=
+                    (volumeLimit > VMXDECK_UQ1_15_ONE))
+                {
+                    std::abort();
+                }
+                break;
+            default: break;
+        }
+        if (!bTakesLoudVolumes && (volume > VMXDECK_UQ1_15_ONE))
+        {
+            std::abort();
         }
     }
 
@@ -144,6 +189,7 @@ struct World
     {
         for (const auto &m : msgs)
         {
+            checkVolumeForClient(m);
             if (m.header.msgType == VMXDECK_MSG_SNAPSHOT_BEGIN)
             {
                 liveDevHandles.clear();
@@ -231,7 +277,7 @@ hasCommandedValue
     {
         return val.bMuted == (cmd.body.setMute.bIsMuted != 0U);
     }
-    const int step = static_cast<int>(vmxDeckUq115FromFloat(val.vol)) -
+    const int step = static_cast<int>(vmxDeckVolumeFromFloat(val.vol)) -
                      static_cast<int>(cmd.body.setVolume.volume);
     return (step >= -4) && (step <= 4);
 }
@@ -396,7 +442,9 @@ sendCommandAndCheck
     {
         cmd.body.setVolume.handle = pickHandle(fdp, w, bDevCmd);
         cmd.body.setVolume.volume =
-            fdp.ConsumeIntegralInRange<uint16_t>(0U, VMXDECK_UQ1_15_ONE);
+            fdp.ConsumeBool()
+                ? fdp.ConsumeIntegral<uint16_t>()
+                : fdp.ConsumeIntegralInRange<uint16_t>(0U, VMXDECK_UQ1_15_ONE);
     }
     else if ((cmd.header.msgType == VMXDECK_MSG_SET_DEVICE_MUTE) ||
              (cmd.header.msgType == VMXDECK_MSG_SET_SESSION_MUTE))
@@ -420,6 +468,12 @@ sendCommandAndCheck
 
     const MixerState after = w.capture();
     w.checkAllVolumesInRange();
+    if ((cmd.header.msgType == VMXDECK_MSG_SET_DEVICE_VOLUME) ||
+        (cmd.header.msgType == VMXDECK_MSG_SET_SESSION_VOLUME))
+    {
+        cmd.body.setVolume.volume = // What the server must have made of it
+            std::min(cmd.body.setVolume.volume, w.volumeLimit);
+    }
     verifyCommandDelta(cmd, bWasSessionOpen, rx, before, after);
 }
 
@@ -436,10 +490,10 @@ mutateMixer
     {
         const std::string id = "d" + std::to_string(++nextId);
         const float       vol =
-            static_cast<float>(fdp.ConsumeIntegralInRange<uint16_t>(0U, 100U)) /
+            static_cast<float>(fdp.ConsumeIntegralInRange<uint16_t>(0U, 190U)) /
             100.0F;
         const auto pDev = std::make_shared<FakeAudioDevice>(
-            id, fdp.ConsumeBool(), vol, fdp.ConsumeBool()
+            id, fdp.ConsumeBool(), vol, fdp.ConsumeBool(), kLoudest
         );
         w.devs[id] = pDev;
         w.pMixer->addFakeDevice(id, pDev);
@@ -477,8 +531,9 @@ mutateMixer
             fdp.ConsumeBool()
                 ? vmx::AudioSession::ControlCapability::Full
                 : vmx::AudioSession::ControlCapability::Unsupported;
-        const auto pSess =
-            std::make_shared<FakeAudioSession>(sid, nextId, 0.5F, false, cap);
+        const auto pSess = std::make_shared<FakeAudioSession>(
+            sid, nextId, 0.5F, false, cap, kLoudest
+        );
         w.sess[sid]      = pSess;
         w.sessOwner[sid] = it->first;
         it->second->addFakeSession(sid, pSess);
@@ -526,12 +581,20 @@ extern "C" int LLVMFuzzerTestOneInput // NOLINT(readability-identifier-naming)
     FuzzedDataProvider fdp(pData, size);
     DispatcherFence    fence;
 
-    World w;
-    w.pMixer = std::make_shared<FakeVolumeMixer>();
-    const auto pDev1 =
-        std::make_shared<FakeAudioDevice>("Speakers", true, 0.5F, false);
-    const auto pS1 =
-        std::make_shared<FakeAudioSession>("Music", 100U, 0.5F, false);
+    World      w;
+    const bool bLoudMixer = fdp.ConsumeBool();
+    const bool bLoudHost  = fdp.ConsumeBool();
+    w.pMixer      = std::make_shared<FakeVolumeMixer>(bLoudMixer ? 1.5F : 1.0F);
+    w.volumeLimit = (bLoudMixer && bLoudHost) ? VMXDECK_VOLUME_LIMIT_ABOVE_ONE
+                                              : VMXDECK_UQ1_15_ONE;
+    w.bTakesLoudVolumes = fdp.ConsumeBool();
+    const auto pDev1    = std::make_shared<FakeAudioDevice>(
+        "Speakers", true, 0.5F, false, kLoudest
+    );
+    const auto pS1 = std::make_shared<FakeAudioSession>(
+        "Music", 100U, 0.5F, false, vmx::AudioSession::ControlCapability::Full,
+        kLoudest
+    );
     pDev1->addFakeSession("s1", pS1);
     w.pMixer->addFakeDevice("d1", pDev1);
     w.devs["d1"]      = pDev1;
@@ -559,6 +622,7 @@ extern "C" int LLVMFuzzerTestOneInput // NOLINT(readability-identifier-naming)
     ServerSessionConfig cfg;
     cfg.defaultPeakPeriod = 50ms;
     cfg.heartbeatTimeout  = 3000ms;
+    cfg.maxVolume         = bLoudHost ? 1.5F : 1.0F;
     cfg.bRequireAuth      = true;
     cfg.pPairing          = pStore;
     cfg.clock             = [&now]
@@ -599,6 +663,8 @@ extern "C" int LLVMFuzzerTestOneInput // NOLINT(readability-identifier-naming)
         hello.header.msgType                = VMXDECK_MSG_CLIENT_HELLO;
         hello.header.seq                    = seq++;
         hello.body.clientHello.maxFrameSize = VMXDECK_MAX_ENCODED_FRAME_SIZE;
+        hello.body.clientHello.capabilities =
+            w.bTakesLoudVolumes ? VMXDECK_CLIENT_CAP_VOLUME_ABOVE_ONE : 0U;
         sendFrame(*pClientTransport, hello);
     }
     fence.flush();
@@ -628,6 +694,10 @@ extern "C" int LLVMFuzzerTestOneInput // NOLINT(readability-identifier-naming)
                     VMXDECK_MAX_ENCODED_FRAME_SIZE;
                 msg.body.clientHello.requestedPeakPeriodMs =
                     fdp.ConsumeIntegral<uint16_t>();
+                w.bTakesLoudVolumes = fdp.ConsumeBool();
+                msg.body.clientHello.capabilities =
+                    w.bTakesLoudVolumes ? VMXDECK_CLIENT_CAP_VOLUME_ABOVE_ONE
+                                        : 0U;
             }
             else
             {

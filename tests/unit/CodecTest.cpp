@@ -73,6 +73,12 @@ verifyUq115Clamping()
     // Out-of-range and NaN clamping
     EXPECT_EQ(vmxDeckUq115FromFloat(-0.25F), VMXDECK_UQ1_15_ZERO);
     EXPECT_EQ(vmxDeckUq115FromFloat(1.5F), VMXDECK_UQ1_15_ONE);
+    EXPECT_EQ(vmxDeckVolumeFromFloat(1.0F), VMXDECK_UQ1_15_ONE);
+    EXPECT_EQ(vmxDeckVolumeFromFloat(1.5F), VMXDECK_VOLUME_LIMIT_ABOVE_ONE);
+    EXPECT_EQ(vmxDeckVolumeFromFloat(9.0F), 0xFFFFU);
+    EXPECT_EQ(vmxDeckVolumeFromFloat(-1.0F), VMXDECK_UQ1_15_ZERO);
+    EXPECT_EQ(vmxDeckVolumeFromFloat(std::nanf("")), VMXDECK_UQ1_15_ZERO);
+    EXPECT_FLOAT_EQ(vmxDeckVolumeToFloat(VMXDECK_VOLUME_LIMIT_ABOVE_ONE), 1.5F);
     EXPECT_EQ(
         vmxDeckUq115FromFloat(std::numeric_limits<float>::quiet_NaN()),
         VMXDECK_UQ1_15_ZERO
@@ -594,23 +600,23 @@ TEST(
         VMXDECK_STATUS_ERR_UNKNOWN_MSG
     );
 
-    // Out-of-range UQ1.15 (> 0x8000) rejected on encode and decode
-    vmxDeckMessage_t badVol{};
-    badVol.header.msgType        = VMXDECK_MSG_SET_DEVICE_VOLUME;
-    badVol.body.setVolume.handle = 1U;
-    badVol.body.setVolume.volume =
-        static_cast<vmxDeckUq115_t>(VMXDECK_UQ1_15_ONE + 1U);
+    // Peaks end at 1.0 (0x8000)
+    vmxDeckMessage_t badPeak{};
+    badPeak.header.msgType                 = VMXDECK_MSG_PEAK_BATCH;
+    badPeak.body.peakBatch.count           = 1U;
+    badPeak.body.peakBatch.entries[0].peak = VMXDECK_UQ1_15_ONE + 1U;
     EXPECT_EQ(
-        vmxDeckEncodePacket(&badVol, buf.data(), buf.size(), &len),
+        vmxDeckEncodePacket(&badPeak, buf.data(), buf.size(), &len),
         VMXDECK_STATUS_ERR_BAD_PAYLOAD
     );
-
-    const std::array<uint8_t, 10U> badVolRaw = {
+    const std::array<uint8_t, 12U> badPeakRaw = {
         VMXDECK_PROTOCOL_VERSION,
-        VMXDECK_MSG_SET_DEVICE_VOLUME,
+        VMXDECK_MSG_PEAK_BATCH,
         0U,
         0U,
-        4U,
+        6U,
+        0U,
+        1U,
         0U,
         1U,
         0U,
@@ -618,9 +624,21 @@ TEST(
         0x80U, // 0x8001 > 0x8000
     };
     EXPECT_EQ(
-        vmxDeckDecodePacket(badVolRaw.data(), badVolRaw.size(), &out),
+        vmxDeckDecodePacket(badPeakRaw.data(), badPeakRaw.size(), &out),
         VMXDECK_STATUS_ERR_BAD_PAYLOAD
     );
+
+    // Volumes don't
+    vmxDeckMessage_t loud{};
+    loud.header.msgType        = VMXDECK_MSG_SET_DEVICE_VOLUME;
+    loud.body.setVolume.handle = 1U;
+    loud.body.setVolume.volume = 0xFFFFU;
+    ASSERT_EQ(
+        vmxDeckEncodePacket(&loud, buf.data(), buf.size(), &len),
+        VMXDECK_STATUS_OK
+    );
+    ASSERT_EQ(vmxDeckDecodePacket(buf.data(), len, &out), VMXDECK_STATUS_OK);
+    EXPECT_EQ(out.body.setVolume.volume, 0xFFFFU);
 
     // Empty fieldMask rejected for DEVICE_UPDATED
     vmxDeckMessage_t emptyMask{};

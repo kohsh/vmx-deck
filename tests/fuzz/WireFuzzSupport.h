@@ -286,7 +286,8 @@ populateStateAndCommandBody(
 {
     const auto uqMax =
         static_cast<uint16_t>(bValidOnly ? VMXDECK_UQ1_15_ONE : 0xFFFFU);
-    if (populateEntityBody(fdp, msg, bValidOnly, uqMax))
+    constexpr uint16_t kVolumeMax = 0xFFFFU; // Only peaks end at 1.0
+    if (populateEntityBody(fdp, msg, bValidOnly, kVolumeMax))
     {
         return;
     }
@@ -322,7 +323,7 @@ populateStateAndCommandBody(
         case VMXDECK_MSG_SET_SESSION_VOLUME:
             msg.body.setVolume.handle = fdp.ConsumeIntegral<uint16_t>();
             msg.body.setVolume.volume =
-                fdp.ConsumeIntegralInRange<uint16_t>(0U, uqMax);
+                fdp.ConsumeIntegralInRange<uint16_t>(0U, kVolumeMax);
             break;
         case VMXDECK_MSG_SET_DEVICE_MUTE:
         case VMXDECK_MSG_SET_SESSION_MUTE:
@@ -412,11 +413,6 @@ checkDeviceUpdatedInvariants(
     {
         std::abort();
     }
-    if (((u.fieldMask & VMXDECK_DEV_FIELD_VOLUME) != 0U) &&
-        (u.volume > VMXDECK_UQ1_15_ONE))
-    {
-        std::abort();
-    }
     if (((u.fieldMask & VMXDECK_DEV_FIELD_MUTE) != 0U) && (u.bIsMuted > 1U))
     {
         std::abort();
@@ -446,11 +442,6 @@ checkSessionUpdatedInvariants(
     }
     if (((u.fieldMask & VMXDECK_SESS_FIELD_CONTROL_CAPABILITY) != 0U) &&
         (u.controlCapability > static_cast<uint8_t>(VMXDECK_CONTROL_FULL)))
-    {
-        std::abort();
-    }
-    if (((u.fieldMask & VMXDECK_SESS_FIELD_VOLUME) != 0U) &&
-        (u.volume > VMXDECK_UQ1_15_ONE))
     {
         std::abort();
     }
@@ -486,7 +477,6 @@ checkDecodedInvariants(
             if ((msg.body.deviceAdded.state >
                  static_cast<uint8_t>(VMXDECK_DEVICE_STATE_UNPLUGGED)) ||
                 (msg.body.deviceAdded.bIsDefault > 1U) ||
-                (msg.body.deviceAdded.volume > VMXDECK_UQ1_15_ONE) ||
                 (msg.body.deviceAdded.bIsMuted > 1U))
             {
                 std::abort();
@@ -504,7 +494,6 @@ checkDecodedInvariants(
                 (msg.body.sessionAdded.controlCapability >
                  static_cast<uint8_t>(VMXDECK_CONTROL_FULL)) ||
                 (msg.body.sessionAdded.bIsSystemSounds > 1U) ||
-                (msg.body.sessionAdded.volume > VMXDECK_UQ1_15_ONE) ||
                 (msg.body.sessionAdded.bIsMuted > 1U))
             {
                 std::abort();
@@ -531,13 +520,6 @@ checkDecodedInvariants(
                 {
                     std::abort();
                 }
-            }
-            break;
-        case VMXDECK_MSG_SET_DEVICE_VOLUME:
-        case VMXDECK_MSG_SET_SESSION_VOLUME:
-            if (msg.body.setVolume.volume > VMXDECK_UQ1_15_ONE)
-            {
-                std::abort();
             }
             break;
         case VMXDECK_MSG_SET_DEVICE_MUTE:

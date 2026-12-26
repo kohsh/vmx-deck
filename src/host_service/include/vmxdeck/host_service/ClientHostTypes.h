@@ -90,6 +90,9 @@ struct ClientHostConfig
     /** @brief Peak period used when a client asks for 0. */
     std::chrono::milliseconds defaultPeakPeriod =
         std::chrono::milliseconds(125);
+    /** @brief The highest volume clients may set; see
+     *         `ServerSessionConfig::maxVolume`. */
+    float maxVolume = 1.0F;
     /** @brief Client inactivity timeout (`0ms` disables it). */
     std::chrono::milliseconds heartbeatTimeout =
         std::chrono::milliseconds(3000);

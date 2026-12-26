@@ -564,6 +564,90 @@ TEST(
 
 TEST(
     ServerSessionTest,
+    VolumesAboveOneHundredPercentNeedBothSides
+)
+{
+    struct Case
+    {
+        float    mixerMax;
+        float    hostMax;
+        bool     bClientTakesThem;
+        uint16_t expectedSeen;    /**< The device starts at 130 %. */
+        float    expectedApplied; /**< The client asks for 199 %. */
+    };
+    constexpr uint16_t k130 = 42598U;
+    for (const Case &tc : {
+             Case{1.5F, 1.5F, true, k130, 1.5F},
+             Case{1.5F, 1.5F, false, VMXDECK_UQ1_15_ONE, 1.5F},
+             Case{1.5F, 1.2F, true, k130, 1.2F},
+             Case{1.5F, 1.0F, true, k130, 1.0F},
+             Case{1.0F, 1.5F, true, k130, 1.0F},
+         })
+    {
+        const auto pMixer = std::make_shared<FakeVolumeMixer>(tc.mixerMax);
+        const auto pDev   = std::make_shared<FakeAudioDevice>(
+            "Speakers", true, 1.3F, false, 2.0F
+        );
+        pMixer->addFakeDevice("spk", pDev);
+        auto [pServerTransport, pClientTransport] =
+            InMemoryTransport::createPair();
+        ServerSessionConfig cfg;
+        cfg.defaultPeakPeriod = 0ms;
+        cfg.heartbeatTimeout  = 0ms;
+        cfg.maxVolume         = tc.hostMax;
+        ServerSession session(
+            pServerTransport, std::make_shared<VmxBridge>(pMixer), cfg
+        );
+        MockWireClient client(pClientTransport);
+        ASSERT_TRUE(session.start());
+        ASSERT_TRUE(client.start());
+
+        vmxDeckMessage_t hello{};
+        hello.header.msgType = VMXDECK_MSG_CLIENT_HELLO;
+        hello.body.clientHello.maxFrameSize =
+            static_cast<uint16_t>(VMXDECK_MAX_ENCODED_FRAME_SIZE);
+        hello.body.clientHello.capabilities =
+            tc.bClientTakesThem ? VMXDECK_CLIENT_CAP_VOLUME_ABOVE_ONE : 0U;
+        client.send(hello);
+        ASSERT_TRUE(client.waitUntil(
+            [](const auto &msgs)
+            { return hasMsgType(msgs, VMXDECK_MSG_SNAPSHOT_END); }
+        ));
+        uint16_t handle = VMXDECK_INVALID_HANDLE;
+        for (const auto &msg : client.takeMessages())
+        {
+            if (msg.header.msgType == VMXDECK_MSG_SERVER_HELLO)
+            {
+                EXPECT_EQ(
+                    (msg.body.serverHello.capabilities &
+                     VMXDECK_SERVER_CAP_VOLUME_ABOVE_ONE) != 0U,
+                    (tc.mixerMax > 1.0F) && (tc.hostMax > 1.0F)
+                );
+            }
+            if (msg.header.msgType == VMXDECK_MSG_DEVICE_ADDED)
+            {
+                handle = msg.body.deviceAdded.deviceHandle;
+                EXPECT_EQ(msg.body.deviceAdded.volume, tc.expectedSeen);
+            }
+        }
+        ASSERT_NE(handle, VMXDECK_INVALID_HANDLE);
+
+        vmxDeckMessage_t cmd{};
+        cmd.header.msgType        = VMXDECK_MSG_SET_DEVICE_VOLUME;
+        cmd.body.setVolume.handle = handle;
+        cmd.body.setVolume.volume = 0xFFFFU;
+        client.send(cmd);
+        ASSERT_TRUE(client.waitUntil(
+            [](const auto &msgs) { return hasMsgType(msgs, VMXDECK_MSG_ACK); }
+        ));
+        EXPECT_NEAR(pDev->getVolume(), tc.expectedApplied, 0.001F);
+        session.stop();
+        client.stop();
+    }
+}
+
+TEST(
+    ServerSessionTest,
     LiveDeltasAndClientCommandsWithAckNack
 )
 {

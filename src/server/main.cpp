@@ -159,12 +159,19 @@ runServer
     vmx::VolumeMixerOptions mixerOptions;
     mixerOptions.volumeMemoryFile = opts.appVolumesFile;
     const std::shared_ptr<vmx::VolumeMixer> pMixer =
-        opts.bMockMixer ? std::shared_ptr<vmx::VolumeMixer>(
-                              std::make_shared<vmx::mock::MockVolumeMixer>()
-                          )
-                        : std::shared_ptr<vmx::VolumeMixer>(
-                              vmx::createVolumeMixer(mixerOptions)
-                          );
+        opts.bMockMixer
+            ? std::shared_ptr<vmx::VolumeMixer>(
+                  std::make_shared<vmx::mock::MockVolumeMixer>(
+                      static_cast<float>(opts.maxVolumePercent) / 100.0F
+                  )
+              )
+            : std::shared_ptr<vmx::VolumeMixer>(
+                  vmx::createVolumeMixer(mixerOptions)
+              );
+    if ((opts.maxVolumePercent > 100U) && (pMixer->maxVolume() <= 1.0F))
+    {
+        fmt::print(stderr, "--max-volume: this system stops at 100 %\n");
+    }
     if (!pMixer->volumeMemoryError().empty())
     {
         fmt::print(stderr, "App volumes: {}\n", pMixer->volumeMemoryError());

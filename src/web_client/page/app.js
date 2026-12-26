@@ -282,6 +282,7 @@ function makeRow(key, isDevice, handle) {
     const volume = Number(fader.value) / 100;
     client.setVolume(isDevice, handle, volume, now());
     value.textContent = `${fader.value}%`;
+    value.classList.remove("loud");
     fader.style.setProperty("--fill", `${fader.value}%`);
     flush();
   });
@@ -316,9 +317,12 @@ function updateRow(r, key, channel, isMaster) {
   r.fader.setAttribute("aria-label", `${channel.name || "App"} volume`);
   if (!dragging.has(key)) {
     const percent = Math.round(channel.volume * 100);
-    r.fader.value = String(percent);
+    // The fader ends at 100 %; the number shows what the host really has.
+    const shown = Math.min(percent, 100);
+    r.fader.value = String(shown);
     r.value.textContent = `${percent}%`;
-    r.fader.style.setProperty("--fill", `${percent}%`);
+    r.value.classList.toggle("loud", percent > 100 && !channel.muted);
+    r.fader.style.setProperty("--fill", `${shown}%`);
   }
 }
 

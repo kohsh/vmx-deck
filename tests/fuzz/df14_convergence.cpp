@@ -73,8 +73,9 @@ struct World
         }
         const std::string id   = "d" + std::to_string(++nextId);
         const std::string name = id + "_" + tag;
-        const auto        pDev =
-            std::make_shared<FakeAudioDevice>(name, bDefault, vol, bMuted);
+        const auto        pDev = std::make_shared<FakeAudioDevice>(
+            name, bDefault, vol, bMuted, 2.0F
+        );
         devs[id] = pDev;
         pMixer->addFakeDevice(id, pDev);
         return id;
@@ -92,11 +93,12 @@ struct World
         {
             return;
         }
-        const uint32_t    pid  = ++nextId;
-        const std::string sid  = "s" + std::to_string(pid);
-        const std::string name = sid + "_" + tag;
-        const auto        pSess =
-            std::make_shared<FakeAudioSession>(name, pid, vol, bMuted, cap);
+        const uint32_t    pid   = ++nextId;
+        const std::string sid   = "s" + std::to_string(pid);
+        const std::string name  = sid + "_" + tag;
+        const auto        pSess = std::make_shared<FakeAudioSession>(
+            name, pid, vol, bMuted, cap, 2.0F
+        );
         sess[sid]      = pSess;
         sessOwner[sid] = devId;
         devs.at(devId)->addFakeSession(sid, pSess);
@@ -184,7 +186,7 @@ mutateMixer
     if (op == 0U)
     {
         const float vol =
-            static_cast<float>(fdp.ConsumeIntegralInRange<uint16_t>(0U, 100U)) /
+            static_cast<float>(fdp.ConsumeIntegralInRange<uint16_t>(0U, 190U)) /
             100.0F;
         (void)w.addDevice(
             fdp.ConsumeRandomLengthString(24U), fdp.ConsumeBool(), vol,
@@ -206,7 +208,7 @@ mutateMixer
         const auto it =
             std::next(w.devs.begin(), static_cast<std::ptrdiff_t>(idx));
         const float vol =
-            static_cast<float>(fdp.ConsumeIntegralInRange<uint16_t>(0U, 100U)) /
+            static_cast<float>(fdp.ConsumeIntegralInRange<uint16_t>(0U, 190U)) /
             100.0F;
         const auto cap =
             fdp.ConsumeBool()
@@ -232,7 +234,7 @@ mutateMixer
         const auto it =
             std::next(w.devs.begin(), static_cast<std::ptrdiff_t>(idx));
         const float vol =
-            static_cast<float>(fdp.ConsumeIntegralInRange<uint16_t>(0U, 100U)) /
+            static_cast<float>(fdp.ConsumeIntegralInRange<uint16_t>(0U, 190U)) /
             100.0F;
         it->second->emitVolume(vol);
         it->second->emitMute(fdp.ConsumeBool());
@@ -246,7 +248,7 @@ mutateMixer
         const auto it =
             std::next(w.sess.begin(), static_cast<std::ptrdiff_t>(idx));
         const float vol =
-            static_cast<float>(fdp.ConsumeIntegralInRange<uint16_t>(0U, 100U)) /
+            static_cast<float>(fdp.ConsumeIntegralInRange<uint16_t>(0U, 190U)) /
             100.0F;
         it->second->emitVolume(vol);
         it->second->emitMute(fdp.ConsumeBool());
@@ -351,7 +353,7 @@ assertDeckMatchesMixer
         }
         handleToDevId[pCd->handle] = devId;
 
-        const uint16_t expectedVol = vmxDeckUq115FromFloat(pDev->getVolume());
+        const uint16_t expectedVol = vmxDeckVolumeFromFloat(pDev->getVolume());
         const int32_t  diff        = static_cast<int32_t>(pCd->volume) -
                                      static_cast<int32_t>(expectedVol);
         if ((pCd->bIsDefault != (pDev->isDefault() ? 1U : 0U)) ||
@@ -376,7 +378,7 @@ assertDeckMatchesMixer
                 : VMXDECK_CONTROL_UNSUPPORTED
         );
         const auto     devIt  = handleToDevId.find(pCs->deviceHandle);
-        const uint16_t expVol = vmxDeckUq115FromFloat(pSess->getVolume());
+        const uint16_t expVol = vmxDeckVolumeFromFloat(pSess->getVolume());
         const int32_t  diff =
             static_cast<int32_t>(pCs->volume) - static_cast<int32_t>(expVol);
         if ((devIt == handleToDevId.end()) ||
@@ -648,7 +650,7 @@ extern "C" int LLVMFuzzerTestOneInput // NOLINT(readability-identifier-naming)
     DispatcherFence    fence;
 
     World w;
-    w.pMixer             = std::make_shared<FakeVolumeMixer>();
+    w.pMixer             = std::make_shared<FakeVolumeMixer>(1.5F);
     const std::string d1 = w.addDevice("Speakers", true, 0.70F, false);
     w.addSession(
         d1, "DAW", 0.50F, false, vmx::AudioSession::ControlCapability::Full
@@ -678,6 +680,7 @@ extern "C" int LLVMFuzzerTestOneInput // NOLINT(readability-identifier-naming)
     ServerSessionConfig srvCfg;
     srvCfg.defaultPeakPeriod   = 50ms;
     srvCfg.heartbeatTimeout    = 3000ms;
+    srvCfg.maxVolume           = 1.5F;
     srvCfg.bRequireAuth        = false;
     srvCfg.bManualHousekeeping = true;
     srvCfg.clock               = [&steadyNow]

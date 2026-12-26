@@ -76,6 +76,12 @@ parseServerOptions
         "Remember each app's volume in this file and restore it when the "
         "app plays again (default: off)"
     );
+    cli.add_option(
+           "--max-volume", opts.maxVolumePercent,
+           "The highest volume clients may set, in percent (100 to 150, "
+           "default: 100). Only Linux can go above 100"
+    )
+        ->check(CLI::Range(100, 150));
     bool bNoPairing = false;
     cli.add_flag(
         "--no-pairing", bNoPairing,

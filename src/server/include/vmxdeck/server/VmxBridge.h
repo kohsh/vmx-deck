@@ -67,6 +67,8 @@ class VmxBridge
      *               (OS or mock); null makes a bridge with nothing to show.
      */
     explicit VmxBridge(std::shared_ptr<vmx::VolumeMixer> pMixer);
+    /** @brief The highest volume the mixer accepts: above 1.0 only on Linux. */
+    float maxVolume() const;
     ~VmxBridge();
 
     VmxBridge(const VmxBridge &)            = delete;

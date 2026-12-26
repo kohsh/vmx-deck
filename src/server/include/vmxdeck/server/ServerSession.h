@@ -150,6 +150,10 @@ struct ServerSessionConfig
     ); /**< With `bRequireAuth`: report `SessionStatusKind::Rejected` if
           the client has not authenticated this long after its link came
           up (time enough to type a pairing code). `0ms` disables it. */
+    float maxVolume = 1.0F; /**< The highest volume clients may set, 1.0 to 1.5,
+                               if the mixer can (`VolumeMixer::maxVolume()`).
+                               Above 1.0, clients hear of it with
+                               `VMXDECK_SERVER_CAP_VOLUME_ABOVE_ONE`. */
     uint32_t maxAuthFailures = 5U; /**< Wrong tokens or codes before the
                                       session reports
                                       `SessionStatusKind::Rejected`. */
@@ -290,11 +294,15 @@ class ServerSession
     std::string                           m_deviceId;
     std::string                           m_deviceName;
     std::string                           m_requestedName;
-    bool                                  m_bPairRequested          = false;
-    uint32_t                              m_clientCapabilities      = 0U;
-    uint32_t                              m_clientFirmwareVersion   = 0U;
-    uint32_t                              m_clientBootloaderVersion = 0U;
-    uint32_t                              m_clientBoardId           = 0U;
+    bool                                  m_bPairRequested     = false;
+    uint32_t                              m_clientCapabilities = 0U;
+    /** @brief What `SET_*_VOLUME` is limited to. */
+    vmxDeckUq115_t m_volumeLimit = VMXDECK_UQ1_15_ONE;
+    /** @brief The client takes volumes above 100 %. */
+    std::atomic<bool> m_bClientTakesLoudVolumes{false};
+    uint32_t          m_clientFirmwareVersion   = 0U;
+    uint32_t          m_clientBootloaderVersion = 0U;
+    uint32_t          m_clientBoardId           = 0U;
 
     mutable std::mutex    m_rxMutex;
     vmxDeckFrameDecoder_t m_decoder{};

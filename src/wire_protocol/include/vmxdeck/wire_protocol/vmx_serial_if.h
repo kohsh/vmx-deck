@@ -80,6 +80,12 @@ extern "C"
 /** @brief Fixed-point representation of 1.0 (32768). */
 #define VMXDECK_UQ1_15_ONE ((vmxDeckUq115_t)0x8000U)
 
+/**
+ * @brief The highest volume a client may set on a server with
+ *        `VMXDECK_SERVER_CAP_VOLUME_ABOVE_ONE`: 150 %.
+ */
+#define VMXDECK_VOLUME_LIMIT_ABOVE_ONE ((vmxDeckUq115_t)0xC000U)
+
 /** @name Header Flag Bits
  * @{ */
 /** @brief No header flags set. */
@@ -97,6 +103,12 @@ extern "C"
  *        longer on trial after an update).
  */
 #define VMXDECK_CLIENT_CAP_CONFIRMED ((uint32_t)(1U << 1U))
+/**
+ * @brief `CLIENT_HELLO` capability: the client takes volumes above
+ *        `VMXDECK_UQ1_15_ONE`. To others the server sends at most that, since
+ *        clients before this bit refuse messages with more.
+ */
+#define VMXDECK_CLIENT_CAP_VOLUME_ABOVE_ONE ((uint32_t)(1U << 2U))
 
 /**
  * @brief `SERVER_HELLO` capability: the server takes `VMXDECK_MSG_CLIENT_INFO`.
@@ -112,6 +124,12 @@ extern "C"
  *        older server would refuse the longer payload.
  */
 #define VMXDECK_SERVER_CAP_CLIENT_BOARD ((uint32_t)(1U << 1U))
+/**
+ * @brief `SERVER_HELLO` capability: clients may set volumes up to
+ *        `VMXDECK_VOLUME_LIMIT_ABOVE_ONE`. Without it a client sends at most
+ *        `VMXDECK_UQ1_15_ONE`, and the server limits what it gets to that.
+ */
+#define VMXDECK_SERVER_CAP_VOLUME_ABOVE_ONE ((uint32_t)(1U << 2U))
 /** @} */
 
 /** @name Device Update Field Mask Bits
@@ -155,7 +173,8 @@ extern "C"
  *
  * Encodes 0.0 as `0x0000` and 1.0 as `0x8000` (32768), giving exact endpoints
  * and ~0.003% resolution with shift-friendly integer arithmetic on
- * microcontrollers.
+ * microcontrollers. Volumes may be higher, up to almost 2.0 (`0xFFFF`), where
+ * the host's system amplifies; peaks never are.
  */
 typedef uint16_t vmxDeckUq115_t;
 
@@ -737,6 +756,40 @@ vmxDeckUq115ToFloat(
 {
     vmxDeckUq115_t clamped = vmxDeckUq115Clamp(value);
     return (float)clamped / (float)VMXDECK_UQ1_15_ONE;
+}
+
+/**
+ * @brief Converts a volume, which may be above 1.0F, to UQ1.15 with
+ *        round-to-nearest.
+ * @param value Volume; NaN and negative values become `VMXDECK_UQ1_15_ZERO`, and
+ *              values too high for the type its maximum.
+ * @return UQ1.15 fixed-point representation.
+ */
+static inline vmxDeckUq115_t
+vmxDeckVolumeFromFloat(
+    float value
+)
+{
+    if (!(value > 0.0F))
+    {
+        return VMXDECK_UQ1_15_ZERO;
+    }
+    float scaled = (value * (float)VMXDECK_UQ1_15_ONE) + 0.5F;
+    return (scaled >= 65535.0F) ? (vmxDeckUq115_t)0xFFFFU
+                                : (vmxDeckUq115_t)scaled;
+}
+
+/**
+ * @brief Converts a UQ1.15 volume to float, without a limit at 1.0F.
+ * @param value UQ1.15 volume.
+ * @return The volume, 1.0F being 100 %.
+ */
+static inline float
+vmxDeckVolumeToFloat(
+    vmxDeckUq115_t value
+)
+{
+    return (float)value / (float)VMXDECK_UQ1_15_ONE;
 }
 
 /** @} */ /* end of vmxdeck_wire_protocol */

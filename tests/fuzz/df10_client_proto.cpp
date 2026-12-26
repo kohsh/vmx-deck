@@ -163,8 +163,7 @@ checkProtoAndStateInvariants
     for (uint8_t i = 0U; i < state.deviceCount; ++i)
     {
         const auto &d = state.devices[i];
-        if ((d.volume > VMXDECK_UQ1_15_ONE) || (d.peak > VMXDECK_UQ1_15_ONE) ||
-            (d.peakHold > VMXDECK_UQ1_15_ONE))
+        if ((d.peak > VMXDECK_UQ1_15_ONE) || (d.peakHold > VMXDECK_UQ1_15_ONE))
         {
             std::abort();
         }
@@ -174,8 +173,7 @@ checkProtoAndStateInvariants
     for (uint8_t i = 0U; i < state.sessionCount; ++i)
     {
         const auto &s = state.sessions[i];
-        if ((s.volume > VMXDECK_UQ1_15_ONE) || (s.peak > VMXDECK_UQ1_15_ONE) ||
-            (s.peakHold > VMXDECK_UQ1_15_ONE))
+        if ((s.peak > VMXDECK_UQ1_15_ONE) || (s.peakHold > VMXDECK_UQ1_15_ONE))
         {
             std::abort();
         }

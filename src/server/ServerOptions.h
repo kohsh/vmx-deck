@@ -47,8 +47,9 @@ struct ServerOptions
     std::string pairingFile; /**< `--pairing-file`; empty keeps paired
                                   clients in memory only. */
     bool        bRequirePairing = true; /**< False with `--no-pairing`. */
-    std::string hostKeyFile;    /**< `--host-key-file`; empty makes a new host
+    std::string hostKeyFile; /**< `--host-key-file`; empty makes a new host
                                   key every run. */
+    uint32_t    maxVolumePercent = 100U; /**< `--max-volume`: 100 to 150. */
     std::string appVolumesFile; /**< `--app-volumes-file`; empty doesn't
                                      remember app volumes. */
 };

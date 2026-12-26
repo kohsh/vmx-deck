@@ -1084,6 +1084,7 @@ ClientHost::Impl::addClient
     vmxdeck::server::ServerSessionConfig sessionCfg;
     sessionCfg.defaultPeakPeriod   = config.defaultPeakPeriod;
     sessionCfg.heartbeatTimeout    = config.heartbeatTimeout;
+    sessionCfg.maxVolume           = config.maxVolume;
     sessionCfg.clock               = config.clock;
     sessionCfg.bManualHousekeeping = config.bManualHousekeeping;
     sessionCfg.logCallback         = logFn;

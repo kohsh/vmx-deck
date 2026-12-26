@@ -121,6 +121,14 @@ main {
   text-overflow: ellipsis;
 }
 .name .value { color: var(--muted); font-variant-numeric: tabular-nums; }
+/* Above 100 %, which only some computers allow. */
+.name .value.loud {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  border-radius: 4px;
+  padding: 0 4px;
+  font-weight: 600;
+}
 
 input[type="range"] {
   grid-area: fader;

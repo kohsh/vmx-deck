@@ -243,6 +243,18 @@ vmxDeckClientProtoRequestHelloNow
     return bSent || pProto->bStateDirty;
 }
 
+vmxDeckUq115_t
+vmxDeckClientProtoVolumeLimit
+(
+    const vmxDeckClientProto_t *pProto
+)
+{
+    return ((pProto != NULL) && ((pProto->serverCapabilities &
+                                  VMXDECK_SERVER_CAP_VOLUME_ABOVE_ONE) != 0U))
+               ? VMXDECK_VOLUME_LIMIT_ABOVE_ONE
+               : VMXDECK_UQ1_15_ONE;
+}
+
 void
 vmxDeckClientProtoRequestVolume
 (
@@ -258,7 +270,8 @@ vmxDeckClientProtoRequestVolume
         return;
     }
 
-    vmxDeckUq115_t clamped = vmxDeckUq115Clamp(volume);
+    vmxDeckUq115_t limit   = vmxDeckClientProtoVolumeLimit(pProto);
+    vmxDeckUq115_t clamped = (volume > limit) ? limit : volume;
 
     /*
      * Apply optimistically to local mirror so UI responds on the very next
@@ -619,7 +632,8 @@ s_sendClientHello
     msg.body.clientHello.maxFrameSize =
         (uint16_t)VMXDECK_MAX_ENCODED_FRAME_SIZE;
     msg.body.clientHello.requestedPeakPeriodMs = pProto->requestedPeakPeriodMs;
-    msg.body.clientHello.capabilities          = pProto->capabilities;
+    msg.body.clientHello.capabilities =
+        pProto->capabilities | VMXDECK_CLIENT_CAP_VOLUME_ABOVE_ONE;
 
     pProto->lastHelloTxMs = nowMs;
     if (pProto->linkState == VMXDECK_LINK_DISCONNECTED)
@@ -643,7 +657,8 @@ s_sendClientInfo
     msg.header.flags                      = VMXDECK_FLAG_NONE;
     msg.body.clientInfo.firmwareVersion   = pProto->firmwareVersion;
     msg.body.clientInfo.bootloaderVersion = pProto->bootloaderVersion;
-    msg.body.clientInfo.capabilities      = pProto->capabilities;
+    msg.body.clientInfo.capabilities =
+        pProto->capabilities | VMXDECK_CLIENT_CAP_VOLUME_ABOVE_ONE;
     if ((pProto->serverCapabilities & VMXDECK_SERVER_CAP_CLIENT_BOARD) != 0U)
     {
         msg.body.clientInfo.bHasBoardInfo = true;
@@ -671,7 +686,7 @@ s_flushPendingVolume
                                     : (uint8_t)VMXDECK_MSG_SET_SESSION_VOLUME;
     msg.header.flags          = VMXDECK_FLAG_NONE;
     msg.body.setVolume.handle = pProto->volPendingHandle;
-    msg.body.setVolume.volume = vmxDeckUq115Clamp(pProto->volPendingValue);
+    msg.body.setVolume.volume = pProto->volPendingValue;
 
     pProto->bVolPending = false;
     pProto->lastVolTxMs = nowMs;
@@ -948,14 +963,14 @@ s_applyHostVolume
         handle  = pMsg->body.deviceUpdated.deviceHandle;
         bHasVol = (pMsg->body.deviceUpdated.fieldMask &
                    VMXDECK_DEV_FIELD_VOLUME) != 0U;
-        hostVol = vmxDeckUq115Clamp(pMsg->body.deviceUpdated.volume);
+        hostVol = pMsg->body.deviceUpdated.volume;
     }
     else
     {
         handle  = pMsg->body.sessionUpdated.sessionHandle;
         bHasVol = (pMsg->body.sessionUpdated.fieldMask &
                    VMXDECK_SESS_FIELD_VOLUME) != 0U;
-        hostVol = vmxDeckUq115Clamp(pMsg->body.sessionUpdated.volume);
+        hostVol = pMsg->body.sessionUpdated.volume;
     }
 
     bool bHeld = bHasVol && pProto->bVolHeld &&
