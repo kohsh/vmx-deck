@@ -13,6 +13,8 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
   refused it for as long as a third one had it open.
 - **server:** `--web` on a port that is taken fails and says so. It claimed to
   be listening, on port 0, or on Windows shared the port with the other program.
+- **server (Windows):** `--tcp` no longer shares a port that another program
+  listens on.
 - **simulator (Linux):** The front panel's title is readable. Without a display
   the panel says so, where it ran without ever showing a window, and the build
   asks for the headers that a window needs.
@@ -27,7 +29,7 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
 
 ### Changed
 
-- **deps:** Update to vmx `v0.6.1` and Embr `v2.6.6`.
+- **deps:** Update to vmx `v0.6.1` and Embr `v2.6.7`.
 - **tests:** The installer, the USB permission check, serial ports on Linux and
   a taken web port are tested.
 
