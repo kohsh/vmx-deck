@@ -17,5 +17,6 @@ Long-form plans that AI agents have already **executed** during this project. Th
 | [`multi_board_plan.md`](multi_board_plan.md) | Five more deck boards on Embr v2.x: STM32G474CE, Raspberry Pi Pico 2 (RP2350 ARM and RISC-V), ESP32-P4 and ESP32-S3, with their bootloaders, Renode twins and e2e suites, multi-board app updates, the six-board CI matrix and multi-board releases (vmx-deck v2.5.0). The hardware bench bring-up (section 5) is still open |
 | [`licensing_compliance_plan.md`](licensing_compliance_plan.md) | Every release artifact carries the full licence text of what it ships, and `package.py license-check` refuses one that does not, checked by a release dry run on all platforms |
 | [`fuzzing_plan.md`](fuzzing_plan.md) | Fuzzers for the wire protocol, the server's sessions and web checks, the deck's client code, convergence, and local input (DF-01 to DF-17), with corpus replay in CTest and CI workflows |
+| [`linux_plan.md`](linux_plan.md) | The Linux server on vmx's PulseAudio and PipeWire backend, volumes above 100 % with a capability bit each way, and `server --install`, with an execution record |
 
 When a plan in [`../future_work/`](../future_work/) is fully executed, move it here and add a row.

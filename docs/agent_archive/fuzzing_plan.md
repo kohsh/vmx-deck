@@ -3,7 +3,7 @@
 **Status:** built (2026-12-25): DF-01 to DF-17 run in CI for 30 seconds on every
 pull request and for an hour each week. DF-04 ran for
 eight hours on 2026-12-25, 276 million inputs, without a finding. The first
-hour-long runs in CI are still to come. Fuzzing found that a change made while a
+hour-long runs in CI, the same day, found nothing in any of the 17 targets. Fuzzing found that a change made while a
 snapshot was being sent could reach the deck before it, which then undid the
 change; `ServerSessionTest.AChangeDuringASnapshotArrivesAfterIt` covers it. Two more
 fixes followed from the work: a deck that lost the end of a snapshot, or items

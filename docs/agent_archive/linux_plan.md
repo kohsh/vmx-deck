@@ -1,8 +1,22 @@
 # Linux Plan: VMX Deck
 
-**Status:** agreed 2026-12-25; not started. It needs phases 1 to 3 of
+**Status:** done, released as 0.7.0 with vmx 0.6.0 (2026-12-26). It built on
 [vmx's Linux backend plan](https://github.com/kohsh/vmx/blob/main/docs/future_work/linux_backend_plan.md).
-Both are released together.
+
+What changed on the way:
+
+- **USB access goes by name.** Decks use their chip makers' USB numbers, which
+  many devices share, so the udev rule matches "VMX Deck" instead.
+- **The option has no live switch.** `--max-volume` is read at the start; to
+  change it, run `--install` again. Nothing has to say hello again.
+- **The web mixer is for this computer only** after a plain `--install`.
+- **The release is built on Ubuntu 22.04.** The 0.6.4 download needed glibc
+  2.42 and started only on the newest distributions.
+- **By hand, in the virtual machine:** a USB deck simulated by the kernel's
+  gadget driver took the place of a Black Pill passed through, as none was
+  plugged in. So a real deck on a real Linux PC is still to be tried.
+- **`--install` was tried on Ubuntu 24.04.** On 22.04 and Debian 12 the server
+  itself ran; Fedora wasn't tried.
 
 The Linux server is published today but only works with `--mock-mixer`: vmx has
 no Linux backend, so it stops at start otherwise. The goal is someone's
