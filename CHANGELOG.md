@@ -29,7 +29,7 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
 
 ### Changed
 
-- **deps:** Update to vmx `v0.6.1` and Embr `v2.6.7`.
+- **deps:** Update to VMX `v0.6.1` and Embr `v2.6.7`.
 - **tests:** The installer, the USB permission check, serial ports on Linux and
   a taken web port are tested.
 
@@ -60,7 +60,7 @@ VMX Deck now works on Linux.
 
 - **server, apps:** With more devices or apps than a deck can hold, it now gets
   the default device and those playing first.
-- **deps:** Update to vmx `v0.6.0`.
+- **deps:** Update to VMX `v0.6.0`.
 
 ### Fixed
 
@@ -86,7 +86,7 @@ VMX Deck now works on Linux.
 
 ### Changed
 
-- **deps:** Update to Embr `v2.6.5` and vmx `v0.5.4`, which come with bills of
+- **deps:** Update to Embr `v2.6.5` and VMX `v0.5.4`, which come with bills of
   materials of their own. Fetched libraries and GitHub Actions are pinned to
   commits.
 
@@ -116,7 +116,7 @@ VMX Deck now works on Linux.
 
 ### Changed
 
-- **deps:** Update to Embr `v2.6.4` and vmx `v0.5.3`. In vmx, an observer that
+- **deps:** Update to Embr `v2.6.4` and VMX `v0.5.3`. In VMX, an observer that
   throws no longer costs the others their first notifications, and on Windows
   a program's description is read with every offset checked.
 
@@ -228,7 +228,7 @@ VMX Deck now works on Linux.
   (`com.apple.WebKit.GPU` / `com.apple.WebKit.WebContent`) so Safari, Mail,
   and Safari Web Apps display their real app icon instead of the generic XPC
   helper icon, and classify staged Cryptex system paths as transient
-  (vmx v0.5.2)
+  (VMX v0.5.2)
 
 ## 0.5.2 - 2026-12-16
 
@@ -246,10 +246,10 @@ VMX Deck now works on Linux.
 - **host:** Hide built-in macOS transient system daemons and CoreServices agents
   (e.g. `PowerChime`, `NotificationCenter`, `ControlCenter`, `avconferenced`,
   `heard`, `QuickLookUIService`, Siri/speech daemons) from the session list while
-  keeping their audio in the device peak meter (vmx v0.5.1)
+  keeping their audio in the device peak meter (VMX v0.5.1)
 - **host:** Resolve WebKit XPC helpers (`com.apple.WebKit.GPU`) to their host
   app on macOS so Safari and WKWebView apps appear under their own name, icon,
-  and volume memory key (vmx v0.5.1)
+  and volume memory key (VMX v0.5.1)
 
 ## 0.5.0 - 2026-12-14
 
@@ -287,7 +287,7 @@ VMX Deck now works on Linux.
 
 - **host:** System Sounds on macOS: alerts and sound effects are one "System
   Sounds" session with the Sound settings icon, always listed on the device
-  macOS plays them on (vmx v0.3.0)
+  macOS plays them on (VMX v0.3.0)
 
 ## 0.3.0 - 2026-12-12
 

@@ -62,7 +62,7 @@ and builds.
 CMake fetches every library with `FetchContent`, using an installed copy when
 there is one: Embr (which supplies the firmware HAL/OS/drivers/board/codec,
 Embr Boot, Embr Link, simulator libraries, Renode models, and toolchain CMake
-recipes), vmx, Asio, Monocypher, Nayuki QR Code generator, CLI11, fmt, FTXUI,
+recipes), VMX, Asio, Monocypher, Nayuki QR Code generator, CLI11, fmt, FTXUI,
 Crow, GoogleTest, SDL2, stm32-cmake, STM32CubeF4/G4 CMSIS and HAL, the
 Raspberry Pi Pico SDK, and FreeRTOS-Kernel (ESP-IDF is installed externally
 into `.espidf/`). On Windows the STM32 and RP2350 firmware builds work under

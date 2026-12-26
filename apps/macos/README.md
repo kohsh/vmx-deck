@@ -26,7 +26,7 @@ Windows. Transient built-in macOS system daemons (such as `PowerChime`,
 of the session list while still contributing to the device's peak meter, and
 WebKit XPC helpers (`com.apple.WebKit.GPU`/`WebContent`) are attributed back
 to their owning host app (Safari, Mail, Safari Web Apps) with its icon and
-volume memory key (via `vmx`). Each app's volume is remembered (in
+volume memory key (via VMX). Each app's volume is remembered (in
 `app-volumes.txt` in Application Support/VMX Deck) and set again when the app
 next plays, since macOS would otherwise start it at 100%.
 The settings window has four tabs: **General** (launch at login, the serial

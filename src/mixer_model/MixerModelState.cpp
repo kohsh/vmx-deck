@@ -1,7 +1,7 @@
 /**
  * @file MixerModelState.cpp
  * @ingroup vmxdeck_mixer_model
- * @brief Model, event queue and vmx bookkeeping behind
+ * @brief Model, event queue and VMX bookkeeping behind
  *        `vmxdeck::mixer_model::MixerModel`.
  */
 
@@ -680,7 +680,7 @@ MixerModelState::wake()
     }
     catch (...) // NOLINT(bugprone-empty-catch)
     {
-        // A throwing UI callback must not take down vmx's dispatch thread.
+        // A throwing UI callback must not take down VMX's dispatch thread.
     }
     --wakeDepthOnThread;
     {

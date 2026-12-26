@@ -1,7 +1,7 @@
 # Linux Plan: VMX Deck
 
-**Status:** done, released as 0.7.0 with vmx 0.6.0 (2026-12-26). It built on
-[vmx's Linux backend plan](https://github.com/kohsh/vmx/blob/main/docs/future_work/linux_backend_plan.md).
+**Status:** done, released as 0.7.0 with VMX 0.6.0 (2026-12-26). It built on
+[VMX's Linux backend plan](https://github.com/kohsh/vmx/blob/main/docs/future_work/linux_backend_plan.md).
 
 What changed on the way:
 
@@ -18,7 +18,7 @@ What changed on the way:
 - **`--install` was tried on Ubuntu 24.04.** On 22.04 and Debian 12 the server
   itself ran; Fedora wasn't tried.
 
-The Linux server is published today but only works with `--mock-mixer`: vmx has
+The Linux server is published today but only works with `--mock-mixer`: VMX has
 no Linux backend, so it stops at start otherwise. The goal is someone's
 everyday Linux PC with a deck on USB: install it once, plug in the deck, and
 turn the knob.
@@ -27,7 +27,7 @@ It has three parts: real audio, volumes above 100 %, and installing.
 
 ## 1. Real audio
 
-- The server uses vmx's Linux backend. `--mock-mixer` stays for testing.
+- The server uses VMX's Linux backend. `--mock-mixer` stays for testing.
 - If libpulse is missing, it says which package to install and exits. If the
   sound server isn't running yet, it starts with an empty mixer and waits.
 - The deck has room for 8 devices and 24 apps, and Linux can have more. The
@@ -35,7 +35,7 @@ It has three parts: real audio, volumes above 100 %, and installing.
 
 ## 2. Volumes above 100 %
 
-Linux allows it, macOS and Windows don't, and vmx's `maxVolume()` says which.
+Linux allows it, macOS and Windows don't, and VMX's `maxVolume()` says which.
 
 ### What the user sees
 
@@ -97,7 +97,7 @@ computer as well.
 
 | Phase | Work | Done when |
 | :-- | :-- | :-- |
-| 1 | The server on vmx's backend; the order of devices; messages | An end-to-end test in CI changes a real sink's volume from a test client |
+| 1 | The server on VMX's backend; the order of devices; messages | An end-to-end test in CI changes a real sink's volume from a test client |
 | 2 | Protocol bits, codec limits, server rules. Fuzz targets DF-01, DF-02, DF-04 to DF-06, DF-10, DF-11 and DF-14 with the new limits | Old deck with new server, and new deck with old server, both work. Each fuzz target finds a planted bug at the new limits |
 | 3 | The deck: the number, the stop at 100 %, both simulators. The web mixer | Golden pictures for 100, 101 and 150 %, muted and not. Renode runs on all six boards |
 | 4 | `--install`, `--uninstall`, the udev rule, the service | Works on fresh Ubuntu 22.04, Debian 12 and Fedora, and leaves nothing behind |

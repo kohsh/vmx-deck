@@ -37,7 +37,7 @@
       <stop offset="100%" stop-color="#0d152b"/>
     </linearGradient>
 
-    <!-- Luminous audio meter level gradient (aligned with vmx palette) -->
+    <!-- Luminous audio meter level gradient (aligned with VMX palette) -->
     <linearGradient id="level-fill" x1="0" y1="782" x2="0" y2="242" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#16a34a"/>
       <stop offset="28%" stop-color="#22c55e"/>

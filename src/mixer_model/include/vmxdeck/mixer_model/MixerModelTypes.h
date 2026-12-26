@@ -48,7 +48,7 @@ enum class ControlCapability : uint8_t
 /** @brief One output device. */
 struct Device
 {
-    std::string id;       /**< Stable vmx device id. */
+    std::string id;       /**< Stable VMX device id. */
     std::string name;     /**< Full display name. */
     std::string iconPath; /**< Icon path, if the OS provides one. */
     DeviceState state      = DeviceState::Unknown;
@@ -61,7 +61,7 @@ struct Device
 struct Session
 {
     std::string       deviceId; /**< The device it plays on. */
-    std::string       id;       /**< vmx session id, unique on its device. */
+    std::string       id;       /**< VMX session id, unique on its device. */
     uint32_t          processId = 0U;
     std::string       name;     /**< Full display name. */
     std::string       iconPath; /**< App icon path, if the OS provides one. */

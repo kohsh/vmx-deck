@@ -11,7 +11,7 @@ computer and every app playing on it, each with its own volume, mute and live
 level meter, and lets you control them from a menu bar or tray app, from a
 dedicated hardware deck with a screen and two knobs, or from a phone.
 
-It is built on [`vmx`](https://github.com/kohsh/vmx) (per-app volume control on
+It is built on [VMX](https://github.com/kohsh/vmx) (per-app volume control on
 macOS CoreAudio, Windows WASAPI, and PipeWire and PulseAudio on Linux) and [`Embr`](https://github.com/kohsh/embr)
 (the embedded firmware HAL, OS, drivers, board support, frame codec, USB
 bootloader, Embr Link encrypted networking and pairing, Renode digital-twin
@@ -131,7 +131,7 @@ macOS, apt, dnf or pacman on Linux, winget or Chocolatey on Windows):
 - **Apps:** Swift 6 (macOS), the .NET 10 SDK (Windows), Emscripten and Node (web mixer)
 - **Docs and code quality:** Doxygen and Graphviz, clang-format and clang-tidy
 
-CMake fetches the libraries itself (Embr, vmx, Asio, Monocypher, Nayuki QR Code
+CMake fetches the libraries itself (Embr, VMX, Asio, Monocypher, Nayuki QR Code
 generator, CLI11, fmt, FTXUI, Crow, GoogleTest, SDL2, FreeRTOS, STM32CubeF4/G4,
 and the Pico SDK), and the Arm/RISC-V toolchains too if they aren't installed
 (ESP-IDF installs into `.espidf/` via the workbench). Pass `--board <board>`

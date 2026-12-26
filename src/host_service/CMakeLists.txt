@@ -2,7 +2,7 @@
 # - vmxdeck_host_service (`vmxdeck::host_service`): ClientHost, the client side of the
 #   host apps and the CLI. Runs the serial (SerialPortWatcher), TCP
 #   (TcpListener) and web (WebListener) sources, gives each client its own VmxBridge and
-#   ServerSession on the shared vmx mixer, and keeps a pull-style status model
+#   ServerSession on the shared VMX mixer, and keeps a pull-style status model
 #   of the sources and clients.
 
 # ==== Dependencies (FetchContent / find_package) ==============================

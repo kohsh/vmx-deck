@@ -1,7 +1,7 @@
 /**
  * @file DeviceAdapter.cpp
  * @ingroup vmxdeck_mixer_model
- * @brief vmx device observer for `vmxdeck::mixer_model::MixerModelState`.
+ * @brief VMX device observer for `vmxdeck::mixer_model::MixerModelState`.
  */
 
 /* ==== Application Includes ================================================ */

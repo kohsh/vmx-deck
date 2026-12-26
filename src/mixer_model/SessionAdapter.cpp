@@ -1,7 +1,7 @@
 /**
  * @file SessionAdapter.cpp
  * @ingroup vmxdeck_mixer_model
- * @brief vmx session observer for `vmxdeck::mixer_model::MixerModelState`.
+ * @brief VMX session observer for `vmxdeck::mixer_model::MixerModelState`.
  */
 
 /* ==== Application Includes ================================================ */

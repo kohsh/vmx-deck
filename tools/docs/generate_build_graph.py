@@ -73,7 +73,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     ext_rtos = add(Box("ext_rtos", 196, 1304, 210, 84, "FreeRTOS-Kernel V11.3.3", "CM4F · CM33 · RV32 · ESP-IDF", "EXT (FW)", "external", True))
     ext_stm = add(Box("ext_stm", 448, 1304, 222, 84, "STM32 · Pico · ESP-IDF", "arm · riscv32 · xtensa", "EXT (FW)", "external", True))
     ext_sdl = add(Box("ext_sdl", 1310, 1304, 148, 84, "SDL2 2.32.10", "Desktop GUI (or Sys)", "EXT (HOST)", "external", True))
-    ext_vmx = add(Box("ext_vmx", 1470, 1304, 208, 84, "vmx v0.5.4 (vmx::core)", "CoreAudio · WASAPI bridge", "EXT (HOST)", "external", True))
+    ext_vmx = add(Box("ext_vmx", 1470, 1304, 208, 84, "VMX v0.6.1 (vmx::core)", "CoreAudio · WASAPI · Pulse", "EXT (HOST)", "external", True))
     ext_asio = add(Box("ext_asio", 1690, 1304, 206, 84, "Standalone Asio 1.36.0", "Threads · IOKit / setupapi", "EXT (HOST)", "external", True))
     ext_cli = add(Box("ext_cli", 1908, 1304, 166, 84, "CLI11 & fmt", "v2.7.2 · 12.2.1 (shared)", "EXT (HOST)", "external", True))
     ext_ftxui = add(Box("ext_ftxui", 2086, 1304, 148, 84, "FTXUI v6.1.9", "Interactive TUI", "EXT (HOST)", "external", True))
@@ -84,7 +84,7 @@ def build_diagram() -> tuple[list[Box], list[Net], list[tuple[str, str, int, int
     hal_if = add(Box("hal_if", 780, 1086, 232, 84, "embr::hal", "gpio | pwm | qtim | spi | uart | usb", "INTERFACE (C11)", "shared"))
     wp = add(Box("wp", 1048, 1086, 255, 84, "vmxdeck::wire_protocol", "frame (embr::codec) · codec · vmx_if", "STATIC (C11)", "shared"))
     transport = add(Box("transport", 1518, 1086, 250, 84, "embr::link_* (Embr)", "TCP · serial · secure · pairing", "STATIC (C11/C++20)", "host"))
-    vmx_mock = add(Box("vmx_mock", 2530, 1086, 220, 84, "vmx::mock (from vmx)", "MockVolumeMixer · fakes", "EXT (HOST)", "external", True))
+    vmx_mock = add(Box("vmx_mock", 2530, 1086, 220, 84, "vmx::mock (from VMX)", "MockVolumeMixer · fakes", "EXT (HOST)", "external", True))
 
     # ---- Tier 2: Concrete Backends & Core Libraries (y = 854, h = 84) -------
     client_os = add(Box("client_os", 196, 854, 202, 84, "embr::os_backend", "os_freertos | os_espidf | os", "STATIC (FW)", "firmware"))

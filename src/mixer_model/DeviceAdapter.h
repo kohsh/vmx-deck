@@ -18,7 +18,7 @@ namespace vmxdeck::mixer_model
 
 class MixerModelState;
 
-/** @brief vmx device observer reporting into a weakly held state. */
+/** @brief VMX device observer reporting into a weakly held state. */
 class DeviceAdapter final : public vmx::AudioDevice::Observer
 {
   public:

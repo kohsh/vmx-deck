@@ -422,7 +422,7 @@ TEST(
 )
 {
     // Regression: ServerSession::stop() clears the bridge callback and may then
-    // be destroyed. setEventCallback() must not return while a vmx
+    // be destroyed. setEventCallback() must not return while a VMX
     // notification thread is still inside the previous callback, or that
     // thread runs on a destroyed ServerSession (TSan heap-use-after-free).
     const auto pMixer = std::make_shared<FakeVolumeMixer>();

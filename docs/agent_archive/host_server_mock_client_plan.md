@@ -71,7 +71,7 @@ stateDiagram-v2
 ```
 
 - **Server stays alive across client restarts:** `vmx::VolumeMixer` remains active continuously so OS audio state is always warm.
-- **Peak sampling gating:** When `Disconnected`, the server pauses `vmx` peak sampling (`0ms`) and restores the configured `--peakSamplingPeriod` once a client completes the handshake.
+- **Peak sampling gating:** When `Disconnected`, the server pauses VMX peak sampling (`0ms`) and restores the configured `--peakSamplingPeriod` once a client completes the handshake.
 - **Atomic full resync:** On every `CLIENT_HELLO` (or explicit `REQUEST_SNAPSHOT`), the server sends `SNAPSHOT_BEGIN`, all current devices and sessions, and `SNAPSHOT_END`, then resumes incremental deltas.
 
 ### 2. Wire Protocol & Framing (`vso_protocol`, Pure C11)
@@ -79,11 +79,11 @@ stateDiagram-v2
 - **Framing:** **COBS** (Consistent Overhead Byte Stuffing) with `0x00` frame delimiter + **CRC-16/CCITT-FALSE** over header + payload.
   - Self-synchronizing after garbage bytes, partial reads, or mid-frame disconnects.
   - Fixed max frame size (`VSO_MAX_FRAME_SIZE = 512` bytes) so future STM32 firmware needs zero dynamic allocation.
-- **Compact Numeric Handles:** `vmx` device/session IDs are long OS strings (WASAPI GUIDs / CoreAudio UIDs). `VmxBridge` assigns compact monotonic `uint16_t` handles (`device_handle`, `session_handle`) and maps them bidirectionally so wire traffic stays tiny and stale commands from removed handles cleanly return `NACK(NotFound)`.
+- **Compact Numeric Handles:** VMX device/session IDs are long OS strings (WASAPI GUIDs / CoreAudio UIDs). `VmxBridge` assigns compact monotonic `uint16_t` handles (`device_handle`, `session_handle`) and maps them bidirectionally so wire traffic stays tiny and stale commands from removed handles cleanly return `NACK(NotFound)`.
 - **Fixed-Point Volume & Peak (`UQ1.15`):** Normalized `[0.0, 1.0]` values are encoded as `uint16_t` in **UQ1.15** format (`0x0000` = `0.0`, `0x8000` = `32768` = `1.0`, clamping inputs to `[0, 32768]`). Gives exact `0.0` and `1.0`, 15 bits of fractional precision (`~0.003%`), half the wire size of `float`, and shift-friendly math on STM32.
-- **Message Set (covers full `vmx` v0.2.0 surface):**
+- **Message Set (covers full VMX v0.2.0 surface):**
   - **Link/Session:** `CLIENT_HELLO`, `SERVER_HELLO`, `PING`, `PONG`, `REQUEST_SNAPSHOT`, `SNAPSHOT_BEGIN`, `SNAPSHOT_END`, `ACK`, `NACK`
-  - **Server → Client (`vmx` state):**
+  - **Server → Client (VMX state):**
     - `DEVICE_ADDED` (handle, state, is_default, volume `uq1_15`, muted, truncated UTF-8 name)
     - `DEVICE_REMOVED` (handle)
     - `DEVICE_UPDATED` (handle + field bitmask for name/state/default/volume/muted)
@@ -150,7 +150,7 @@ Preserve existing `README.md` invocations while adding mock client and tests:
 3. Wire [src/server/main.cpp](file:///Users/kyle/Desktop/vmx-serial-observer/src/server/main.cpp):
    - CLI options: `--tcp <port>` or `--serial <path>` + `--baud <rate>`, `--peakSamplingPeriod <ms>`, `--heartbeatTimeout <ms>`, `--verbose`.
    - Clean `SIGINT`/`SIGTERM` shutdown.
-4. Add GoogleTest suite exercising `ServerSession` + a fake `vmx` mixer over `InMemoryTransport` (handshake, snapshot, volume/mute round-trips, heartbeat timeout, unsolicited `CLIENT_HELLO` resync, stale handles).
+4. Add GoogleTest suite exercising `ServerSession` + a fake VMX mixer over `InMemoryTransport` (handshake, snapshot, volume/mute round-trips, heartbeat timeout, unsolicited `CLIENT_HELLO` resync, stale handles).
 
 ### Phase 4 — Mock Client Core (`ClientModel`) + Headless/Scripted Mode
 1. Implement `ClientModel` in `src/mock_client/`:
@@ -167,7 +167,7 @@ Preserve existing `README.md` invocations while adding mock client and tests:
    - *(On macOS)* Add a Python `os.openpty()` integration test launching `server --serial <pty>` and `mock_client --serial <pty>` to verify the real `SerialTransport` end-to-end.
 
 ### Phase 5 — Mock Client Interactive FTXUI Front-End
-1. Add FTXUI via `FetchContent` (matching `vmx`'s `examples/ftxui-observer` pattern).
+1. Add FTXUI via `FetchContent` (matching VMX's `examples/ftxui-observer` pattern).
 2. Build interactive UI views on top of `ClientModel`:
    - **Connection & Protocol Header:** Link state (`CONNECTED`/`DISCONNECTED`), transport endpoint, frames TX/RX, CRC/framing errors, heartbeat RTT, hotkeys (`r` resync, `c` disconnect/reconnect, `q` quit).
    - **Audio Mixer Panel:** Devices and child sessions with live peak bars, volume sliders, mute toggles, default-device indicator, and `ControlCapability` indicator (e.g., macOS TCC status).

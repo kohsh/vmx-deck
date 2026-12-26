@@ -15,7 +15,7 @@ web mixer, with the same settings in the same four tabs (**General**, **Devices*
 any deck under its bootloader can take the bundled firmware or another
 release whatever it runs, **Network** and **Paired Devices**; see
 [Security](../../docs/topics/security.md)). Per-app volumes are remembered
-natively by Windows' audio engine (unlike macOS, where `vmx` persists them in
+natively by Windows' audio engine (unlike macOS, where VMX persists them in
 `app-volumes.txt`).
 
 ![The tray flyout](../../docs/windows_tray.png)
