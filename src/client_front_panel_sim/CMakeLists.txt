@@ -40,6 +40,21 @@ if(NOT SDL2_FOUND)
       NO_DEFAULT_PATH
     )
   else()
+    # Without these headers SDL2 builds all the same, but knows no display: the
+    # panel would run without ever showing a window. X11 also covers Wayland
+    # desktops, through XWayland.
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      find_path(VMXDECK_X11_INCLUDE_DIR X11/Xlib.h)
+      find_path(VMXDECK_XEXT_INCLUDE_DIR X11/extensions/Xext.h)
+      if(NOT VMXDECK_X11_INCLUDE_DIR OR NOT VMXDECK_XEXT_INCLUDE_DIR)
+        message(FATAL_ERROR
+          "The front-panel simulator needs X11's headers to show a window. Install "
+          "libx11-dev and libxext-dev (Debian, Ubuntu), libX11-devel and "
+          "libXext-devel (Fedora) or libx11 and libxext (Arch), or configure with "
+          "-DVMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM=OFF to build without it.")
+      endif()
+    endif()
+
     message(STATUS "SDL2 not found locally; fetching and building static SDL2 ${_vmxdeck_sdl2_version} via FetchContent.")
     set(SDL_SHARED OFF CACHE BOOL "" FORCE)
     set(SDL_STATIC ON CACHE BOOL "" FORCE)

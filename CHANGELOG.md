@@ -3,6 +3,34 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## 0.7.1 - 2026-12-26
+
+### Fixed
+
+- **server (Linux):** An app that moves to another output while a deck or the
+  web mixer shows its level no longer stays on the old device.
+- **server (Linux):** After a program let go of a deck's port, another could be
+  refused it for as long as a third one had it open.
+- **server:** `--web` on a port that is taken fails and says so. It claimed to
+  be listening, on port 0.
+- **simulator (Linux):** The front panel's title is readable. Without a display
+  the panel says so, where it ran without ever showing a window, and the build
+  asks for the headers that a window needs.
+- **workbench (Linux):** It checks for and installs the headers of libpulse and
+  X11, and no longer accepts a clang-format, clang-tidy, Doxygen or Node that is
+  too old. Without Git it says so.
+
+### Added
+
+- **workbench (Linux):** `linux-install`, `linux-uninstall` and
+  `linux-mixer-test`, in the menu and as recipes.
+
+### Changed
+
+- **deps:** Update to vmx `v0.6.1` and Embr `v2.6.6`.
+- **tests:** The installer, the USB permission check, serial ports on Linux and
+  a taken web port are tested.
+
 ## 0.7.0 - 2026-12-26
 
 VMX Deck now works on Linux.

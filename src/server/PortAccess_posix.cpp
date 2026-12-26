@@ -8,7 +8,6 @@
 #include "PortAccess.h"
 
 /* ==== Library Includes ==================================================== */
-#include <embr/link/serial/SerialDiscovery.h>
 #include <vmxdeck/host_service/ClientHost.h>
 
 /* ==== System Includes ===================================================== */
@@ -23,11 +22,14 @@ namespace vmxdeck::server
 /* ==== Public Function Implementations ===================================== */
 
 std::vector<std::string>
-decksWithoutAccess()
+decksWithoutAccess
+(
+    const std::vector<embr::link::SerialPortInfo> &ports
+)
 {
     std::vector<std::string> refused;
     const auto criteria = vmxdeck::host_service::vmxDeckDeviceCriteria();
-    for (const auto &port : embr::link::enumerateSerialPorts())
+    for (const auto &port : ports)
     {
         if ((embr::link::scoreSerialPort(port, criteria) > 0) &&
             (access(port.port.c_str(), R_OK | W_OK) != 0) && (errno == EACCES))

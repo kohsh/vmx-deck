@@ -14,6 +14,7 @@ another mixer.
 import re
 import subprocess
 import sys
+import time
 
 from test_tcp_lifecycle import start_reader, wait_for_line
 
@@ -26,6 +27,27 @@ def pactl(*args):
 
 def sink_volume():
     return int(re.search(r"(\d+)%", pactl("get-sink-volume", SINK))[1])
+
+
+def make_default():
+    """Makes the device the default one. PipeWire refuses until its session manager is up,
+    which can be a moment after the server itself answers."""
+    for _ in range(50):
+        if subprocess.run(["pactl", "set-default-sink", SINK], capture_output=True).returncode == 0:
+            return
+        time.sleep(0.2)
+    raise AssertionError("the sound server doesn't accept a default device")
+
+
+def settle_volume(percent):
+    """Sets the device's volume and makes sure it lasts: on a busy machine PipeWire can
+    replace a volume set right after the device appeared with the device's default."""
+    for _ in range(10):
+        pactl("set-sink-volume", SINK, f"{percent}%")
+        time.sleep(0.5)
+        if sink_volume() == percent:
+            return
+    raise AssertionError(f"the sound server doesn't keep {percent} %")
 
 
 class Session:
@@ -58,8 +80,9 @@ class Session:
 def main():
     server, client = sys.argv[1:3]
     pactl("load-module", "module-null-sink", f"sink_name={SINK}", "sink_properties=device.description=Test-Speakers")
-    pactl("set-default-sink", SINK)
-    pactl("set-sink-volume", SINK, "130%")
+    make_default()
+    time.sleep(0.5)
+    settle_volume(130)
 
     with Session(server, client) as session:
         device = session.expect(r'DEVICE_ADDED #(\d+) "Test-Speakers" vol=130\.0% \[DEFAULT\]')[1]

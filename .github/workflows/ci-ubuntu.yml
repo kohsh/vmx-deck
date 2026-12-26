@@ -117,7 +117,7 @@ jobs:
       - name: Install libpulse's headers
         run: |
           sudo apt-get update -qq || echo "::warning::apt-get update failed; installing from the cached package lists"
-          sudo apt-get install -y -qq --no-install-recommends libpulse-dev
+          sudo apt-get install -y -qq --no-install-recommends libpulse-dev libx11-dev libxext-dev
 
       - name: Install ccache
         run: |
@@ -185,7 +185,7 @@ jobs:
         run: |
           python -m pip install clang-format==23.1.5 clang-tidy==23.1.6
           sudo apt-get update -qq || echo "::warning::apt-get update failed; installing from the cached package lists"
-          sudo apt-get install -y -qq ccache libpulse-dev
+          sudo apt-get install -y -qq ccache libpulse-dev libx11-dev libxext-dev
           clang-format --version
           clang-tidy --version
 

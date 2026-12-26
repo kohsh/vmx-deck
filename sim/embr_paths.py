@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -30,6 +32,9 @@ def embr_source_dir() -> Path:
     env = os.environ.get("EMBR_SOURCE_DIR")
     if env:
         return Path(env).resolve()
+    if shutil.which("git") is None:
+        how = "with your package manager, e.g. `sudo apt install git`" if sys.platform == "linux" else "from https://git-scm.com"
+        sys.exit(f"Git isn't installed, and everything here needs it. Install it {how}.")
     src = REPO / ".embr" / "src"
     tag = pinned_tag()
     if not (src / "renode").is_dir():
@@ -61,8 +66,6 @@ def renode_path_add() -> str:
 
 def import_embr() -> Path:
     """Puts Embr's Python (python/embr) on sys.path; Embr's source directory."""
-    import sys
-
     src = embr_source_dir()
     python = str(src / "python")
     if python not in sys.path:

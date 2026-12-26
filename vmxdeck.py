@@ -59,6 +59,7 @@ from embr.workbench.packs.quality import (  # noqa: E402
     run_lint,
 )
 from embr.workbench.tools import (  # noqa: E402
+    ARCH,
     IS_LINUX,
     IS_MACOS,
     IS_WINDOWS,
@@ -67,8 +68,11 @@ from embr.workbench.tools import (  # noqa: E402
     build_child_env,
     cmd_version,
     configure_and_build_preset,
+    detect_linux_pkg_manager,
+    doxygen_problem,
     find_brew_prefix,
     find_built_binary,
+    find_doxygen,
     find_emscripten,
     find_espidf,
     find_flash_tools,
@@ -293,7 +297,80 @@ def _install_dotnet(_config: WorkbenchConfig) -> None:
         print(c_green("  Windows app toolchain ready (.NET SDK, Visual Studio C++/CLI, CMake)."))
 
 
+# What host builds need on Linux beside the compiler: (header, its package for apt-get, dnf and pacman)
+LINUX_HEADERS = (
+    ("pulse/pulseaudio.h", ("libpulse-dev", "pulseaudio-libs-devel", "libpulse")),  # vmx
+    ("X11/Xlib.h", ("libx11-dev", "libX11-devel", "libx11")),  # The front panel's SDL2
+    ("X11/extensions/Xext.h", ("libxext-dev", "libXext-devel", "libxext")),
+)
+# What Integration.LinuxMixer runs: (command, its package for each)
+LINUX_SOUND_TOOLS = (
+    ("pipewire", ("pipewire", "pipewire", "pipewire")),
+    ("pipewire-pulse", ("pipewire-pulse", "pipewire-pulseaudio", "pipewire-pulse")),
+    ("wireplumber", ("wireplumber", "wireplumber", "wireplumber")),
+    ("pactl", ("pulseaudio-utils", "pulseaudio-utils", "libpulse")),
+    ("dbus-run-session", ("dbus-daemon", "dbus-daemon", "dbus")),
+)
+
+
+def _missing_linux_headers() -> list[tuple[str, tuple[str, str, str]]]:
+    return [entry for entry in LINUX_HEADERS if not (Path("/usr/include") / entry[0]).is_file()]
+
+
+def _check_linux_headers(_config: WorkbenchConfig, _search_path: str) -> PrereqStatus:
+    missing = _missing_linux_headers()
+    return PrereqStatus(
+        "linux_headers",
+        "libpulse + X11 headers (host builds)",
+        "core",
+        not missing,
+        path="/usr/include",
+        version="" if missing else "libpulse, Xlib, Xext",
+        note=f"missing {', '.join(header for header, _ in missing)}" if missing else "",
+    )
+
+
+def _check_linux_sound(_config: WorkbenchConfig, search_path: str) -> PrereqStatus:
+    missing = [tool for tool, _ in LINUX_SOUND_TOOLS if not shutil.which(tool, path=search_path)]
+    return PrereqStatus(
+        "linux_sound",
+        "PipeWire + pactl (Linux mixer test)",
+        "optional",
+        not missing,
+        path=shutil.which("pipewire", path=search_path) or "",
+        version="" if missing else "pipewire, wireplumber, pactl",
+        note=f"Optional (Integration.LinuxMixer is skipped without: {', '.join(missing)})" if missing else "",
+    )
+
+
+def _install_linux_packages(packages: list[tuple[str, str, str]]) -> None:
+    commands = {
+        "apt-get": ["sudo", "apt-get", "install", "-y"],
+        "dnf": ["sudo", "dnf", "install", "-y"],
+        "pacman": ["sudo", "pacman", "-S", "--needed", "--noconfirm"],
+    }
+    manager = detect_linux_pkg_manager()
+    if manager is None:
+        print(c_yellow("  Unrecognized Linux package manager; docs/topics/development.md names the packages."))
+        return
+    if manager == "apt-get":
+        run_cmd_live(["sudo", "apt-get", "update"])
+    column = list(commands).index(manager)
+    run_cmd_live([*commands[manager], *dict.fromkeys(names[column] for names in packages)])
+
+
+def _install_linux_headers(_config: WorkbenchConfig) -> None:
+    _install_linux_packages([names for _, names in _missing_linux_headers()])
+
+
+def _install_linux_sound(_config: WorkbenchConfig) -> None:
+    _install_linux_packages([names for tool, names in LINUX_SOUND_TOOLS if not shutil.which(tool)])
+
+
 PREREQS = PrereqRegistry().add_standard(renode_category="emulation")
+if IS_LINUX:
+    PREREQS.add(PrereqSpec("linux_headers", _check_linux_headers, _install_linux_headers))
+    PREREQS.add(PrereqSpec("linux_sound", _check_linux_sound, _install_linux_sound))
 if IS_MACOS:
     PREREQS.add(PrereqSpec("swift", _check_swift, _install_swift))
 if IS_WINDOWS:
@@ -765,6 +842,31 @@ def recipe_web_mixer(host_preset: str, mock_mixer: bool = True, port: str = "808
         return 0
 
 
+def recipe_linux_server(uninstall: bool = False) -> int:
+    """Installs this tree's server as the desktop's, or removes it (`server --install`)."""
+    if not IS_LINUX:
+        print(c_red("  `server --install` is for Linux; macOS and Windows have their apps."))
+        return 1
+    preset = "host-release"
+    if not uninstall and not configure_and_build_preset(preset):
+        return 1
+    server = find_built_binary(preset, "src/server", "server") or Path.home() / ".local/bin/vmxdeck-server"
+    if not server.exists():
+        print(c_yellow("  No server is installed."))
+        return 0
+    return run_cmd_live([str(server), "--uninstall" if uninstall else "--install"])
+
+
+def recipe_linux_mixer_test(host_preset: str) -> int:
+    """The server against real, private sound servers with virtual devices."""
+    if not IS_LINUX:
+        print(c_red("  The Linux mixer test runs only on Linux."))
+        return 1
+    if not configure_and_build_preset(host_preset):
+        return 1
+    return run_cmd_live(["ctest", "--preset", host_preset, "-R", "Integration.LinuxMixer", "--output-on-failure"])
+
+
 def recipe_macos_app(open_app: bool = False) -> int:
     if sys.platform != "darwin":
         print(c_red("  The macOS app builds only on macOS."))
@@ -1114,6 +1216,12 @@ def recipe_gate(host_preset: str, fw_preset: str, sanitizers: bool = False, boar
             return 0
         return recipe_web_test()
 
+    def docs() -> int:
+        if IS_LINUX and ARCH not in ("x86_64", "amd64") and doxygen_problem(find_doxygen(env.get("PATH"))):
+            print(c_yellow("  No recent Doxygen for this processor: skipping the docs (CI's `Docs` builds them)."))
+            return 0
+        return recipe_doxygen(open_browser=False)
+
     steps: list[tuple[str, Callable[[], int]]] = [
         ("format-check", lambda: run_format(CONFIG, check_only=True, formatter_script=FORMATTER_SCRIPT)),
         (fw_debug, lambda: build_preset(CONFIG, fw_debug)),
@@ -1125,7 +1233,7 @@ def recipe_gate(host_preset: str, fw_preset: str, sanitizers: bool = False, boar
         (f"{host_preset} (Ninja) and its tests", lambda: build_and_test_ninja(CONFIG, host_preset, run_tests=True)),
         ("Renode e2e", lambda: recipe_renode_e2e(host_preset, fw_debug, board=spec.name)),
         ("Renode bootloader e2e", lambda: recipe_bootloader_e2e(host_preset, fw_release, board=spec.name)),
-        ("docs", lambda: recipe_doxygen(open_browser=False)),
+        ("docs", docs),
         ("lint", lambda: run_lint(CONFIG, host_preset)),
         ("web-test", web_test),
     ]
@@ -1791,6 +1899,38 @@ def build_workbench_items(ws: WorkspaceState) -> list[WorkbenchItem]:
                 on_run=lambda: recipe_macos_test(),
             )
         )
+    if IS_LINUX:
+        ok, mp, mt, bdg = gate()
+        items.append(
+            WorkbenchItem(
+                key="linux_install",
+                section=app_section,
+                label="Install the Server on This Desktop  (server --install)",
+                description="Builds host-release, then runs the server whenever you log in and offers to set up USB access.",
+                enabled=ok and ws.has_cmake, missing_presets=mp, missing_tools=mt, badge=bdg,
+                on_run=lambda: recipe_linux_server(),
+            )
+        )
+        items.append(
+            WorkbenchItem(
+                key="linux_uninstall",
+                section=app_section,
+                label="Remove the Installed Server  (server --uninstall)",
+                description="Stops and removes the service, the program and its paired devices.",
+                enabled=True, missing_presets=[], missing_tools=[], badge="ready",
+                on_run=lambda: recipe_linux_server(uninstall=True),
+            )
+        )
+        items.append(
+            WorkbenchItem(
+                key="linux_mixer_test",
+                section=app_section,
+                label="Test on Real Sound Servers  (PipeWire & PulseAudio)",
+                description="Runs the server against private sound servers with virtual devices; skips those not installed.",
+                enabled=ok and ws.has_cmake, missing_presets=mp, missing_tools=mt, badge=bdg,
+                on_run=lambda: recipe_linux_mixer_test(ws.host_preset),
+            )
+        )
     if IS_WINDOWS:
         ok, mp, mt, bdg = gate(need_dotnet=True)
         items.append(
@@ -1947,6 +2087,12 @@ def deck_recipes() -> RecipeBook:
              lambda a: recipe_web_mixer(a.host_preset, mock_mixer=True))
     book.add("web-mixer-live", "Serve the web mixer page on the local network, port 8080 (Live OS Audio)",
              lambda a: recipe_web_mixer(a.host_preset, mock_mixer=False))
+    book.add("linux-install", "Build the server and set it up on this Linux desktop (server --install)",
+             lambda _a: recipe_linux_server())
+    book.add("linux-uninstall", "Remove the installed Linux server, its service and its pairings",
+             lambda _a: recipe_linux_server(uninstall=True))
+    book.add("linux-mixer-test", "Test the server against private PipeWire and PulseAudio servers (Linux)",
+             lambda a: recipe_linux_mixer_test(a.host_preset))
     book.add("macos-app", "Build, bundle and sign the macOS menu bar app (VMX Deck.app)",
              lambda _a: recipe_macos_app())
     book.add("macos-app-open", "Build, bundle and sign VMX Deck.app, then open it",

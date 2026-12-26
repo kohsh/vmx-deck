@@ -222,6 +222,13 @@ WebListener::start()
             break;
         }
     }
+    if (bStarted && (pRaw->port() == 0U))
+    {
+        // Crow says it started, but couldn't have the port, and gives up.
+        bStarted = false;
+        error    = "the port is in use, or not allowed";
+        result.wait();
+    }
     if (!bStarted)
     {
         if (error.empty())

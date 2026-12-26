@@ -10,7 +10,8 @@ power-cycles the board, and updates its firmware through the
 [Emulation](../../docs/topics/emulation.md) shows it running and lists its
 controls.
 
-SDL2 is fetched by CMake when it isn't installed.
+SDL2 is fetched by CMake when it isn't installed. On Linux that needs X11's
+headers (`libx11-dev` and `libxext-dev` on Debian and Ubuntu).
 
 ## Inside
 

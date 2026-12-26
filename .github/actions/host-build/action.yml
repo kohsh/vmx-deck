@@ -57,14 +57,14 @@ runs:
       shell: bash
       run: echo "CMAKE_BUILD_PARALLEL_LEVEL=${NUMBER_OF_PROCESSORS:-$(getconf _NPROCESSORS_ONLN)}" >> "$GITHUB_ENV"
 
-    # vmx needs libpulse's headers on Linux. The rest is for the test that
+    # vmx needs libpulse's headers on Linux, and the front panel X11's. The rest is for the test that
     # changes a real sound server's volumes (Integration.LinuxMixer).
     - name: Install the Linux sound servers
       if: runner.os == 'Linux'
       shell: bash
       run: |
         sudo apt-get update -qq || echo "::warning::apt-get update failed; installing from the cached package lists"
-        sudo apt-get install -y -qq --no-install-recommends libpulse-dev \
+        sudo apt-get install -y -qq --no-install-recommends libpulse-dev libx11-dev libxext-dev \
           pulseaudio pulseaudio-utils pipewire pipewire-bin pipewire-pulse wireplumber dbus
 
     - name: Install ccache

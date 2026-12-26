@@ -26,6 +26,7 @@ set(vmxdeck_unit_test_sources
   unit/ServerSessionTest.cpp
   unit/ServerWireGoldenTest.cpp
   unit/VmxBridgeSharingTest.cpp
+  unit/PortAccessTest.cpp
   unit/ServerOptionsTest.cpp
   unit/AppCoreTest.cpp
   unit/BoardCatalogTest.cpp
@@ -180,9 +181,35 @@ if (VMXDECK_BUILD_SERVER_TEST_CLIENT)
           TIMEOUT 90
         )
       endforeach()
+
+      add_test(
+        NAME Integration.LinuxInstall
+        COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/integration/test_linux_install.py
+                $<TARGET_FILE:server>
+      )
+      set_tests_properties(Integration.LinuxInstall PROPERTIES
+        LABELS "integration"
+        TIMEOUT 120
+      )
+
+      if (TARGET client_front_panel_sim)
+        # Without a display it has to say so, not run unseen.
+        add_test(
+          NAME Integration.PanelNeedsADisplay
+          COMMAND ${CMAKE_COMMAND} -E env --unset=DISPLAY
+                  --unset=WAYLAND_DISPLAY --unset=SDL_VIDEODRIVER
+                  $<TARGET_FILE:client_front_panel_sim> --port 9
+        )
+        set_tests_properties(Integration.PanelNeedsADisplay PROPERTIES
+          PASS_REGULAR_EXPRESSION "No display to show the panel on"
+          LABELS "integration"
+          TIMEOUT 20
+        )
+      endif()
     endif()
 
-    if (APPLE)
+    if (NOT WIN32)
       add_test(
         NAME Integration.TwoProcessSerialPty
         COMMAND ${Python3_EXECUTABLE}

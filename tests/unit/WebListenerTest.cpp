@@ -206,6 +206,27 @@ TEST(
 
 TEST(
     WebListenerTest,
+    SaysWhenThePortIsTaken
+)
+{
+    WebListener first(loopback());
+    ASSERT_TRUE(first.start());
+    WebListenerConfig config = loopback();
+    config.port              = first.boundPort();
+    WebListener second(config);
+    EXPECT_FALSE(second.start());
+    EXPECT_FALSE(second.isListening());
+    EXPECT_NE(second.lastError().find("in use"), std::string::npos)
+        << second.lastError();
+    EXPECT_EQ(httpGet(first.boundPort(), "/").status, 200);
+
+    first.stop();
+    EXPECT_TRUE(second.start()) << "free again: " << second.lastError();
+    second.stop();
+}
+
+TEST(
+    WebListenerTest,
     KeepAliveConnectionsGetTheRightResponses
 )
 {
