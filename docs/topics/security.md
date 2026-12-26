@@ -75,6 +75,10 @@ other web pages in the same browser:
 - **Limits.** WebSocket messages are capped at 64 KiB, and the number of
   clients at once at **Clients at once** (8).
 
+On Linux, `server --install` serves the web mixer to this computer only, unless it is
+given `--web` or other options. Its udev rule lets the logged-in user open serial ports
+of devices named as decks, and nobody else.
+
 ## Encryption
 
 Network clients talk to the host through

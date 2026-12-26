@@ -147,7 +147,8 @@ typedef struct vmxDeckClientProto
     vmxDeckClientLinkState_t linkState;
     uint8_t                  txSeq;
     uint16_t                 requestedPeakPeriodMs;
-    /** @brief `VMXDECK_CLIENT_CAP_*` bits sent in `CLIENT_HELLO`. */
+    /** @brief `VMXDECK_CLIENT_CAP_*` bits sent in `CLIENT_HELLO`, besides
+     *         `VMXDECK_CLIENT_CAP_VOLUME_ABOVE_ONE`, which always is. */
     uint32_t capabilities;
     /** @brief Firmware version sent in `CLIENT_INFO` (0 = unknown). */
     uint32_t firmwareVersion;
@@ -267,7 +268,18 @@ bool
 vmxDeckClientProtoRequestHelloNow(vmxDeckClientProto_t *pProto, uint32_t nowMs);
 
 /**
- * @brief Queues a coalesced volume update and applies it optimistically to
+ * @brief The highest volume the server lets this client set: 100 %, or
+ *        `VMXDECK_VOLUME_LIMIT_ABOVE_ONE` if it offers
+ *        `VMXDECK_SERVER_CAP_VOLUME_ABOVE_ONE`.
+ *
+ * What the server reports can be higher, when another program set it.
+ */
+vmxDeckUq115_t
+vmxDeckClientProtoVolumeLimit(const vmxDeckClientProto_t *pProto);
+
+/**
+ * @brief Queues a coalesced volume update, at most
+ *        `vmxDeckClientProtoVolumeLimit()`, and applies it optimistically to
  *        local state.
  */
 void vmxDeckClientProtoRequestVolume(

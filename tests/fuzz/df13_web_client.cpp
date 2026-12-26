@@ -208,7 +208,7 @@ checkGettersBounds
     {
         const float v = vmxDeckWebClientDeviceVolume(pClient, i);
         const float p = vmxDeckWebClientDevicePeak(pClient, i);
-        if (!(v >= 0.0F) || !(v <= 1.0F) || !(p >= 0.0F) || !(p <= 1.0F) ||
+        if (!(v >= 0.0F) || !(v < 2.0F) || !(p >= 0.0F) || !(p <= 1.0F) ||
             (vmxDeckWebClientDeviceName(pClient, i) == nullptr))
         {
             std::abort();
@@ -218,7 +218,7 @@ checkGettersBounds
     {
         const float v = vmxDeckWebClientSessionVolume(pClient, i);
         const float p = vmxDeckWebClientSessionPeak(pClient, i);
-        if (!(v >= 0.0F) || !(v <= 1.0F) || !(p >= 0.0F) || !(p <= 1.0F) ||
+        if (!(v >= 0.0F) || !(v < 2.0F) || !(p >= 0.0F) || !(p <= 1.0F) ||
             (vmxDeckWebClientSessionName(pClient, i) == nullptr))
         {
             std::abort();

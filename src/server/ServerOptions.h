@@ -34,6 +34,9 @@ struct ServerOptions
     uint32_t    heartbeatTimeoutMs   = 3000U;   /**< `--heartbeatTimeout`. */
     bool        bMockMixer           = false;   /**< `--mock-mixer`. */
     bool        bListPorts           = false;   /**< `--list-ports`. */
+    bool        bInstall             = false;   /**< `--install`: set the server
+                                                     up as a service, then exit. */
+    bool        bUninstall           = false;   /**< `--uninstall`. */
     /** @brief `--update-firmware`: install this package on the deck at
      *         `serialPort` (or the one plugged in), then exit. */
     std::string updateFirmwarePackage;
@@ -47,8 +50,9 @@ struct ServerOptions
     std::string pairingFile; /**< `--pairing-file`; empty keeps paired
                                   clients in memory only. */
     bool        bRequirePairing = true; /**< False with `--no-pairing`. */
-    std::string hostKeyFile;    /**< `--host-key-file`; empty makes a new host
+    std::string hostKeyFile; /**< `--host-key-file`; empty makes a new host
                                   key every run. */
+    uint32_t    maxVolumePercent = 100U; /**< `--max-volume`: 100 to 150. */
     std::string appVolumesFile; /**< `--app-volumes-file`; empty doesn't
                                      remember app volumes. */
 };

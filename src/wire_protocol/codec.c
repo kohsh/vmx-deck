@@ -49,7 +49,7 @@ static bool s_readU8(vmxDeckReader_t *pReader, uint8_t *pOut);
 static bool s_readU16(vmxDeckReader_t *pReader, uint16_t *pOut);
 static bool s_readU32(vmxDeckReader_t *pReader, uint32_t *pOut);
 static bool s_readBoolU8(vmxDeckReader_t *pReader, uint8_t *pOut);
-static bool s_readUq115(vmxDeckReader_t *pReader, vmxDeckUq115_t *pOut);
+static bool s_readPeak(vmxDeckReader_t *pReader, vmxDeckUq115_t *pOut);
 static bool s_readName(vmxDeckReader_t *pReader, char *pDst, uint8_t *pOutLen);
 static bool s_readBytes(vmxDeckReader_t *pReader, uint8_t *pDst, size_t count);
 
@@ -266,10 +266,6 @@ vmxDeckEncodePacket
 
         case VMXDECK_MSG_SET_DEVICE_VOLUME:
         case VMXDECK_MSG_SET_SESSION_VOLUME:
-            if (pMsg->body.setVolume.volume > VMXDECK_UQ1_15_ONE)
-            {
-                return VMXDECK_STATUS_ERR_BAD_PAYLOAD;
-            }
             bOk = s_writeU16(&writer, pMsg->body.setVolume.handle) &&
                   s_writeU16(&writer, pMsg->body.setVolume.volume);
             break;
@@ -475,7 +471,7 @@ vmxDeckDecodePacket
         case VMXDECK_MSG_SET_DEVICE_VOLUME:
         case VMXDECK_MSG_SET_SESSION_VOLUME:
             bOk = s_readU16(&reader, &pOutMsg->body.setVolume.handle) &&
-                  s_readUq115(&reader, &pOutMsg->body.setVolume.volume);
+                  s_readU16(&reader, &pOutMsg->body.setVolume.volume);
             break;
 
         case VMXDECK_MSG_SET_DEVICE_MUTE:
@@ -694,7 +690,7 @@ s_readBoolU8
 }
 
 static bool
-s_readUq115
+s_readPeak
 (
     vmxDeckReader_t *pReader,
     vmxDeckUq115_t  *pOut
@@ -787,8 +783,7 @@ s_encodeDeviceAdded
     const vmxDeckDeviceAdded_t *pDev
 )
 {
-    if (!s_isValidDeviceState(pDev->state) ||
-        (pDev->volume > VMXDECK_UQ1_15_ONE))
+    if (!s_isValidDeviceState(pDev->state))
     {
         return false;
     }
@@ -830,8 +825,7 @@ s_encodeDeviceUpdated
     }
     if (bOk && ((pDev->fieldMask & VMXDECK_DEV_FIELD_VOLUME) != 0U))
     {
-        bOk = (pDev->volume <= VMXDECK_UQ1_15_ONE) &&
-              s_writeU16(pWriter, pDev->volume);
+        bOk = s_writeU16(pWriter, pDev->volume);
     }
     if (bOk && ((pDev->fieldMask & VMXDECK_DEV_FIELD_MUTE) != 0U))
     {
@@ -848,8 +842,7 @@ s_encodeSessionAdded
 )
 {
     if (!s_isValidSessionState(pSess->state) ||
-        !s_isValidControlCapability(pSess->controlCapability) ||
-        (pSess->volume > VMXDECK_UQ1_15_ONE))
+        !s_isValidControlCapability(pSess->controlCapability))
     {
         return false;
     }
@@ -896,8 +889,7 @@ s_encodeSessionUpdated
     }
     if (bOk && ((pSess->fieldMask & VMXDECK_SESS_FIELD_VOLUME) != 0U))
     {
-        bOk = (pSess->volume <= VMXDECK_UQ1_15_ONE) &&
-              s_writeU16(pWriter, pSess->volume);
+        bOk = s_writeU16(pWriter, pSess->volume);
     }
     if (bOk && ((pSess->fieldMask & VMXDECK_SESS_FIELD_MUTE) != 0U))
     {
@@ -945,7 +937,7 @@ s_decodeDeviceAdded
            s_readU8(pReader, &pDev->state) &&
            s_isValidDeviceState(pDev->state) &&
            s_readBoolU8(pReader, &pDev->bIsDefault) &&
-           s_readUq115(pReader, &pDev->volume) &&
+           s_readU16(pReader, &pDev->volume) &&
            s_readBoolU8(pReader, &pDev->bIsMuted) &&
            s_readName(pReader, pDev->name, &pDev->nameLen);
 }
@@ -979,7 +971,7 @@ s_decodeDeviceUpdated
     }
     if (bOk && ((pDev->fieldMask & VMXDECK_DEV_FIELD_VOLUME) != 0U))
     {
-        bOk = s_readUq115(pReader, &pDev->volume);
+        bOk = s_readU16(pReader, &pDev->volume);
     }
     if (bOk && ((pDev->fieldMask & VMXDECK_DEV_FIELD_MUTE) != 0U))
     {
@@ -1003,7 +995,7 @@ s_decodeSessionAdded
            s_readU8(pReader, &pSess->controlCapability) &&
            s_isValidControlCapability(pSess->controlCapability) &&
            s_readBoolU8(pReader, &pSess->bIsSystemSounds) &&
-           s_readUq115(pReader, &pSess->volume) &&
+           s_readU16(pReader, &pSess->volume) &&
            s_readBoolU8(pReader, &pSess->bIsMuted) &&
            s_readName(pReader, pSess->name, &pSess->nameLen);
 }
@@ -1039,7 +1031,7 @@ s_decodeSessionUpdated
     }
     if (bOk && ((pSess->fieldMask & VMXDECK_SESS_FIELD_VOLUME) != 0U))
     {
-        bOk = s_readUq115(pReader, &pSess->volume);
+        bOk = s_readU16(pReader, &pSess->volume);
     }
     if (bOk && ((pSess->fieldMask & VMXDECK_SESS_FIELD_MUTE) != 0U))
     {
@@ -1063,7 +1055,7 @@ s_decodePeakBatch
         bOk = s_readU8(pReader, &pEntry->kind) &&
               (pEntry->kind <= (uint8_t)VMXDECK_PEAK_TARGET_SESSION) &&
               s_readU16(pReader, &pEntry->handle) &&
-              s_readUq115(pReader, &pEntry->peak);
+              s_readPeak(pReader, &pEntry->peak);
     }
     return bOk;
 }

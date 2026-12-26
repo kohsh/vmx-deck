@@ -37,6 +37,8 @@ const char *statusToString(vmxDeckStatus_t status);
 const char *msgTypeToString(uint8_t msgType);
 std::string formatCommandDetail(const vmxDeckMessage_t &msg);
 std::string formatHex32(uint32_t value);
+/** @brief Lowers a volume in @p msg to 100 %, for clients that take no more. */
+void limitVolumes(vmxDeckMessage_t &msg);
 
 } // namespace
 
@@ -52,6 +54,18 @@ ServerSession::ServerSession
   m_config(std::move(config)), m_activePeakPeriod(m_config.defaultPeakPeriod)
 {
     vmxDeckFrameDecoderInit(&m_decoder);
+    if (m_pBridge)
+    {
+        const float limit = std::min(
+            {
+                m_config.maxVolume,
+                m_pBridge->maxVolume(),
+                vmxDeckVolumeToFloat(VMXDECK_VOLUME_LIMIT_ABOVE_ONE),
+            }
+        );
+        m_volumeLimit =
+            std::max(vmxDeckVolumeFromFloat(limit), VMXDECK_UQ1_15_ONE);
+    }
 }
 
 ServerSession::~ServerSession()
@@ -446,6 +460,12 @@ ServerSession::onFrameDecoded
         case VMXDECK_MSG_SET_SESSION_MUTE:
         case VMXDECK_MSG_SET_PEAK_PERIOD:
         {
+            if ((msg.header.msgType == VMXDECK_MSG_SET_DEVICE_VOLUME) ||
+                (msg.header.msgType == VMXDECK_MSG_SET_SESSION_VOLUME))
+            {
+                msg.body.setVolume.volume =
+                    std::min(msg.body.setVolume.volume, m_volumeLimit);
+            }
             const vmxDeckStatus_t cmdStatus = m_pBridge->executeCommand(msg);
             {
                 const std::scoped_lock lock(m_stateMutex);
@@ -528,7 +548,15 @@ ServerSession::handleClientHello
     );
     hello.body.serverHello.sessionEpoch = epoch;
     hello.body.serverHello.capabilities =
-        VMXDECK_SERVER_CAP_CLIENT_INFO | VMXDECK_SERVER_CAP_CLIENT_BOARD;
+        VMXDECK_SERVER_CAP_CLIENT_INFO | VMXDECK_SERVER_CAP_CLIENT_BOARD |
+        ((m_volumeLimit > VMXDECK_UQ1_15_ONE)
+             ? VMXDECK_SERVER_CAP_VOLUME_ABOVE_ONE
+             : 0U);
+    m_bClientTakesLoudVolumes.store(
+        (msg.body.clientHello.capabilities &
+         VMXDECK_CLIENT_CAP_VOLUME_ABOVE_ONE) != 0U,
+        std::memory_order_release
+    );
     {
         const std::scoped_lock lock(m_stateMutex);
         m_clientCapabilities = msg.body.clientHello.capabilities;
@@ -651,6 +679,11 @@ ServerSession::sendMessageLocked
 
     std::array<uint8_t, VMXDECK_MAX_ENCODED_FRAME_SIZE> frame{};
     size_t                                              frameLen = 0U;
+
+    if (!m_bClientTakesLoudVolumes.load(std::memory_order_acquire))
+    {
+        limitVolumes(msg);
+    }
 
     msg.header.version = VMXDECK_PROTOCOL_VERSION;
     msg.header.seq     = m_txSeq++;
@@ -1081,7 +1114,7 @@ formatCommandDetail
         case VMXDECK_MSG_SET_SESSION_VOLUME:
         {
             const float pct =
-                vmxDeckUq115ToFloat(msg.body.setVolume.volume) * 100.0F;
+                vmxDeckVolumeToFloat(msg.body.setVolume.volume) * 100.0F;
             (void)std::snprintf(
                 buf, sizeof(buf), "handle=%u volume=%.1f%% (uq1.15=%u)",
                 msg.body.setVolume.handle, static_cast<double>(pct),
@@ -1102,6 +1135,34 @@ formatCommandDetail
             );
             return buf;
         default: return "";
+    }
+}
+
+void
+limitVolumes
+(
+    vmxDeckMessage_t &msg
+)
+{
+    switch (msg.header.msgType)
+    {
+        case VMXDECK_MSG_DEVICE_ADDED:
+            msg.body.deviceAdded.volume =
+                vmxDeckUq115Clamp(msg.body.deviceAdded.volume);
+            break;
+        case VMXDECK_MSG_DEVICE_UPDATED:
+            msg.body.deviceUpdated.volume =
+                vmxDeckUq115Clamp(msg.body.deviceUpdated.volume);
+            break;
+        case VMXDECK_MSG_SESSION_ADDED:
+            msg.body.sessionAdded.volume =
+                vmxDeckUq115Clamp(msg.body.sessionAdded.volume);
+            break;
+        case VMXDECK_MSG_SESSION_UPDATED:
+            msg.body.sessionUpdated.volume =
+                vmxDeckUq115Clamp(msg.body.sessionUpdated.volume);
+            break;
+        default: break;
     }
 }
 

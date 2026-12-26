@@ -69,7 +69,7 @@ jobs:
       - name: Install Clang and build tools
         run: |
           sudo apt-get update -qq || echo "::warning::apt-get update failed; using cached lists"
-          sudo apt-get install -y -qq clang llvm ninja-build ccache
+          sudo apt-get install -y -qq clang llvm ninja-build ccache libpulse-dev
 
       - name: Fuzz ${{ matrix.target }} (30 s)
         env:

@@ -76,6 +76,12 @@ parseServerOptions
         "Remember each app's volume in this file and restore it when the "
         "app plays again (default: off)"
     );
+    cli.add_option(
+           "--max-volume", opts.maxVolumePercent,
+           "The highest volume clients may set, in percent (100 to 150, "
+           "default: 100). Only Linux can go above 100"
+    )
+        ->check(CLI::Range(100, 150));
     bool bNoPairing = false;
     cli.add_flag(
         "--no-pairing", bNoPairing,
@@ -110,6 +116,13 @@ parseServerOptions
         "List detected serial/USB-C ports and VMX Deck auto-detect scores, "
         "then exit"
     );
+    auto *pInstall = cli.add_flag(
+        "--install", opts.bInstall,
+        "Linux: start this server whenever you log in, with the other options "
+        "given here, and offer to set up access to decks on USB. Then exit"
+    );
+    cli.add_flag("--uninstall", opts.bUninstall, "Linux: undo --install")
+        ->excludes(pInstall);
     cli.add_option(
         "--update-firmware", opts.updateFirmwarePackage,
         "Install this firmware package (.embr) on the deck at --serial (or the "

@@ -12,7 +12,7 @@ level meter, and lets you control them from a menu bar or tray app, from a
 dedicated hardware deck with a screen and two knobs, or from a phone.
 
 It is built on [`vmx`](https://github.com/kohsh/vmx) (per-app volume control on
-macOS CoreAudio and Windows WASAPI) and [`Embr`](https://github.com/kohsh/embr)
+macOS CoreAudio, Windows WASAPI, and PipeWire and PulseAudio on Linux) and [`Embr`](https://github.com/kohsh/embr)
 (the embedded firmware HAL, OS, drivers, board support, frame codec, USB
 bootloader, Embr Link encrypted networking and pairing, Renode digital-twin
 models and simulator libraries, and the `embr.workbench` Python framework
@@ -22,8 +22,8 @@ behind `vmxdeck.py`).
 
 Get the latest release from the
 [Releases page](https://github.com/kohsh/vmx-deck/releases/latest): a disk
-image for macOS, an installer for Windows, the command-line server for macOS,
-Windows and Linux, and the deck's firmware. The release notes say how to open
+image for macOS, an installer for Windows, the server for
+[Linux](#linux) (and for the command line elsewhere), and the deck's firmware. The release notes say how to open
 the apps, which aren't code-signed yet. What changed in each release is in
 [CHANGELOG.md](CHANGELOG.md).
 
@@ -41,6 +41,20 @@ Each app's settings turn on the serial port for hardware decks, network
 clients and the web mixer. **Add Device…** in the panel or flyout pairs a
 phone, tablet or computer, and a device waiting to be let in shows up there
 with **Approve** (see [Pairing](#pairing)).
+
+### Linux
+
+Linux has no app of its own. The server runs in the background, and the web
+mixer is its screen. Unpack `vmxdeck-server-<version>-linux-x64.tar.gz` and run:
+
+```console
+./server --install                    # start whenever you log in; offers to set up USB access
+./server --install --max-volume 150   # the same, and allow volumes up to 150 %
+```
+
+Then plug in a deck, or open <http://127.0.0.1:8080>. It needs PipeWire or
+PulseAudio, and is tested on Ubuntu 22.04 and 24.04 and Debian 12.
+[More](src/server/README.md#on-linux)
 
 ## Off-Host Clients
 

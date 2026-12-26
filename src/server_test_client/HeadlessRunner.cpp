@@ -135,7 +135,7 @@ printList
             "DEVICE handle={} name=\"{}\" state={} default={} "
             "vol={:.4f} muted={} peak={:.4f}\n",
             d.handle, d.name, deviceStateToString(d.state),
-            d.bIsDefault ? 1 : 0, vmxDeckUq115ToFloat(d.volume),
+            d.bIsDefault ? 1 : 0, vmxDeckVolumeToFloat(d.volume),
             d.bIsMuted ? 1 : 0, vmxDeckUq115ToFloat(d.peak)
         );
     }
@@ -147,7 +147,7 @@ printList
             s.handle, s.deviceHandle, s.processId, s.name,
             sessionStateToString(s.state),
             controlCapabilityToString(s.controlCapability),
-            vmxDeckUq115ToFloat(s.volume), s.bIsMuted ? 1 : 0,
+            vmxDeckVolumeToFloat(s.volume), s.bIsMuted ? 1 : 0,
             vmxDeckUq115ToFloat(s.peak)
         );
     }

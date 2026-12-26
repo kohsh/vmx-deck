@@ -157,7 +157,7 @@ vmxDeckWebClientDeviceHandle(const vmxDeckWebClient_t *pClient, uint32_t index);
 /** @brief Device @p index's NUL-terminated name ("" if out of range). */
 const char *
 vmxDeckWebClientDeviceName(const vmxDeckWebClient_t *pClient, uint32_t index);
-/** @brief Device @p index's volume, 0.0 to 1.0. */
+/** @brief Device @p index's volume; 1.0 is 100 %, and Linux hosts can have more. */
 float
 vmxDeckWebClientDeviceVolume(const vmxDeckWebClient_t *pClient, uint32_t index);
 /** @brief Device @p index's current peak, 0.0 to 1.0. */
@@ -187,7 +187,7 @@ uint32_t vmxDeckWebClientSessionDevice(
 /** @brief Session @p index's NUL-terminated name ("" if out of range). */
 const char *
 vmxDeckWebClientSessionName(const vmxDeckWebClient_t *pClient, uint32_t index);
-/** @brief Session @p index's volume, 0.0 to 1.0. */
+/** @brief Session @p index's volume; 1.0 is 100 %, and Linux hosts can have more. */
 float vmxDeckWebClientSessionVolume(
     const vmxDeckWebClient_t *pClient,
     uint32_t                  index

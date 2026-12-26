@@ -1087,9 +1087,23 @@ def package_windows(version: str, out: Path, work: Path) -> None:
     zip_folder(folder, out / f"vmxdeck-server-{version}-windows-x64.zip", keep_parent=True)
 
 
+# Ubuntu 22.04's C library, the oldest the Linux server runs on (Debian 12 has 2.36)
+OLDEST_GLIBC = (2, 35)
+
+
+def newest_glibc(exe: Path) -> tuple[int, ...]:
+    """The newest C library version whose functions @p exe uses, so the oldest it runs with."""
+    found = re.findall(rb"GLIBC_(\d+(?:\.\d+)+)", exe.read_bytes())
+    return max((tuple(map(int, version.split(b"."))) for version in found), default=(0,))
+
+
 def package_linux(version: str, out: Path, work: Path) -> None:
     require_web_client("host-release")
-    folder = server_folder(work, find("host-release", "src/server", "server"), version)
+    exe = find("host-release", "src/server", "server")
+    if newest_glibc(exe) > OLDEST_GLIBC:
+        sys.exit(f"{exe} needs glibc {'.'.join(map(str, newest_glibc(exe)))}, but has to run with "
+                 f"{'.'.join(map(str, OLDEST_GLIBC))}: build it on Ubuntu 22.04")
+    folder = server_folder(work, exe, version)
     with tarfile.open(out / f"vmxdeck-server-{version}-linux-x64.tar.gz", "w:gz") as archive:
         archive.add(folder, arcname=folder.name)
 

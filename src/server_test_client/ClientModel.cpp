@@ -310,7 +310,7 @@ ClientModel::setDeviceVolume
     vmxDeckMessage_t msg{};
     msg.header.msgType        = VMXDECK_MSG_SET_DEVICE_VOLUME;
     msg.body.setVolume.handle = handle;
-    msg.body.setVolume.volume = vmxDeckUq115FromFloat(volume);
+    msg.body.setVolume.volume = vmxDeckVolumeFromFloat(volume);
     return sendMessage(
         msg, "dev#" + std::to_string(handle) +
                  " vol=" + formatPercent(msg.body.setVolume.volume)
@@ -344,7 +344,7 @@ ClientModel::setSessionVolume
     vmxDeckMessage_t msg{};
     msg.header.msgType        = VMXDECK_MSG_SET_SESSION_VOLUME;
     msg.body.setVolume.handle = handle;
-    msg.body.setVolume.volume = vmxDeckUq115FromFloat(volume);
+    msg.body.setVolume.volume = vmxDeckVolumeFromFloat(volume);
     return sendMessage(
         msg, "sess#" + std::to_string(handle) +
                  " vol=" + formatPercent(msg.body.setVolume.volume)
@@ -402,7 +402,7 @@ ClientModel::rehandshake()
     msg.body.clientHello.maxFrameSize =
         static_cast<uint16_t>(VMXDECK_MAX_ENCODED_FRAME_SIZE);
     msg.body.clientHello.requestedPeakPeriodMs = m_config.requestedPeakPeriodMs;
-    msg.body.clientHello.capabilities          = 0U;
+    msg.body.clientHello.capabilities = VMXDECK_CLIENT_CAP_VOLUME_ABOVE_ONE;
     return sendMessage(
         msg,
         "peakPeriod=" + std::to_string(m_config.requestedPeakPeriodMs) + "ms"
@@ -1183,7 +1183,7 @@ formatPercent
     char buf[32]{};
     (void)std::snprintf(
         buf, sizeof(buf), "%.1f%%",
-        static_cast<double>(vmxDeckUq115ToFloat(value) * 100.0F)
+        static_cast<double>(vmxDeckVolumeToFloat(value) * 100.0F)
     );
     return buf;
 }

@@ -10,7 +10,9 @@
 /* ==== Application Includes ================================================ */
 #include "FirmwareUpdateCommand.h"
 #include "HostConfig.h"
+#include "InstallCommand.h"
 #include "Logging.h"
+#include "PortAccess.h"
 #include "PortListing.h"
 #include "ServerOptions.h"
 #include "ShutdownSignal.h"
@@ -33,6 +35,7 @@
 #include <iostream>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <utility>
@@ -79,6 +82,31 @@ showPairingCode
     (void)std::fflush(stdout);
 }
 
+/** @brief Says once for each deck that this user may not open it. @p reported
+ *         remembers which; a deck that was unplugged counts anew. */
+void
+reportRefusedDecks
+(
+    std::set<std::string> &reported
+)
+{
+    std::set<std::string> refused;
+    for (std::string &port : vmxdeck::server::decksWithoutAccess())
+    {
+        if (!reported.contains(port))
+        {
+            fmt::print(
+                stderr,
+                "No permission to open the deck at {}. `server --install` can "
+                "set that up.\n",
+                port
+            );
+        }
+        refused.insert(std::move(port));
+    }
+    reported = std::move(refused);
+}
+
 int runServer(const vmxdeck::server::ServerOptions &opts);
 
 } // namespace
@@ -105,6 +133,15 @@ main
         if (!parsed.options.has_value())
         {
             return parsed.exitCode;
+        }
+        if (parsed.options->bInstall)
+        {
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+            return vmxdeck::server::runInstall({ppArgv + 1, ppArgv + argc});
+        }
+        if (parsed.options->bUninstall)
+        {
+            return vmxdeck::server::runUninstall();
         }
         return runServer(*parsed.options);
     }
@@ -155,16 +192,23 @@ runServer
 
     // One mixer for the process, shared by every client's bridge. With
     // --app-volumes-file it remembers each app's volume (on macOS; Windows
-    // does so itself).
+    // and Linux do so themselves).
     vmx::VolumeMixerOptions mixerOptions;
     mixerOptions.volumeMemoryFile = opts.appVolumesFile;
     const std::shared_ptr<vmx::VolumeMixer> pMixer =
-        opts.bMockMixer ? std::shared_ptr<vmx::VolumeMixer>(
-                              std::make_shared<vmx::mock::MockVolumeMixer>()
-                          )
-                        : std::shared_ptr<vmx::VolumeMixer>(
-                              vmx::createVolumeMixer(mixerOptions)
-                          );
+        opts.bMockMixer
+            ? std::shared_ptr<vmx::VolumeMixer>(
+                  std::make_shared<vmx::mock::MockVolumeMixer>(
+                      static_cast<float>(opts.maxVolumePercent) / 100.0F
+                  )
+              )
+            : std::shared_ptr<vmx::VolumeMixer>(
+                  vmx::createVolumeMixer(mixerOptions)
+              );
+    if ((opts.maxVolumePercent > 100U) && (pMixer->maxVolume() <= 1.0F))
+    {
+        fmt::print(stderr, "--max-volume: this system stops at 100 %\n");
+    }
     if (!pMixer->volumeMemoryError().empty())
     {
         fmt::print(stderr, "App volumes: {}\n", pMixer->volumeMemoryError());
@@ -235,11 +279,20 @@ runServer
     }
     (void)std::fflush(stdout);
 
+    std::set<std::string> refusedDecks;
+    auto                  nextAccessCheck = std::chrono::steady_clock::now();
     while (!isShutdownRequested())
     {
         if (opts.bPair && bServesNetwork && !pPairing->activeCode())
         {
             showPairingCode(*pPairing, opts, pHostKey->fingerprint());
+        }
+        if (opts.bServeSerial &&
+            (std::chrono::steady_clock::now() >= nextAccessCheck))
+        {
+            nextAccessCheck =
+                std::chrono::steady_clock::now() + std::chrono::seconds(5);
+            reportRefusedDecks(refusedDecks);
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }

@@ -317,7 +317,7 @@ class StateModel
         pDev->handle     = m.deviceHandle;
         pDev->state      = m.state;
         pDev->bIsDefault = m.bIsDefault;
-        pDev->volume     = vmxDeckUq115Clamp(m.volume);
+        pDev->volume     = m.volume;
         pDev->bIsMuted   = m.bIsMuted;
         pDev->name       = copyWireName(m.name, m.nameLen);
     }
@@ -355,7 +355,7 @@ class StateModel
         pSess->state             = m.state;
         pSess->controlCapability = m.controlCapability;
         pSess->bIsSystemSounds   = m.bIsSystemSounds;
-        pSess->volume            = vmxDeckUq115Clamp(m.volume);
+        pSess->volume            = m.volume;
         pSess->bIsMuted          = m.bIsMuted;
         pSess->name              = copyWireName(m.name, m.nameLen);
     }
@@ -395,7 +395,7 @@ class StateModel
         }
         if ((u.fieldMask & VMXDECK_DEV_FIELD_VOLUME) != 0U)
         {
-            pDev->volume = vmxDeckUq115Clamp(u.volume);
+            pDev->volume = u.volume;
         }
         if ((u.fieldMask & VMXDECK_DEV_FIELD_MUTE) != 0U)
         {
@@ -432,7 +432,7 @@ class StateModel
         }
         if ((u.fieldMask & VMXDECK_SESS_FIELD_VOLUME) != 0U)
         {
-            pSess->volume = vmxDeckUq115Clamp(u.volume);
+            pSess->volume = u.volume;
         }
         if ((u.fieldMask & VMXDECK_SESS_FIELD_MUTE) != 0U)
         {

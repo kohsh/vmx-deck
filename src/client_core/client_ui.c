@@ -27,6 +27,8 @@
 #define UI_FOOTER_H (24)
 /** Horizontal advance of one 1x glyph. */
 #define UI_GLYPH_ADV (6)
+/** @brief Glyph height at scale 1. */
+#define UI_GLYPH_H (7)
 
 #define UI_LIST_TOP_PAD (4)
 #define UI_LIST_PITCH   (37)
@@ -73,7 +75,15 @@ static uint32_t s_stripsOverlapping(
     int32_t                       y1
 );
 
-static void        s_formatPercent(char *pBuf, size_t cap, uint8_t pct);
+static void s_formatPercent(char *pBuf, size_t cap, uint8_t pct);
+static void s_drawPercent(
+    vmxDeckGfx_t  *pGfx,
+    int32_t        x,
+    int32_t        y,
+    vmxDeckUq115_t volume,
+    uint16_t       colour,
+    uint8_t        scale
+);
 static const char *s_linkStateShort(vmxDeckClientLinkState_t st);
 static uint16_t    s_linkStateBg(vmxDeckClientLinkState_t st);
 static uint16_t    s_linkStateFg(vmxDeckClientLinkState_t st);
@@ -412,6 +422,35 @@ s_stripsOverlapping
     return mask;
 }
 
+/** @brief Draws a volume in percent, highlighted in red above 100 %. */
+static void
+s_drawPercent
+(
+    vmxDeckGfx_t  *pGfx,
+    int32_t        x,
+    int32_t        y,
+    vmxDeckUq115_t volume,
+    uint16_t       colour,
+    uint8_t        scale
+)
+{
+    uint8_t pct = vmxDeckUq115ToPercent(volume);
+    char    text[8];
+    s_formatPercent(text, sizeof(text), pct);
+    if (pct > 100U)
+    {
+        /* Four glyphs and an even border: "150%". */
+        int32_t border = (int32_t)scale + 1;
+        vmxDeckGfxFillRect(
+            pGfx, x - border, y - border,
+            (4 * UI_GLYPH_ADV * (int32_t)scale) - (int32_t)scale + (2 * border),
+            (UI_GLYPH_H * (int32_t)scale) + (2 * border), VMXDECK_COL_RED_DARK
+        );
+        colour = VMXDECK_COL_RED;
+    }
+    vmxDeckGfxDrawText(pGfx, x, y, text, 4U, colour, scale);
+}
+
 static void
 s_formatPercent
 (
@@ -700,11 +739,7 @@ s_drawModeMixerList
         }
         else
         {
-            char pct[8];
-            s_formatPercent(pct, sizeof(pct), vmxDeckUq115ToPercent(volume));
-            vmxDeckGfxDrawText(
-                pGfx, valueX, ry + 5, pct, 4U, VMXDECK_COL_TEXT, 1U
-            );
+            s_drawPercent(pGfx, valueX, ry + 5, volume, VMXDECK_COL_TEXT, 1U);
         }
 
         /* Volume bar across the card. */
@@ -823,12 +858,18 @@ s_drawModeFocusVu
     );
 
     /* Giant volume readout. */
-    char pct[8];
-    s_formatPercent(pct, sizeof(pct), vmxDeckUq115ToPercent(volume));
-    vmxDeckGfxDrawText(
-        pGfx, 20, cy + 48, pct, 4U,
-        bMuted ? VMXDECK_COL_TEXT_DIM : VMXDECK_COL_WHITE, 3U
-    );
+    if (bMuted)
+    {
+        char pct[8];
+        s_formatPercent(pct, sizeof(pct), vmxDeckUq115ToPercent(volume));
+        vmxDeckGfxDrawText(
+            pGfx, 20, cy + 48, pct, 4U, VMXDECK_COL_TEXT_DIM, 3U
+        );
+    }
+    else
+    {
+        s_drawPercent(pGfx, 20, cy + 48, volume, VMXDECK_COL_WHITE, 3U);
+    }
 
     if (bMuted)
     {
@@ -971,10 +1012,8 @@ s_drawModeFaderBank
         }
         else
         {
-            char pct[8];
-            s_formatPercent(pct, sizeof(pct), vmxDeckUq115ToPercent(volume));
-            vmxDeckGfxDrawText(
-                pGfx, cx + 22, cardY + 8, pct, 4U, VMXDECK_COL_TEXT, 1U
+            s_drawPercent(
+                pGfx, cx + 22, cardY + 8, volume, VMXDECK_COL_TEXT, 1U
             );
         }
 

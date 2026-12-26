@@ -203,14 +203,14 @@ const vmxDeckClientSession_t *vmxDeckClientStateFindSessionConst(
 );
 
 /**
- * @brief Converts a `vmxDeckUq115_t` volume/peak value to integer percentage
- *        [0, 100].
+ * @brief Converts a `vmxDeckUq115_t` volume/peak value to integer percentage:
+ *        [0, 100], and up to 200 for volumes above `VMXDECK_UQ1_15_ONE`.
  */
 uint8_t vmxDeckUq115ToPercent(vmxDeckUq115_t value);
 
 /**
- * @brief Converts an integer percentage [0, 100] to `vmxDeckUq115_t` with exact
- *        endpoints.
+ * @brief Converts an integer percentage to `vmxDeckUq115_t`, exact at 0, 100
+ *        and 150; 200 and more give the type's maximum.
  */
 vmxDeckUq115_t vmxDeckUq115FromPercent(uint8_t percent);
 

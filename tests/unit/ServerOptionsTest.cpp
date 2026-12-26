@@ -277,3 +277,38 @@ TEST(
         EXPECT_EQ(outcome.result.options->appVolumesFile, "volumes.txt");
     }
 }
+
+TEST(
+    ServerOptionsTest,
+    MaxVolumeGoesFromOneHundredToOneHundredAndFifty
+)
+{
+    const auto normal = parse({}).result.options;
+    ASSERT_TRUE(normal.has_value());
+    EXPECT_EQ(normal->maxVolumePercent, 100U);
+    const auto loud = parse({"--max-volume", "150"}).result.options;
+    ASSERT_TRUE(loud.has_value());
+    EXPECT_EQ(loud->maxVolumePercent, 150U);
+    for (const char *bad : {"99", "151", "loud"})
+    {
+        EXPECT_FALSE(parse({"--max-volume", bad}).result.options.has_value())
+            << bad;
+    }
+}
+
+TEST(
+    ServerOptionsTest,
+    InstallTakesTheOtherOptionsButNotUninstall
+)
+{
+    const auto install = parse({"--install", "--web", "--max-volume", "150"});
+    ASSERT_TRUE(install.result.options.has_value());
+    EXPECT_TRUE(install.result.options->bInstall);
+    EXPECT_TRUE(install.result.options->bServeWeb);
+    const auto uninstall = parse({"--uninstall"}).result.options;
+    ASSERT_TRUE(uninstall.has_value());
+    EXPECT_TRUE(uninstall->bUninstall);
+    EXPECT_FALSE(
+        parse({"--install", "--uninstall"}).result.options.has_value()
+    );
+}

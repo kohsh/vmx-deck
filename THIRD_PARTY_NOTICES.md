@@ -31,6 +31,11 @@ archive carries the license texts of the libraries it links, under `licenses/`.
 | [Microsoft.Win32.SystemEvents](https://www.nuget.org/packages/Microsoft.Win32.SystemEvents), [System.Numerics.Tensors](https://www.nuget.org/packages/System.Numerics.Tensors) | Windows app | MIT |
 | Microsoft Visual C++ runtime | Windows app, server | Microsoft Visual Studio redistributable terms |
 
+On Linux, the server also uses the system's own
+[libpulse](https://www.freedesktop.org/wiki/Software/PulseAudio/)
+(LGPL-2.1-or-later). It opens the installed library when it runs. No release
+contains or links it.
+
 ## Documentation Site
 
 The published Doxygen documentation site additionally uses the theme below

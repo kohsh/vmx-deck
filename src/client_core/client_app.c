@@ -27,7 +27,7 @@ static const uint8_t  volStepOptions[]    = {1U, 2U, 5U};
 
 static uint8_t s_clampU8Add(uint8_t val, int32_t delta, uint8_t lo, uint8_t hi);
 static void    s_adjustSelectedVolume(
-    const vmxDeckClientApp_t  *pApp,
+    vmxDeckClientApp_t        *pApp,
     vmxDeckClientProto_t      *pProto,
     int32_t                    detentDelta,
     uint32_t                   nowMs,
@@ -318,10 +318,35 @@ s_clampU8Add
     return (uint8_t)next;
 }
 
+/**
+ * @brief The volume after a turn of the knob.
+ *
+ * Going up stops at 100 %, and goes past it (if @p limit allows) only once the
+ * knob rested there. A volume that another program raised above @p limit can only
+ * go down, and drops to @p limit at once.
+ */
+static uint8_t
+s_nextVolumePct
+(
+    uint8_t curPct,
+    int32_t step,
+    uint8_t limit,
+    bool    bRested
+)
+{
+    if (curPct > limit)
+    {
+        return (step > 0) ? curPct : s_clampU8Add(curPct, step, 0U, limit);
+    }
+    bool bStop =
+        (step > 0) && ((curPct < 100U) || ((curPct == 100U) && !bRested));
+    return s_clampU8Add(curPct, step, 0U, bStop ? 100U : limit);
+}
+
 static void
 s_adjustSelectedVolume
 (
-    const vmxDeckClientApp_t  *pApp,
+    vmxDeckClientApp_t        *pApp,
     vmxDeckClientProto_t      *pProto,
     int32_t                    detentDelta,
     uint32_t                   nowMs,
@@ -340,12 +365,18 @@ s_adjustSelectedVolume
     }
 
     int32_t step = (int32_t)vmxDeckClientAppVolStepPct(pApp) * detentDelta;
+    uint8_t limit =
+        vmxDeckUq115ToPercent(vmxDeckClientProtoVolumeLimit(pProto));
+    bool bRested = !pApp->bVolumeTurned || ((nowMs - pApp->lastVolumeTurnMs) >=
+                                            VMXDECK_APP_VOLUME_STOP_MS);
+    pApp->bVolumeTurned    = true;
+    pApp->lastVolumeTurnMs = nowMs;
 
     if (ref.bIsDevice)
     {
         const vmxDeckClientDevice_t *pDev = &pProto->pState->devices[ref.slot];
         uint8_t        curPct             = vmxDeckUq115ToPercent(pDev->volume);
-        uint8_t        nextPct = s_clampU8Add(curPct, step, 0U, 100U);
+        uint8_t        nextPct = s_nextVolumePct(curPct, step, limit, bRested);
         vmxDeckUq115_t nextVal = vmxDeckUq115FromPercent(nextPct);
         if (nextVal != pDev->volume)
         {
@@ -364,7 +395,7 @@ s_adjustSelectedVolume
             return;
         }
         uint8_t        curPct  = vmxDeckUq115ToPercent(pSess->volume);
-        uint8_t        nextPct = s_clampU8Add(curPct, step, 0U, 100U);
+        uint8_t        nextPct = s_nextVolumePct(curPct, step, limit, bRested);
         vmxDeckUq115_t nextVal = vmxDeckUq115FromPercent(nextPct);
         if (nextVal != pSess->volume)
         {

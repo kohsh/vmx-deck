@@ -260,6 +260,73 @@ renderHash
 
 TEST(
     ClientUiGoldenTest,
+    VolumesAboveOneHundredPercentArePixelExact
+)
+{
+    vmxDeckClientState_t state{};
+    vmxDeckClientStateInit(&state);
+    addDevice(&state, 1U, "Exactly 100 %", 100U, true, false);
+    addSession(&state, 10U, 1U, "Just above", 101U, false, false);
+    addSession(&state, 11U, 1U, "The most", 150U, false, false);
+    addSession(&state, 12U, 1U, "Loud but muted", 150U, true, false);
+
+    const vmxDeckClientDiag_t ready = makeReadyDiag();
+    struct Case
+    {
+        vmxDeckAppMode_t mode;
+        uint8_t          selected;
+        uint64_t         expectedHash;
+    };
+    constexpr std::array<Case, 5U> kCases = {
+        {
+            {
+                .mode         = VMXDECK_APP_MODE_MIXER_LIST,
+                .selected     = 0U,
+                .expectedHash = 0x5ca068fa3ac10fccULL,
+            },
+            {
+                .mode         = VMXDECK_APP_MODE_FADER_BANK,
+                .selected     = 0U,
+                .expectedHash = 0x454bf3901962e02fULL,
+            },
+            {
+                .mode         = VMXDECK_APP_MODE_FOCUS_VU,
+                .selected     = 1U,
+                .expectedHash = 0x0e1b0de65c0c4ac9ULL,
+            },
+            {
+                .mode         = VMXDECK_APP_MODE_FOCUS_VU,
+                .selected     = 2U,
+                .expectedHash = 0x891fb39d1f6941c0ULL,
+            },
+            {
+                .mode         = VMXDECK_APP_MODE_FOCUS_VU,
+                .selected     = 3U,
+                .expectedHash = 0xa43706e85890602dULL,
+            },
+        },
+    };
+    for (const Case &tc : kCases)
+    {
+        state.bHasSelection = true;
+        state.selectedIndex = tc.selected;
+        const uint64_t hash = renderHash(
+            {
+                .name         = "loud",
+                .app          = makeApp(tc.mode),
+                .pState       = &state,
+                .diag         = ready,
+                .expectedHash = tc.expectedHash,
+            }
+        );
+        EXPECT_EQ(hash, tc.expectedHash)
+            << "mode " << static_cast<int>(tc.mode) << ", item "
+            << static_cast<int>(tc.selected) << ": 0x" << std::hex << hash;
+    }
+}
+
+TEST(
+    ClientUiGoldenTest,
     Reference320x240FramesArePixelExact
 )
 {

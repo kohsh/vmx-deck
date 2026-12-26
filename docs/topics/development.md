@@ -34,6 +34,7 @@ The workbench checks for these on start and installs what's missing (`p`):
 | Prerequisite | Needed for |
 | :-- | :-- |
 | Git, CMake 3.21 or later, a C++20 compiler | Everything (MSVC and the Windows SDK on Windows, Apple Clang from the Command Line Tools on macOS, GCC or Clang on Linux) |
+| libpulse's headers: `libpulse-dev` (Debian, Ubuntu), `pulseaudio-libs-devel` (Fedora) or `libpulse` (Arch) | Host builds on Linux |
 | Python 3 | `vmxdeck.py`, the integration tests and the emulator launcher |
 | Arm GNU Toolchain (`arm-none-eabi-gcc`) | ARM firmware builds (Black Pill STM32F411, WeAct STM32G474, Pico 2 ARM). Optional: CMake fetches Arm GNU Toolchain 13.2.rel1 when absent |
 | RISC-V GCC Toolchain (`riscv-none-elf-gcc`) | Pico 2 RISC-V (Hazard3) firmware builds. Optional: workbench installs into `.tools/riscv-gcc/` or CMake auto-fetches |

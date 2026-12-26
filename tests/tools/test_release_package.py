@@ -496,6 +496,19 @@ class LicenseCollectionTest(unittest.TestCase):
         self.assertIn("system_drawing_common", str(raised.exception))
 
 
+class LinuxServerTest(unittest.TestCase):
+    """The Linux server has to start on systems older than the one it was built on."""
+
+    def test_reads_the_newest_c_library_a_program_needs(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            exe = Path(folder) / "server"
+            exe.write_bytes(b"\x00GLIBC_2.17\x00GLIBC_2.4\x00GLIBC_2.34\x00GLIBCXX_3.4.30\x00")
+            self.assertEqual(package.newest_glibc(exe), (2, 34))
+            self.assertLessEqual(package.newest_glibc(exe), package.OLDEST_GLIBC)
+            exe.write_bytes(b"\x00GLIBC_2.42\x00")
+            self.assertGreater(package.newest_glibc(exe), package.OLDEST_GLIBC)
+
+
 class SbomTest(unittest.TestCase):
     VERSION = "9.9.9"
 
