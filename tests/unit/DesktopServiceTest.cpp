@@ -49,7 +49,8 @@ TEST(
 {
     const Arguments given = {
         "--install", "--web=9000",           "--max-volume",    "150",
-        "-v",        "--pairing-file=/mine", "--host-key-file", "/key"};
+        "-v",        "--pairing-file=/mine", "--host-key-file", "/key",
+    };
     EXPECT_EQ(
         desktopServiceArguments(given, "/state"),
         Arguments(given.begin() + 1, given.end())
