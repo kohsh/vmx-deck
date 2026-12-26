@@ -57,8 +57,11 @@ ServerSession::ServerSession
     if (m_pBridge)
     {
         const float limit = std::min(
-            {m_config.maxVolume, m_pBridge->maxVolume(),
-             vmxDeckVolumeToFloat(VMXDECK_VOLUME_LIMIT_ABOVE_ONE)}
+            {
+                m_config.maxVolume,
+                m_pBridge->maxVolume(),
+                vmxDeckVolumeToFloat(VMXDECK_VOLUME_LIMIT_ABOVE_ONE),
+            }
         );
         m_volumeLimit =
             std::max(vmxDeckVolumeFromFloat(limit), VMXDECK_UQ1_15_ONE);

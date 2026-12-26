@@ -617,11 +617,31 @@ TEST(
     };
     constexpr uint16_t k130 = 42598U;
     for (const Case &tc : {
-             Case{1.5F, 1.5F, true, k130, 1.5F},
-             Case{1.5F, 1.5F, false, VMXDECK_UQ1_15_ONE, 1.5F},
-             Case{1.5F, 1.2F, true, k130, 1.2F},
-             Case{1.5F, 1.0F, true, k130, 1.0F},
-             Case{1.0F, 1.5F, true, k130, 1.0F},
+             Case{.mixerMax         = 1.5F,
+                  .hostMax          = 1.5F,
+                  .bClientTakesThem = true,
+                  .expectedSeen     = k130,
+                  .expectedApplied  = 1.5F},
+             Case{.mixerMax         = 1.5F,
+                  .hostMax          = 1.5F,
+                  .bClientTakesThem = false,
+                  .expectedSeen     = VMXDECK_UQ1_15_ONE,
+                  .expectedApplied  = 1.5F},
+             Case{.mixerMax         = 1.5F,
+                  .hostMax          = 1.2F,
+                  .bClientTakesThem = true,
+                  .expectedSeen     = k130,
+                  .expectedApplied  = 1.2F},
+             Case{.mixerMax         = 1.5F,
+                  .hostMax          = 1.0F,
+                  .bClientTakesThem = true,
+                  .expectedSeen     = k130,
+                  .expectedApplied  = 1.0F},
+             Case{.mixerMax         = 1.0F,
+                  .hostMax          = 1.5F,
+                  .bClientTakesThem = true,
+                  .expectedSeen     = k130,
+                  .expectedApplied  = 1.0F},
          })
     {
         const auto pMixer = std::make_shared<FakeVolumeMixer>(tc.mixerMax);

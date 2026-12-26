@@ -14,6 +14,7 @@
 /* ==== Standard Library Includes =========================================== */
 #include <algorithm>
 #include <initializer_list>
+#include <iterator>
 
 namespace vmxdeck::server
 {
@@ -30,12 +31,12 @@ hasOption
     std::initializer_list<std::string_view> names
 )
 {
-    return std::any_of(
-        arguments.begin(), arguments.end(),
+    return std::ranges::any_of(
+        arguments,
         [&names](const std::string &argument)
         {
-            return std::any_of(
-                names.begin(), names.end(),
+            return std::ranges::any_of(
+                names,
                 [&argument](std::string_view name)
                 {
                     return (argument == name) ||
@@ -58,8 +59,8 @@ desktopServiceArguments
 )
 {
     std::vector<std::string> arguments;
-    std::copy_if(
-        given.begin(), given.end(), std::back_inserter(arguments),
+    std::ranges::copy_if(
+        given, std::back_inserter(arguments),
         [](const std::string &argument) { return argument != "--install"; }
     );
     if (!hasOption(arguments, {"--web", "--tcp", "--serial", "-s"}))
@@ -71,14 +72,15 @@ desktopServiceArguments
     if (!hasOption(arguments, {"--pairing-file"}))
     {
         arguments.insert(
-            arguments.end(), {"--pairing-file", (stateDir / "pairing").string()}
+            arguments.end(),
+            {"--pairing-file", (stateDir / "pairing").generic_string()}
         );
     }
     if (!hasOption(arguments, {"--host-key-file"}))
     {
         arguments.insert(
             arguments.end(),
-            {"--host-key-file", (stateDir / "host-key").string()}
+            {"--host-key-file", (stateDir / "host-key").generic_string()}
         );
     }
     if (!hasOption(arguments, {"-v", "--verbose", "-q", "--quiet"}))
@@ -156,9 +158,10 @@ deckAccessRules()
     std::string rules = "# VMX Deck: the logged-in user may open decks, and "
                         "ModemManager leaves\n"
                         "# them alone. Written by `server --install`.\n";
-    for (const std::string_view manufacturer :
-         {VMXDECK_USB_MANUFACTURER_STR,
-          VMXDECK_USB_BOOTLOADER_MANUFACTURER_STR})
+    for (const std::string_view manufacturer : {
+             VMXDECK_USB_MANUFACTURER_STR,
+             VMXDECK_USB_BOOTLOADER_MANUFACTURER_STR,
+         })
     {
         rules += fmt::format(
             "ACTION!=\"remove\", SUBSYSTEM==\"usb\", "

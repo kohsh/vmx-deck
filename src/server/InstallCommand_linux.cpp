@@ -161,7 +161,11 @@ installProgram
     {
         const fs::path temporary = paths.program.string() + ".new";
         fs::copy_file(self, temporary, fs::copy_options::overwrite_existing);
-        fs::permissions(temporary, fs::perms(0755));
+        fs::permissions(
+            temporary, fs::perms::owner_all | fs::perms::group_read |
+                           fs::perms::group_exec | fs::perms::others_read |
+                           fs::perms::others_exec
+        );
         fs::rename(temporary, paths.program);
     }
     fs::create_directories(paths.link.parent_path());

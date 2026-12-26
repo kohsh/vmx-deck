@@ -113,6 +113,12 @@ jobs:
           fi
           echo "EMSDK=$PWD/.emsdk" >> "$GITHUB_ENV"
 
+      # vmx needs libpulse's headers on Linux, for the server the pages are tested with
+      - name: Install libpulse's headers
+        run: |
+          sudo apt-get update -qq || echo "::warning::apt-get update failed; installing from the cached package lists"
+          sudo apt-get install -y -qq --no-install-recommends libpulse-dev
+
       - name: Install ccache
         run: |
           if ! command -v ccache >/dev/null 2>&1; then

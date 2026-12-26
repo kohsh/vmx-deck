@@ -638,11 +638,15 @@ struct KnobRig
     /** @brief The last volume sent to the host; 0 for none. */
     [[nodiscard]] vmxDeckUq115_t lastSent() const
     {
-        const auto it = std::find_if(
-            tx.sent.rbegin(), tx.sent.rend(), [](const vmxDeckMessage_t &msg)
-            { return msg.header.msgType == VMXDECK_MSG_SET_DEVICE_VOLUME; }
-        );
-        return (it == tx.sent.rend()) ? 0U : it->body.setVolume.volume;
+        vmxDeckUq115_t volume = 0U;
+        for (const vmxDeckMessage_t &msg : tx.sent)
+        {
+            if (msg.header.msgType == VMXDECK_MSG_SET_DEVICE_VOLUME)
+            {
+                volume = msg.body.setVolume.volume;
+            }
+        }
+        return volume;
     }
 
     /** @brief Time passes on a live link. */

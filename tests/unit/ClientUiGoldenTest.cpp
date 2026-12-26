@@ -277,13 +277,35 @@ TEST(
         uint8_t          selected;
         uint64_t         expectedHash;
     };
-    constexpr std::array<Case, 5U> kCases = {{
-        {VMXDECK_APP_MODE_MIXER_LIST, 0U, 0x5ca068fa3ac10fccULL},
-        {VMXDECK_APP_MODE_FADER_BANK, 0U, 0x454bf3901962e02fULL},
-        {VMXDECK_APP_MODE_FOCUS_VU, 1U, 0x0e1b0de65c0c4ac9ULL},
-        {VMXDECK_APP_MODE_FOCUS_VU, 2U, 0x891fb39d1f6941c0ULL},
-        {VMXDECK_APP_MODE_FOCUS_VU, 3U, 0xa43706e85890602dULL},
-    }};
+    constexpr std::array<Case, 5U> kCases = {
+        {
+            {
+                .mode         = VMXDECK_APP_MODE_MIXER_LIST,
+                .selected     = 0U,
+                .expectedHash = 0x5ca068fa3ac10fccULL,
+            },
+            {
+                .mode         = VMXDECK_APP_MODE_FADER_BANK,
+                .selected     = 0U,
+                .expectedHash = 0x454bf3901962e02fULL,
+            },
+            {
+                .mode         = VMXDECK_APP_MODE_FOCUS_VU,
+                .selected     = 1U,
+                .expectedHash = 0x0e1b0de65c0c4ac9ULL,
+            },
+            {
+                .mode         = VMXDECK_APP_MODE_FOCUS_VU,
+                .selected     = 2U,
+                .expectedHash = 0x891fb39d1f6941c0ULL,
+            },
+            {
+                .mode         = VMXDECK_APP_MODE_FOCUS_VU,
+                .selected     = 3U,
+                .expectedHash = 0xa43706e85890602dULL,
+            },
+        },
+    };
     for (const Case &tc : kCases)
     {
         state.bHasSelection = true;

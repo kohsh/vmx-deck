@@ -283,10 +283,12 @@ TEST(
     MaxVolumeGoesFromOneHundredToOneHundredAndFifty
 )
 {
-    EXPECT_EQ(parse({}).result.options->maxVolumePercent, 100U);
-    EXPECT_EQ(
-        parse({"--max-volume", "150"}).result.options->maxVolumePercent, 150U
-    );
+    const auto normal = parse({}).result.options;
+    ASSERT_TRUE(normal.has_value());
+    EXPECT_EQ(normal->maxVolumePercent, 100U);
+    const auto loud = parse({"--max-volume", "150"}).result.options;
+    ASSERT_TRUE(loud.has_value());
+    EXPECT_EQ(loud->maxVolumePercent, 150U);
     for (const char *bad : {"99", "151", "loud"})
     {
         EXPECT_FALSE(parse({"--max-volume", bad}).result.options.has_value())
@@ -303,7 +305,9 @@ TEST(
     ASSERT_TRUE(install.result.options.has_value());
     EXPECT_TRUE(install.result.options->bInstall);
     EXPECT_TRUE(install.result.options->bServeWeb);
-    EXPECT_TRUE(parse({"--uninstall"}).result.options->bUninstall);
+    const auto uninstall = parse({"--uninstall"}).result.options;
+    ASSERT_TRUE(uninstall.has_value());
+    EXPECT_TRUE(uninstall->bUninstall);
     EXPECT_FALSE(
         parse({"--install", "--uninstall"}).result.options.has_value()
     );

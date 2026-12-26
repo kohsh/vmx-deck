@@ -28,10 +28,17 @@ TEST(
 )
 {
     EXPECT_EQ(
-        desktopServiceArguments({"--install"}, "/state"),
-        (Arguments{"--web", "8080", "--web-bind", "127.0.0.1", "--pairing-file",
-                   "/state/pairing", "--host-key-file", "/state/host-key",
-                   "--quiet"})
+        desktopServiceArguments({"--install"}, "/state"), (Arguments{
+                                                              "--web",
+                                                              "8080",
+                                                              "--web-bind",
+                                                              "127.0.0.1",
+                                                              "--pairing-file",
+                                                              "/state/pairing",
+                                                              "--host-key-file",
+                                                              "/state/host-key",
+                                                              "--quiet",
+                                                          })
     );
 }
 
