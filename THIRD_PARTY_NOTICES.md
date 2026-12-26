@@ -7,7 +7,7 @@ archive carries the license texts of the libraries it links, under `licenses/`.
 | Software | Used in | License |
 | :-- | :-- | :-- |
 | [Embr](https://github.com/kohsh/embr) | Firmware, bootloader, host apps, server, web mixer | MIT |
-| [vmx](https://github.com/kohsh/vmx) | Host apps, server | MIT |
+| [VMX](https://github.com/kohsh/vmx) | Host apps, server | MIT |
 | [asio](https://github.com/chriskohlhoff/asio) | Host apps, server | Boost Software License 1.0 |
 | [Crow](https://github.com/CrowCpp/Crow) | Host apps, server (web mixer) | BSD 3-Clause (includes `TinySHA1`, ISC; `http-parser`, MIT — texts below) |
 | [Monocypher](https://github.com/LoupVaillant/Monocypher) | Host apps, server, web mixer (encryption); bootloader (Ed25519 signature verification) | BSD 2-Clause or CC0 |

@@ -36,7 +36,7 @@ class MixerModelState;
  * change, whoever made it, and each gets peaks at its own rate.
  *
  * **Pull API.** The UI reads changes when it is ready instead of being called
- * back on vmx's thread:
+ * back on VMX's thread:
  * - `snapshot()` returns the full current model (on start, or after a
  *   `EventKind::Resync`).
  * - `takeEvents()` returns the ordered changes since the last call, each
@@ -44,7 +44,7 @@ class MixerModelState;
  * - `takePeaks()` returns the latest level per device and session; poll it at
  *   display refresh rate.
  * - The optional wake callback says "something new is waiting". It runs on a
- *   vmx thread, so it should only schedule a drain on the UI's main thread.
+ *   VMX thread, so it should only schedule a drain on the UI's main thread.
  *   It fires once per batch: after a `take*()` call, the next change fires it
  *   again.
  *

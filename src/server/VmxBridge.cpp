@@ -180,7 +180,7 @@ VmxBridge::stop()
         }
     }
 
-    // vmx may still deliver a notification it queued before the observers
+    // VMX may still deliver a notification it queued before the observers
     // went, or be delivering one now: cut the link, so a late one does
     // nothing and this waits for the one in progress (the bridge may be
     // destroyed right after stop() returns).

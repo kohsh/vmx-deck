@@ -113,7 +113,7 @@ What's in this repository today, and how much of each is generic:
 | `cmake/VmxDeckWarnings.cmake` | 149 | generic: the strict warning sets and fatal link warnings | `cmake/EmbrWarnings.cmake` |
 | `cmake/VmxDeckFirmwareVsBridge.cmake` | 162 | generic: Windows firmware builds through Ninja | `cmake/EmbrFirmwareVsBridge.cmake` |
 | `cmake/VmxDeckMonocypher.cmake` | 28 | generic (Embr Boot needs it) | `cmake/EmbrMonocypher.cmake` |
-| `cmake/VmxDeckHostDeps.cmake` | 39 | split: CLI11 and fmt are generic; `vmx` is the deck's | CLI11 and fmt only |
+| `cmake/VmxDeckHostDeps.cmake` | 39 | split: CLI11 and fmt are generic; VMX is the deck's | CLI11 and fmt only |
 | `cmake/VmxDeckWebTarget.cmake` | 58 | the deck's (the web mixer's Emscripten build) | stays |
 | `tools/cmake/embed_files.cmake`, `copy_headers.cmake` | | generic | `cmake/` |
 | `_vmxdeck_bl_size_copy` and the info-block CRC (bootloader CMake) | | generic | Embr Boot's CMake helpers: `embr_boot_add_image()`, `embr_boot_pack()` |
@@ -292,13 +292,13 @@ A module's tests live with it, so a module, its version and the proof of
 that version move together. Suites that need several modules (Renode, the
 versioning fixtures) are in `tests/`.
 
-### What stays in vmx-deck
+### What stays in VMX Deck
 
 ```text
 vmx-deck/
 ├── CMakeLists.txt          FetchContent(embr), the deck's options
 ├── vmxdeck.py              The deck's recipes on Embr's workbench (paired TCP, web mixer, desktop apps)
-├── cmake/                  VmxDeckWebTarget.cmake, the vmx dependency
+├── cmake/                  VmxDeckWebTarget.cmake, the VMX dependency
 ├── src/
 │   ├── client/             The firmware app, and boards/stm32f411ce_blackpill/: the deck's pins
 │   │                       and peripherals on embr::board_stm32f411ce_blackpill

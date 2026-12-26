@@ -20,7 +20,7 @@ Run the host server as a taskbar / menu bar app on Windows and macOS:
 - The native layers are written in Swift (macOS) and C# (Windows). They bind **directly to the C++ libraries in this repository** (Swift's C++ interop; a C++/CLI or C++/WinRT layer on Windows), with no flat C API in between. Each app owns its binding.
 - The existing headless `server` CLI keeps working, rebuilt on the same reusable pieces, and gains multiple clients too.
 
-Not in scope: remembering per-app volume across app restarts. It needs a stable per-app key that vmx doesn't expose yet (its session ids change whenever an app restarts), and vmx is not being changed for now. Windows already remembers per-app volume itself.
+Not in scope: remembering per-app volume across app restarts. It needs a stable per-app key that VMX doesn't expose yet (its session ids change whenever an app restarts), and VMX is not being changed for now. Windows already remembers per-app volume itself.
 
 ## Approach: One Mixer, One Observer per Consumer
 
@@ -28,7 +28,7 @@ Every consumer gets its own volume mixer observer on the same mixer:
 - **`LocalMixerObserver` (new):** the app UI's observer. It keeps a UI-grade model with full names, app icon paths, PIDs and plain float volumes.
 - **`VmxBridge` (existing), one per connected client:** each serial or TCP client gets its own `VmxBridge` and `ServerSession`, so each keeps its own handles, snapshot ids, peak period and heartbeat. The wire-format code stays essentially as it is, and the wire protocol does not change.
 
-vmx already supports this: `VolumeMixer`, `AudioDevice` and `AudioSession` each hold a list of observers, and every observer receives every event and peak sample. A change made from any knob, any network client or the UI goes to the OS mixer, and vmx reports it to every observer, so all consumers stay in step with no sync code between them.
+VMX already supports this: `VolumeMixer`, `AudioDevice` and `AudioSession` each hold a list of observers, and every observer receives every event and peak sample. A change made from any knob, any network client or the UI goes to the OS mixer, and VMX reports it to every observer, so all consumers stay in step with no sync code between them.
 
 Two things are shared, and the plan has to provide them:
 1. **One `vmx::VolumeMixer` per process.** Two mixer instances would, on macOS, create two CoreAudio process taps per app, each needing the System Audio Recording permission and each applying volume and mute. The host process creates the mixer once and hands it to every observer (`main.cpp` already does this for `VmxBridge`).
@@ -107,7 +107,7 @@ New library in `src/host_service/`.
 ### `vso::local_mixer`: the UI observer
 
 New library in `src/local_mixer/`.
-- **Model types** are plain value structs: `LocalDevice {id, name, state, isDefault, volume (float 0..1), muted}` and `LocalSession {id, deviceId, processId, name, iconPath, state, canControl, isSystemSounds, volume, muted}`. Keys are vmx's string ids.
+- **Model types** are plain value structs: `LocalDevice {id, name, state, isDefault, volume (float 0..1), muted}` and `LocalSession {id, deviceId, processId, name, iconPath, state, canControl, isSystemSounds, volume, muted}`. Keys are VMX's string ids.
 - **Pull API.** `takeEvents()` returns the ordered changes since the last call (each carrying the full new record), `takePeaks()` returns the latest peak per device and session, and `snapshot()` returns the full current state. An optional wake callback (`std::function<void()>`) says "something is queued". This is what the bindings want: Swift can't implement C++ virtual interfaces, and a native UI must update its views on the main thread anyway, so it does wake → hop to the main thread → drain, and polls peaks at display refresh rate.
 - **Peaks on demand:** `setPeakPeriod(ms)` updates its `PeakRateRequest`, so the app only samples peaks while its panel is open.
 - **Commands:** `setDeviceVolume(id, float)`, `setDeviceMute`, `setSessionVolume`, `setSessionMute`, returning a status.
@@ -154,7 +154,7 @@ New library in `src/local_mixer/`.
 
 Done in `a081eb3`..`bd1682d`. It differs from the outline below in these places:
 - The apps bind to one facade, `vso::app_core::AppCore` (M1), not to the three libraries. It owns the mixer, the observer and the `ClientHost`, takes plain-value settings, never throws, and wakes the app through a C function pointer. The Windows app will bind to it too.
-- Swift links `libvso_app_core.dylib` (the `macos-app` preset), not the static libraries, so CMake resolves vmx's frameworks.
+- Swift links `libvso_app_core.dylib` (the `macos-app` preset), not the static libraries, so CMake resolves VMX's frameworks.
 - The Command Line Tools for macOS 27 lack Swift's `CxxStdlib` overlay and the SwiftUI and swift-testing macro plugins' search paths. So VsoKit reads `std::string` and `std::vector` through small helpers, the test target adds the testing plugin path, and `tools/macos/swift.sh` builds against the macOS 26 SDK.
 - CI: `ci-macos.yml`'s `macos-app` job (on `macos-26`) runs the Swift tests and builds the bundle, signed ad hoc.
 

@@ -162,7 +162,7 @@ if (VMXDECK_BUILD_SERVER_TEST_CLIENT)
       RUN_SERIAL TRUE
     )
 
-    # A real sound server, private and without a sound card, started by vmx's
+    # A real sound server, private and without a sound card, started by VMX's
     # script. Skipped (77) where it isn't installed.
     if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
       foreach (_sound_server IN ITEMS pipewire pulseaudio)

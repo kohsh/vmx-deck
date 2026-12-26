@@ -136,9 +136,9 @@ parseServerOptions
     );
     bool bShowVersion = false;
     cli.add_flag("--version", bShowVersion, "Print the version, then exit");
-    cli.add_flag("-v,--verbose", opts.bVerbose, "Include vmx DEBUG logs");
+    cli.add_flag("-v,--verbose", opts.bVerbose, "Include VMX DEBUG logs");
     cli.add_flag(
-        "-q,--quiet", opts.bQuiet, "Suppress live server & vmx diagnostic logs"
+        "-q,--quiet", opts.bQuiet, "Suppress live server & VMX diagnostic logs"
     );
 
     try

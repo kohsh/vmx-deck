@@ -19,7 +19,7 @@ namespace vmxdeck::mixer_model
 
 class MixerModelState;
 
-/** @brief vmx session observer reporting into a weakly held state. */
+/** @brief VMX session observer reporting into a weakly held state. */
 class SessionAdapter final : public vmx::AudioSession::Observer
 {
   public:

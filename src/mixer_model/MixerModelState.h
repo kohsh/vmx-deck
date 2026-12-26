@@ -1,7 +1,7 @@
 /**
  * @file MixerModelState.h
  * @ingroup vmxdeck_mixer_model
- * @brief Model, event queue and vmx bookkeeping behind
+ * @brief Model, event queue and VMX bookkeeping behind
  *        `vmxdeck::mixer_model::MixerModel`.
  */
 #pragma once
@@ -32,11 +32,11 @@ class MixerAdapter;
 class SessionAdapter;
 
 /**
- * @brief Shared state the vmx adapters report into.
+ * @brief Shared state the VMX adapters report into.
  *
- * The adapters hold it weakly, so a vmx callback still in flight after
+ * The adapters hold it weakly, so a VMX callback still in flight after
  * `stop()` or after the owning observer is gone finds nothing to update.
- * vmx is never called while `m_mutex` is held.
+ * VMX is never called while `m_mutex` is held.
  */
 class MixerModelState : public std::enable_shared_from_this<MixerModelState>
 {
@@ -58,11 +58,11 @@ class MixerModelState : public std::enable_shared_from_this<MixerModelState>
     [[nodiscard]] std::vector<Event> takeEvents();
     [[nodiscard]] std::vector<Peak>  takePeaks();
 
-    /** @brief The live vmx device, or null if unknown or gone. */
+    /** @brief The live VMX device, or null if unknown or gone. */
     [[nodiscard]] std::shared_ptr<vmx::AudioDevice>
     lockDevice(const std::string &deviceId) const;
 
-    /** @brief The live vmx session and its capability, or null. */
+    /** @brief The live VMX session and its capability, or null. */
     [[nodiscard]] std::
         pair<std::shared_ptr<vmx::AudioSession>, ControlCapability>
         lockSession(const SessionKey &key) const;

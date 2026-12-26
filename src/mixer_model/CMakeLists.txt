@@ -1,12 +1,12 @@
 # Targets:
 # - vmxdeck_mixer_model (`vmxdeck::mixer_model`): MixerModel, the native app
-#   UI's own observer of the shared vmx mixer, with a UI-grade model
+#   UI's own observer of the shared VMX mixer, with a UI-grade model
 #   (full names, icons, float volumes) read through a pull API. The model types
-#   (MixerModelTypes.h) are public; the state and the vmx adapters are private.
+#   (MixerModelTypes.h) are public; the state and the VMX adapters are private.
 
 # ==== Dependencies (FetchContent / find_package) ==============================
 
-# vmx is fetched with the shared host dependencies (cmake/VmxDeckHostDeps.cmake).
+# VMX is fetched with the shared host dependencies (cmake/VmxDeckHostDeps.cmake).
 
 # ==== Sources =================================================================
 

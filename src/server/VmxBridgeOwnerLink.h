@@ -20,7 +20,7 @@ namespace vmxdeck::server
  * @brief The observers' way back to their `VmxBridge`, which they share and
  *        which can outlive it.
  *
- * vmx delivers notifications on its own dispatcher thread, and may still run
+ * VMX delivers notifications on its own dispatcher thread, and may still run
  * one that was queued before `VmxBridge::stop()` removed the observer. So an
  * observer must not hold a plain `VmxBridge *`: it reaches the bridge through
  * call(), and `VmxBridge::stop()` calls cut(), after which call() does

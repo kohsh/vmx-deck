@@ -8,7 +8,7 @@ ST's template); the firmware's object files came out identical.
 
 VMX Deck is MIT-licensed ([`LICENSE`](../../LICENSE)). A compliance audit
 across VMX Deck, [Embr](https://github.com/kohsh/embr), and
-[vmx](https://github.com/kohsh/vmx) confirmed **zero copyleft
+[VMX](https://github.com/kohsh/vmx) confirmed **zero copyleft
 (GPL/LGPL/AGPL/MPL) compatibility issues**: every direct, transitive, and
 vendored library is permissive (`MIT`, `BSD-2-Clause` / `CC0`, `BSD-3-Clause`,
 `ISC`, `Apache-2.0`, `Boost-1.0`, plus `Zlib` for sim-only SDL2), alongside
@@ -20,7 +20,7 @@ uncovered concrete attribution and notice-packaging gaps in shipped binaries.
 Sibling plans cover
 [Embr](https://github.com/kohsh/embr/blob/main/docs/future_work/licensing_compliance_plan.md)
 and
-[vmx](https://github.com/kohsh/vmx/blob/main/docs/future_work/licensing_compliance_plan.md).
+[VMX](https://github.com/kohsh/vmx/blob/main/docs/future_work/licensing_compliance_plan.md).
 
 ## Work items
 

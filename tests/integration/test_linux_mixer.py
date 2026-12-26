@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """End-to-end test on Linux: a client changes a real sound server's volumes through `server`.
 
-Runs inside vmx's `sound_server.sh run`, which starts a private PipeWire or PulseAudio with no
+Runs inside VMX's `sound_server.sh run`, which starts a private PipeWire or PulseAudio with no
 sound card. A virtual device stands in for the speakers, `pacat` for an app and `pactl` for
 another mixer.
 

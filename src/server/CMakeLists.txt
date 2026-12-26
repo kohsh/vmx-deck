@@ -8,7 +8,7 @@
 
 # ==== Dependencies (FetchContent / find_package) ==============================
 
-# vmx is fetched with the shared host dependencies (cmake/VmxDeckHostDeps.cmake).
+# VMX is fetched with the shared host dependencies (cmake/VmxDeckHostDeps.cmake).
 
 # ==== Sources =================================================================
 

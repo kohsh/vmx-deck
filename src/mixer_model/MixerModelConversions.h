@@ -1,7 +1,7 @@
 /**
  * @file MixerModelConversions.h
  * @ingroup vmxdeck_mixer_model
- * @brief vmx enum to `vmxdeck::mixer_model` enum conversions.
+ * @brief VMX enum to `vmxdeck::mixer_model` enum conversions.
  */
 #pragma once
 
@@ -13,7 +13,7 @@
 namespace vmxdeck::mixer_model
 {
 
-/** @brief Maps a vmx device state. */
+/** @brief Maps a VMX device state. */
 inline DeviceState
 toLocalDeviceState(
     vmx::AudioDevice::State state
@@ -31,7 +31,7 @@ toLocalDeviceState(
     }
 }
 
-/** @brief Maps a vmx session state. */
+/** @brief Maps a VMX session state. */
 inline SessionState
 toLocalSessionState(
     vmx::AudioSession::State state
@@ -47,7 +47,7 @@ toLocalSessionState(
     }
 }
 
-/** @brief Maps a vmx session control capability. */
+/** @brief Maps a VMX session control capability. */
 inline ControlCapability
 toLocalControlCapability(
     vmx::AudioSession::ControlCapability capability

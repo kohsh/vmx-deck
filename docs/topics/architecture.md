@@ -10,7 +10,7 @@ API (code).
 
 A person at a computer wants to see and change how loud each device and each
 app is, without hunting through the operating system's settings. VMX Deck
-reads and changes the operating system's mixer through [`vmx`](https://github.com/kohsh/vmx),
+reads and changes the operating system's mixer through [VMX](https://github.com/kohsh/vmx),
 builds its firmware, bootloader, encrypted networking, simulator and developer
 workbench on [`Embr`](https://github.com/kohsh/embr), and shows the mixer
 wherever that person is: on the screen, on a deck on the desk, or on a phone
@@ -24,7 +24,7 @@ flowchart TB
     apps["Apps playing audio<br/>[external]"]
 
     person -- "sees levels, turns knobs, drags sliders" --> deck
-    deck -- "reads and sets volume and mute, reads peaks (via vmx)" --> os
+    deck -- "reads and sets volume and mute, reads peaks (via VMX)" --> os
     apps -- "play through" --> os
 ```
 

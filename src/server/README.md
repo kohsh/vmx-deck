@@ -20,7 +20,7 @@ development.
 ./build/host-debug/src/server/server --update-firmware client.embr  # install firmware on the deck (or --serial PORT)
 ```
 
-`-v` adds vmx's debug logs and `-q` silences diagnostics. TCP serves up to
+`-v` adds VMX's debug logs and `-q` silences diagnostics. TCP serves up to
 `--max-clients` clients (8 by default). All clients share one mixer, so a
 change made by one is seen by the others.
 
@@ -68,7 +68,7 @@ many systems only administrators may open serial ports; the rule lets the
 logged-in user open decks, recognised by name. Without it, the server says
 which deck it may not open. `--uninstall` removes everything, pairings included.
 
-The mixer is [vmx's Linux backend](https://github.com/kohsh/vmx/blob/main/docs/linux-architecture.md),
+The mixer is [VMX's Linux backend](https://github.com/kohsh/vmx/blob/main/docs/linux-architecture.md),
 for PipeWire and PulseAudio. It uses the system's libpulse (`libpulse0`,
 `pulseaudio-libs`), and says so if that is missing. If the sound server isn't
 running yet, the server starts with an empty mixer and waits.
@@ -86,7 +86,7 @@ but its slider ends at 100 %.
 mixer via [Web Assets](../web_assets/README.md), and `--update-firmware` via
 Embr Boot's `embr::boot_update`). This folder's library, `vmxdeck_server_core`
 (`vmxdeck::server_core`), is the session side shared with the apps:
-`vmxdeck::server::VmxBridge` adapts a `vmx` mixer (`vmx::core`) to the
+`vmxdeck::server::VmxBridge` adapts a VMX mixer (`vmx::core`) to the
 protocol, and `vmxdeck::server::ServerSession` is one client's protocol state
 machine over Embr Link's `embr::link_transport`, checking a network client's
 token or pairing code with Embr's [pairing store](https://github.com/kohsh/embr/blob/main/src/link/pairing/README.md)

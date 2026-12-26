@@ -40,7 +40,7 @@ namespace vmxdeck::server
  * compact monotonic 16-bit handles, caches current audio state for atomic
  * snapshots, emits incremental delta messages, coalesces dirty peak samples
  * into `VMXDECK_MSG_PEAK_BATCH` frames, and dispatches incoming client control
- * commands back into [`vmx`](https://kohsh.github.io/vmx/).
+ * commands back into [VMX](https://kohsh.github.io/vmx/).
  *
  * @note Observer callbacks are never invoked while holding the internal mutex,
  *       preventing lock-order inversions with `vmxdeck::server::ServerSession` or
@@ -137,7 +137,7 @@ class VmxBridge
     std::vector<vmxDeckMessage_t> drainPeakBatches();
 
     /**
-     * @brief Executes a client control command against the tracked `vmx`
+     * @brief Executes a client control command against the tracked VMX
      *        objects.
      *
      * Supports `VMXDECK_MSG_SET_DEVICE_VOLUME`, `VMXDECK_MSG_SET_DEVICE_MUTE`,

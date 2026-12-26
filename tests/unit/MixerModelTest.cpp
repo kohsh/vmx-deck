@@ -446,7 +446,7 @@ TEST(
         f.pSpeakers->emitVolume(static_cast<float>(i % 50U) / 100.0F);
     }
     f.pSpeakers->emitVolume(0.99F);
-    // Let vmx deliver everything before draining.
+    // Let VMX deliver everything before draining.
     const auto deadline = std::chrono::steady_clock::now() + 2s;
     while ((observer.snapshot().devices[0].volume != 0.99F) &&
            (std::chrono::steady_clock::now() < deadline))
@@ -560,7 +560,7 @@ TEST(
     bInside   = false;
     bFinished = false;
 
-    f.pSpeakers->emitVolume(0.7F); // wakes on vmx's thread
+    f.pSpeakers->emitVolume(0.7F); // wakes on VMX's thread
     const auto deadline = std::chrono::steady_clock::now() + 2s;
     while (!bInside.load() && (std::chrono::steady_clock::now() < deadline))
     {

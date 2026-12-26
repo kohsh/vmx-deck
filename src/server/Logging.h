@@ -1,7 +1,7 @@
 /**
  * @file Logging.h
  * @ingroup vmxdeck_server
- * @brief Timestamped stderr diagnostics for `server` and the vmx log bridge.
+ * @brief Timestamped stderr diagnostics for `server` and the VMX log bridge.
  */
 #pragma once
 
@@ -16,7 +16,7 @@ namespace vmxdeck::server
 {
 
 /**
- * @brief Installs nothing itself, but clears the global vmx log handler when
+ * @brief Installs nothing itself, but clears the global VMX log handler when
  *        destroyed, so no handler outlives the state it captured.
  */
 class ScopedLogGuard
@@ -42,7 +42,7 @@ const char *logLevelToString(vmx::LogLevel level);
 void logServerLine(std::mutex &logMutex, const std::string &line);
 
 /**
- * @brief Routes vmx library logs to stderr as `[timestamp][vmx:LEVEL][comp]`,
+ * @brief Routes VMX library logs to stderr as `[timestamp][vmx:LEVEL][comp]`,
  *        serialized by @p logMutex. DEBUG lines are dropped unless
  *        @p bVerbose. @p logMutex must outlive the matching `ScopedLogGuard`.
  */

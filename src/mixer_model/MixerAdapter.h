@@ -19,7 +19,7 @@ namespace vmxdeck::mixer_model
 
 class MixerModelState;
 
-/** @brief vmx mixer observer reporting into a weakly held state. */
+/** @brief VMX mixer observer reporting into a weakly held state. */
 class MixerAdapter final : public vmx::VolumeMixer::Observer
 {
   public:

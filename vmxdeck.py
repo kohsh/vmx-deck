@@ -299,7 +299,7 @@ def _install_dotnet(_config: WorkbenchConfig) -> None:
 
 # What host builds need on Linux beside the compiler: (header, its package for apt-get, dnf and pacman)
 LINUX_HEADERS = (
-    ("pulse/pulseaudio.h", ("libpulse-dev", "pulseaudio-libs-devel", "libpulse")),  # vmx
+    ("pulse/pulseaudio.h", ("libpulse-dev", "pulseaudio-libs-devel", "libpulse")),  # VMX
     ("X11/Xlib.h", ("libx11-dev", "libX11-devel", "libx11")),  # The front panel's SDL2
     ("X11/extensions/Xext.h", ("libxext-dev", "libXext-devel", "libxext")),
 )
