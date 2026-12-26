@@ -223,7 +223,6 @@ vmxDeckSystemInitDisplay
     /* 1. Backlight PWM driver (owns its PWM HAL object internally). */
     const embrDrvBacklightConfig_t blDrvCfg = {
         .pPwmCfg    = &pBoard->backlightPwm,
-        .maxCompare = pBoard->backlightMaxCmp,
         .initialPct = pSys->core.app.settings.backlightPct,
         .bActiveLow = pBoard->bBacklightActiveLow,
     };

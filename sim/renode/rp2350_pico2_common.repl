@@ -28,7 +28,7 @@ panel_bridge: Miscellaneous.EmbrPanelBridge @ none
     encoder1: knob_vol
     encoder2: knob_sel
     backlightAddress: 0x400A8808  // PWM slice 1, channel A (GP18)
-    backlightMax: 100
+    backlightMax: 7500  // 150 MHz / 20 kHz
     ledActiveLow: false
 
 gpio:

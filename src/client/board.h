@@ -111,8 +111,6 @@ typedef struct vmxDeckBoardConfig
 
     /** @brief Backlight PWM timer & pin config. */
     embrHalPwmConfig_t backlightPwm;
-    /** @brief PWM compare value for 100% brightness. */
-    uint32_t backlightMaxCmp;
     /** @brief True if inverted PWM polarity. */
     bool bBacklightActiveLow;
 
