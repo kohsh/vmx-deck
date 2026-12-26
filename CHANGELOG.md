@@ -3,6 +3,19 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## 0.7.2 - 2026-12-26
+
+### Fixed
+
+- **firmware (Pico 2):** The deck's millisecond clock keeps time. Small delays of
+  its interrupt added up, and it fell behind.
+- **firmware (ESP32):** Delays and the millisecond clock use the same timer.
+- **server:** A web port that is taken gives the same reason every time.
+
+### Changed
+
+- **deps:** Update to Embr `v2.6.8`.
+
 ## 0.7.1 - 2026-12-26
 
 ### Fixed
