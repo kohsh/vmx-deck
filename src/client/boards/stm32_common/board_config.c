@@ -27,6 +27,8 @@
 
 /* ==== Library Includes ==================================================== */
 #include <embr/drv/st7789/display_types.h>
+#include <embr/hal/stm32/dma.h>
+#include <embr/hal/stm32/pin.h>
 #include VMXDECK_BOARD_HAL_CLOCK_HEADER
 
 /* ==== Standard Library Includes =========================================== */
@@ -36,6 +38,12 @@
 
 /* The board's PLL (board_params.h). */
 static const embrHalStm32ClockConfig_t kStm32Clock = VMXDECK_BOARD_CLOCK_CONFIG;
+
+/** @brief SPI1_TX, to the display. */
+static const embrHalStm32SpiDma_t kLcdDma = {
+    .tx = {.controller = VMXDECK_BOARD_LCD_DMA_CONTROLLER,
+           .stream     = VMXDECK_BOARD_LCD_DMA_STREAM},
+};
 
 static const vmxDeckBoardConfig_t kStm32BoardConfig = {
     .pName           = VMXDECK_BOARD_NAME,
@@ -49,14 +57,14 @@ static const vmxDeckBoardConfig_t kStm32BoardConfig = {
         },
     .timebase =
         {
-            .timerId = VMXDECK_BOARD_TICK_TIMER, /* dedicated HAL tick */
-            .tickHz  = 1000U,
+            .unit   = VMXDECK_BOARD_TICK_TIMER, /* dedicated HAL tick */
+            .tickHz = 1000U,
         },
 
     .ledGpio =
         {
-            .port         = EMBR_HAL_GPIO_PORT_C,
-            .pin          = VMXDECK_BOARD_LED_PIN, /* onboard LED */
+            .pin =
+                EMBR_HAL_STM32_PIN(C, VMXDECK_BOARD_LED_PIN), /* onboard LED */
             .mode         = EMBR_HAL_GPIO_MODE_OUTPUT_PP,
             .pull         = EMBR_HAL_GPIO_PULL_NONE,
             .speed        = EMBR_HAL_GPIO_SPEED_LOW,
@@ -66,24 +74,10 @@ static const vmxDeckBoardConfig_t kStm32BoardConfig = {
 
     .uart =
         {
-            .uart     = EMBR_HAL_UART_1,
-            .baudrate = 115200U,
-            .pinTx =
-                {
-                    .port      = EMBR_HAL_GPIO_PORT_A,
-                    .pin       = 9U, /* PA9: USART1_TX */
-                    .pull      = EMBR_HAL_GPIO_PULL_UP,
-                    .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
-                    .alternate = 7U,
-                },
-            .pinRx =
-                {
-                    .port      = EMBR_HAL_GPIO_PORT_A,
-                    .pin       = 10U, /* PA10: USART1_RX */
-                    .pull      = EMBR_HAL_GPIO_PULL_UP,
-                    .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
-                    .alternate = 7U,
-                },
+            .uart      = EMBR_HAL_UART_1,
+            .baudrate  = 115200U,
+            .pinTx     = EMBR_HAL_STM32_PIN_AF(A, 9, 7),  /* PA9: USART1_TX */
+            .pinRx     = EMBR_HAL_STM32_PIN_AF(A, 10, 7), /* PA10: USART1_RX */
             .irqPrio   = 6U, /* >= OS max syscall priority (5) */
             .rxByteCb  = NULL,
             .txEmptyCb = NULL,
@@ -92,29 +86,17 @@ static const vmxDeckBoardConfig_t kStm32BoardConfig = {
 
     .encNavTimer =
         {
-            .timerId  = 4U, /* TIM4: Encoder 1 (nav / mode) */
-            .icFilter = 6U,
-            .pinA =
-                {
-                    .port      = EMBR_HAL_GPIO_PORT_B,
-                    .pin       = 6U, /* PB6: TIM4_CH1 */
-                    .pull      = EMBR_HAL_GPIO_PULL_UP,
-                    .speed     = EMBR_HAL_GPIO_SPEED_LOW,
-                    .alternate = 2U,
-                },
-            .pinB =
-                {
-                    .port      = EMBR_HAL_GPIO_PORT_B,
-                    .pin       = 7U, /* PB7: TIM4_CH2 */
-                    .pull      = EMBR_HAL_GPIO_PULL_UP,
-                    .speed     = EMBR_HAL_GPIO_SPEED_LOW,
-                    .alternate = 2U,
-                },
+            .unit     = 4U, /* TIM4: Encoder 1 (nav / mode) */
+            .glitchNs = 250U,
+            .pinA     = EMBR_HAL_STM32_PIN_AF(B, 6, 2), /* PB6: TIM4_CH1 */
+            .pinB     = EMBR_HAL_STM32_PIN_AF(B, 7, 2), /* PB7: TIM4_CH2 */
         },
     .encNavButton =
         {
-            .port = EMBR_HAL_GPIO_PORT_B,
-            .pin = VMXDECK_BOARD_ENC_NAV_SW_PIN, /* Encoder 1 switch, pull-up */
+            .pin = EMBR_HAL_STM32_PIN(
+                B,
+                VMXDECK_BOARD_ENC_NAV_SW_PIN
+            ), /* Encoder 1 switch, pull-up */
             .mode         = EMBR_HAL_GPIO_MODE_INPUT,
             .pull         = EMBR_HAL_GPIO_PULL_UP,
             .speed        = EMBR_HAL_GPIO_SPEED_LOW,
@@ -124,29 +106,17 @@ static const vmxDeckBoardConfig_t kStm32BoardConfig = {
 
     .encVolTimer =
         {
-            .timerId  = 3U, /* TIM3: Encoder 2 (volume / mute) */
-            .icFilter = 6U,
-            .pinA =
-                {
-                    .port      = EMBR_HAL_GPIO_PORT_B,
-                    .pin       = 4U, /* PB4: TIM3_CH1 */
-                    .pull      = EMBR_HAL_GPIO_PULL_UP,
-                    .speed     = EMBR_HAL_GPIO_SPEED_LOW,
-                    .alternate = 2U,
-                },
-            .pinB =
-                {
-                    .port      = EMBR_HAL_GPIO_PORT_B,
-                    .pin       = 5U, /* PB5: TIM3_CH2 */
-                    .pull      = EMBR_HAL_GPIO_PULL_UP,
-                    .speed     = EMBR_HAL_GPIO_SPEED_LOW,
-                    .alternate = 2U,
-                },
+            .unit     = 3U, /* TIM3: Encoder 2 (volume / mute) */
+            .glitchNs = 250U,
+            .pinA     = EMBR_HAL_STM32_PIN_AF(B, 4, 2), /* PB4: TIM3_CH1 */
+            .pinB     = EMBR_HAL_STM32_PIN_AF(B, 5, 2), /* PB5: TIM3_CH2 */
         },
     .encVolButton =
         {
-            .port         = EMBR_HAL_GPIO_PORT_B,
-            .pin          = 3U, /* PB3: Encoder 2 switch, internal pull-up */
+            .pin = EMBR_HAL_STM32_PIN(
+                B,
+                3
+            ), /* PB3: Encoder 2 switch, internal pull-up */
             .mode         = EMBR_HAL_GPIO_MODE_INPUT,
             .pull         = EMBR_HAL_GPIO_PULL_UP,
             .speed        = EMBR_HAL_GPIO_SPEED_LOW,
@@ -156,23 +126,17 @@ static const vmxDeckBoardConfig_t kStm32BoardConfig = {
 
     .usbPcd =
         {
-            .usb = VMXDECK_BOARD_USB,
-            .pinDm =
-                {
-                    .port      = EMBR_HAL_GPIO_PORT_A,
-                    .pin       = 11U, /* PA11: USB DM */
-                    .pull      = EMBR_HAL_GPIO_PULL_NONE,
-                    .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
-                    .alternate = VMXDECK_BOARD_USB_ALTERNATE,
-                },
-            .pinDp =
-                {
-                    .port      = EMBR_HAL_GPIO_PORT_A,
-                    .pin       = 12U, /* PA12: USB DP */
-                    .pull      = EMBR_HAL_GPIO_PULL_NONE,
-                    .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
-                    .alternate = VMXDECK_BOARD_USB_ALTERNATE,
-                },
+            .usb   = VMXDECK_BOARD_USB,
+            .pinDm = EMBR_HAL_STM32_PIN_AF(
+                A,
+                11,
+                VMXDECK_BOARD_USB_ALTERNATE
+            ), /* PA11: USB DM */
+            .pinDp = EMBR_HAL_STM32_PIN_AF(
+                A,
+                12,
+                VMXDECK_BOARD_USB_ALTERNATE
+            ), /* PA12: USB DP */
             .irqPrio    = 6U,
             .pCallbacks = NULL,
             .pCbCtx     = NULL,
@@ -182,26 +146,16 @@ static const vmxDeckBoardConfig_t kStm32BoardConfig = {
 
     .backlightPwm =
         {
-            .timerId   = 2U, /* TIM2_CH2: LCD backlight */
-            .channel   = EMBR_HAL_PWM_CH_2,
-            .prescaler = VMXDECK_BOARD_BACKLIGHT_PRESCALER, /* to 2 MHz */
-            .period    = 99U, /* 2 MHz / (99 + 1) = 20 kHz PWM */
-            .pin =
-                {
-                    .port      = EMBR_HAL_GPIO_PORT_A,
-                    .pin       = 1U, /* PA1: TIM2_CH2 */
-                    .pull      = EMBR_HAL_GPIO_PULL_NONE,
-                    .speed     = EMBR_HAL_GPIO_SPEED_LOW,
-                    .alternate = 1U,
-                },
+            .unit        = 2U, /* TIM2_CH2: LCD backlight */
+            .channel     = EMBR_HAL_PWM_CH_2,
+            .frequencyHz = 20000U, /* above what one hears */
+            .pin         = EMBR_HAL_STM32_PIN_AF(A, 1, 1), /* PA1: TIM2_CH2 */
         },
-    .backlightMaxCmp     = 100U,
     .bBacklightActiveLow = false,
 
     .lcdCs =
         {
-            .port         = EMBR_HAL_GPIO_PORT_A,
-            .pin          = 2U, /* PA2: LCD CS */
+            .pin          = EMBR_HAL_STM32_PIN(A, 2), /* PA2: LCD CS */
             .mode         = EMBR_HAL_GPIO_MODE_OUTPUT_PP,
             .pull         = EMBR_HAL_GPIO_PULL_NONE,
             .speed        = EMBR_HAL_GPIO_SPEED_HIGH,
@@ -209,8 +163,7 @@ static const vmxDeckBoardConfig_t kStm32BoardConfig = {
         },
     .lcdDc =
         {
-            .port         = EMBR_HAL_GPIO_PORT_A,
-            .pin          = 3U, /* PA3: LCD DC */
+            .pin          = EMBR_HAL_STM32_PIN(A, 3), /* PA3: LCD DC */
             .mode         = EMBR_HAL_GPIO_MODE_OUTPUT_PP,
             .pull         = EMBR_HAL_GPIO_PULL_NONE,
             .speed        = EMBR_HAL_GPIO_SPEED_HIGH,
@@ -218,8 +171,7 @@ static const vmxDeckBoardConfig_t kStm32BoardConfig = {
         },
     .lcdRst =
         {
-            .port         = EMBR_HAL_GPIO_PORT_A,
-            .pin          = 4U, /* PA4: LCD RST */
+            .pin          = EMBR_HAL_STM32_PIN(A, 4), /* PA4: LCD RST */
             .mode         = EMBR_HAL_GPIO_MODE_OUTPUT_PP,
             .pull         = EMBR_HAL_GPIO_PULL_NONE,
             .speed        = EMBR_HAL_GPIO_SPEED_HIGH,
@@ -227,33 +179,13 @@ static const vmxDeckBoardConfig_t kStm32BoardConfig = {
         },
     .lcdSpi =
         {
-            .spi       = EMBR_HAL_SPI_1,
-            .prescaler = VMXDECK_BOARD_LCD_SPI_PRESCALER,
-            .pinSck =
-                {
-                    .port      = EMBR_HAL_GPIO_PORT_A,
-                    .pin       = 5U, /* PA5: SPI1_SCK */
-                    .pull      = EMBR_HAL_GPIO_PULL_NONE,
-                    .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
-                    .alternate = 5U,
-                },
-            .pinMosi =
-                {
-                    .port      = EMBR_HAL_GPIO_PORT_A,
-                    .pin       = 7U, /* PA7: SPI1_MOSI */
-                    .pull      = EMBR_HAL_GPIO_PULL_NONE,
-                    .speed     = EMBR_HAL_GPIO_SPEED_VERY_HIGH,
-                    .alternate = 5U,
-                },
-            .dmaTx =
-                {
-                    .bEnabled = true,
-                    .controller =
-                        VMXDECK_BOARD_LCD_DMA_CONTROLLER, /* SPI1_TX */
-                    .stream  = VMXDECK_BOARD_LCD_DMA_STREAM,
-                    .channel = VMXDECK_BOARD_LCD_DMA_CHANNEL,
-                    .irqPrio = 7U,
-                },
+            .spi        = EMBR_HAL_SPI_1,
+            .maxHz      = 24000000U, /* as fast as this panel runs cleanly */
+            .pinSck     = EMBR_HAL_STM32_PIN_AF(A, 5, 5), /* PA5: SPI1_SCK */
+            .pinMosi    = EMBR_HAL_STM32_PIN_AF(A, 7, 5), /* PA7: SPI1_MOSI */
+            .bDma       = true,
+            .irqPrio    = 7U,
+            .pBackend   = &kLcdDma,
             .txCpltCb   = NULL,
             .pTxCpltCtx = NULL,
         },

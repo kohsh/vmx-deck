@@ -60,15 +60,9 @@
 #define VMXDECK_BOARD_USB_IRQ_HANDLER    USB_LP_IRQHandler
 #define VMXDECK_BOARD_USB_HP_IRQ_HANDLER USB_HP_IRQHandler
 
-/** @brief TIM2's prescaler for the backlight: 170 MHz / (84 + 1) = 2 MHz. */
-#define VMXDECK_BOARD_BACKLIGHT_PRESCALER (84U)
-
-/** @brief SPI1 at 170 MHz / 8 = 21.25 MHz, its TX on DMA1 Channel 1 (DMAMUX1
- *         SPI1_TX), and its vector. */
-#define VMXDECK_BOARD_LCD_SPI_PRESCALER   EMBR_HAL_SPI_PRESCALER_8
+/** @brief The display's DMA channel, counted from 0: channel 1 of DMA1. */
 #define VMXDECK_BOARD_LCD_DMA_CONTROLLER  (1U)
 #define VMXDECK_BOARD_LCD_DMA_STREAM      (0U)
-#define VMXDECK_BOARD_LCD_DMA_CHANNEL     (0U)
 #define VMXDECK_BOARD_LCD_DMA_IRQ_HANDLER DMA1_Channel1_IRQHandler
 
 /** @brief Embr Boot's state words: 8-byte (ECC double-word) flash

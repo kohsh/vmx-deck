@@ -2,8 +2,9 @@
 
 The board package's ``board_config.c`` (its family's, in
 ``src/client/boards/<package>/``) holds the one ``vmxDeckBoardConfig_t``
-descriptor, whose GPIO initialisers name each signal's port and pin, either
-as numbers or as macros from the board's ``board_params.h``. This reads them
+descriptor, which names each signal's pin with ``EMBR_HAL_PIN(<number>)``,
+``EMBR_HAL_STM32_PIN(<port>, <number>)`` or ``EMBR_HAL_STM32_PIN_AF(...)``; the
+number may be a macro from the board's ``board_params.h``. This reads them
 back, so the wiring diagrams (tools/docs/generate_wiring.py) draw the pins
 the firmware drives instead of a copy of them.
 
@@ -75,13 +76,16 @@ def _int(value: str, macros: dict[str, str]) -> int:
     return int(re.fullmatch(r"\(?\s*(\d+)U?\s*\)?", value).group(1))
 
 
-def _fields(source: str) -> dict[str, dict[str, str]]:
-    """Every designated initialiser's `.port` / `.pin`, by its field path."""
+_PIN = re.compile(r"EMBR_HAL_(?:PIN\((?P<flat>\w+)\)|STM32_PIN(?:_AF)?\((?P<port>[A-Z]),\s*(?P<number>\w+)[^)]*\))")
+
+
+def _fields(source: str) -> dict[str, re.Match[str]]:
+    """Every designated initialiser that is a pin, by its field path."""
     source = re.sub(r"/\*.*?\*/|//[^\n]*", "", source, flags=re.S)
-    out: dict[str, dict[str, str]] = {}
+    out: dict[str, re.Match[str]] = {}
     path: list[str] = []
     pending: str | None = None
-    for token in re.finditer(r"\.(\w+)\s*=\s*([^,{}]*)|([{}])", source):
+    for token in re.finditer(r"\.(\w+)\s*=\s*(EMBR_HAL_\w*PIN\w*\([^)]*\)|[^,{}]*)|([{}])", source):
         name, value, brace = token.groups()
         if brace == "{":
             path.append(pending or "")
@@ -89,11 +93,10 @@ def _fields(source: str) -> dict[str, dict[str, str]]:
         elif brace == "}":
             if path:
                 path.pop()
-        elif value.strip():
-            if name in ("port", "pin"):
-                out.setdefault(".".join(p for p in path if p), {})[name] = value.strip()
-        else:
+        elif not value.strip():
             pending = name
+        elif pin := _PIN.fullmatch(value.strip()):
+            out[".".join(p for p in [*path, name] if p)] = pin
     return out
 
 
@@ -103,10 +106,9 @@ def read_pins(board: str) -> dict[str, BoardPin]:
     fields = _fields((_package(board) / "board_config.c").read_text())
     pins: dict[str, BoardPin] = {}
     for net, field in NET_FIELDS.items():
-        entry = next(v for k, v in fields.items() if k.endswith(field))
-        port = macros.get(entry["port"], entry["port"])
-        letter = re.fullmatch(r"EMBR_HAL_GPIO_PORT_([A-Z])", port)
-        pins[net] = BoardPin(letter.group(1) if letter else None, _int(entry["pin"], macros))
+        # A plain GPIO's own field, `lcdCs.pin`, or a peripheral's, `uart.pinTx`.
+        pin = next(v for k, v in fields.items() if k.endswith((field, f"{field}.pin")))
+        pins[net] = BoardPin(pin["port"], _int(pin["flat"] or pin["number"], macros))
     return pins
 
 
