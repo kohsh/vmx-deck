@@ -35,6 +35,8 @@ The workbench checks for these on start and installs what's missing (`p`):
 | :-- | :-- |
 | Git, CMake 3.21 or later, a C++20 compiler | Everything (MSVC and the Windows SDK on Windows, Apple Clang from the Command Line Tools on macOS, GCC or Clang on Linux) |
 | libpulse's headers: `libpulse-dev` (Debian, Ubuntu), `pulseaudio-libs-devel` (Fedora) or `libpulse` (Arch) | Host builds on Linux |
+| X11's headers: `libx11-dev` and `libxext-dev` (Debian, Ubuntu), `libX11-devel` and `libXext-devel` (Fedora) or `libx11` and `libxext` (Arch) | The front-panel simulator on Linux, unless SDL2 is installed |
+| PipeWire, WirePlumber, `pactl` and PulseAudio | `Integration.LinuxMixer` on Linux, skipped without them |
 | Python 3 | `vmxdeck.py`, the integration tests and the emulator launcher |
 | Arm GNU Toolchain (`arm-none-eabi-gcc`) | ARM firmware builds (Black Pill STM32F411, WeAct STM32G474, Pico 2 ARM). Optional: CMake fetches Arm GNU Toolchain 13.2.rel1 when absent |
 | RISC-V GCC Toolchain (`riscv-none-elf-gcc`) | Pico 2 RISC-V (Hazard3) firmware builds. Optional: workbench installs into `.tools/riscv-gcc/` or CMake auto-fetches |
@@ -48,6 +50,14 @@ The workbench checks for these on start and installs what's missing (`p`):
 | Emscripten and Node 22 or later | The web mixer's `.wasm` and its tests. On Windows and Linux the workbench installs emsdk 7.0.5 (the version CI uses) into `.emsdk/`, which the builds find without `EMSDK` set |
 | Doxygen and Graphviz | These docs |
 | clang-format and clang-tidy | `--run format`, `--run format-check`, `--run lint` |
+
+**On Linux,** the workbench installs system packages with `apt`, `dnf` or `pacman`,
+and asks for your password through `sudo`. Tools that distributions ship too old for
+this project go into the ignored `.tools/` and `.emsdk/` folders instead, in CI's
+versions: clang-format and clang-tidy (from PyPI), Doxygen (on x86-64; its project has
+no program for ARM) and Node (which comes with Emscripten). On a bare Ubuntu 24.04 with
+Git and Python, `python3 vmxdeck.py --yes --build host-debug` installs what is needed
+and builds.
 
 CMake fetches every library with `FetchContent`, using an installed copy when
 there is one: Embr (which supplies the firmware HAL/OS/drivers/board/codec,
@@ -101,6 +111,9 @@ python3 vmxdeck.py --run paired-tcp-mock               # server and test client 
 python3 vmxdeck.py --run web-mixer                     # serve the web mixer on port 8080
 python3 vmxdeck.py --run macos-app-open                # build and open the macOS app
 python3 vmxdeck.py --run windows-app-open              # build and start the Windows app
+python3 vmxdeck.py --run linux-install                 # build the server and set it up on this Linux desktop
+python3 vmxdeck.py --run linux-uninstall               # remove it again
+python3 vmxdeck.py --run linux-mixer-test              # the server against real PipeWire and PulseAudio servers
 python3 vmxdeck.py --run docs                          # build these docs
 python3 vmxdeck.py --run format                        # format, then --run format-check
 python3 vmxdeck.py --run lint                          # clang-tidy, one process per core

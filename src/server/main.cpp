@@ -19,6 +19,7 @@
 
 /* ==== Library Includes ==================================================== */
 #include <embr/link/pairing/PairingStore.h>
+#include <embr/link/serial/SerialDiscovery.h>
 #include <fmt/core.h>
 #include <vmx/VolumeMixer.h>
 #include <vmx/mock/MockVolumeMixer.h>
@@ -91,7 +92,9 @@ reportRefusedDecks
 )
 {
     std::set<std::string> refused;
-    for (std::string &port : vmxdeck::server::decksWithoutAccess())
+    for (std::string &port : vmxdeck::server::decksWithoutAccess(
+             embr::link::enumerateSerialPorts()
+         ))
     {
         if (!reported.contains(port))
         {

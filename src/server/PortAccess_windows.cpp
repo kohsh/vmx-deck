@@ -13,7 +13,10 @@ namespace vmxdeck::server
 /* ==== Public Function Implementations ===================================== */
 
 std::vector<std::string>
-decksWithoutAccess()
+decksWithoutAccess
+(
+    const std::vector<embr::link::SerialPortInfo> & /*ports*/
+)
 {
     return {};
 }

@@ -52,6 +52,8 @@ mixer is its screen. Unpack `vmxdeck-server-<version>-linux-x64.tar.gz` and run:
 ./server --install --max-volume 150   # the same, and allow volumes up to 150 %
 ```
 
+<img src="docs/linux_web_mixer.png" alt="The web mixer on Ubuntu, with a volume of 130 % highlighted in red" width="480">
+
 Then plug in a deck, or open <http://127.0.0.1:8080>. It needs PipeWire or
 PulseAudio, and is tested on Ubuntu 22.04 and 24.04 and Debian 12.
 [More](src/server/README.md#on-linux)
@@ -125,6 +127,7 @@ macOS, apt, dnf or pacman on Linux, winget or Chocolatey on Windows):
 - **Firmware:** Arm GNU Toolchain (`arm-none-eabi-gcc`, for STM32F4/G4 & Pico 2 ARM), RISC-V GCC (`riscv-none-elf-gcc`, for Pico 2 RISC-V), `picotool` (Pico 2 UF2), Ninja & ESP-IDF (`esptool`, for ESP32-P4/S3)
 - **Simulator:** Renode (multi-MCU emulator for all six supported boards)
 - **Flashing:** OpenOCD (STM32 SWD), `picotool` (Pico 2 BOOTSEL UF2), `esptool` (ESP32)
+- **Linux:** the headers of libpulse and X11, and PipeWire for its mixer test
 - **Apps:** Swift 6 (macOS), the .NET 10 SDK (Windows), Emscripten and Node (web mixer)
 - **Docs and code quality:** Doxygen and Graphviz, clang-format and clang-tidy
 
@@ -157,7 +160,7 @@ python3 sim/run_emulator.py --mock-mixer                  # default board
 python3 sim/run_emulator.py --board <board> --mock-mixer  # any of the 6 boards
 ```
 
-See [Emulation](docs/topics/emulation.md).
+It runs on macOS, Linux and Windows. See [Emulation](docs/topics/emulation.md).
 
 ## Building the Deck
 

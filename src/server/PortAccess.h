@@ -8,6 +8,9 @@
  */
 #pragma once
 
+/* ==== Library Includes ==================================================== */
+#include <embr/link/serial/SerialDiscovery.h>
+
 /* ==== Standard Library Includes =========================================== */
 #include <string>
 #include <vector>
@@ -15,7 +18,8 @@
 namespace vmxdeck::server
 {
 
-/** @brief Ports of decks plugged in that this user may not open. */
-std::vector<std::string> decksWithoutAccess();
+/** @brief Those of @p ports that are decks this user may not open. */
+std::vector<std::string>
+decksWithoutAccess(const std::vector<embr::link::SerialPortInfo> &ports);
 
 } // namespace vmxdeck::server

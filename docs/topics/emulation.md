@@ -27,6 +27,10 @@ python3 sim/renode/run_e2e.py --board <board> --usb-only   # only the USB checks
 python3 sim/renode/run_bootloader_e2e.py --board <board>   # the 14 bootloader e2e checks (E1-E14, built on embr.renode.boot_e2e)
 ```
 
+All of this works on macOS, Linux and Windows. On Linux, `--no-server` with a server
+installed as `server --install --tcp 9000` lets the emulated deck control the desktop
+through the installed service.
+
 The deck runs on USB, as on the bench: an emulated computer enumerates it,
 opens its serial port and relays the bytes to a real `server`, so the
 emulated deck controls the mock mixer or the computer's own audio. The

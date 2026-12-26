@@ -31,6 +31,7 @@ target_link_libraries(crow_headers INTERFACE asio_standalone)
 # ==== Sources =================================================================
 
 set(vmxdeck_web_service_sources
+  PortProbe.h
   WebListener.cpp
   WebOriginPolicy.cpp
   WebSocketTransport.cpp
@@ -38,6 +39,12 @@ set(vmxdeck_web_service_sources
   include/vmxdeck/web_service/WebListener.h
   include/vmxdeck/web_service/WebOriginPolicy.h
 )
+
+if (WIN32)
+  list(APPEND vmxdeck_web_service_sources PortProbe_windows.cpp)
+else()
+  list(APPEND vmxdeck_web_service_sources PortProbe_posix.cpp)
+endif()
 
 # ==== Target Definition =======================================================
 

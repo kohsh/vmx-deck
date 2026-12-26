@@ -60,10 +60,23 @@ class DeckPanelSession
             std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
             return 1;
         }
+        // SDL falls back to this driver by itself, which shows nothing.
+        const char *pDriver = SDL_GetCurrentVideoDriver();
+        if ((SDL_getenv("SDL_VIDEODRIVER") == nullptr) &&
+            (pDriver != nullptr) && (SDL_strcmp(pDriver, "offscreen") == 0))
+        {
+            std::fprintf(
+                stderr,
+                "No display to show the panel on. Run it on a desktop, "
+                "or set SDL_VIDEODRIVER=dummy to run without a window.\n"
+            );
+            SDL_Quit();
+            return 1;
+        }
         SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
 
         SDL_Window *pWindow = SDL_CreateWindow(
-            "VMX Deck — STM32F411CE Virtual Front Panel (Renode)",
+            "VMX Deck - STM32F411CE Virtual Front Panel (Renode)",
             SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, m_layout.windowW,
             m_layout.windowH, SDL_WINDOW_SHOWN
         );
