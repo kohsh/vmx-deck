@@ -1111,7 +1111,7 @@ formatCommandDetail
         case VMXDECK_MSG_SET_SESSION_VOLUME:
         {
             const float pct =
-                vmxDeckUq115ToFloat(msg.body.setVolume.volume) * 100.0F;
+                vmxDeckVolumeToFloat(msg.body.setVolume.volume) * 100.0F;
             (void)std::snprintf(
                 buf, sizeof(buf), "handle=%u volume=%.1f%% (uq1.15=%u)",
                 msg.body.setVolume.handle, static_cast<double>(pct),

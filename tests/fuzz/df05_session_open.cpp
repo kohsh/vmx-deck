@@ -681,6 +681,7 @@ extern "C" int LLVMFuzzerTestOneInput // NOLINT(readability-identifier-naming)
             sendCommandAndCheck(
                 fdp, *pClientTransport, session, rx, w, fence, seq
             );
+            rx.messages.clear();
         }
         else if (op == 2U)
         {

@@ -34,6 +34,9 @@ struct ServerOptions
     uint32_t    heartbeatTimeoutMs   = 3000U;   /**< `--heartbeatTimeout`. */
     bool        bMockMixer           = false;   /**< `--mock-mixer`. */
     bool        bListPorts           = false;   /**< `--list-ports`. */
+    bool        bInstall             = false;   /**< `--install`: set the server
+                                                     up as a service, then exit. */
+    bool        bUninstall           = false;   /**< `--uninstall`. */
     /** @brief `--update-firmware`: install this package on the deck at
      *         `serialPort` (or the one plugged in), then exit. */
     std::string updateFirmwarePackage;

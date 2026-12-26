@@ -20,6 +20,7 @@ set(vmxdeck_unit_test_sources
   unit/CodecTest.cpp
   unit/EndpointRecorder.h
   unit/MockWireClient.h
+  unit/DesktopServiceTest.cpp
   unit/HostConfigTest.cpp
   unit/MixerModelTest.cpp
   unit/ServerSessionTest.cpp

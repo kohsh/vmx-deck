@@ -29,13 +29,17 @@ set(vmxdeck_server_core_sources
 )
 
 set(vmxdeck_server_app_sources
+  DesktopService.cpp
+  DesktopService.h
   FirmwareUpdateCommand.cpp
   FirmwareUpdateCommand.h
   HostConfig.cpp
   HostConfig.h
+  InstallCommand.h
   Logging.cpp
   Logging.h
   LocalTime.h
+  PortAccess.h
   PortListing.cpp
   PortListing.h
   ServerOptions.cpp
@@ -46,13 +50,20 @@ set(vmxdeck_server_app_sources
 if (WIN32)
   list(APPEND vmxdeck_server_app_sources
     LocalTime_windows.cpp
+    PortAccess_windows.cpp
     ShutdownSignal_windows.cpp
   )
 else()
   list(APPEND vmxdeck_server_app_sources
     LocalTime_posix.cpp
+    PortAccess_posix.cpp
     ShutdownSignal_posix.cpp
   )
+endif()
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  list(APPEND vmxdeck_server_app_sources InstallCommand_linux.cpp)
+else()
+  list(APPEND vmxdeck_server_app_sources InstallCommand_other.cpp)
 endif()
 
 # ==== Target Definition =======================================================
