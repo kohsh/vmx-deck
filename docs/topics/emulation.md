@@ -61,8 +61,7 @@ fetch it once into Embr's `.espidf/rom/` (`python3 -m embr.renode.esp_rom
 --chip esp32p4` or `--chip esp32s3`, from Embr's `python/`; pinned releases,
 SHA-256 checked). They also run two cores in serial, several times slower
 than the Cortex-M twins, so their suites take minutes rather than seconds;
-the bootloader e2e allows each step longer there. The ESP32-S3 twin needs
-Embr v2.5.0 or later.
+the bootloader e2e allows each step longer there.
 
 ## What Is Emulated
 

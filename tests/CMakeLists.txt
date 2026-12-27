@@ -245,7 +245,8 @@ if (Python3_FOUND)
     NAME Tools.ReleasePackage
     COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/test_release_package.py
   )
-  set_tests_properties(Tools.ReleasePackage PROPERTIES LABELS "unit" TIMEOUT 30)
+  # 8 s on an idle Mac: it packs whole releases, and a busy machine takes several times that.
+  set_tests_properties(Tools.ReleasePackage PROPERTIES LABELS "unit" TIMEOUT 120)
   add_test(
     NAME Tools.Boards
     COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/test_boards.py
