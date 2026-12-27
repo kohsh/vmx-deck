@@ -1,28 +1,14 @@
 #
 # vmxdeck_board_rp2350_arm.resc - The VMX Deck board (Pico 2 RP2350 ARM),
-# without its firmware or its serial connection.
+# without its firmware or its serial connection: Embr's Pico 2
+# (renode/embr_rp2350_arm.resc) with the deck's panel, knobs and panel bridge
+# (rp2350_pico2_common.repl).
 #
-
-mach create "vmxdeck_rp2350_arm"
 
 include @renode/models/EmbrSt7789.cs
 include @renode/models/EmbrQuadEncoder.cs
 include @renode/models/EmbrPanelBridge.cs
-include @renode/models/EmbrRp2350Flash.cs
-include @renode/models/EmbrRp2350PioEncoder.cs
 
-machine LoadPlatformDescription @sim/renode/rp2350_pico2_arm.repl
+include @renode/embr_rp2350_arm.resc
 
-logLevel 3 sysbus.dma
-logLevel 1 sysbus.flash_ctl
-logLevel 3 sysbus.pio0
-logLevel 3 sysbus.pwm
-logLevel 3 sysbus.spi0
-logLevel 3 sysbus.uart0
-
-sysbus.cpu VectorTableOffset 0x00000000
-
-macro reset
-"""
-    sysbus.cpu VectorTableOffset 0x00000000
-"""
+machine LoadPlatformDescription @sim/renode/rp2350_pico2_common.repl

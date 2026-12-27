@@ -51,8 +51,8 @@ and both e2e suites on every board whose toolchain is installed.
 | :-- | :-- | :-- | :-- |
 | `stm32f411ce_blackpill` | `stm32f411ce_vmxdeck.repl` | `vmxdeck_board_f411.resc`, `vmxdeck_usb_f411.resc` | The bootloader ELF, then the full image (`load_bootloader_slot.resc`) |
 | `stm32g474ce_weact` | `stm32g474ce_vmxdeck.repl` | `vmxdeck_board_g474.resc`, `vmxdeck_usb_g474.resc` | The same, on the G4's 2 KB pages and 64-bit ECC flash (`EmbrStm32G4Flash.cs`) |
-| `rp2350_pico2_arm` | `rp2350_pico2_arm.repl` (`rp2350_pico2_common.repl`) | `vmxdeck_board_rp2350_arm.resc`, `vmxdeck_usb_rp2350_arm.resc` | The same (`load_bootloader_slot.resc`) |
-| `rp2350_pico2_riscv` | `rp2350_pico2_riscv.repl` (`rp2350_pico2_common.repl`) | `vmxdeck_board_rp2350_riscv.resc`, `vmxdeck_usb_rp2350_riscv.resc` | The same, on Hazard3 (`load_bootloader_slot_rp2350_riscv.resc`) |
+| `rp2350_pico2_arm` | `rp2350_pico2_common.repl` | `vmxdeck_board_rp2350_arm.resc`, `vmxdeck_usb_rp2350_arm.resc` | The same (`load_bootloader_slot.resc`) |
+| `rp2350_pico2_riscv` | `rp2350_pico2_common.repl` | `vmxdeck_board_rp2350_riscv.resc`, `vmxdeck_usb_rp2350_riscv.resc` | The same, on Hazard3 (`load_bootloader_slot_rp2350_riscv.resc`) |
 | `esp32p4_pico` | `esp32p4_pico.repl` | `vmxdeck_board_esp32p4.resc`, `vmxdeck_usb_esp32p4.resc` | One whole-flash image, booted by the chip's real mask ROM through ESP-IDF's 2nd-stage bootloader (`load_flash_esp32.resc`) |
 | `esp32s3_feather` | `esp32s3_feather.repl` | `vmxdeck_board_esp32s3.resc`, `vmxdeck_usb_esp32s3.resc` | The same, on two Xtensa LX7 cores (`load_flash_esp32.resc`) |
 
