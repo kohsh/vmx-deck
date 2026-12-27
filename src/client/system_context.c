@@ -47,7 +47,7 @@ _Static_assert(
 /* ==== Forward Declarations ================================================ */
 
 static bool s_linkTxAdapter(const uint8_t *pFrame, size_t len, void *pUserData);
-static void s_onOsFatal(void *pCtx, const char *pReason);
+static void s_onOsFatal(void *pCtx, const char *pReason, const char *pTask);
 
 /* ==== Public Function Implementations ===================================== */
 
@@ -75,14 +75,7 @@ vmxDeckSystemInitPreScheduler
         return false;
     }
 
-    /* Obtain the configured OS backend via the OS factory (e.g. FreeRTOS). */
-    const embrOsConfig_t osCfg = {
-        .preSchedNowMs   = embrHalSystemGetTickMs,
-        .preSchedDelayMs = embrHalSystemDelayMs,
-        .onFatal         = s_onOsFatal,
-        .pFatalCtx       = pSys,
-    };
-    pSys->os.api = embrOsCreate(&osCfg);
+    embrOsOnFatal(s_onOsFatal, pSys);
 
     /* 2. Status LED driver (owns its GPIO HAL object internally). */
     const embrDrvLedConfig_t ledCfg = {
@@ -116,15 +109,11 @@ vmxDeckSystemInitPreScheduler
     );
     pSys->core.dirtyStrips = vmxDeckUiAllStripsMask(&pSys->core.display);
 
-    /*
-     * 4. System-wide OS synchronization primitives (device-private handles are
-     *    owned by drivers).
-     */
-    pSys->os.pStateMutex = embrOsMutexCreate(&pSys->os.api);
-    pSys->os.pInputQueue = embrOsQueueCreate(
-        &pSys->os.api, VMXDECK_INPUT_QUEUE_LENGTH, sizeof(vmxDeckInputEvent_t)
-    );
-    if (pSys->os.pStateMutex == NULL || pSys->os.pInputQueue == NULL)
+    /* 4. What the tasks share (the drivers have locks of their own). */
+    embrOsSpinLockInit(&pSys->os.dirtyLock);
+    if (embrOsMutexInit(&pSys->os.stateMutex, EMBR_OS_MUTEX_PLAIN) !=
+            EMBR_OS_OK ||
+        vmxDeckInputQueueInit(&pSys->os.inputQueue) != EMBR_OS_OK)
     {
         return false;
     }
@@ -134,12 +123,8 @@ vmxDeckSystemInitPreScheduler
      *    internally).
      */
     const embrDrvSerialUartConfig_t uartDrvCfg = {
-        .pUartCfg      = &pBoard->uart,
-        .os            = pSys->os.api,
-        .pTxDoneSem    = NULL,
-        .pTxMutex      = NULL,
-        .pRxNotifyTask = NULL,
-        .rxWakeByte    = VMXDECK_FRAME_DELIMITER,
+        .pUartCfg   = &pBoard->uart,
+        .rxWakeByte = VMXDECK_FRAME_DELIMITER,
     };
     if (!embrDrvSerialUartInit(&pSys->devices.serialUart, &uartDrvCfg))
     {
@@ -184,7 +169,7 @@ bool
 vmxDeckSystemStartUsb
 (
     vmxDeckSystem_t *pSys,
-    embrOsTask_t    *pRxTask
+    embrOsTaskRef_t  rxTask
 )
 {
     if (pSys == NULL || pSys->pBoard == NULL)
@@ -194,10 +179,8 @@ vmxDeckSystemStartUsb
 
     const embrDrvSerialUsbConfig_t usbDrvCfg = {
         .pPcdCfg       = &pSys->pBoard->usbPcd,
-        .os            = pSys->os.api,
-        .pTxDoneSem    = NULL,
-        .pTxMutex      = NULL,
-        .pRxNotifyTask = pRxTask,
+        .rxTask        = rxTask,
+        .rxSignal      = VMXDECK_SIGNAL_WAKE,
         .vid           = pSys->pBoard->usbVid,
         .pid           = pSys->pBoard->usbPid,
         .pManufacturer = VMXDECK_USB_MANUFACTURER_STR,
@@ -240,8 +223,6 @@ vmxDeckSystemInitDisplay
         .pCsCfg      = &pBoard->lcdCs,
         .pDcCfg      = &pBoard->lcdDc,
         .pRstCfg     = &pBoard->lcdRst,
-        .os          = pSys->os.api,
-        .pDmaDoneSem = NULL,
         .orientation = pBoard->lcdOrientation,
         .pixelFormat = pBoard->lcdPixelFormat,
     };
@@ -273,10 +254,12 @@ vmxDeckSystemMarkDirtyStrips
     {
         return;
     }
-    embrOsEnterCritical(&pSys->os.api);
-    pSys->core.dirtyStrips |= mask;
-    embrOsExitCritical(&pSys->os.api);
-    embrOsTaskNotifyGive(&pSys->os.api, pSys->os.pDisplayTask);
+    const embrOsSpinState_t state  = embrOsSpinLockTake(&pSys->os.dirtyLock);
+    pSys->core.dirtyStrips        |= mask;
+    embrOsSpinLockGive(&pSys->os.dirtyLock, state);
+    (void)embrOsTaskSignal(
+        embrOsTaskRef(&pSys->os.displayTask), VMXDECK_SIGNAL_WAKE
+    );
 }
 
 uint32_t
@@ -289,10 +272,10 @@ vmxDeckSystemTakeDirtyStrips
     {
         return 0U;
     }
-    embrOsEnterCritical(&pSys->os.api);
-    uint32_t mask          = pSys->core.dirtyStrips;
-    pSys->core.dirtyStrips = 0U;
-    embrOsExitCritical(&pSys->os.api);
+    const embrOsSpinState_t state = embrOsSpinLockTake(&pSys->os.dirtyLock);
+    uint32_t                mask  = pSys->core.dirtyStrips;
+    pSys->core.dirtyStrips        = 0U;
+    embrOsSpinLockGive(&pSys->os.dirtyLock, state);
     return mask;
 }
 
@@ -307,9 +290,9 @@ vmxDeckSystemRestoreDirtyStrips
     {
         return;
     }
-    embrOsEnterCritical(&pSys->os.api);
-    pSys->core.dirtyStrips |= mask;
-    embrOsExitCritical(&pSys->os.api);
+    const embrOsSpinState_t state  = embrOsSpinLockTake(&pSys->os.dirtyLock);
+    pSys->core.dirtyStrips        |= mask;
+    embrOsSpinLockGive(&pSys->os.dirtyLock, state);
 }
 
 uint32_t
@@ -355,7 +338,7 @@ vmxDeckSystemDebugLog
     }
 
     char     line[160];
-    uint32_t ms = embrOsNowMs(&pSys->os.api);
+    uint32_t ms = embrOsNowMs();
     int      prefixLen =
         snprintf(line, sizeof(line), "[%lu ms][VMX Deck] ", (unsigned long)ms);
     if (prefixLen < 0)
@@ -440,8 +423,13 @@ static void
 s_onOsFatal
 (
     void       *pCtx,
-    const char *pReason
+    const char *pReason,
+    const char *pTask
 )
 {
-    vmxDeckSystemFatalHalt((vmxDeckSystem_t *)pCtx, pReason);
+    vmxDeckSystem_t *pSys = (vmxDeckSystem_t *)pCtx;
+    vmxDeckSystemDebugPutsPolling(pSys, "\r\n[VMX Deck][FATAL] ");
+    vmxDeckSystemDebugPutsPolling(pSys, pReason);
+    vmxDeckSystemDebugPutsPolling(pSys, " in task ");
+    vmxDeckSystemFatalHalt(pSys, pTask);
 }

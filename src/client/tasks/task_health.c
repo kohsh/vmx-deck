@@ -40,16 +40,16 @@ vmxDeckTaskHealth
 {
     vmxDeckSystem_t *pSys       = (vmxDeckSystem_t *)pArg;
     embrBootApp_t   *pBoot      = &pSys->boot;
-    uint32_t         lastWakeMs = embrOsNowMs(&pSys->os.api);
-    uint32_t         lastFedMs  = lastWakeMs;
-    uint32_t         healthyMs  = lastWakeMs;
+    uint64_t         nextMs     = embrOsNowMs64();
+    uint32_t         lastFedMs  = (uint32_t)nextMs;
+    uint32_t         healthyMs  = (uint32_t)nextMs;
     bool             bConfirmed = false;
     bool             bCleared   = false;
 
     for (;;)
     {
-        embrOsDelayUntilMs(&pSys->os.api, &lastWakeMs, HEALTH_PERIOD_MS);
-        const uint32_t nowMs = embrOsNowMs(&pSys->os.api);
+        (void)embrOsSleepUntilNext(&nextMs, HEALTH_PERIOD_MS);
+        const uint32_t nowMs = embrOsNowMs();
 
         if (embrBootAppService(pBoot))
         {

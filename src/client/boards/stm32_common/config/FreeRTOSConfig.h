@@ -36,7 +36,7 @@ extern uint32_t SystemCoreClock;
 #define configSUPPORT_STATIC_ALLOCATION         1
 #define configSUPPORT_DYNAMIC_ALLOCATION        1
 #define configKERNEL_PROVIDED_STATIC_MEMORY     1
-#define configTOTAL_HEAP_SIZE                   ( ( size_t ) ( 24 * 1024 ) )
+#define configTOTAL_HEAP_SIZE                   ( ( size_t ) 1024 ) // The deck's objects are static
 #define configAPPLICATION_ALLOCATED_HEAP        0
 
 /* ==== Hook Functions & Safety Checks ===================================== */
@@ -70,6 +70,7 @@ extern uint32_t SystemCoreClock;
 #define INCLUDE_uxTaskGetStackHighWaterMark     1
 #define INCLUDE_xTaskGetIdleTaskHandle          0
 #define INCLUDE_eTaskGetState                   1
+#define INCLUDE_xSemaphoreGetMutexHolder        1
 #define INCLUDE_xEventGroupSetBitFromISR        1
 #define INCLUDE_xTimerPendFunctionCall          1
 #define INCLUDE_xTaskAbortDelay                 0

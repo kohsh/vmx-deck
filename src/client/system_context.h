@@ -2,7 +2,7 @@
  * @file system_context.h
  * @ingroup vmxdeck_client_firmware
  * @brief Single global firmware object tree (`vmxDeckSystem_t`) owning all opaque
- *        HAL objects, opaque OS handles, portable driver devices, and client
+ *        HAL objects, the tasks and their locks, portable driver devices, and client
  *        core state.
  *
  * Exposes zero MCU vendor headers and zero RTOS kernel headers. Hardware
@@ -46,11 +46,11 @@
 #ifndef VMXDECK_BOARD_TASK_STACK_SCALE
 #define VMXDECK_BOARD_TASK_STACK_SCALE (1U)
 #endif
-#define VMXDECK_PROTO_TASK_STACK_WORDS (640U * VMXDECK_BOARD_TASK_STACK_SCALE)
-#define VMXDECK_INPUT_TASK_STACK_WORDS (256U * VMXDECK_BOARD_TASK_STACK_SCALE)
-#define EMBR_DRV_DISPLAY_TASK_STACK_WORDS                                      \
-    (640U * VMXDECK_BOARD_TASK_STACK_SCALE)
-#define VMXDECK_HEALTH_TASK_STACK_WORDS (384U * VMXDECK_BOARD_TASK_STACK_SCALE)
+#define VMXDECK_PROTO_TASK_STACK_BYTES (2560U * VMXDECK_BOARD_TASK_STACK_SCALE)
+#define VMXDECK_INPUT_TASK_STACK_BYTES (1024U * VMXDECK_BOARD_TASK_STACK_SCALE)
+#define EMBR_DRV_DISPLAY_TASK_STACK_BYTES                                      \
+    (2560U * VMXDECK_BOARD_TASK_STACK_SCALE)
+#define VMXDECK_HEALTH_TASK_STACK_BYTES (1536U * VMXDECK_BOARD_TASK_STACK_SCALE)
 
 #define VMXDECK_PROTO_TASK_PRIORITY    (3U)
 #define VMXDECK_INPUT_TASK_PRIORITY    (2U)
@@ -60,6 +60,9 @@
  * task starves and the watchdog goes unfed.
  */
 #define VMXDECK_HEALTH_TASK_PRIORITY (1U)
+
+/** @brief The one signal of each task: look for something to do. */
+#define VMXDECK_SIGNAL_WAKE (1U)
 
 #define VMXDECK_INPUT_QUEUE_LENGTH       (16U)
 #define VMXDECK_INPUT_POLL_PERIOD_MS     (10U)
@@ -77,19 +80,23 @@ typedef enum vmxDeckBootTask
     VMXDECK_BOOT_TASK_COUNT
 } vmxDeckBootTask_t;
 
-/**
- * @brief System-wide OS backend interface and shared synchronization/task
- *        handles.
- */
+/** @brief `vmxDeckInputQueue_t`: input events from the input task to the display task. */
+EMBR_OS_QUEUE_TYPE(
+    vmxDeckInputQueue,
+    vmxDeckInputEvent_t,
+    VMXDECK_INPUT_QUEUE_LENGTH
+)
+
+/** @brief The tasks, and what they share. Their stacks are in `main.c`. */
 typedef struct vmxDeckSystemOs
 {
-    embrOs_t       api;
-    embrOsMutex_t *pStateMutex;
-    embrOsQueue_t *pInputQueue;
-    embrOsTask_t  *pProtocolTask;
-    embrOsTask_t  *pInputTask;
-    embrOsTask_t  *pDisplayTask;
-    embrOsTask_t  *pHealthTask;
+    embrOsMutexObj_t    stateMutex;
+    embrOsSpinLock_t    dirtyLock; /**< Around `core.dirtyStrips`. */
+    vmxDeckInputQueue_t inputQueue;
+    embrOsTaskObj_t     protocolTask;
+    embrOsTaskObj_t     inputTask;
+    embrOsTaskObj_t     displayTask;
+    embrOsTaskObj_t     healthTask;
 } vmxDeckSystemOs_t;
 
 /**
@@ -143,7 +150,7 @@ typedef struct vmxDeckSystem
     const vmxDeckBoardConfig_t *pBoard;
     /** @brief System-wide 1 kHz hardware HAL tick timer. */
     embrHalTimebaseObj_t timebase;
-    /** @brief System-wide OS backend, shared IPC, and tasks. */
+    /** @brief The tasks, and what they share. */
     vmxDeckSystemOs_t os;
     /** @brief Connected devices (each owning its HAL + driver). */
     vmxDeckSystemDevices_t devices;
@@ -172,7 +179,7 @@ bool vmxDeckSystemInitPreScheduler(vmxDeckSystem_t *pSys);
 /**
  * @brief Starts native USB-C CDC (real silicon) or binds UART RX task (Renode).
  */
-bool vmxDeckSystemStartUsb(vmxDeckSystem_t *pSys, embrOsTask_t *pRxTask);
+bool vmxDeckSystemStartUsb(vmxDeckSystem_t *pSys, embrOsTaskRef_t rxTask);
 
 /**
  * @brief Initializes PWM backlight and ST7789VW SPI+DMA display once scheduler
