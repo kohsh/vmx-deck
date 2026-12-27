@@ -12,6 +12,12 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
 - **deps:** Update to Embr `v3.1.0`. The simulated ESP32-P4 is five times faster again,
   which its update tests need on a slow machine.
 
+### Fixed
+
+- **firmware (ESP32-P4):** The stack of the task that confirms an update was too small and
+  overflowed there, 10 s after the first start. The deck either went on with damaged memory
+  or, with this version of Embr, stopped and restarted until the update was given up.
+
 ## 0.7.3 - 2026-12-26
 
 ### Changed
