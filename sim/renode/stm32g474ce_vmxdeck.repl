@@ -1,7 +1,7 @@
 //
 // stm32g474ce_vmxdeck.repl - The VMX Deck for Renode (WeAct STM32G474CE Core):
-// Embr's bare WeAct G474 (renode/boards/stm32g474ce_weact.repl) with the deck's
-// front panel, made of Embr's models:
+// the front panel on Embr's G474 (renode/embr_stm32g474.resc), made of Embr's
+// models:
 //  - the GMT020-02 LCD (EmbrSt7789.cs) on SPI1, CS/DC/RST on PA2/PA3/PA4;
 //  - the two knobs (EmbrQuadEncoder.cs): K1 (NAV/SEL, encoder1) on TIM4 with
 //    its switch on PB9 (instance named knob_vol); K2 (VOL/MUTE, encoder2) on
@@ -9,12 +9,6 @@
 //  - the bridge to the panel window (EmbrPanelBridge.cs): TCP port 9100, the
 //    PC6 active-high LED, and the backlight from TIM2_CH2's duty (CCR2).
 //
-// Load it with Embr on Renode's path (`path add @<embr>`, sim/embr_paths.py).
-//
-using "renode/boards/stm32g474ce_weact.repl"
-
-spi1:
-    DMASend -> dmamux@11
 
 panel: Miscellaneous.EmbrSt7789 @ spi1
     // Must match VMXDECK_BOARD_DISPLAY_WIDTH / _HEIGHT in
