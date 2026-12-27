@@ -21,6 +21,7 @@
 /* ==== Forward Declarations ================================================ */
 
 static const char *s_resetCauseName(uint32_t cause);
+static uint16_t    s_stackLeftWords(embrOsTaskRef_t task);
 
 static void s_lcdFlushAdapter(
     uint16_t        x0,
@@ -62,7 +63,7 @@ vmxDeckTaskDisplay
         .pUserData  = &pSys->devices.display,
     };
 
-    uint32_t lastTickMs   = embrOsNowMs(&pSys->os.api);
+    uint32_t lastTickMs   = embrOsNowMs();
     uint32_t lastDiagMs   = lastTickMs;
     uint32_t lastRenderMs = lastTickMs;
 
@@ -71,12 +72,13 @@ vmxDeckTaskDisplay
 
     for (;;)
     {
-        (void)embrOsTaskNotifyTake(
-            &pSys->os.api, EMBR_DRV_DISPLAY_FRAME_PERIOD_MS
+        const embrOsStatus_t woken = embrOsTaskWaitSignal(
+            VMXDECK_SIGNAL_WAKE, NULL, EMBR_DRV_DISPLAY_FRAME_PERIOD_MS
         );
+        (void)woken; // There may be something to do either way
         embrBootAppCheckIn(&pSys->boot, VMXDECK_BOOT_TASK_DISPLAY);
 
-        uint32_t nowMs = embrOsNowMs(&pSys->os.api);
+        uint32_t nowMs = embrOsNowMs();
         uint32_t dtMs  = nowMs - lastTickMs;
         lastTickMs     = nowMs;
 
@@ -103,9 +105,8 @@ vmxDeckTaskDisplay
          * Advance peak-hold ballistics and refresh Diagnostics page
          * periodically.
          */
-        if (embrOsMutexLock(
-                &pSys->os.api, pSys->os.pStateMutex, EMBR_OS_WAIT_FOREVER
-            ))
+        if (embrOsMutexLock(&pSys->os.stateMutex, EMBR_OS_WAIT_FOREVER) ==
+            EMBR_OS_OK)
         {
             vmxDeckClientAppSyncScroll(&pSys->core.app, &pSys->core.audioState);
             if (vmxDeckClientStateTickPeaks(&pSys->core.audioState, dtMs))
@@ -128,7 +129,7 @@ vmxDeckTaskDisplay
                     &pSys->core.proto, &pSys->core.renderDiag
                 );
             }
-            embrOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
+            (void)embrOsMutexUnlock(&pSys->os.stateMutex);
         }
 
         if (dirty != 0U)
@@ -171,6 +172,19 @@ s_resetCauseName
     return NULL;
 }
 
+/** @brief In words of 32 bits, as the diagnostics page shows it. */
+static uint16_t
+s_stackLeftWords
+(
+    embrOsTaskRef_t task
+)
+{
+    uint32_t bytes = 0U;
+    (void)embrOsTaskStackLeft(task, &bytes);
+    const uint32_t words = bytes / 4U;
+    return words < UINT16_MAX ? (uint16_t)words : UINT16_MAX;
+}
+
 static void
 s_lcdFlushAdapter
 (
@@ -204,17 +218,18 @@ s_drainInputEvents
     vmxDeckInputEvent_t ev;
 
     /* Drain all pending encoder/button events and apply under mutex. */
-    while (embrOsQueueReceive(&pSys->os.api, pSys->os.pInputQueue, &ev, 0U))
+    while (
+        vmxDeckInputQueueReceive(&pSys->os.inputQueue, &ev, EMBR_OS_NO_WAIT) ==
+        EMBR_OS_OK)
     {
         vmxDeckClientAppActions_t act = {0};
-        if (embrOsMutexLock(
-                &pSys->os.api, pSys->os.pStateMutex, EMBR_OS_WAIT_FOREVER
-            ))
+        if (embrOsMutexLock(&pSys->os.stateMutex, EMBR_OS_WAIT_FOREVER) ==
+            EMBR_OS_OK)
         {
             act = vmxDeckClientAppHandleInput(
                 &pSys->core.app, &pSys->core.proto, &ev, nowMs
             );
-            embrOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
+            (void)embrOsMutexUnlock(&pSys->os.stateMutex);
         }
         if (act.bBacklightChanged)
         {
@@ -243,25 +258,19 @@ s_renderDirtyStrips
     /*
      * Populate live OS telemetry via portable OS interface before rendering.
      */
-    embrOsHeapStats_t heap = {0};
-    embrOsGetHeapStats(&pSys->os.api, &heap);
+    embrOsHeapInfo_t heap;
+    (void)embrOsHeapInfo(&heap);
 
     pSys->core.renderDiag.rtosFreeHeapBytes = heap.freeBytes;
-    pSys->core.renderDiag.rtosMinHeapBytes  = heap.minEverFreeBytes;
+    pSys->core.renderDiag.rtosMinHeapBytes  = heap.leastFreeBytes;
     pSys->core.renderDiag.rtosProtoStackHwm =
-        (pSys->os.pProtocolTask != NULL)
-            ? embrOsGetTaskStackHwm(&pSys->os.api, pSys->os.pProtocolTask)
-            : 0U;
+        s_stackLeftWords(embrOsTaskRef(&pSys->os.protocolTask));
     pSys->core.renderDiag.rtosInputStackHwm =
-        (pSys->os.pInputTask != NULL)
-            ? embrOsGetTaskStackHwm(&pSys->os.api, pSys->os.pInputTask)
-            : 0U;
+        s_stackLeftWords(embrOsTaskRef(&pSys->os.inputTask));
     pSys->core.renderDiag.rtosDisplayStackHwm =
-        embrOsGetTaskStackHwm(&pSys->os.api, NULL);
+        s_stackLeftWords(embrOsTaskSelf());
     pSys->core.renderDiag.rtosHealthStackHwm =
-        (pSys->os.pHealthTask != NULL)
-            ? embrOsGetTaskStackHwm(&pSys->os.api, pSys->os.pHealthTask)
-            : 0U;
+        s_stackLeftWords(embrOsTaskRef(&pSys->os.healthTask));
     pSys->core.renderDiag.pBoardName =
         (pSys->pBoard != NULL) ? pSys->pBoard->pName : NULL;
 

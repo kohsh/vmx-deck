@@ -58,13 +58,13 @@ vmxDeckTaskProtocol
     uint32_t                 lastLedMs     = 0U;
     bool                     bLedBlink     = false;
     vmxDeckClientLinkState_t prevLinkState = VMXDECK_LINK_DISCONNECTED;
-    embrOsTask_t            *pSelfTask     = embrOsTaskCurrent(&pSys->os.api);
+    const embrOsTaskRef_t    self          = embrOsTaskSelf();
 
     /*
      * Initialize USB-C CDC after OS scheduler is live so USB IRQs can safely
      * notify tasks.
      */
-    bool bUsbOk = vmxDeckSystemStartUsb(pSys, pSelfTask);
+    bool bUsbOk = vmxDeckSystemStartUsb(pSys, self);
     if (embrDrvSerialUsbIsPresent(&pSys->devices.serialUsb))
     {
         const char *pBanner =
@@ -80,7 +80,7 @@ vmxDeckTaskProtocol
          * Dedicated separation on real hardware: USB-C CDC = production
          * protocol, board debug UART = debug console exclusively.
          */
-        embrDrvSerialUartSetRxTask(&pSys->devices.serialUart, NULL);
+        embrDrvSerialUartSetRxTask(&pSys->devices.serialUart, NULL, 0U);
         vmxDeckSystemDebugLog(
             pSys, "%s | prod=USB-C CDC (%s) | debug=%s", pBanner,
             bUsbOk ? "started" : "init-failed", pUartLabel
@@ -88,14 +88,15 @@ vmxDeckTaskProtocol
     }
     else
     {
-        embrDrvSerialUartSetRxTask(&pSys->devices.serialUart, pSelfTask);
+        embrDrvSerialUartSetRxTask(
+            &pSys->devices.serialUart, self, VMXDECK_SIGNAL_WAKE
+        );
     }
 
     /* What CLIENT_INFO reports, for hosts that ask. */
     const embrBootInfoBlock_t *pBootInfo = embrBootAppInfo(&pSys->boot);
-    if (embrOsMutexLock(
-            &pSys->os.api, pSys->os.pStateMutex, EMBR_OS_WAIT_FOREVER
-        ))
+    if (embrOsMutexLock(&pSys->os.stateMutex, EMBR_OS_WAIT_FOREVER) ==
+        EMBR_OS_OK)
     {
         vmxDeckClientProtoSetVersions(
             &pSys->core.proto, VMXDECK_FIRMWARE_VERSION,
@@ -104,7 +105,7 @@ vmxDeckTaskProtocol
         vmxDeckClientProtoSetBoard(
             &pSys->core.proto, (pBootInfo != NULL) ? pBootInfo->boardId : 0U
         );
-        (void)embrOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
+        (void)embrOsMutexUnlock(&pSys->os.stateMutex);
     }
 
     for (;;)
@@ -113,9 +114,11 @@ vmxDeckTaskProtocol
          * Wake immediately on USB/UART RX or USB lifecycle ISR notification, or
          * every 25 ms for timers.
          */
-        (void)embrOsTaskNotifyTake(&pSys->os.api, 25U);
+        const embrOsStatus_t woken =
+            embrOsTaskWaitSignal(VMXDECK_SIGNAL_WAKE, NULL, 25U);
+        (void)woken; // There may be something to do either way
         embrBootAppCheckIn(&pSys->boot, VMXDECK_BOOT_TASK_PROTOCOL);
-        uint32_t nowMs = embrOsNowMs(&pSys->os.api);
+        uint32_t nowMs = embrOsNowMs();
 
         bool bPeakOnly    = false;
         bool bFullChanged = false;
@@ -135,9 +138,8 @@ vmxDeckTaskProtocol
         uint32_t                 reconnects = 0U;
         size_t                   devCount   = 0U;
         size_t                   sessCount  = 0U;
-        if (embrOsMutexLock(
-                &pSys->os.api, pSys->os.pStateMutex, EMBR_OS_WAIT_FOREVER
-            ))
+        if (embrOsMutexLock(&pSys->os.stateMutex, EMBR_OS_WAIT_FOREVER) ==
+            EMBR_OS_OK)
         {
             uint32_t revBefore = pSys->core.audioState.revision;
             vmxDeckClientProtoSetCapabilities(
@@ -157,7 +159,7 @@ vmxDeckTaskProtocol
             reconnects = pSys->core.proto.diag.reconnects;
             devCount   = pSys->core.audioState.deviceCount;
             sessCount  = pSys->core.audioState.sessionCount;
-            embrOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
+            (void)embrOsMutexUnlock(&pSys->os.stateMutex);
         }
 
         if (linkState != prevLinkState)
@@ -309,15 +311,14 @@ s_handleUsbEvents
             pCause
         );
         s_checkBootloaderTouch(pSys, usbEv);
-        if (embrOsMutexLock(
-                &pSys->os.api, pSys->os.pStateMutex, EMBR_OS_WAIT_FOREVER
-            ))
+        if (embrOsMutexLock(&pSys->os.stateMutex, EMBR_OS_WAIT_FOREVER) ==
+            EMBR_OS_OK)
         {
             if (vmxDeckClientProtoNotifyLinkDown(&pSys->core.proto, nowMs))
             {
                 bLinkChanged = true;
             }
-            embrOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
+            (void)embrOsMutexUnlock(&pSys->os.stateMutex);
         }
     }
 
@@ -327,15 +328,14 @@ s_handleUsbEvents
             pSys,
             "USB-C host opened port (DTR asserted) -> immediate CLIENT_HELLO"
         );
-        if (embrOsMutexLock(
-                &pSys->os.api, pSys->os.pStateMutex, EMBR_OS_WAIT_FOREVER
-            ))
+        if (embrOsMutexLock(&pSys->os.stateMutex, EMBR_OS_WAIT_FOREVER) ==
+            EMBR_OS_OK)
         {
             if (vmxDeckClientProtoRequestHelloNow(&pSys->core.proto, nowMs))
             {
                 bLinkChanged = true;
             }
-            embrOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
+            (void)embrOsMutexUnlock(&pSys->os.stateMutex);
         }
     }
 
@@ -360,9 +360,8 @@ s_drainRxBytes
     size_t bytesRead = s_linkRxRead(pSys, pRxChunk, chunkCap);
     while (bytesRead > 0U)
     {
-        if (embrOsMutexLock(
-                &pSys->os.api, pSys->os.pStateMutex, EMBR_OS_WAIT_FOREVER
-            ))
+        if (embrOsMutexLock(&pSys->os.stateMutex, EMBR_OS_WAIT_FOREVER) ==
+            EMBR_OS_OK)
         {
             uint32_t                 revBefore = pSys->core.audioState.revision;
             vmxDeckClientLinkState_t lsBefore  = pSys->core.proto.linkState;
@@ -380,7 +379,7 @@ s_drainRxBytes
                     *pPeakOnly = true;
                 }
             }
-            embrOsMutexUnlock(&pSys->os.api, pSys->os.pStateMutex);
+            (void)embrOsMutexUnlock(&pSys->os.stateMutex);
         }
         bytesRead = s_linkRxRead(pSys, pRxChunk, chunkCap);
     }

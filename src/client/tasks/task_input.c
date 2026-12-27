@@ -34,15 +34,13 @@ vmxDeckTaskInput
     void *pArg
 )
 {
-    vmxDeckSystem_t      *pSys       = (vmxDeckSystem_t *)pArg;
-    uint32_t              lastWakeMs = embrOsNowMs(&pSys->os.api);
+    vmxDeckSystem_t      *pSys   = (vmxDeckSystem_t *)pArg;
+    uint64_t              nextMs = embrOsNowMs64();
     embrDrvEncoderEvent_t events[4];
 
     for (;;)
     {
-        embrOsDelayUntilMs(
-            &pSys->os.api, &lastWakeMs, VMXDECK_INPUT_POLL_PERIOD_MS
-        );
+        (void)embrOsSleepUntilNext(&nextMs, VMXDECK_INPUT_POLL_PERIOD_MS);
         embrBootAppCheckIn(&pSys->boot, VMXDECK_BOOT_TASK_INPUT);
 
         size_t navCount = embrDrvEncoderPoll(
@@ -76,9 +74,12 @@ s_sendInputEvent
     {
         return;
     }
-    if (embrOsQueueSend(&pSys->os.api, pSys->os.pInputQueue, pEv, 0U))
+    if (vmxDeckInputQueueSend(&pSys->os.inputQueue, pEv, EMBR_OS_NO_WAIT) ==
+        EMBR_OS_OK)
     {
-        embrOsTaskNotifyGive(&pSys->os.api, pSys->os.pDisplayTask);
+        (void)embrOsTaskSignal(
+            embrOsTaskRef(&pSys->os.displayTask), VMXDECK_SIGNAL_WAKE
+        );
     }
 }
 

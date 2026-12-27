@@ -23,6 +23,25 @@
 
 vmxDeckSystem_t gVmxDeckSystem = {0};
 
+/* ==== Static Variables ==================================================== */
+
+EMBR_OS_STACK(s_protocolStack, VMXDECK_PROTO_TASK_STACK_BYTES);
+EMBR_OS_STACK(s_inputStack, VMXDECK_INPUT_TASK_STACK_BYTES);
+EMBR_OS_STACK(s_displayStack, EMBR_DRV_DISPLAY_TASK_STACK_BYTES);
+EMBR_OS_STACK(s_healthStack, VMXDECK_HEALTH_TASK_STACK_BYTES);
+
+/* ==== Forward Declarations ================================================ */
+
+static bool s_startTasks(void);
+static bool s_startTask(
+    embrOsTaskObj_t  *pTask,
+    const char       *pName,
+    embrOsTaskEntry_t entry,
+    uint8_t           priority,
+    uint8_t          *pStack,
+    size_t            stackBytes
+);
+
 /* ==== Public Function Implementations ===================================== */
 
 int
@@ -55,41 +74,69 @@ main
         );
     }
 
-    gVmxDeckSystem.os.pProtocolTask = embrOsTaskCreate(
-        &gVmxDeckSystem.os.api, vmxDeckTaskProtocol, "proto",
-        VMXDECK_PROTO_TASK_STACK_WORDS, &gVmxDeckSystem,
-        VMXDECK_PROTO_TASK_PRIORITY
-    );
-    gVmxDeckSystem.os.pInputTask = embrOsTaskCreate(
-        &gVmxDeckSystem.os.api, vmxDeckTaskInput, "input",
-        VMXDECK_INPUT_TASK_STACK_WORDS, &gVmxDeckSystem,
-        VMXDECK_INPUT_TASK_PRIORITY
-    );
-    gVmxDeckSystem.os.pDisplayTask = embrOsTaskCreate(
-        &gVmxDeckSystem.os.api, vmxDeckTaskDisplay, "display",
-        EMBR_DRV_DISPLAY_TASK_STACK_WORDS, &gVmxDeckSystem,
-        EMBR_DRV_DISPLAY_TASK_PRIORITY
-    );
-    gVmxDeckSystem.os.pHealthTask = embrOsTaskCreate(
-        &gVmxDeckSystem.os.api, vmxDeckTaskHealth, "health",
-        VMXDECK_HEALTH_TASK_STACK_WORDS, &gVmxDeckSystem,
-        VMXDECK_HEALTH_TASK_PRIORITY
-    );
-
-    if (gVmxDeckSystem.os.pProtocolTask == NULL ||
-        gVmxDeckSystem.os.pInputTask == NULL ||
-        gVmxDeckSystem.os.pDisplayTask == NULL ||
-        gVmxDeckSystem.os.pHealthTask == NULL)
+    if (!s_startTasks())
     {
         vmxDeckSystemFatalHalt(
-            &gVmxDeckSystem, "\r\n[VMX Deck][FATAL] OS task creation failed"
+            &gVmxDeckSystem, "\r\n[VMX Deck][FATAL] A task didn't start"
         );
     }
 
-    embrOsStartScheduler(&gVmxDeckSystem.os.api);
+    if (embrOsKernelRun() == EMBR_OS_OK)
+    {
+        return 0; // It ran already: ESP-IDF's, one of whose tasks this is
+    }
 
     vmxDeckSystemFatalHalt(
         &gVmxDeckSystem, "\r\n[VMX Deck][FATAL] Scheduler returned"
     );
     return 0;
+}
+
+/* ==== Static Function Implementations ===================================== */
+
+static bool
+s_startTasks
+(
+    void
+)
+{
+    vmxDeckSystemOs_t *pOs = &gVmxDeckSystem.os;
+    return s_startTask(
+               &pOs->protocolTask, "proto", vmxDeckTaskProtocol,
+               VMXDECK_PROTO_TASK_PRIORITY, s_protocolStack,
+               sizeof s_protocolStack
+           ) &&
+           s_startTask(
+               &pOs->inputTask, "input", vmxDeckTaskInput,
+               VMXDECK_INPUT_TASK_PRIORITY, s_inputStack, sizeof s_inputStack
+           ) &&
+           s_startTask(
+               &pOs->displayTask, "display", vmxDeckTaskDisplay,
+               EMBR_DRV_DISPLAY_TASK_PRIORITY, s_displayStack,
+               sizeof s_displayStack
+           ) &&
+           s_startTask(
+               &pOs->healthTask, "health", vmxDeckTaskHealth,
+               VMXDECK_HEALTH_TASK_PRIORITY, s_healthStack, sizeof s_healthStack
+           );
+}
+
+static bool
+s_startTask
+(
+    embrOsTaskObj_t  *pTask,
+    const char       *pName,
+    embrOsTaskEntry_t entry,
+    uint8_t           priority,
+    uint8_t          *pStack,
+    size_t            stackBytes
+)
+{
+    const embrOsTaskConfig_t config = {
+        .pName    = pName,
+        .entry    = entry,
+        .pArg     = &gVmxDeckSystem,
+        .priority = priority,
+    };
+    return embrOsTaskStart(pTask, &config, pStack, stackBytes) == EMBR_OS_OK;
 }
