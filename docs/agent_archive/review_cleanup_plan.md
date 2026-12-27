@@ -56,7 +56,7 @@ This is an ordered queue of self-contained tasks. **Each task is exactly one com
    python3 vso.py --run docs                          # Doxygen, warnings are errors
    ```
    Tasks that only touch host code can skip the firmware builds and the Renode E2E. Run them anyway if the task touches `wire_protocol`, `client_*` or CMake.
-3. **Follow [`docs/coding_style.md`](../coding_style.md)** and the existing house style. For C11 this means single-line `/* ==== Section ==== */` headers, multi-line function definitions (return type / name / parenthesized args on separate lines), `s_` prefix for static functions, `p`/`b` Hungarian prefixes, and strict warnings (`-Wall -Wextra -Wpedantic -Werror -Wshadow -Wmissing-prototypes -Wstrict-prototypes`).
+3. **Follow [`docs/coding_style.md`](../topics/coding_style.md)** and the existing house style. For C11 this means single-line `/* ==== Section ==== */` headers, multi-line function definitions (return type / name / parenthesized args on separate lines), `s_` prefix for static functions, `p`/`b` Hungarian prefixes, and strict warnings (`-Wall -Wextra -Wpedantic -Werror -Wshadow -Wmissing-prototypes -Wstrict-prototypes`).
 4. **Keep docs in sync in the same commit.** If a task changes a public interface, a file name or the dependency graph, update `docs/build_architecture.md`, `docs/testing_strategy.md`, Doxygen comments and the dependency graph in the same commit.
 5. **Media freshness:** some files are tracked by `tools/media/refresh_media.py` (e.g. `board_pinout.h`, `board_config.c`, `main.c`, `vso.py`). If a change is non-visual, run `python3 tools/media/refresh_media.py --ack <target>` and include the updated `docs/.media-manifest.json` in the commit.
 6. **Stop and ask the user** when a task's *Open decision* hasn't been answered and the right choice isn't obvious from the code.
@@ -235,7 +235,7 @@ Why this order:
 
 *Suggested commit:* `docs: add host C++ file organization and platform-selection guidance`
 
-Add a section to [`docs/coding_style.md`](../coding_style.md), and reference it from `docs/build_architecture.md`. Rules to codify (refine wording as needed):
+Add a section to [`docs/coding_style.md`](../topics/coding_style.md), and reference it from `docs/build_architecture.md`. Rules to codify (refine wording as needed):
 
 1. **One primary class per `.h`/`.cpp` pair**, named after the class (`ServerOptions.h` / `ServerOptions.cpp`). Don't define non-trivial classes or structs privately inside a `.cpp`, even if only one file uses them. Put them in their own pair under the library's private source directory (not under `include/`), so they can be reused, reviewed and unit-tested separately.
    - Exception: a **pImpl `Impl` struct** (`struct Foo::Impl`) whose only purpose is hiding heavy third-party headers (asio, IOKit, Win32) from the public header. It stays in the `.cpp`, because that's what keeps public headers cheap to include. Small trivial aggregates (2–3 fields, no behaviour) may also stay local.

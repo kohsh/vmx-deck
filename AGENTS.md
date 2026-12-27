@@ -22,8 +22,8 @@ this file to match.
 | [`docs/topics/testing_strategy.md`](docs/topics/testing_strategy.md) | Test tiers, what each test covers, CI workflows |
 | [`docs/topics/security.md`](docs/topics/security.md) | Who may connect: pairing, tokens, the web mixer's checks; keep it current when changing any of them |
 | [`docs/topics/releasing.md`](docs/topics/releasing.md) | The version, the manual Release workflow, packaging and installers, the app icon, signing |
-| [`docs/future_work/`](docs/future_work/) | Plans queued for execution |
-| [`docs/agent_archive/`](docs/agent_archive/) | Plans already executed (historical only; may be stale) |
+| [`docs/future_work/`](docs/future_work/) | Plans to do or in progress |
+| [`docs/agent_archive/`](docs/agent_archive/) | Finished plans (history only; may be stale) |
 
 ## Architecture Rules
 
@@ -124,7 +124,15 @@ conversions (MSVC's C4244 is an error under `/WX`).
   `docs/build_dependency_graph.svg`, and commit both. Changed links get the
   same treatment.
 
-## Executing a Plan
+## Plans
 
-When a plan in `docs/future_work/` is fully executed, move it to
-`docs/agent_archive/` and add a row to that folder's `README.md`.
+- Plans still to do, or in progress, are in [`docs/future_work/`](docs/future_work/).
+  Finished ones are in [`docs/agent_archive/`](docs/agent_archive/): history only, and
+  maybe stale. Don't carry out a plan from there.
+- **Finishing a plan includes moving it.** When its last item is done, in the same change:
+  1. set its status to done, with the date and the release;
+  2. `git mv` it from `docs/future_work/` to `docs/agent_archive/`;
+  3. add a row to `docs/agent_archive/README.md`;
+  4. fix the links to it: `git grep <file name>`, in the other two repositories, too.
+- A plan with anything open stays in `docs/future_work/`, its status saying what is left.
+  Move open items that outlive it to a plan of their own.

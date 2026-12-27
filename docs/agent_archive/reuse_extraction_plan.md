@@ -4,7 +4,7 @@
 0.5.0, Embr 1.4.0 and 1.5.0, deck PRs #32 to #35. Milestone 5 (graphics and
 the golden-frame helper) was dropped: the graphics stay in the deck, and
 Embr won't have a graphics library. Milestones 6 and 7 continue in
-[`../future_work/reuse_extraction_remaining.md`](../future_work/reuse_extraction_remaining.md).
+[`reuse_extraction_remaining.md`](reuse_extraction_remaining.md).
 
 ## Goal
 

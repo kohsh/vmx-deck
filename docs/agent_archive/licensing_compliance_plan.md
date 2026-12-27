@@ -18,9 +18,9 @@ However, auditing `tools/release/package.py`, `tools/macos/bundle_app.sh`,
 `THIRD_PARTY_NOTICES.md`, and the published `v0.6.2` GitHub release archives
 uncovered concrete attribution and notice-packaging gaps in shipped binaries.
 Sibling plans cover
-[Embr](https://github.com/kohsh/embr/blob/main/docs/future_work/licensing_compliance_plan.md)
+[Embr](https://github.com/kohsh/embr/blob/main/docs/agent_archive/licensing_compliance_plan.md)
 and
-[VMX](https://github.com/kohsh/vmx/blob/main/docs/future_work/licensing_compliance_plan.md).
+[VMX](https://github.com/kohsh/vmx/blob/main/docs/agent_archive/licensing_compliance_plan.md).
 
 ## Work items
 
