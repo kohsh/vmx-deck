@@ -76,7 +76,10 @@ def _int(value: str, macros: dict[str, str]) -> int:
     return int(re.fullmatch(r"\(?\s*(\d+)U?\s*\)?", value).group(1))
 
 
-_PIN = re.compile(r"EMBR_HAL_(?:PIN\((?P<flat>\w+)\)|STM32_PIN(?:_AF)?\((?P<port>[A-Z]),\s*(?P<number>\w+)[^)]*\))")
+# clang-format may put each argument on a line of its own.
+_PIN = re.compile(
+    r"EMBR_HAL_(?:PIN\(\s*(?P<flat>\w+)\s*\)|STM32_PIN(?:_AF)?\(\s*(?P<port>[A-Z]),\s*(?P<number>\w+)[^)]*\))"
+)
 
 
 def _fields(source: str) -> dict[str, re.Match[str]]:
@@ -107,7 +110,9 @@ def read_pins(board: str) -> dict[str, BoardPin]:
     pins: dict[str, BoardPin] = {}
     for net, field in NET_FIELDS.items():
         # A plain GPIO's own field, `lcdCs.pin`, or a peripheral's, `uart.pinTx`.
-        pin = next(v for k, v in fields.items() if k.endswith((field, f"{field}.pin")))
+        pin = next((v for k, v in fields.items() if k.endswith((field, f"{field}.pin"))), None)
+        if pin is None:
+            raise ValueError(f"{board}: board_config.c names no pin for {field}")
         pins[net] = BoardPin(pin["port"], _int(pin["flat"] or pin["number"], macros))
     return pins
 
