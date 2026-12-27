@@ -40,7 +40,7 @@ extern uint32_t SystemCoreClock;
 #define configAPPLICATION_ALLOCATED_HEAP        0
 
 /* ==== Hook Functions & Safety Checks ===================================== */
-#define configUSE_IDLE_HOOK                     0
+#define configUSE_IDLE_HOOK                     1 // Embr's stops the core until an interrupt
 #define configUSE_TICK_HOOK                     0
 #define configCHECK_FOR_STACK_OVERFLOW          2
 #define configUSE_MALLOC_FAILED_HOOK            1

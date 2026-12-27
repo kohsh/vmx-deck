@@ -3,6 +3,15 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## 0.7.4 - Unreleased
+
+### Changed
+
+- **firmware (STM32, Pico 2):** The core stops while the deck has nothing to do. The
+  ESP32s did that already. What it saves in current hasn't been measured.
+- **deps:** Update to Embr `v3.1.0`. The simulated ESP32-P4 is five times faster again,
+  which its update tests need on a slow machine.
+
 ## 0.7.3 - 2026-12-26
 
 ### Changed
