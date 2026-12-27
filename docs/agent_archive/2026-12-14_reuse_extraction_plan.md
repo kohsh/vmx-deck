@@ -4,7 +4,7 @@
 0.5.0, Embr 1.4.0 and 1.5.0, deck PRs #32 to #35. Milestone 5 (graphics and
 the golden-frame helper) was dropped: the graphics stay in the deck, and
 Embr won't have a graphics library. Milestones 6 and 7 continue in
-[`reuse_extraction_remaining.md`](reuse_extraction_remaining.md).
+[`2026-12-16_reuse_extraction_remaining.md`](2026-12-16_reuse_extraction_remaining.md).
 
 ## Goal
 
@@ -25,7 +25,7 @@ it builds on, so the next product starts with it:
 `vmx-deck` keeps what makes it the VMX Deck: its firmware app, its protocol
 and UI, its host program and apps, its web mixer, and its tooling and docs.
 
-This continues the [Embr framework plan](../agent_archive/embr_framework_plan.md),
+This continues the [Embr framework plan](../agent_archive/2026-12-13_embr_framework_plan.md),
 which moved the firmware libraries and the bootloader. That plan left the
 host-side libraries in the deck.
 

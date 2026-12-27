@@ -1,7 +1,7 @@
 # Linux Plan: VMX Deck
 
 **Status:** done, released as 0.7.0 with VMX 0.6.0 (2026-12-26). It built on
-[VMX's Linux backend plan](https://github.com/kohsh/vmx/blob/main/docs/agent_archive/linux_backend_plan.md).
+[VMX's Linux backend plan](https://github.com/kohsh/vmx/blob/main/docs/agent_archive/2026-12-25_linux_backend_plan.md).
 
 What changed on the way:
 

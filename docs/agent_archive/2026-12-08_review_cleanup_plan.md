@@ -1,6 +1,6 @@
 # Review Cleanup Plan (Agent Hand-off Queue)
 
-Status: **Executed (2026-12-09).** Source: the review notes in [`review_cleanup_original_notes.txt`](review_cleanup_original_notes.txt), reorganized and expanded.
+Status: **Executed (2026-12-09).** Source: the review notes in [`2026-12-08_review_cleanup_original_notes.txt`](2026-12-08_review_cleanup_original_notes.txt), reorganized and expanded.
 
 ## Execution Record
 
@@ -95,7 +95,7 @@ Why this order:
 - **K1 last:** every earlier host task adds platform source selection or new files to CMake. A single cleanup pass at the end avoids churn.
 
 > [!NOTE]
-> [`bsp_display_geometry_plan.md`](bsp_display_geometry_plan.md) is a separate, larger multi-commit track (`client_core`, `client_front_panel_sim`, Renode). Schedule it **after** this queue, or at least after C4, because Phase A builds on the cleaned-up `board_config.c`.
+> [`2026-12-07_bsp_display_geometry_plan.md`](2026-12-07_bsp_display_geometry_plan.md) is a separate, larger multi-commit track (`client_core`, `client_front_panel_sim`, Renode). Schedule it **after** this queue, or at least after C4, because Phase A builds on the cleaned-up `board_config.c`.
 
 ---
 
@@ -213,7 +213,7 @@ Why this order:
   - `tools/media/refresh_media.py` (watched-file list; watch `board_config.c` instead)
   - `docs/.media-manifest.json` (re-ack)
   - `docs/build_architecture.md` (graphviz node at line ~115 and the table rows at ~172–173)
-  - `docs/future_work/bsp_display_geometry_plan.md` (target-shape diagram, line ~27)
+  - `docs/future_work/2026-12-07_bsp_display_geometry_plan.md` (target-shape diagram, line ~27)
   - the wiring diagram SVGs, if they label the file name.
 - Optional: if the wiring documentation benefited from a single pin table, add a pin-map table to the `board_config.c` file header comment.
 

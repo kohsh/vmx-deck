@@ -1,7 +1,7 @@
 # Reuse Extraction: What's Left
 
 **Status:** executed (2026-12-16); archived. Both remaining parts of the
-[reuse extraction plan](reuse_extraction_plan.md) are done (Embr `v1.6.0` and
+[reuse extraction plan](2026-12-14_reuse_extraction_plan.md) are done (Embr `v1.6.0` and
 `v1.7.0`, deck PR #37 and the panel simulator refactor PR). Its graphics
 milestone was dropped: the deck keeps its graphics, and Embr won't have a
 graphics library.

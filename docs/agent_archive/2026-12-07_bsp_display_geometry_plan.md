@@ -3,7 +3,7 @@
 Status: **Executed (2026-12-09).** Originally a follow-up after decoupling `client_front_panel_sim` from `vso::client_core`.
 
 > [!NOTE]
-> Schedule this **after** the `src/client` items in [`review_cleanup_plan.md`](review_cleanup_plan.md) (executed). Since task C3 there, the Black Pill pin and display constants live directly in `board_config.c`, so Phase A below extracts `vso::board_spec` from that file.
+> Schedule this **after** the `src/client` items in [`2026-12-08_review_cleanup_plan.md`](2026-12-08_review_cleanup_plan.md) (executed). Since task C3 there, the Black Pill pin and display constants live directly in `board_config.c`, so Phase A below extracts `vso::board_spec` from that file.
 
 ---
 

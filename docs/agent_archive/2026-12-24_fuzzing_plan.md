@@ -16,7 +16,7 @@ into. This plan covers both directions, starting with what a stranger on the
 network can reach.
 
 It builds on
-[Embr's fuzzing plan](https://github.com/kohsh/embr/blob/main/docs/agent_archive/fuzzing_plan.md),
+[Embr's fuzzing plan](https://github.com/kohsh/embr/blob/main/docs/agent_archive/2026-12-24_fuzzing_plan.md),
 which covers the bootloader, the encrypted channel, the pairing store, framing
 and the USB driver. Those targets are not repeated here.
 

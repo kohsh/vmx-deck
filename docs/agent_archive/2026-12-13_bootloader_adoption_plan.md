@@ -1,12 +1,12 @@
 # Bootloader Adoption Plan: Moving the Deck onto Embr Boot
 
-**Status:** done (archived 2026-12-14; phase 2 of the [Embr plan](embr_framework_plan.md), released in 0.5.0). The
+**Status:** done (archived 2026-12-14; phase 2 of the [Embr plan](2026-12-13_embr_framework_plan.md), released in 0.5.0). The
 deck runs from the bootloader's slot: the firmware build makes only the slot
 image, `client.elf` (and `client.embr` from it), every flashing path and the
 deck's e2e suite go through the bootloader, and the host apps update a deck
 over USB. The steps below record how it got there.
 
-Background: [USB Bootloader Plan](usb_bootloader_plan.md), mainly §4.10
+Background: [USB Bootloader Plan](2026-12-12_usb_bootloader_plan.md), mainly §4.10
 (the app's contract), §4.14 (the host side) and §4.16 (moving existing decks).
 
 ## Where things stand
@@ -190,7 +190,7 @@ Ask one at a time, as each step reaches it:
 
 ## Relation to the Embr split
 
-This plan is phase 2 of the [Embr plan](embr_framework_plan.md): the deck
+This plan is phase 2 of the [Embr plan](2026-12-13_embr_framework_plan.md): the deck
 first moves onto Embr with the bootloader off (`EMBR_WITH_BOOT=OFF`), and
 adopts it afterwards by turning that option on. So the steps above use
 Embr's pieces: the slot linker script and packaging from Embr Boot's CMake

@@ -331,7 +331,7 @@ The tray app's C# layers have xUnit suites, run on Windows only (they load the C
 | **MixerPanelTests** ([`apps/windows/VmxDeckKit.Tests/MixerPanelTests.cs`](https://github.com/kohsh/vmx-deck/blob/main/apps/windows/VmxDeckKit.Tests/MixerPanelTests.cs)) | `VmxDeckKit` | The flyout's view model: the default device and its apps, picking another device, a slider moving the mixer, model changes updating rows without echoing commands back, and meters following peaks and going quiet when muted. |
 ### USB Bootloader
 
-The USB bootloader ([design](https://github.com/kohsh/embr/blob/main/docs/design/embr_boot_design.md), [`src/bootloader/`](https://github.com/kohsh/vmx-deck/blob/main/src/bootloader/README.md)) has its own two tiers. The checks still open are in [`bootloader_validation_plan.md`](https://github.com/kohsh/vmx-deck/blob/main/docs/future_work/bootloader_validation_plan.md):
+The USB bootloader ([design](https://github.com/kohsh/embr/blob/main/docs/design/embr_boot_design.md), [`src/bootloader/`](https://github.com/kohsh/vmx-deck/blob/main/src/bootloader/README.md)) has its own two tiers. The checks still open are in [`2026-12-14_bootloader_validation_plan.md`](https://github.com/kohsh/vmx-deck/blob/main/docs/future_work/2026-12-14_bootloader_validation_plan.md):
 
 | Suite | Target | What it covers |
 | :--- | :--- | :--- |

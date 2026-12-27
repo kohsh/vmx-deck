@@ -5,7 +5,7 @@
 deck onto Embr Boot (v1.1.0 to v1.2.1). The deck fetches Embr at a release
 tag (`cmake/VmxDeckEmbr.cmake`). Paths below such as `src/embr/` describe
 the tree before the split. The host-side libraries that come next are in
-[`reuse_extraction_plan.md`](reuse_extraction_plan.md).
+[`2026-12-14_reuse_extraction_plan.md`](2026-12-14_reuse_extraction_plan.md).
 
 ## Goal
 
@@ -69,7 +69,7 @@ core about 4.1 KB, the whole port (chip, flash, clocks, button and USB)
 about 3.9 KB, and the display about 2.2 KB plus the deck's screen text.
 
 Moving the deck's own firmware and host apps onto the bootloader is a
-separate plan: [Bootloader Adoption](bootloader_adoption_plan.md).
+separate plan: [Bootloader Adoption](2026-12-13_bootloader_adoption_plan.md).
 
 ## What moves to Embr
 
@@ -421,7 +421,7 @@ milestone is one branch with the full gate green, then a commit.
 ### Phase 2: the bootloader
 
 6. **Adopt Embr Boot** in the deck by turning `EMBR_WITH_BOOT` on, then
-   following the [Bootloader Adoption Plan](bootloader_adoption_plan.md):
+   following the [Bootloader Adoption Plan](2026-12-13_bootloader_adoption_plan.md):
    the slot link, the app's side of the contract (now `embr::boot_app`),
    updates from the host apps, signing, and the flashing and packaging
    recipes.

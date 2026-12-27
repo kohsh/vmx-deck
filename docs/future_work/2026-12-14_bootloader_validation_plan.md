@@ -6,7 +6,7 @@ validation the [design](https://github.com/kohsh/embr/blob/main/docs/design/embr
 asked for that hasn't been done yet.
 
 The design (Embr's `docs/design/embr_boot_design.md`, first written here as
-[`usb_bootloader_plan.md`](../agent_archive/usb_bootloader_plan.md)) set gates
+[`2026-12-12_usb_bootloader_plan.md`](../agent_archive/2026-12-12_usb_bootloader_plan.md)) set gates
 to pass in simulation before any hardware (§6.3), then bench checks (§9).
 The deck went to hardware with part of §6.3 still open. Nothing has failed;
 the remaining checks just haven't been run.
