@@ -14,6 +14,12 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
 - **firmware (ESP32):** Stack sizes are in words, as on every board. Embr took them as
   bytes, which the deck had made up for.
 
+### Fixed
+
+- **server:** A firmware update of a slow deck is no longer reported as failed. When the
+  deck took longer than 5 s to check the new image, the answer was thrown away, although
+  the image was installed.
+
 ## 0.7.2 - 2026-12-26
 
 ### Fixed
