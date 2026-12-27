@@ -3,6 +3,17 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## 0.7.3 - 2026-12-26
+
+### Changed
+
+- **deps:** Update to Embr `v3.0.0`. The boards are described by what they need, a pin or
+  a frequency, and no longer by register values.
+- **emulator:** Every board's machine is Embr's own with the deck's panel on it. The STM32
+  and Pico 2 machines were copies.
+- **firmware (ESP32):** Stack sizes are in words, as on every board. Embr took them as
+  bytes, which the deck had made up for.
+
 ## 0.7.2 - 2026-12-26
 
 ### Fixed
