@@ -1,6 +1,8 @@
 # Bootloader Validation Plan: What's Left Before Wider Use
 
-**Status:** proposed. Embr Boot runs on the deck as of 0.5.0, and the
+**Status:** in progress (2026-12-27). Of the simulation, the branch coverage, the stack gate,
+S-01 and the install rehearsal are left; the bench checks need a deck and somebody at it.
+Embr Boot runs on the deck as of 0.5.0, and the
 release bootloader is installed on one Black Pill. This plan covers the
 validation the [design](https://github.com/kohsh/embr/blob/main/docs/design/embr_boot_design.md)
 asked for that hasn't been done yet.
@@ -29,11 +31,11 @@ and the long runs in a scheduled workflow.
 
 | Item | Design IDs | Notes |
 | :-- | :-- | :-- |
-| The rest of the crash simulator | X-05 to X-09 | Cuts while the app confirms, double cuts, 10,000 random multi-cut sequences per CI run, system resets that keep SRAM, unstable bits after every cut |
-| Fuzzers | F-01 to F-05 | The frame decoder, the core's command sequences, the header parser (against a reference Python parser), the host's `INFO` and `STATUS` parsers, the boot decision |
-| Branch coverage of `boot_core` at 100% | §6.3 item 4 | A CI gate, with any exclusions written down |
-| Size and stack gate | §6.3 item 7 | The bootloader under 44 KB with 50% stack headroom, checked in CI (the deck's release bootloader is about 26 KB today, but nothing enforces it) |
-| Soak | S-01 to S-03 | 1,000 Renode updates with random power cuts, X-07 at 1,000,000 sequences, each fuzzer for 1 h. Weekly or on demand, not on every PR |
+| ~~The rest of the crash simulator~~ | X-05 to X-09 | Done for Embr 4.0.0, in `PowerCutTest.cpp`, and X-15: a flash that refuses, fails or lies at any point. Embr Boot needed no change |
+| ~~Fuzzers~~ | F-01 to F-05 | Done: f01 to f05, and f22 for power cuts. The frame decoder, the core's command sequences, the header parser (against a reference Python parser), the host's `INFO` and `STATUS` parsers, the boot decision |
+| Branch coverage of `boot_core` at 100% | §6.3 item 4 | 86.6 % of the branches and 93.3 % of the lines of core, image and protocol on 2026-12-27; every function. Mostly missing: aborts during an erase, and a supply that is too low. Then a CI gate, with any exclusions written down |
+| Stack gate | §6.3 item 7 | 50% headroom, checked in CI. The size is: the linker script stops a bootloader over 44 KB |
+| Soak | S-01 | 1,000 Renode updates with random power cuts. S-02 (X-07 with 1,000,000 sequences; run once on 2026-12-27, no failure) and S-03 (each fuzzer for 1 h) are in the weekly workflow |
 | Install rehearsal | §6.3 item 8 | The one-time install in Renode, starting from a pre-bootloader (v0.4.0) flash image |
 
 ## Left on the bench (design §9)
