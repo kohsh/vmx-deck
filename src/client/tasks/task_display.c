@@ -22,6 +22,7 @@
 
 static const char *s_resetCauseName(uint32_t cause);
 static uint16_t    s_stackLeftWords(embrOsTaskRef_t task);
+static void        s_sampleTasks(vmxDeckSystem_t *pSys);
 
 static void s_lcdFlushAdapter(
     uint16_t        x0,
@@ -66,6 +67,7 @@ vmxDeckTaskDisplay
     uint32_t lastTickMs   = embrOsNowMs();
     uint32_t lastDiagMs   = lastTickMs;
     uint32_t lastRenderMs = lastTickMs;
+    uint32_t lastCpuMs    = lastTickMs;
 
     const uint32_t allStrips = vmxDeckSystemAllStrips(pSys);
     vmxDeckSystemMarkDirtyStrips(pSys, allStrips);
@@ -81,6 +83,13 @@ vmxDeckTaskDisplay
         uint32_t nowMs = embrOsNowMs();
         uint32_t dtMs  = nowMs - lastTickMs;
         lastTickMs     = nowMs;
+
+        /* Whatever is shown, so that the Diagnostics page knows what ran before it. */
+        if ((nowMs - lastCpuMs) >= VMXDECK_CPU_SAMPLE_PERIOD_MS)
+        {
+            lastCpuMs = nowMs;
+            s_sampleTasks(pSys);
+        }
 
         uint32_t dirty        = vmxDeckSystemTakeDirtyStrips(pSys);
         bool     bUrgentInput = s_drainInputEvents(pSys, nowMs, &dirty);
@@ -185,6 +194,40 @@ s_stackLeftWords
     return words < UINT16_MAX ? (uint16_t)words : UINT16_MAX;
 }
 
+/** @brief Adds each task's share of the time since the last call to `core.cpuStats`. */
+static void
+s_sampleTasks
+(
+    vmxDeckSystem_t *pSys
+)
+{
+    vmxDeckSystemCore_t *pCore = &pSys->core;
+    if (embrOsTaskList(
+            pCore->taskList, pCore->taskListWork, VMXDECK_CPU_TASKS_MAX,
+            &pCore->taskListCount
+        ) != EMBR_OS_OK)
+    {
+        return;
+    }
+    for (size_t i = 0U; i < pCore->taskListCount; ++i)
+    {
+        const embrOsTaskInfo_t *pInfo = &pCore->taskList[i];
+        if (pInfo->cpuPermille == EMBR_OS_CPU_UNKNOWN)
+        {
+            return;
+        }
+        pCore->cpuSamples[i] = (vmxDeckCpuSample_t){
+            .pTask          = pInfo->task,
+            .pName          = pInfo->name,
+            .corePermille   = pInfo->cpuPermille,
+            .stackLeftBytes = pInfo->stackLeftBytes,
+        };
+    }
+    vmxDeckCpuStatsAdd(
+        &pCore->cpuStats, pCore->cpuSamples, pCore->taskListCount
+    );
+}
+
 static void
 s_lcdFlushAdapter
 (
@@ -273,6 +316,9 @@ s_renderDirtyStrips
         s_stackLeftWords(embrOsTaskRef(&pSys->os.healthTask));
     pSys->core.renderDiag.pBoardName =
         (pSys->pBoard != NULL) ? pSys->pBoard->pName : NULL;
+
+    pSys->core.cpuStats.cores  = VMXDECK_BOARD_CORES;
+    pSys->core.renderDiag.pCpu = &pSys->core.cpuStats;
 
     const embrBootInfoBlock_t *pBootInfo = embrBootAppInfo(&pSys->boot);
     pSys->core.renderDiag.bootloaderVersion =

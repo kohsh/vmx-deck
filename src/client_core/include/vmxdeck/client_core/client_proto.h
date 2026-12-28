@@ -15,6 +15,7 @@
 /* ==== Library Includes ==================================================== */
 
 #include <vmxdeck/client_core/client_state.h>
+#include <vmxdeck/client_core/cpu_stats.h>
 #include <vmxdeck/wire_protocol/frame.h>
 
 /* ==== Standard Library Includes =========================================== */
@@ -123,6 +124,8 @@ typedef struct vmxDeckClientDiag
     uint16_t    rtosDisplayStackHwm;
     uint16_t    rtosHealthStackHwm;
     const char *pBoardName;
+    /** The tasks' shares of the processor; NULL where nobody measures them. */
+    const vmxDeckCpuStats_t *pCpu;
 
     /*
      * The bootloader contract, from the firmware (0 / false / NULL when not

@@ -55,7 +55,15 @@
 #define configTIMER_TASK_STACK_DEPTH            ( 256 )
 
 /* ==== Diagnostics / Trace ================================================ */
-#define configGENERATE_RUN_TIME_STATS           0
+/* Each task's share of the time, for the Diagnostics page. The clock is the tick's own timer
+ * (embr::os_freertos). */
+#define configGENERATE_RUN_TIME_STATS           1
+#define configRUN_TIME_COUNTER_TYPE             uint64_t
+#define portCONFIGURE_TIMER_FOR_RUN_TIME_STATS()
+#define portGET_RUN_TIME_COUNTER_VALUE()        embrOsFreertosRunTime()
+#ifndef __ASSEMBLER__
+extern uint64_t embrOsFreertosRunTime( void );
+#endif
 #define configUSE_TRACE_FACILITY                1
 #define configUSE_STATS_FORMATTING_FUNCTIONS    0
 

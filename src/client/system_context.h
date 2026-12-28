@@ -28,6 +28,7 @@
 #include <vmxdeck/client_core/client_proto.h>
 #include <vmxdeck/client_core/client_state.h>
 #include <vmxdeck/client_core/client_ui.h>
+#include <vmxdeck/client_core/cpu_stats.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <stdbool.h>
@@ -45,6 +46,10 @@
  */
 #ifndef VMXDECK_BOARD_TASK_STACK_SCALE
 #define VMXDECK_BOARD_TASK_STACK_SCALE (1U)
+#endif
+/* On how many cores the tasks run; the ESP32s' package says 2. */
+#ifndef VMXDECK_BOARD_CORES
+#define VMXDECK_BOARD_CORES (1U)
 #endif
 #define VMXDECK_PROTO_TASK_STACK_BYTES (2560U * VMXDECK_BOARD_TASK_STACK_SCALE)
 #define VMXDECK_INPUT_TASK_STACK_BYTES (1024U * VMXDECK_BOARD_TASK_STACK_SCALE)
@@ -130,6 +135,13 @@ typedef struct vmxDeckSystemCore
      */
     vmxDeckClientState_t renderState;
     vmxDeckClientDiag_t  renderDiag;
+
+    /* DisplayTask's alone: what embrOsTaskList() found last, and its history. */
+    embrOsTaskInfo_t   taskList[VMXDECK_CPU_TASKS_MAX];
+    embrOsTaskWork_t   taskListWork[VMXDECK_CPU_TASKS_MAX];
+    size_t             taskListCount;
+    vmxDeckCpuSample_t cpuSamples[VMXDECK_CPU_TASKS_MAX];
+    vmxDeckCpuStats_t  cpuStats;
 
     /*
      * Ping-pong RGB565 DMA strip buffers sized by the board spec
