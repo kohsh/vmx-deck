@@ -139,7 +139,8 @@ Key fault-injection capabilities exercised by Tiers 1–3:
   sleep blackout. The parameterized `ClientUiReflowTest` repeats this for seven
   `vmxDeckUiDisplaySpec_t` sizes (240×240 up to 800×480, 15–40 px strips), checks that the header and
   footer border rows stay intact in every mode, and that a peak-only redraw of the
-  `vmxDeckUiPeakDirtyMask()` strips gives exactly the frame a full redraw does. It also pins the
+  `vmxDeckUiPeakDirtyMask()` strips gives exactly the frame a full redraw does, and that sending only what has changed does, too, with a limit to
+  how much that is for each knob. It also pins the
   viewport sizes (`vmxDeckUiMixerListRows()`, `vmxDeckUiFaderBankColumns()`) and rejects unsupported specs.
 - **Pixel-exact 320×240 golden frames:** `ClientUiGoldenTest` renders 18 screens with `vmxDeckUiRender()`
   (every mode, all five Diagnostics pages, every Settings row, scrolled lists, mute / read-only rows,

@@ -55,6 +55,10 @@ struct FrameCapture
     std::vector<uint16_t> fb;
     uint8_t               flushes = 0U;
 
+    bool                  bChangesOnly = false;
+    vmxDeckUiShown_t      shown{};
+    std::vector<uint32_t> checksums;
+
     static void flushFn(
         uint16_t        x0,
         uint16_t        y0,
@@ -64,9 +68,11 @@ struct FrameCapture
         void           *pUd
     )
     {
-        auto *pSelf = static_cast<FrameCapture *>(pUd);
-        if ((pPixels == nullptr) || (x0 != 0U) || (x1 != (pSelf->width - 1U)) ||
-            (y0 > y1) || (y1 >= pSelf->height))
+        auto      *pSelf      = static_cast<FrameCapture *>(pUd);
+        const bool bFullWidth = (x0 == 0U) && (x1 == (pSelf->width - 1U));
+        if ((pPixels == nullptr) || (x0 > x1) || (x1 >= pSelf->width) ||
+            (!bFullWidth && !pSelf->bChangesOnly) || (y0 > y1) ||
+            (y1 >= pSelf->height))
         {
             std::abort();
         }
@@ -83,12 +89,13 @@ struct FrameCapture
         {
             std::abort();
         }
+        const size_t w = static_cast<size_t>(x1) - static_cast<size_t>(x0) + 1U;
         for (size_t row = 0U; row < h; ++row)
         {
             std::memcpy(
                 pSelf->fb.data() +
-                    ((static_cast<size_t>(y0) + row) * pSelf->width),
-                pPixels + (row * pSelf->width), pSelf->width * sizeof(uint16_t)
+                    ((static_cast<size_t>(y0) + row) * pSelf->width) + x0,
+                pPixels + (row * w), w * sizeof(uint16_t)
             );
         }
         ++pSelf->flushes;
@@ -146,13 +153,14 @@ renderChecked
         .pStripBufB = bPingPong ? (rawB.data() + kGuardWords) : nullptr,
         .pFlushFn   = &FrameCapture::flushFn,
         .pUserData  = &cap,
+        .pShown     = cap.bChangesOnly ? &cap.shown : nullptr,
     };
 
     const uint8_t rendered =
         vmxDeckUiRender(&target, &app, &state, &diag, mask);
     checkGuards(rawA, stripPixels);
     checkGuards(rawB, stripPixels);
-    if (cap.flushes != rendered)
+    if (cap.bChangesOnly ? (cap.flushes > rendered) : (cap.flushes != rendered))
     {
         std::abort();
     }
@@ -398,6 +406,19 @@ extern "C" int LLVMFuzzerTestOneInput // NOLINT(readability-identifier-naming)
     const bool bPingPong = fdp.ConsumeBool();
     (void)renderChecked(partial, spec, app, state, diag, allMask, bPingPong);
 
+    // The same, on a panel that only gets what has changed.
+    FrameCapture changes;
+    changes.fb.assign(totalPixels, 0U);
+    changes.bChangesOnly = true;
+    changes.checksums.assign(
+        VMXDECK_UI_BLOCKS(
+            static_cast<size_t>(spec.width), spec.height, spec.stripHeight
+        ),
+        0U
+    );
+    changes.shown.pChecksums = changes.checksums.data();
+    (void)renderChecked(changes, spec, app, state, diag, allMask, bPingPong);
+
     // Mutate peaks and verify dirty-strip redraw equals full redraw.
     mutatePeaks(fdp, state);
     (void)renderChecked(partial, spec, app, state, diag, peakMask, bPingPong);
@@ -405,6 +426,17 @@ extern "C" int LLVMFuzzerTestOneInput // NOLINT(readability-identifier-naming)
     FrameCapture full;
     full.fb.assign(totalPixels, 0U);
     (void)renderChecked(full, spec, app, state, diag, allMask, !bPingPong);
+
+    (void)renderChecked(changes, spec, app, state, diag, allMask, bPingPong);
+    if (changes.fb != full.fb)
+    {
+        std::abort();
+    }
+    (void)renderChecked(changes, spec, app, state, diag, allMask, bPingPong);
+    if (changes.flushes != 0U)
+    {
+        std::abort(); // Nothing had changed
+    }
 
     if (partial.fb != full.fb)
     {
@@ -430,6 +462,7 @@ extern "C" int LLVMFuzzerTestOneInput // NOLINT(readability-identifier-naming)
         .pStripBufB = nullptr,
         .pFlushFn   = &FrameCapture::flushFn,
         .pUserData  = &full,
+        .pShown     = nullptr,
     };
     if (vmxDeckUiRender(&badTarget, &app, &state, &diag, allMask) != 0U)
     {

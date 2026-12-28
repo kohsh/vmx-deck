@@ -318,6 +318,7 @@ renderHash
         .pStripBufB = bufB.data(),
         .pFlushFn   = &FrameCapture::flushFn,
         .pUserData  = &capture,
+        .pShown     = nullptr,
     };
     (void)vmxDeckUiRender(
         &target, &tc.app, tc.pState, &tc.diag, vmxDeckUiAllStripsMask(&kSpec)

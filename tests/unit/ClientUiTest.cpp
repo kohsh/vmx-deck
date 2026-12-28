@@ -239,6 +239,7 @@ renderInto
         .pStripBufB = bufB.data(),
         .pFlushFn   = &MockDisplay::flushFn,
         .pUserData  = pDisp,
+        .pShown     = nullptr,
     };
     return vmxDeckUiRender(&target, &app, &state, &diag, mask);
 }
@@ -275,6 +276,7 @@ TEST(
         .pStripBufB = bufB.data(),
         .pFlushFn   = &MockDisplay::flushFn,
         .pUserData  = &disp,
+        .pShown     = nullptr,
     };
 
     std::vector<std::vector<uint16_t>> frames;
@@ -336,6 +338,7 @@ TEST(
         .pStripBufB = nullptr,
         .pFlushFn   = &MockDisplay::flushFn,
         .pUserData  = &disp,
+        .pShown     = nullptr,
     };
 
     // Focus VU peak dirty mask updates only 2 strips instead of all 10.
@@ -383,6 +386,7 @@ TEST(
         .pStripBufB = bufB.data(),
         .pFlushFn   = &MockDisplay::flushFn,
         .pUserData  = &disp,
+        .pShown     = nullptr,
     };
 
     // Disconnected empty state renders Waiting overlay (exercises
@@ -698,4 +702,179 @@ TEST(
     MockDisplay               disp;
     EXPECT_EQ(renderInto(&disp, bad, app, state, diag, UINT32_MAX), 0U);
     EXPECT_EQ(disp.flushCount, 0U);
+}
+
+/* ==== Sending Only What Changed =========================================== */
+
+namespace
+{
+
+/** @brief A deck with a panel that remembers what it shows, and one that is always redrawn. */
+class ChangesOnly
+{
+  public:
+    ChangesOnly()
+    {
+        vmxDeckClientAppInit(&app);
+        state = makeSampleState();
+        for (std::uint16_t handle = 20U; handle < 28U; ++handle)
+        {
+            const std::string name = "Session " + std::to_string(handle);
+            vmxDeckMessage_t  msg{};
+            msg.header.version                  = VMXDECK_PROTOCOL_VERSION;
+            msg.header.msgType                  = VMXDECK_MSG_SESSION_ADDED;
+            msg.body.sessionAdded.sessionHandle = handle;
+            msg.body.sessionAdded.deviceHandle  = 1U;
+            msg.body.sessionAdded.state         = VMXDECK_SESSION_STATE_ACTIVE;
+            msg.body.sessionAdded.controlCapability = VMXDECK_CONTROL_FULL;
+            msg.body.sessionAdded.volume = vmxDeckUq115FromPercent(50U);
+            vmxDeckCopyName(
+                msg.body.sessionAdded.name, &msg.body.sessionAdded.nameLen,
+                name.c_str(), name.size()
+            );
+            vmxDeckClientStateApplyMessage(&state, &msg);
+        }
+        diag.linkState   = VMXDECK_LINK_READY;
+        shown.pChecksums = m_checksums.data();
+        m_partial.width  = m_full.width;
+        m_partial.height = m_full.height;
+    }
+
+    /** @brief Draws on both, and requires the same picture. Pixels m_sent, in thousandths. */
+    std::uint32_t draw()
+    {
+        const vmxDeckUiTarget_t target{
+            .display    = kRefSpec,
+            .pStripBufA = m_bufA.data(),
+            .pStripBufB = m_bufB.data(),
+            .pFlushFn   = &ChangesOnly::flush,
+            .pUserData  = this,
+            .pShown     = &shown,
+        };
+        m_sent = 0U;
+        EXPECT_EQ(
+            vmxDeckUiRender(
+                &target, &app, &state, &diag, vmxDeckUiAllStripsMask(&kRefSpec)
+            ),
+            kRefStripCount
+        );
+        (void)renderInto(
+            &m_full, kRefSpec, app, state, diag,
+            vmxDeckUiAllStripsMask(&kRefSpec)
+        );
+        EXPECT_EQ(m_partial.fb, m_full.fb);
+        return static_cast<std::uint32_t>((m_sent * 1000U) / m_full.fb.size());
+    }
+
+    vmxDeckClientApp_t   app{};
+    vmxDeckClientState_t state{};
+    vmxDeckClientDiag_t  diag{};
+    vmxDeckUiShown_t     shown{};
+
+  private:
+    static void flush(
+        std::uint16_t        x0,
+        std::uint16_t        y0,
+        std::uint16_t        x1,
+        std::uint16_t        y1,
+        const std::uint16_t *pPixels,
+        void                *pSelf
+    )
+    {
+        auto &self   = *static_cast<ChangesOnly *>(pSelf);
+        self.m_sent += static_cast<std::size_t>(x1 - x0 + 1U) * (y1 - y0 + 1U);
+        MockDisplay::flushFn(x0, y0, x1, y1, pPixels, &self.m_partial);
+    }
+
+    std::array<std::uint32_t, VMXDECK_UI_BLOCKS(std::size_t{320U}, 240U, 24U)>
+                                               m_checksums{};
+    std::array<std::uint16_t, kRefStripPixels> m_bufA{};
+    std::array<std::uint16_t, kRefStripPixels> m_bufB{};
+    MockDisplay                                m_partial;
+    MockDisplay                                m_full;
+    std::size_t                                m_sent = 0U;
+};
+
+} // namespace
+
+TEST(
+    ClientUiChangesTest,
+    ThePictureIsTheSameAndOnlyWhatChangedIsSent
+)
+{
+    ChangesOnly deck;
+    EXPECT_EQ(deck.draw(), 1000U) << "at first nothing is known";
+    EXPECT_EQ(deck.draw(), 0U) << "nothing has changed";
+
+    struct Limits
+    {
+        vmxDeckAppMode_t mode;
+        std::uint32_t    knob;   /**< One step of knob 1. */
+        std::uint32_t    volume; /**< Of the selected item. */
+        std::uint32_t    meters; /**< Of every item. */
+    };
+    constexpr std::array<Limits, 3U> kLimits = {
+        Limits{
+            .mode   = VMXDECK_APP_MODE_FOCUS_VU,
+            .knob   = 850U,
+            .volume = 100U,
+            .meters = 120U,
+        },
+        Limits{
+            .mode   = VMXDECK_APP_MODE_FADER_BANK,
+            .knob   = 450U,
+            .volume = 80U,
+            .meters = 120U,
+        },
+        Limits{
+            .mode   = VMXDECK_APP_MODE_MIXER_LIST,
+            .knob   = 450U,
+            .volume = 120U,
+            .meters = 150U,
+        },
+    };
+    std::uint8_t percent = 40U;
+    for (const Limits &most : kLimits)
+    {
+        SCOPED_TRACE(static_cast<int>(most.mode));
+        deck.app.mode = most.mode;
+        EXPECT_EQ(deck.draw(), 1000U) << "another mode is another picture";
+        (void)vmxDeckClientStateMoveSelection(&deck.state, -20);
+        (void)deck.draw();
+
+        (void)vmxDeckClientStateMoveSelection(&deck.state, 1);
+        vmxDeckClientAppSyncScroll(&deck.app, &deck.state);
+        const std::uint32_t knob = deck.draw();
+        EXPECT_GT(knob, 0U);
+        EXPECT_LE(knob, most.knob);
+
+        vmxDeckClientItemRef_t ref{};
+        ASSERT_TRUE(vmxDeckClientStateGetSelected(&deck.state, &ref));
+        ASSERT_FALSE(ref.bIsDevice);
+        deck.state.sessions[ref.slot].volume =
+            vmxDeckUq115FromPercent(++percent);
+        const std::uint32_t volume = deck.draw();
+        EXPECT_GT(volume, 0U);
+        EXPECT_LE(volume, most.volume);
+
+        percent = static_cast<std::uint8_t>(percent + 9U);
+        for (auto &session : deck.state.sessions)
+        {
+            session.peak = vmxDeckUq115FromPercent(percent);
+        }
+        const std::uint32_t meters = deck.draw();
+        EXPECT_GT(meters, 0U);
+        EXPECT_LE(meters, most.meters);
+    }
+}
+
+TEST(
+    ClientUiChangesTest,
+    APanelThatHasLostItsPictureGetsAllOfIt
+)
+{
+    ChangesOnly deck;
+    (void)deck.draw();
+    deck.shown.knownStrips = 0U;
+    EXPECT_EQ(deck.draw(), 1000U);
 }

@@ -66,7 +66,8 @@ A deck gets its bootloader once (SWD on STM32, BOOTSEL UF2 on Pico 2, or
   the selected bare board (`embr::board_*`, or ESP-IDF start-up),
   and [Boot App](https://github.com/kohsh/embr/blob/main/src/boot/README.md) (`embr::boot_app`, `embr::boot_app_*`).
 
-The UI renders into 320×24 strips sent to the screen by DMA.
+The UI renders into 320×24 strips sent to the screen by DMA. Of each strip only the part that has
+changed is sent (`vmxDeckUiShown_t`), which takes a full screen 51 ms and a volume step 3.
 
 ## Building and Running
 

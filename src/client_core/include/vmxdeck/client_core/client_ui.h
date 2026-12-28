@@ -81,6 +81,28 @@ typedef struct vmxDeckUiDisplaySpec
     uint16_t stripHeight;
 } vmxDeckUiDisplaySpec_t;
 
+/** @brief Pixels in a block, across: what vmxDeckUiShown_t tells apart. */
+#define VMXDECK_UI_BLOCK_WIDTH (32U)
+
+/** @brief Blocks on a panel: how many `pChecksums` a vmxDeckUiShown_t needs. */
+#define VMXDECK_UI_BLOCKS(width, height, stripHeight)                          \
+    ((((width) + VMXDECK_UI_BLOCK_WIDTH - 1U) / VMXDECK_UI_BLOCK_WIDTH) *      \
+     ((height) / (stripHeight)))
+
+/**
+ * @brief What the panel shows, in short: a checksum for each block of a strip, so that only
+ *        what has changed is sent.
+ *
+ * Two pictures of a block with the same checksum, one chance in four thousand million, would
+ * leave the older one there. Changing the mode sends everything, whatever the checksums say.
+ */
+typedef struct vmxDeckUiShown
+{
+    uint32_t *pChecksums;  /**< #VMXDECK_UI_BLOCKS of them. */
+    uint32_t  knownStrips; /**< Zero it when the panel has lost its picture. */
+    uint8_t   mode;        /**< The `vmxDeckAppMode_t` that it shows. */
+} vmxDeckUiShown_t;
+
 /** @brief Rendering configuration passed into `vmxDeckUiRender()`. */
 typedef struct vmxDeckUiTarget
 {
@@ -97,6 +119,13 @@ typedef struct vmxDeckUiTarget
     vmxDeckUiFlushFn_t pFlushFn;
     /** @brief Opaque pointer forwarded to `pFlushFn`. */
     void *pUserData;
+    /**
+     * @brief What the panel shows; NULL to send every strip in full.
+     *
+     * With it `pFlushFn` gets the part of a strip that differs, over the strip's whole height,
+     * and isn't called for a strip that looks as before.
+     */
+    vmxDeckUiShown_t *pShown;
 } vmxDeckUiTarget_t;
 
 /* ==== Public Function Declarations ======================================== */

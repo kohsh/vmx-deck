@@ -67,7 +67,9 @@ vmxDeckTaskDisplay
         .pStripBufB = pSys->core.stripBufB,
         .pFlushFn   = s_lcdFlushAdapter,
         .pUserData  = &pSys->devices.display,
+        .pShown     = &pSys->core.shown,
     };
+    pSys->core.shown.pChecksums = pSys->core.shownChecksums;
 
     uint32_t lastTickMs   = embrOsNowMs();
     uint32_t lastDiagMs   = lastTickMs;

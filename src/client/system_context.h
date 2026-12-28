@@ -160,6 +160,14 @@ typedef struct vmxDeckSystemCore
     uint16_t stripBufB[VMXDECK_BOARD_DISPLAY_STRIP_PIXELS];
     uint32_t dirtyStrips;
 
+    /* DisplayTask's alone: what the panel shows, so that only changes are sent. */
+    vmxDeckUiShown_t shown;
+    uint32_t         shownChecksums[VMXDECK_UI_BLOCKS(
+        VMXDECK_BOARD_DISPLAY_WIDTH,
+        VMXDECK_BOARD_DISPLAY_HEIGHT,
+        VMXDECK_BOARD_DISPLAY_STRIP_H
+    )];
+
     /** @brief Board panel geometry the UI layout is computed from. */
     vmxDeckUiDisplaySpec_t display;
 } vmxDeckSystemCore_t;

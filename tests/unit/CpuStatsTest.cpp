@@ -180,8 +180,11 @@ TEST(
 {
     vmxDeckCpuStats_t stats{};
     stats.cores = 2U;
-    add(stats, {sample(0U, "display", 1000U), sample(1U, "IDLE0", 0U),
-                sample(2U, "IDLE1", 1000U)});
+    add(stats, {
+                   sample(0U, "display", 1000U),
+                   sample(1U, "IDLE0", 0U),
+                   sample(2U, "IDLE1", 1000U),
+               });
     const Page shown = page(stats);
     ASSERT_EQ(shown.count, 1U);
     EXPECT_EQ(shown.rows[0].shortPermille, 500U);
@@ -195,6 +198,7 @@ TEST(
 {
     vmxDeckCpuStats_t               stats{};
     std::vector<vmxDeckCpuSample_t> samples;
+    samples.reserve(9U);
     for (std::size_t i = 0U; i < 9U; ++i)
     {
         samples.push_back(
@@ -218,6 +222,7 @@ TEST(
 {
     vmxDeckCpuStats_t               stats{};
     std::vector<vmxDeckCpuSample_t> samples;
+    samples.reserve(VMXDECK_CPU_TASKS_MAX + 4U);
     for (std::size_t i = 0U; i < VMXDECK_CPU_TASKS_MAX + 4U; ++i)
     {
         samples.push_back(sample(i, "a name that is too long", 10U));
