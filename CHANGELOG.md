@@ -3,6 +3,14 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## 0.7.5 - Unreleased
+
+### Changed
+
+- **deps:** Update to Embr `v4.0.0`, whose OS interface is new.
+- **firmware:** The tasks, their stacks, queues and locks have a fixed place in memory.
+  They can no longer fail to start for want of it.
+
 ## 0.7.4 - 2026-12-27
 
 ### Changed
