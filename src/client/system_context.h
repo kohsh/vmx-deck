@@ -29,6 +29,7 @@
 #include <vmxdeck/client_core/client_state.h>
 #include <vmxdeck/client_core/client_ui.h>
 #include <vmxdeck/client_core/cpu_stats.h>
+#include <vmxdeck/client_core/perf_stats.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <stdbool.h>
@@ -85,10 +86,17 @@ typedef enum vmxDeckBootTask
     VMXDECK_BOOT_TASK_COUNT
 } vmxDeckBootTask_t;
 
+/** @brief An input event and when the input task saw it, by embrOsNowMs(). */
+typedef struct vmxDeckTimedInput
+{
+    vmxDeckInputEvent_t event;
+    uint32_t            atMs;
+} vmxDeckTimedInput_t;
+
 /** @brief `vmxDeckInputQueue_t`: input events from the input task to the display task. */
 EMBR_OS_QUEUE_TYPE(
     vmxDeckInputQueue,
-    vmxDeckInputEvent_t,
+    vmxDeckTimedInput_t,
     VMXDECK_INPUT_QUEUE_LENGTH
 )
 
@@ -142,6 +150,7 @@ typedef struct vmxDeckSystemCore
     size_t             taskListCount;
     vmxDeckCpuSample_t cpuSamples[VMXDECK_CPU_TASKS_MAX];
     vmxDeckCpuStats_t  cpuStats;
+    vmxDeckPerfStats_t perfStats;
 
     /*
      * Ping-pong RGB565 DMA strip buffers sized by the board spec

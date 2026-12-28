@@ -32,8 +32,13 @@ static void s_lcdFlushAdapter(
     const uint16_t *pPixels,
     void           *pUserData
 );
-static bool
-s_drainInputEvents(vmxDeckSystem_t *pSys, uint32_t nowMs, uint32_t *pDirty);
+static bool s_drainInputEvents(
+    vmxDeckSystem_t *pSys,
+    uint32_t         nowMs,
+    uint32_t        *pDirty,
+    uint32_t        *pSeenMs
+);
+static void s_sampleIdle(vmxDeckSystem_t *pSys, uint32_t nowMs);
 static void s_renderDirtyStrips(
     vmxDeckSystem_t         *pSys,
     const vmxDeckUiTarget_t *pTarget,
@@ -89,10 +94,17 @@ vmxDeckTaskDisplay
         {
             lastCpuMs = nowMs;
             s_sampleTasks(pSys);
+            s_sampleIdle(pSys, nowMs);
+        }
+        const bool bMixer = pSys->core.app.mode != VMXDECK_APP_MODE_DIAGNOSTICS;
+        if (bMixer)
+        {
+            vmxDeckPerfAddTime(&pSys->core.perfStats, dtMs);
         }
 
-        uint32_t dirty        = vmxDeckSystemTakeDirtyStrips(pSys);
-        bool     bUrgentInput = s_drainInputEvents(pSys, nowMs, &dirty);
+        uint32_t dirty    = vmxDeckSystemTakeDirtyStrips(pSys);
+        uint32_t seenMs   = nowMs;
+        bool bUrgentInput = s_drainInputEvents(pSys, nowMs, &dirty, &seenMs);
 
         /*
          * Rate-limit peak-only redraws to ~20 FPS while keeping user inputs
@@ -143,7 +155,17 @@ vmxDeckTaskDisplay
 
         if (dirty != 0U)
         {
+            const uint32_t startMs = embrOsNowMs();
             s_renderDirtyStrips(pSys, &uiTarget, dirty);
+            const uint32_t doneMs = embrOsNowMs();
+            if (bMixer)
+            {
+                vmxDeckPerfAddFrame(&pSys->core.perfStats, doneMs - startMs);
+            }
+            if (bUrgentInput)
+            {
+                vmxDeckPerfAddKnob(&pSys->core.perfStats, doneMs - seenMs);
+            }
             lastRenderMs = nowMs;
         }
     }
@@ -228,6 +250,29 @@ s_sampleTasks
     );
 }
 
+/** @brief Notes what the idle task has done so far. */
+static void
+s_sampleIdle
+(
+    vmxDeckSystem_t *pSys,
+    uint32_t         nowMs
+)
+{
+    embrOsIdleInfo_t info;
+    if (embrOsIdleInfo(&info) == EMBR_OS_OK)
+    {
+        const vmxDeckPerfIdle_t idle = {
+            .atMs     = nowMs,
+            .wakeUps  = info.wakeUps,
+            .asleepUs = info.asleepUs,
+        };
+        vmxDeckPerfAddIdle(
+            &pSys->core.perfStats, &idle,
+            info.asleepUs != EMBR_OS_ASLEEP_UNKNOWN
+        );
+    }
+}
+
 static void
 s_lcdFlushAdapter
 (
@@ -254,23 +299,24 @@ s_drainInputEvents
 (
     vmxDeckSystem_t *pSys,
     uint32_t         nowMs,
-    uint32_t        *pDirty
+    uint32_t        *pDirty,
+    uint32_t        *pSeenMs
 )
 {
     bool                bUrgentInput = false;
-    vmxDeckInputEvent_t ev;
+    vmxDeckTimedInput_t input;
 
     /* Drain all pending encoder/button events and apply under mutex. */
-    while (
-        vmxDeckInputQueueReceive(&pSys->os.inputQueue, &ev, EMBR_OS_NO_WAIT) ==
-        EMBR_OS_OK)
+    while (vmxDeckInputQueueReceive(
+               &pSys->os.inputQueue, &input, EMBR_OS_NO_WAIT
+           ) == EMBR_OS_OK)
     {
         vmxDeckClientAppActions_t act = {0};
         if (embrOsMutexLock(&pSys->os.stateMutex, EMBR_OS_WAIT_FOREVER) ==
             EMBR_OS_OK)
         {
             act = vmxDeckClientAppHandleInput(
-                &pSys->core.app, &pSys->core.proto, &ev, nowMs
+                &pSys->core.app, &pSys->core.proto, &input.event, nowMs
             );
             (void)embrOsMutexUnlock(&pSys->os.stateMutex);
         }
@@ -282,6 +328,10 @@ s_drainInputEvents
         }
         if (act.bFullRedraw || act.bUiDirty)
         {
+            if (!bUrgentInput)
+            {
+                *pSeenMs = input.atMs; /* The first of several waits longest */
+            }
             *pDirty      = vmxDeckSystemAllStrips(pSys);
             bUrgentInput = true;
         }
@@ -317,8 +367,9 @@ s_renderDirtyStrips
     pSys->core.renderDiag.pBoardName =
         (pSys->pBoard != NULL) ? pSys->pBoard->pName : NULL;
 
-    pSys->core.cpuStats.cores  = VMXDECK_BOARD_CORES;
-    pSys->core.renderDiag.pCpu = &pSys->core.cpuStats;
+    pSys->core.cpuStats.cores   = VMXDECK_BOARD_CORES;
+    pSys->core.renderDiag.pCpu  = &pSys->core.cpuStats;
+    pSys->core.renderDiag.pPerf = &pSys->core.perfStats;
 
     const embrBootInfoBlock_t *pBootInfo = embrBootAppInfo(&pSys->boot);
     pSys->core.renderDiag.bootloaderVersion =

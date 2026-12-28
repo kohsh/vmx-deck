@@ -30,7 +30,7 @@ extern "C"
 /* ==== Defines ============================================================= */
 
 /** @brief Diagnostics pages: link, system, boot. */
-#define VMXDECK_UI_DIAG_PAGES (4U)
+#define VMXDECK_UI_DIAG_PAGES (5U)
 
 /* ==== Types =============================================================== */
 

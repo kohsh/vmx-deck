@@ -19,7 +19,7 @@ K1 pushes to the next screen; K2 turns the volume and pushes to mute.
 | Focus | The selected device or app, large, with a level meter |
 | Faders | A bank of vertical faders |
 | Settings | Peak meter rate, volume step, backlight, resync |
-| Diagnostics | Four pages, by turning knob 1: the link (state, round-trip time, frame and error counts), the system, the bootloader, and each task's share of the CPU over 4 seconds and over a minute. Time in an interrupt counts for the task that it interrupted |
+| Diagnostics | Five pages, by turning knob 1: the link (state, round-trip time, frame and error counts), the system, the bootloader, each task's share of the CPU over 4 seconds and over a minute, and performance: the delay from a knob to the screen, the mixer's frames over its last 10 seconds, and what the chip does when idle. Time in an interrupt counts for the task that it interrupted |
 
 Holding K1 puts the deck to sleep and wakes it. With no host it shows
 **Waiting for Host**.
