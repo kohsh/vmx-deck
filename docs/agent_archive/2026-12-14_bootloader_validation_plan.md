@@ -1,17 +1,17 @@
 # Bootloader Validation Plan: What's Left Before Wider Use
 
-**Status:** in progress (2026-12-27). Of the simulation, the branch coverage, the stack gate,
-S-01 and the install rehearsal are left; the bench checks need a deck and somebody at it.
+**Status:** done on 2026-12-28, with Embr 4.0.1 and VMX Deck 0.7.6. Everything the design asked for in
+simulation has been run, and is in CI. What needs a real deck moved to
+[a plan of its own](../future_work/2026-12-28_bootloader_bench_checks_plan.md).
 Embr Boot runs on the deck as of 0.5.0, and the
 release bootloader is installed on one Black Pill. This plan covers the
 validation the [design](https://github.com/kohsh/embr/blob/main/docs/design/embr_boot_design.md)
 asked for that hasn't been done yet.
 
 The design (Embr's `docs/design/embr_boot_design.md`, first written here as
-[`2026-12-12_usb_bootloader_plan.md`](../agent_archive/2026-12-12_usb_bootloader_plan.md)) set gates
+[`2026-12-12_usb_bootloader_plan.md`](2026-12-12_usb_bootloader_plan.md)) set gates
 to pass in simulation before any hardware (§6.3), then bench checks (§9).
-The deck went to hardware with part of §6.3 still open. Nothing has failed;
-the remaining checks just haven't been run.
+The deck went to hardware with part of §6.3 still open.
 
 ## Done
 
@@ -24,47 +24,18 @@ the remaining checks just haven't been run.
 | HW-02: the one-time install over SWD, option bytes read back | The bench, 2026-12-14 | Passed: `OPTCR` `0x0FF8AAE1` (WRP sectors 0-2, BOR level 3, RDP 0) |
 | HW-03: update from the macOS menu bar app | The bench, 2026-12-14 | Passed: 0.4.0 (test key) to 0.5.0 (release key) from Settings > Devices |
 
-## Left in Embr (design §6.3 and §7)
+## What was left in Embr (design §6.3 and §7)
 
 These are generic, so they belong in Embr, with the tests in `src/boot/tests`
 and the long runs in a scheduled workflow.
 
 | Item | Design IDs | Notes |
 | :-- | :-- | :-- |
-| ~~The rest of the crash simulator~~ | X-05 to X-09 | Done for Embr 4.0.0, in `PowerCutTest.cpp`, and X-15: a flash that refuses, fails or lies at any point. Embr Boot needed no change |
-| ~~Fuzzers~~ | F-01 to F-05 | Done: f01 to f05, and f22 for power cuts. The frame decoder, the core's command sequences, the header parser (against a reference Python parser), the host's `INFO` and `STATUS` parsers, the boot decision |
-| Branch coverage of `boot_core` at 100% | §6.3 item 4 | 86.6 % of the branches and 93.3 % of the lines of core, image and protocol on 2026-12-27; every function. Mostly missing: aborts during an erase, and a supply that is too low. Then a CI gate, with any exclusions written down |
-| Stack gate | §6.3 item 7 | 50% headroom, checked in CI. The size is: the linker script stops a bootloader over 44 KB |
-| Soak | S-01 | 1,000 Renode updates with random power cuts. S-02 (X-07 with 1,000,000 sequences; run once on 2026-12-27, no failure) and S-03 (each fuzzer for 1 h) are in the weekly workflow |
-| Install rehearsal | §6.3 item 8 | The one-time install in Renode, starting from a pre-bootloader (v0.4.0) flash image |
+| The rest of the crash simulator | X-05 to X-09 | Done for Embr 4.0.0, in `PowerCutTest.cpp`, and X-15: a flash that refuses, fails or lies at any point. Embr Boot needed no change |
+| Fuzzers | F-01 to F-05 | Done: f01 to f05, and f22 for power cuts. The frame decoder, the core's command sequences, the header parser (against a reference Python parser), the host's `INFO` and `STATUS` parsers, the boot decision |
+| Branch coverage of `boot_core` | §6.3 item 4 | Done: 635 of 646 branches in CI (`embr.py --run boot-coverage`). The other 11 only guard against what an earlier check has refused; each is written down |
+| Stack gate | §6.3 item 7 | Done, in both repositories' CI (`--run boot-stack`). The Pico 2 used 3 KB of the 2 reserved: harmless, as nothing else was in that memory, and fixed. Now half is left everywhere |
+| Soak | S-01 | Done on 2026-12-28: 1,000 of 1,000 updates ended with the new app, 309 of them after a power cut (133 cuts during an erase), without a violation of the flash's rules. In the weekly workflow since, with S-02 and S-03. On the way: the F411's flash twin hid what it refused |
+| Install rehearsal | §6.3 item 8 | Done, in CI (`--run boot-install`): from v0.4.0 on the Black Pill, and with the published 0.7.5 image. It found that the G474's install left the new option bytes to the next power cycle: until then the bootloader refused every update. Fixed |
 
-## Left on the bench (design §9)
-
-On the deck's Black Pill, with the ST-Link and a USB-serial adapter at hand.
-
-| ID | Check | Needs |
-| :-- | :-- | :-- |
-| HW-01 | Recovery: reach the ROM bootloader over USART1 and USB DFU | A USB-serial adapter on PA9/PA10 |
-| HW-04 | Update from the Windows tray app, twice; no driver install | A Windows PC |
-| HW-05, HW-06 | Pull the cable at the consent prompt, mid-upload, and during `FINISH` | |
-| HW-07 | Hold the knob while plugging in: update mode, then back after 30 s | |
-| HW-08 | The hang test build: three resets, then update mode | The `HANG` test app, signed with the test key |
-| HW-09 | Ten updates in a row | |
-| HW-10 | Program zeroes over a torn word | Cutting a program with the ST-Link |
-| HW-11 | Halt in the debugger for 30 s: no watchdog reset | |
-| HW-12 | Erase sector 0, then recover over USART alone | HW-01 first |
-| HW-13 | Time an update (under 20 s) and a cold boot | |
-| HW-14 | 1,000 random power cuts during updates | The power-cut rig (design D12), optional |
-
-## Order
-
-1. The bench checks that need nothing new: HW-05 to HW-09, HW-11,
-   HW-13. They exercise what users run today.
-2. Embr's CI gates: size and stack, X-05 to X-09, coverage, then the
-   fuzzers. Each goes in an Embr patch or minor release.
-3. The soak workflow in Embr.
-4. Recovery checks: HW-01, then HW-12 and HW-10.
-5. HW-04 on a Windows PC, and HW-14 if the rig gets built.
-
-Record each result in the table above as it lands. When every row is done,
-move this plan to `../agent_archive/`.
+The checks that need a real deck are in [a plan of their own](../future_work/2026-12-28_bootloader_bench_checks_plan.md).
