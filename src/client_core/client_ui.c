@@ -1503,10 +1503,7 @@ s_formatShare
     uint16_t permille
 )
 {
-    (void)snprintf(
-        pBuf, size, "%3u.%u", (unsigned)(permille / 10U),
-        (unsigned)(permille % 10U)
-    );
+    (void)snprintf(pBuf, size, "%3u.%u", permille / 10U, permille % 10U);
 }
 
 /**
@@ -1646,9 +1643,8 @@ s_drawDiagPagePerf
         VMXDECK_COL_CYAN
     );
     (void)snprintf(
-        buf, sizeof buf, "%u.%u, last %u s",
-        (unsigned)(perf.framesPer10s / 10U),
-        (unsigned)(perf.framesPer10s % 10U), VMXDECK_PERF_SECONDS
+        buf, sizeof buf, "%u.%u, last %u s", perf.framesPer10s / 10U,
+        perf.framesPer10s % 10U, VMXDECK_PERF_SECONDS
     );
     s_drawDiagRow(
         pGfx, pL, 3, "MIXER FRAMES / s", perf.bFrames ? buf : kUnknown,
@@ -1669,8 +1665,8 @@ s_drawDiagPagePerf
         pGfx, pL, 4, "CPU IDLE", bCpu ? buf : kUnknown, VMXDECK_COL_TEXT
     );
     (void)snprintf(
-        buf, sizeof buf, "%u.%u%%", (unsigned)(perf.asleepPermille / 10U),
-        (unsigned)(perf.asleepPermille % 10U)
+        buf, sizeof buf, "%u.%u%%", perf.asleepPermille / 10U,
+        perf.asleepPermille % 10U
     );
     s_drawDiagRow(
         pGfx, pL, 5, "CORE ASLEEP", perf.bAsleep ? buf : kUnknown,
