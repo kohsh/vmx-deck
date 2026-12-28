@@ -9,6 +9,17 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
 
 - **bootloader (Pico 2):** It reserves the stack that it uses. It used 3 KB of 2, which did no
   harm, as nothing else is in that memory.
+- **install (WeAct G474):** The new option bytes take effect at once, not at the next power
+  cycle. Until then the bootloader had no write protection, and a second install failed.
+
+### Changed
+
+- **deps:** Update to Embr `v4.0.1`.
+
+### Tested
+
+- **bootloader:** The one-time install is rehearsed in Renode, starting from v0.4.0, and the
+  bootloader's stack is measured: half is left on every board that has one.
 
 ## 0.7.5 - 2026-12-28
 

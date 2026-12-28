@@ -104,6 +104,8 @@ python3 vmxdeck.py --check                             # check prerequisites onl
 python3 vmxdeck.py --board <board> --build standard    # host-debug and the selected board's firmware
 python3 vmxdeck.py --board <board> --run e2e           # 10-check Renode end-to-end suite
 python3 vmxdeck.py --board <board> --run boot-e2e      # 14-check Renode bootloader suite (E1-E14)
+python3 vmxdeck.py --board <board> --run boot-stack    # half of the bootloader's stack is left (not on the ESP32s)
+python3 vmxdeck.py --board <board> --run boot-install  # the one-time install, rehearsed in Renode (STM32; needs OpenOCD)
 python3 vmxdeck.py --board <board> --run emu-mock      # emulator + SDL2 front panel on the mock mixer
 python3 vmxdeck.py --board <board> --run flash         # one-time bootloader + client install (SWD / UF2 / esptool)
 python3 vmxdeck.py --board <board> --run flash-usb     # update the client over USB

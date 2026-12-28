@@ -328,3 +328,21 @@ runs:
           --client-bin ci-fw/boot/client.bin \
           --fwtool "${tool}" \
           --server "${server_bin}"
+        # Half of the bootloader's stack has to be left. The ESP32s' runs as an ESP-IDF app.
+        case "${{ inputs.board }}" in
+          stm32*|rp2350*)
+            $PY sim/renode/run_bootloader_e2e.py --stack --board "${{ inputs.board }}" \
+              --firmware-dir ci-fw/boot --client-bin ci-fw/boot/client.bin --fwtool "${tool}" ;;
+        esac
+
+    - name: Rehearse the one-time install (from v0.4.0 on the Black Pill)
+      if: inputs.run_renode == 'true' && runner.os == 'Linux' && startsWith(inputs.board, 'stm32')
+      shell: bash
+      run: |
+        if ! command -v openocd >/dev/null; then
+          sudo apt-get update -qq || echo "::warning::apt-get update failed; installing from the cached package lists"
+          sudo apt-get install -y -qq --no-install-recommends openocd
+        fi
+        $PY sim/renode/run_install_rehearsal.py --board "${{ inputs.board }}" \
+          --firmware-dir ci-fw/boot --client-bin ci-fw/boot/client.bin \
+          --fwtool "${{ inputs.tools_dir }}/embr_boot_tool"

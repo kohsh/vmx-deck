@@ -680,7 +680,8 @@ def recipe_renode_e2e(
     return run_cmd_live(cmd, env=build_child_env())
 
 
-def recipe_bootloader_e2e(host_preset: str, fw_preset: str, board: str = "") -> int:
+def recipe_bootloader_e2e(host_preset: str, fw_preset: str, board: str = "", stack: bool = False) -> int:
+    """The bootloader's scenarios, or with @p stack how much of its stack it uses."""
     target_board = board or board_for_firmware_preset(fw_preset).name
     client_bin = find_built_binary(fw_preset, "src/client", "client.bin")
     fwtool = find_built_binary(host_preset, "_embr/src/boot/tool", "embr_boot_tool")
@@ -707,8 +708,46 @@ def recipe_bootloader_e2e(host_preset: str, fw_preset: str, board: str = "") -> 
         str(fwtool),
         "--server",
         str(srv),
+        *(["--stack"] if stack else []),
     ]
     return run_cmd_live(cmd, env=build_child_env())
+
+
+def recipe_bootloader_install(host_preset: str, fw_preset: str, board: str = "") -> int:
+    """The one-time install, rehearsed in Renode (sim/renode/run_install_rehearsal.py)."""
+    client_bin = find_built_binary(fw_preset, "src/client", "client.bin")
+    fwtool = find_built_binary(host_preset, "_embr/src/boot/tool", "embr_boot_tool")
+    if not client_bin or not fwtool:
+        print(c_red(f"  The install rehearsal needs `{fw_preset}` (bootloader + client.bin) and `{host_preset}` (embr_boot_tool)."))
+        return 1
+    cmd = [
+        sys.executable,
+        str(REPO_ROOT / "sim/renode/run_install_rehearsal.py"),
+        "--board",
+        board or board_for_firmware_preset(fw_preset).name,
+        "--firmware-dir",
+        str(REPO_ROOT / "build" / fw_preset / "src" / "bootloader" / "firmware"),
+        "--client-bin",
+        str(client_bin),
+        "--fwtool",
+        str(fwtool),
+    ]
+    return run_cmd_live(cmd, env=build_child_env())
+
+
+def bootloader_checks(host_preset: str, fw_release: str, board: str) -> list[tuple[str, Callable[[], int]]]:
+    """The gate's steps for @p board's bootloader."""
+    steps: list[tuple[str, Callable[[], int]]] = [
+        ("Renode bootloader e2e", lambda: recipe_bootloader_e2e(host_preset, fw_release, board=board)),
+    ]
+    if not board.startswith("esp32"):
+        steps.append(("The bootloader's stack", lambda: recipe_bootloader_e2e(host_preset, fw_release, board=board, stack=True)))
+    if board.startswith("stm32"):
+        if shutil.which("openocd", path=build_child_env().get("PATH")):
+            steps.append(("The one-time install", lambda: recipe_bootloader_install(host_preset, fw_release, board=board)))
+        else:
+            print(c_yellow("  OpenOCD not found: skipping the install's rehearsal (CI runs it)."))
+    return steps
 
 
 def recipe_paired_tcp(host_preset: str, mock_mixer: bool, headless: bool = False) -> int:
@@ -1232,7 +1271,7 @@ def recipe_gate(host_preset: str, fw_preset: str, sanitizers: bool = False, boar
         (f"ctest {host_preset}", lambda: run_ctest(CONFIG, host_preset)),
         (f"{host_preset} (Ninja) and its tests", lambda: build_and_test_ninja(CONFIG, host_preset, run_tests=True)),
         ("Renode e2e", lambda: recipe_renode_e2e(host_preset, fw_debug, board=spec.name)),
-        ("Renode bootloader e2e", lambda: recipe_bootloader_e2e(host_preset, fw_release, board=spec.name)),
+        *bootloader_checks(host_preset, fw_release, spec.name),
         ("docs", docs),
         ("lint", lambda: run_lint(CONFIG, host_preset)),
         ("web-test", web_test),
@@ -1263,7 +1302,7 @@ def recipe_gate_all_boards(host_preset: str) -> int:
         if statuses.get("renode", False):
             fw_rel = spec.firmware_release_preset or spec.firmware_debug_preset
             steps.append((f"{spec.name} Renode e2e", lambda s=spec: recipe_renode_e2e(host_preset, s.firmware_debug_preset, board=s.name)))
-            steps.append((f"{spec.name} Renode bootloader e2e", lambda s=spec, fr=fw_rel: recipe_bootloader_e2e(host_preset, fr, board=s.name)))
+            steps += [(f"{spec.name}: {name}", step) for name, step in bootloader_checks(host_preset, fw_rel, spec.name)]
     return run_gate(steps)
 
 
@@ -2051,6 +2090,10 @@ def deck_recipes() -> RecipeBook:
              lambda a: recipe_renode_e2e(a.host_preset, a.firmware_preset, board=getattr(a, "board", "")))
     book.add("boot-e2e", "Headless Renode Bootloader E2E Suite (E1-E14)",
              lambda a: recipe_bootloader_e2e(a.host_preset, a.firmware_preset, board=getattr(a, "board", "")))
+    book.add("boot-stack", "Whether half of the bootloader's stack is left at the worst, in Renode (not on the ESP32s)",
+             lambda a: recipe_bootloader_e2e(a.host_preset, a.firmware_preset, board=getattr(a, "board", ""), stack=True))
+    book.add("boot-install", "The one-time install with a debug probe, rehearsed in Renode from v0.4.0 (STM32; needs OpenOCD)",
+             lambda a: recipe_bootloader_install(a.host_preset, a.firmware_preset, board=getattr(a, "board", "")))
     book.add("flash", "One-time full install: bootloader + client (SWD / BOOTSEL UF2 / esptool)",
              lambda a: recipe_flash_bootloader(a.host_preset, a.firmware_preset, board=getattr(a, "board", "")))
     book.add("flash-usb", "Update the deck's client over USB through its bootloader (no probe)",

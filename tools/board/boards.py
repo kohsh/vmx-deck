@@ -156,7 +156,7 @@ BOARDS: tuple[DeckBoard, ...] = (
            expected_option_bytes="0xaa0007"),
     _stm32("stm32g474ce_weact", "WeAct STM32G474CE (ARM Cortex-M4F)", "firmware-g474",
            "weact-g474", "stm32g474", cross_board="stm32f411ce_blackpill",
-           expected_option_bytes=None),
+           expected_option_bytes="0x3aa00ff"),
     _rp2350("arm", "Pico 2 RP2350 (ARM Cortex-M33)", RP2350_ARM_FAMILY_ID, "arm_gcc",
             cross_board="rp2350_pico2_riscv"),
     _rp2350("riscv", "Pico 2 RP2350 (Hazard3 RISC-V)", RP2350_RISCV_FAMILY_ID, "riscv_gcc",
