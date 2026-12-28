@@ -88,6 +88,23 @@ def frame_hash(fb: bytes) -> str:
 QUIET_S = 0.6
 
 
+#: The bars on the last Diagnostics page (s_drawDiagPageCpu() in client_ui.c): where they start, what is right of them,
+#: and the colour of the last one, the whole load (VMXDECK_COL_GREEN).
+BAR_X, RIGHT_OF_BAR, LOAD_COLOR = 176, 70, 0x3693
+
+
+def load_percent(fb: bytes) -> int:
+    """The CPU load that the page shows, from the length of its bar; -1 if there is no such bar."""
+    full = LCD_W - RIGHT_OF_BAR - BAR_X
+    filled = -1
+    for y in range(LCD_H):
+        start = 2 * (y * LCD_W + BAR_X)
+        row = [int.from_bytes(fb[i:i + 2], "little") for i in range(start, start + 2 * full, 2)]
+        if LOAD_COLOR in row:
+            filled = row.count(LOAD_COLOR)
+    return 100 * filled // full if filled >= 0 else -1
+
+
 def wait_virtual(clock: RenodeClock, virtual_s: float) -> None:
     """Wait for @p virtual_s of emulated time (falling back to wall time)."""
     start = clock.now()
@@ -409,6 +426,17 @@ def main() -> int:
         mode_full_hashes.add(h5)
         if capture_dir:
             save_rgb565_ppm(fb_mode5, LCD_W, LCD_H, capture_dir / "mode5_diag.ppm")
+
+        # Its last page: each task's share of the processor. It is measured, so there is some load, and
+        # the deck isn't busy all the time.
+        panel.turn_encoder(1, 3)
+        wait_virtual(clock, 6.0)
+        _, _, _, fb_cpu = panel.snapshot()
+        load = load_percent(fb_cpu)
+        assert 0 < load < 95, f"Diagnostics page 4 shows a CPU load of {load} %"
+        print(f"[e2e] CPU load with the Diagnostics page open: {load} %", flush=True)
+        if capture_dir:
+            save_rgb565_ppm(fb_cpu, LCD_W, LCD_H, capture_dir / "mode5_cpu.ppm")
         print(f"[e2e] PASS 6/10: All 5 application modes rendered distinct {LCD_W}x{LCD_H} RGB565 frames", flush=True)
 
         # 7. Long-press Encoder 1 (>= 700ms virtual time) -> Display Sleep (0% BL + all black), then wake

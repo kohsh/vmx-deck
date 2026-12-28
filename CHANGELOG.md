@@ -3,6 +3,17 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## 0.8.0 - Unreleased
+
+### Added
+
+- **firmware:** Diagnostics has a fourth page: how much of the CPU each task uses, on average over
+  4 seconds and over a minute, the whole load, and the stack that each task has left.
+
+### Changed
+
+- **deps:** Needs Embr `v4.1.0`.
+
 ## 0.7.6 - 2026-12-28
 
 ### Fixed

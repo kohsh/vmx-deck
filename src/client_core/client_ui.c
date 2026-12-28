@@ -155,6 +155,12 @@ static void s_drawDiagPageBoot(
     const vmxDeckUiLayout_t   *pL,
     const vmxDeckClientDiag_t *pDiag
 );
+static void s_formatShare(char *pBuf, size_t size, uint16_t permille);
+static void s_drawDiagPageCpu(
+    vmxDeckGfx_t              *pGfx,
+    const vmxDeckUiLayout_t   *pL,
+    const vmxDeckClientDiag_t *pDiag
+);
 static void s_drawModeDiagnostics(
     vmxDeckGfx_t               *pGfx,
     const vmxDeckUiLayout_t    *pL,
@@ -1245,7 +1251,7 @@ s_drawDiagPageLink
     );
 
     (void)snprintf(
-        buf, sizeof(buf), "%lu   [PAGE 1/3]", (unsigned long)pDiag->reconnects
+        buf, sizeof(buf), "%lu   [PAGE 1/4]", (unsigned long)pDiag->reconnects
     );
     s_drawDiagRow(pGfx, pL, 7, "RECONNECTS", buf, VMXDECK_COL_TEXT_DIM);
 }
@@ -1301,7 +1307,7 @@ s_drawDiagPageSystem
         ((pDiag->pBoardName != NULL) && (pDiag->pBoardName[0] != '\0'))
             ? pDiag->pBoardName
             : "Embedded";
-    (void)snprintf(buf, sizeof(buf), "%s [2/3]", pBoard);
+    (void)snprintf(buf, sizeof(buf), "%s [2/4]", pBoard);
     s_drawDiagRow(pGfx, pL, 7, "BOARD", buf, VMXDECK_COL_TEXT_DIM);
 }
 
@@ -1353,9 +1359,121 @@ s_drawDiagPageBoot
     );
 
     (void)snprintf(
-        buf, sizeof(buf), "%u words [3/3]", (unsigned)pDiag->rtosHealthStackHwm
+        buf, sizeof(buf), "%u words [3/4]", (unsigned)pDiag->rtosHealthStackHwm
     );
     s_drawDiagRow(pGfx, pL, 3, "HEALTH STACK HWM", buf, VMXDECK_COL_TEXT_DIM);
+}
+
+/** @brief A share in percent, with one decimal, 5 characters wide. */
+static void
+s_formatShare
+(
+    char    *pBuf,
+    size_t   size,
+    uint16_t permille
+)
+{
+    (void)snprintf(
+        pBuf, size, "%3u.%u", (unsigned)(permille / 10U),
+        (unsigned)(permille % 10U)
+    );
+}
+
+/**
+ * @brief Page 4: who has the processor, on average over 4 seconds and over a minute, and the
+ *        stack that each task has left. The bar is the short average, its tick the long one.
+ */
+static void
+s_drawDiagPageCpu
+(
+    vmxDeckGfx_t              *pGfx,
+    const vmxDeckUiLayout_t   *pL,
+    const vmxDeckClientDiag_t *pDiag
+)
+{
+    enum
+    {
+        ROWS     = 6,
+        X_NAME   = 20,
+        X_SHORT  = 92,
+        X_LONG   = 134,
+        X_BAR    = 176,
+        STACK_W  = 7 * UI_GLYPH_ADV,
+        ROW_H    = 21,
+        BAR_H    = 7,
+        HEAD_LEN = 8
+    };
+    char            buf[32];
+    vmxDeckCpuRow_t rows[ROWS];
+    vmxDeckCpuRow_t load  = {0};
+    const size_t    count = vmxDeckCpuStatsRows(pDiag->pCpu, rows, ROWS, &load);
+    const int32_t   top   = pL->bodyY + 12;
+    const int32_t   xStack = pL->width - 20 - STACK_W;
+    const int32_t   barW   = xStack - X_BAR - 8;
+
+    if (count == 0U)
+    {
+        s_drawDiagRow(
+            pGfx, pL, 0, "CPU LOAD", "not measured [4/4]", VMXDECK_COL_TEXT_DIM
+        );
+        return;
+    }
+    vmxDeckGfxDrawText(
+        pGfx, X_NAME, top, "CPU %", HEAD_LEN, VMXDECK_COL_TEXT_DIM, 1U
+    );
+    vmxDeckGfxDrawText(
+        pGfx, X_SHORT, top, "  4 s", HEAD_LEN, VMXDECK_COL_TEXT_DIM, 1U
+    );
+    vmxDeckGfxDrawText(
+        pGfx, X_LONG, top, "1 min", HEAD_LEN, VMXDECK_COL_TEXT_DIM, 1U
+    );
+    vmxDeckGfxDrawText(
+        pGfx, xStack, top, "STACK B", HEAD_LEN, VMXDECK_COL_TEXT_DIM, 1U
+    );
+    for (size_t i = 0U; i <= count; ++i)
+    {
+        /* The sum comes last, at the bottom of the page. */
+        const bool             bSum = (i == count);
+        const vmxDeckCpuRow_t *pRow = bSum ? &load : &rows[i];
+        const int32_t  y = top + (ROW_H * (bSum ? ROWS + 1 : (int32_t)i + 1));
+        const uint16_t color = bSum ? VMXDECK_COL_GREEN : VMXDECK_COL_CYAN;
+        vmxDeckGfxDrawText(
+            pGfx, X_NAME, y, bSum ? "CPU LOAD" : pRow->pName, 11U,
+            VMXDECK_COL_TEXT, 1U
+        );
+        s_formatShare(buf, sizeof buf, pRow->shortPermille);
+        vmxDeckGfxDrawText(pGfx, X_SHORT, y, buf, 5U, color, 1U);
+        s_formatShare(buf, sizeof buf, pRow->longPermille);
+        vmxDeckGfxDrawText(pGfx, X_LONG, y, buf, 5U, VMXDECK_COL_TEXT, 1U);
+        if (barW > 0)
+        {
+            vmxDeckGfxFillRect(pGfx, X_BAR, y, barW, BAR_H, VMXDECK_COL_BORDER);
+            vmxDeckGfxFillRect(
+                pGfx, X_BAR, y, (barW * (int32_t)pRow->shortPermille) / 1000,
+                BAR_H, color
+            );
+            vmxDeckGfxFillRect(
+                pGfx,
+                X_BAR + (((barW - 1) * (int32_t)pRow->longPermille) / 1000), y,
+                1, BAR_H, VMXDECK_COL_TEXT
+            );
+        }
+        if (bSum)
+        {
+            (void)snprintf(buf, sizeof buf, "  [4/4]");
+        }
+        else if (pRow->stackLeftBytes > 0U)
+        {
+            (void)snprintf(
+                buf, sizeof buf, "%7lu", (unsigned long)pRow->stackLeftBytes
+            );
+        }
+        else
+        {
+            buf[0] = '\0'; /* "other" */
+        }
+        vmxDeckGfxDrawText(pGfx, xStack, y, buf, 7U, VMXDECK_COL_TEXT_DIM, 1U);
+    }
 }
 
 static void
@@ -1385,9 +1503,13 @@ s_drawModeDiagnostics
     {
         s_drawDiagPageSystem(pGfx, pL, pState, pDiag);
     }
-    else
+    else if (pApp->diagScroll == 2U)
     {
         s_drawDiagPageBoot(pGfx, pL, pDiag);
+    }
+    else
+    {
+        s_drawDiagPageCpu(pGfx, pL, pDiag);
     }
 }
 

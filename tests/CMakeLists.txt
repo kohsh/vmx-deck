@@ -33,6 +33,7 @@ set(vmxdeck_unit_test_sources
   unit/ClientCoreTest.cpp
   unit/ClientUiGoldenTest.cpp
   unit/ClientUiTest.cpp
+  unit/CpuStatsTest.cpp
   unit/WebAssetsTest.cpp
   unit/WebClientTest.cpp
   unit/WebListenerTest.cpp

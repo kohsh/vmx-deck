@@ -201,6 +201,46 @@ makeRichState()
     return state;
 }
 
+/** @brief A deck that has shown the mixer for a minute, and Diagnostics for the last seconds. */
+const vmxDeckCpuStats_t &
+sampleCpuStats()
+{
+    static const vmxDeckCpuStats_t kStats = []
+    {
+        static const std::array<char, 6U> kTasks{};
+        const auto sample = [](std::size_t task, const char *pName,
+                               std::uint16_t permille, std::uint32_t stackLeft)
+        {
+            return vmxDeckCpuSample_t{
+                .pTask          = &kTasks.at(task),
+                .pName          = pName,
+                .corePermille   = permille,
+                .stackLeftBytes = stackLeft,
+            };
+        };
+        vmxDeckCpuStats_t stats{};
+        for (std::uint32_t i = 0U; i < 120U; ++i)
+        {
+            const bool          bMixer  = i < 112U;
+            const std::uint16_t display = bMixer ? 184U : 412U;
+            const std::array    samples{
+                sample(0U, "proto", 63U, 1040U),
+                sample(1U, "input", 11U, 560U),
+                sample(2U, "display", display, 1184U),
+                sample(3U, "health", 2U, 900U),
+                sample(4U, "Tmr Svc", 0U, 820U),
+                sample(
+                    5U, "IDLE",
+                    static_cast<std::uint16_t>(1000U - 76U - display), 380U
+                ),
+            };
+            vmxDeckCpuStatsAdd(&stats, samples.data(), samples.size());
+        }
+        return stats;
+    }();
+    return kStats;
+}
+
 vmxDeckClientDiag_t
 makeReadyDiag()
 {
@@ -423,11 +463,16 @@ TEST(
     // Diagnostics: link, system and boot pages.
     {
         vmxDeckClientApp_t app = makeApp(VMXDECK_APP_MODE_DIAGNOSTICS);
-        add("diag_link", app, richState, ready, 0x3be121fa22b05e9fULL);
+        add("diag_link", app, richState, ready, 0x9513dfbcaca68f37ULL);
         app.diagScroll = 1U;
-        add("diag_system", app, richState, ready, 0x9b8c042d81356f84ULL);
+        add("diag_system", app, richState, ready, 0xe8fa7800fa35f6ecULL);
         app.diagScroll = 2U;
-        add("diag_boot", app, richState, ready, 0xd991b13bf7a9b5a1ULL);
+        add("diag_boot", app, richState, ready, 0x829c22d791aa2579ULL);
+        app.diagScroll = 3U;
+        add("diag_cpu_unknown", app, richState, ready, 0xf80f14ed854b2ccbULL);
+        vmxDeckClientDiag_t measured = ready;
+        measured.pCpu                = &sampleCpuStats();
+        add("diag_cpu", app, richState, measured, 0x37c97c2d2de59463ULL);
     }
 
     // Display sleep.

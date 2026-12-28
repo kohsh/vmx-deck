@@ -62,5 +62,9 @@ if(VMXDECK_BOARD_TASK_STACK_SCALE)
   )
 endif()
 
+if(VMXDECK_BOARD_CORES)
+  target_compile_definitions(vmxdeck_board INTERFACE VMXDECK_BOARD_CORES=${VMXDECK_BOARD_CORES}U)
+endif()
+
 target_compile_features(vmxdeck_board PRIVATE c_std_11)
 vmxdeck_enable_strict_c_warnings_on_sources(${vmxdeck_board_strict_sources})

@@ -142,7 +142,7 @@ Key fault-injection capabilities exercised by Tiers 1–3:
   `vmxDeckUiPeakDirtyMask()` strips gives exactly the frame a full redraw does. It also pins the
   viewport sizes (`vmxDeckUiMixerListRows()`, `vmxDeckUiFaderBankColumns()`) and rejects unsupported specs.
 - **Pixel-exact 320×240 golden frames:** `ClientUiGoldenTest` renders 18 screens with `vmxDeckUiRender()`
-  (every mode, all three Diagnostics pages, every Settings row, scrolled lists, mute / read-only rows,
+  (every mode, all four Diagnostics pages, every Settings row, scrolled lists, mute / read-only rows,
   waiting overlays, sleep) and compares a 64-bit FNV-1a hash of each framebuffer with values
   recorded from the reference layout. It also pins `vmxDeckUiPeakDirtyMask()` per mode. Any change to
   what the 320×240 deck panel shows fails it; a deliberate visual change updates the table, and the
