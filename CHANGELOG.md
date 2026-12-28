@@ -15,6 +15,9 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
 
 ### Changed
 
+- **firmware:** The deck answers the knobs sooner. It sends the display only the parts of the
+  picture that have changed. On the simulated Black Pill a volume step is on the screen after
+  14 ms instead of 73, and another item is selected after 28 ms instead of 63.
 - **deps:** Needs Embr `v4.1.0`.
 
 ## 0.7.6 - 2026-12-28

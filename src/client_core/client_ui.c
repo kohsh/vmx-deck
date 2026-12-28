@@ -181,6 +181,21 @@ static void s_renderStripContents(
     const vmxDeckClientDiag_t  *pDiag
 );
 
+static uint32_t s_blockChecksum(
+    const uint16_t *pBlock,
+    uint32_t        blockW,
+    uint32_t        width,
+    uint32_t        height
+);
+static bool s_keepChanges(
+    vmxDeckUiShown_t             *pShown,
+    const vmxDeckUiDisplaySpec_t *pSpec,
+    uint8_t                       strip,
+    uint16_t                     *pPixels,
+    uint16_t                     *pX0,
+    uint16_t                     *pX1
+);
+
 /* ==== Public Function Implementations ===================================== */
 
 uint8_t
@@ -211,8 +226,16 @@ vmxDeckUiRender
     vmxDeckUiLayout_t             layout;
     s_computeLayout(pSpec, &layout);
 
+    vmxDeckUiShown_t *pShown = pTarget->pShown;
+    if (pShown != NULL && pShown->mode != (uint8_t)pApp->mode)
+    {
+        pShown->knownStrips = 0U;
+        pShown->mode        = (uint8_t)pApp->mode;
+    }
+
     const uint8_t stripCount = vmxDeckUiStripCount(pSpec);
     uint8_t       rendered   = 0U;
+    uint8_t       sent       = 0U;
     for (uint8_t s = 0U; s < stripCount; ++s)
     {
         if ((dirtyStripsMask & ((uint32_t)1U << s)) == 0U)
@@ -220,10 +243,9 @@ vmxDeckUiRender
             continue;
         }
 
-        uint16_t *pBuf =
-            (((rendered & 1U) != 0U) && (pTarget->pStripBufB != NULL))
-                ? pTarget->pStripBufB
-                : pTarget->pStripBufA;
+        uint16_t *pBuf = (((sent & 1U) != 0U) && (pTarget->pStripBufB != NULL))
+                             ? pTarget->pStripBufB
+                             : pTarget->pStripBufA;
 
         uint16_t y0 = (uint16_t)((uint16_t)s * pSpec->stripHeight);
         uint16_t y1 = (uint16_t)(y0 + pSpec->stripHeight - 1U);
@@ -232,9 +254,13 @@ vmxDeckUiRender
         vmxDeckGfxBeginStrip(&gfx, pBuf, pSpec->width, y0, pSpec->stripHeight);
         s_renderStripContents(&gfx, &layout, pApp, pState, pDiag);
 
-        pTarget->pFlushFn(
-            0U, y0, (uint16_t)(pSpec->width - 1U), y1, pBuf, pTarget->pUserData
-        );
+        uint16_t x0 = 0U;
+        uint16_t x1 = (uint16_t)(pSpec->width - 1U);
+        if (pShown == NULL || s_keepChanges(pShown, pSpec, s, pBuf, &x0, &x1))
+        {
+            pTarget->pFlushFn(x0, y0, x1, y1, pBuf, pTarget->pUserData);
+            sent++;
+        }
         rendered++;
     }
     return rendered;
@@ -363,6 +389,105 @@ vmxDeckUiFaderBankColumns
 }
 
 /* ==== Static Function Implementations ===================================== */
+
+/** @brief MurmurHash3's mixing, over a block's pixels, two at a time. */
+static uint32_t
+s_blockChecksum
+(
+    const uint16_t *pBlock,
+    uint32_t        blockW,
+    uint32_t        width,
+    uint32_t        height
+)
+{
+    uint32_t sum = 0U;
+    for (uint32_t y = 0U; y < height; ++y)
+    {
+        const uint16_t *pRow = &pBlock[(size_t)y * width];
+        for (uint32_t x = 0U; x < blockW; x += 2U)
+        {
+            const uint32_t second  = (x + 1U < blockW) ? pRow[x + 1U] : 0U;
+            uint32_t       pair    = pRow[x] | (second << 16U);
+            pair                  *= 0xCC9E2D51U;
+            pair                   = (pair << 15U) | (pair >> 17U);
+            sum                   ^= pair * 0x1B873593U;
+            sum                    = (sum << 13U) | (sum >> 19U);
+            sum                    = (sum * 5U) + 0xE6546B64U;
+        }
+    }
+    return sum;
+}
+
+/**
+ * @brief Notes what @p strip shows from now on, and moves the part of @p pPixels that differs
+ *        from before to its start, as a picture of its own.
+ * @param pShown  What the panel shows.
+ * @param pSpec   Its geometry.
+ * @param strip   Which strip.
+ * @param pPixels The strip as it is drawn now.
+ * @param pX0     The part's first column.
+ * @param pX1     The part's last column.
+ * @return False if nothing differs: there is nothing to send.
+ */
+static bool
+s_keepChanges
+(
+    vmxDeckUiShown_t             *pShown,
+    const vmxDeckUiDisplaySpec_t *pSpec,
+    uint8_t                       strip,
+    uint16_t                     *pPixels,
+    uint16_t                     *pX0,
+    uint16_t                     *pX1
+)
+{
+    const uint32_t width  = pSpec->width;
+    const uint32_t height = pSpec->stripHeight;
+    const uint32_t blocks =
+        (width + VMXDECK_UI_BLOCK_WIDTH - 1U) / VMXDECK_UI_BLOCK_WIDTH;
+    const uint32_t bit    = (uint32_t)1U << strip;
+    const bool     bKnown = (pShown->knownStrips & bit) != 0U;
+    uint32_t      *pSums  = &pShown->pChecksums[(size_t)strip * blocks];
+    uint32_t       first  = blocks;
+    uint32_t       last   = 0U;
+    for (uint32_t block = 0U; block < blocks; ++block)
+    {
+        const uint32_t x    = block * VMXDECK_UI_BLOCK_WIDTH;
+        const uint32_t left = width - x;
+        const uint32_t sum  = s_blockChecksum(
+            &pPixels[x],
+            left < VMXDECK_UI_BLOCK_WIDTH ? left : VMXDECK_UI_BLOCK_WIDTH,
+            width, height
+        );
+        if (!bKnown || sum != pSums[block])
+        {
+            first = (first == blocks) ? block : first;
+            last  = block;
+        }
+        pSums[block] = sum;
+    }
+    pShown->knownStrips |= bit;
+    if (first == blocks)
+    {
+        return false;
+    }
+    const uint32_t x0  = first * VMXDECK_UI_BLOCK_WIDTH;
+    const uint32_t end = (last + 1U) * VMXDECK_UI_BLOCK_WIDTH;
+    const uint32_t x1  = (end < width ? end : width) - 1U;
+    const uint32_t w   = x1 - x0 + 1U;
+    if (w < width)
+    {
+        for (uint32_t y = 0U; y < height; ++y)
+        {
+            (void)memmove(
+                &pPixels[(size_t)y * w], &pPixels[((size_t)y * width) + x0],
+                (size_t)w * sizeof(uint16_t)
+            );
+        }
+    }
+    *pX0 = (uint16_t)x0;
+    *pX1 = (uint16_t)x1;
+    return true;
+}
 
 static void
 s_computeLayout
@@ -1406,7 +1531,7 @@ s_drawDiagPageCpu
         STACK_W  = 7 * UI_GLYPH_ADV,
         ROW_H    = 21,
         BAR_H    = 7,
-        HEAD_LEN = 8
+        HEAD_LEN = 8,
     };
     char            buf[32];
     vmxDeckCpuRow_t rows[ROWS];

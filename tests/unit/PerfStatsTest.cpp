@@ -88,9 +88,11 @@ TEST(
 )
 {
     vmxDeckPerfStats_t stats{};
-    vmxDeckPerfIdle_t  now{.atMs     = UINT32_MAX - 1000U,
-                           .wakeUps  = UINT32_MAX - 100U,
-                           .asleepUs = 5U};
+    vmxDeckPerfIdle_t  now{
+        .atMs     = UINT32_MAX - 1000U,
+        .wakeUps  = UINT32_MAX - 100U,
+        .asleepUs = 5U,
+    };
     vmxDeckPerfAddIdle(&stats, &now, true);
     EXPECT_FALSE(vmxDeckPerfGet(&stats).bIdle) << "one look says nothing";
     for (std::uint32_t i = 0U; i < 20U; ++i)
