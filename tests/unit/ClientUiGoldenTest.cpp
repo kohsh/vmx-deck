@@ -241,6 +241,37 @@ sampleCpuStats()
     return kStats;
 }
 
+/** @brief Twenty frames a second, a few turns of a knob, and a chip that mostly sleeps. */
+const vmxDeckPerfStats_t &
+samplePerfStats()
+{
+    static const vmxDeckPerfStats_t kStats = []
+    {
+        vmxDeckPerfStats_t stats{};
+        vmxDeckPerfAddKnob(&stats, 52U);
+        for (std::uint32_t i = 0U; i < 200U; ++i)
+        {
+            vmxDeckPerfAddTime(&stats, 50U);
+            vmxDeckPerfAddFrame(&stats, i % 50U == 0U ? 31U : 11U);
+        }
+        for (std::uint32_t i = 0U; i < VMXDECK_PERF_KNOBS; ++i)
+        {
+            vmxDeckPerfAddKnob(&stats, i == 3U ? 34U : 21U);
+        }
+        for (std::uint32_t i = 0U; i < 10U; ++i)
+        {
+            const vmxDeckPerfIdle_t idle{
+                .atMs     = i * 500U,
+                .wakeUps  = i * 560U,
+                .asleepUs = i * 245000ULL,
+            };
+            vmxDeckPerfAddIdle(&stats, &idle, true);
+        }
+        return stats;
+    }();
+    return kStats;
+}
+
 vmxDeckClientDiag_t
 makeReadyDiag()
 {
@@ -463,16 +494,20 @@ TEST(
     // Diagnostics: link, system and boot pages.
     {
         vmxDeckClientApp_t app = makeApp(VMXDECK_APP_MODE_DIAGNOSTICS);
-        add("diag_link", app, richState, ready, 0x9513dfbcaca68f37ULL);
+        add("diag_link", app, richState, ready, 0x61fa61a8c5a575fcULL);
         app.diagScroll = 1U;
-        add("diag_system", app, richState, ready, 0xe8fa7800fa35f6ecULL);
+        add("diag_system", app, richState, ready, 0x1263455ea618e427ULL);
         app.diagScroll = 2U;
-        add("diag_boot", app, richState, ready, 0x829c22d791aa2579ULL);
+        add("diag_boot", app, richState, ready, 0x5c3885186750d832ULL);
         app.diagScroll = 3U;
-        add("diag_cpu_unknown", app, richState, ready, 0xf80f14ed854b2ccbULL);
+        add("diag_cpu_unknown", app, richState, ready, 0x1bdb85b0527eaed0ULL);
         vmxDeckClientDiag_t measured = ready;
         measured.pCpu                = &sampleCpuStats();
-        add("diag_cpu", app, richState, measured, 0x37c97c2d2de59463ULL);
+        add("diag_cpu", app, richState, measured, 0xa6f24e66437044ccULL);
+        app.diagScroll = 4U;
+        add("diag_perf_unknown", app, richState, ready, 0x79675aa582ae60b2ULL);
+        measured.pPerf = &samplePerfStats();
+        add("diag_perf", app, richState, measured, 0xfe82050aa9d4d2fcULL);
     }
 
     // Display sleep.

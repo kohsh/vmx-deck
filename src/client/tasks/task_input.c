@@ -74,7 +74,8 @@ s_sendInputEvent
     {
         return;
     }
-    if (vmxDeckInputQueueSend(&pSys->os.inputQueue, pEv, EMBR_OS_NO_WAIT) ==
+    const vmxDeckTimedInput_t timed = {.event = *pEv, .atMs = embrOsNowMs()};
+    if (vmxDeckInputQueueSend(&pSys->os.inputQueue, &timed, EMBR_OS_NO_WAIT) ==
         EMBR_OS_OK)
     {
         (void)embrOsTaskSignal(

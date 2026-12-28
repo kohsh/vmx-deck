@@ -5,6 +5,7 @@ set(vmxdeck_client_core_sources
   client_proto.c
   client_app.c
   cpu_stats.c
+  perf_stats.c
   font5x7.c
   gfx.c
   client_ui.c
@@ -12,6 +13,7 @@ set(vmxdeck_client_core_sources
   include/vmxdeck/client_core/client_proto.h
   include/vmxdeck/client_core/client_app.h
   include/vmxdeck/client_core/cpu_stats.h
+  include/vmxdeck/client_core/perf_stats.h
   include/vmxdeck/client_core/gfx.h
   include/vmxdeck/client_core/client_ui.h
 )

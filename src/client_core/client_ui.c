@@ -161,6 +161,11 @@ static void s_drawDiagPageCpu(
     const vmxDeckUiLayout_t   *pL,
     const vmxDeckClientDiag_t *pDiag
 );
+static void s_drawDiagPagePerf(
+    vmxDeckGfx_t              *pGfx,
+    const vmxDeckUiLayout_t   *pL,
+    const vmxDeckClientDiag_t *pDiag
+);
 static void s_drawModeDiagnostics(
     vmxDeckGfx_t               *pGfx,
     const vmxDeckUiLayout_t    *pL,
@@ -1251,7 +1256,7 @@ s_drawDiagPageLink
     );
 
     (void)snprintf(
-        buf, sizeof(buf), "%lu   [PAGE 1/4]", (unsigned long)pDiag->reconnects
+        buf, sizeof(buf), "%lu   [PAGE 1/5]", (unsigned long)pDiag->reconnects
     );
     s_drawDiagRow(pGfx, pL, 7, "RECONNECTS", buf, VMXDECK_COL_TEXT_DIM);
 }
@@ -1307,7 +1312,7 @@ s_drawDiagPageSystem
         ((pDiag->pBoardName != NULL) && (pDiag->pBoardName[0] != '\0'))
             ? pDiag->pBoardName
             : "Embedded";
-    (void)snprintf(buf, sizeof(buf), "%s [2/4]", pBoard);
+    (void)snprintf(buf, sizeof(buf), "%s [2/5]", pBoard);
     s_drawDiagRow(pGfx, pL, 7, "BOARD", buf, VMXDECK_COL_TEXT_DIM);
 }
 
@@ -1359,7 +1364,7 @@ s_drawDiagPageBoot
     );
 
     (void)snprintf(
-        buf, sizeof(buf), "%u words [3/4]", (unsigned)pDiag->rtosHealthStackHwm
+        buf, sizeof(buf), "%u words [3/5]", (unsigned)pDiag->rtosHealthStackHwm
     );
     s_drawDiagRow(pGfx, pL, 3, "HEALTH STACK HWM", buf, VMXDECK_COL_TEXT_DIM);
 }
@@ -1414,7 +1419,7 @@ s_drawDiagPageCpu
     if (count == 0U)
     {
         s_drawDiagRow(
-            pGfx, pL, 0, "CPU LOAD", "not measured [4/4]", VMXDECK_COL_TEXT_DIM
+            pGfx, pL, 0, "CPU LOAD", "not measured [4/5]", VMXDECK_COL_TEXT_DIM
         );
         return;
     }
@@ -1460,7 +1465,7 @@ s_drawDiagPageCpu
         }
         if (bSum)
         {
-            (void)snprintf(buf, sizeof buf, "  [4/4]");
+            (void)snprintf(buf, sizeof buf, "  [4/5]");
         }
         else if (pRow->stackLeftBytes > 0U)
         {
@@ -1474,6 +1479,92 @@ s_drawDiagPageCpu
         }
         vmxDeckGfxDrawText(pGfx, xStack, y, buf, 7U, VMXDECK_COL_TEXT_DIM, 1U);
     }
+}
+
+/** @brief Page 5: how quick the deck feels, and what the chip does while nobody needs it. */
+static void
+s_drawDiagPagePerf
+(
+    vmxDeckGfx_t              *pGfx,
+    const vmxDeckUiLayout_t   *pL,
+    const vmxDeckClientDiag_t *pDiag
+)
+{
+    static const char *const   kUnknown = "-";
+    char                       buf[40];
+    const vmxDeckPerfSummary_t perf = vmxDeckPerfGet(pDiag->pPerf);
+    vmxDeckCpuRow_t            busy = {0};
+    const bool bCpu = pDiag->pCpu != NULL && pDiag->pCpu->samples > 0U;
+    (void)vmxDeckCpuStatsRows(pDiag->pCpu, NULL, 0U, &busy);
+
+    (void)snprintf(
+        buf, sizeof buf, "%u ms (max %u)", (unsigned)perf.knobMs,
+        (unsigned)perf.slowestKnobMs
+    );
+    s_drawDiagRow(
+        pGfx, pL, 0, "KNOB TO SCREEN", perf.bKnob ? buf : kUnknown,
+        VMXDECK_COL_GREEN
+    );
+    (void)snprintf(
+        buf, sizeof buf, "%u ms since start", (unsigned)perf.worstKnobMs
+    );
+    s_drawDiagRow(
+        pGfx, pL, 1, "SLOWEST KNOB", perf.bKnob ? buf : kUnknown,
+        VMXDECK_COL_TEXT
+    );
+    (void)snprintf(
+        buf, sizeof buf, "%u ms (max %u)", (unsigned)perf.frameMs,
+        (unsigned)perf.slowestFrameMs
+    );
+    s_drawDiagRow(
+        pGfx, pL, 2, "MIXER FRAME", perf.bFrames ? buf : kUnknown,
+        VMXDECK_COL_CYAN
+    );
+    (void)snprintf(
+        buf, sizeof buf, "%u.%u, last %u s",
+        (unsigned)(perf.framesPer10s / 10U),
+        (unsigned)(perf.framesPer10s % 10U), VMXDECK_PERF_SECONDS
+    );
+    s_drawDiagRow(
+        pGfx, pL, 3, "MIXER FRAMES / s", perf.bFrames ? buf : kUnknown,
+        VMXDECK_COL_CYAN
+    );
+
+    /* The tasks' shares are taken one after the other: together they may pass 100 %. */
+    const uint16_t idleNow = busy.shortPermille < 1000U
+                                 ? (uint16_t)(1000U - busy.shortPermille)
+                                 : 0U;
+    const uint16_t idleMinute =
+        busy.longPermille < 1000U ? (uint16_t)(1000U - busy.longPermille) : 0U;
+    (void)snprintf(
+        buf, sizeof buf, "%u.%u%%, 1 min %u.%u%%", idleNow / 10U, idleNow % 10U,
+        idleMinute / 10U, idleMinute % 10U
+    );
+    s_drawDiagRow(
+        pGfx, pL, 4, "CPU IDLE", bCpu ? buf : kUnknown, VMXDECK_COL_TEXT
+    );
+    (void)snprintf(
+        buf, sizeof buf, "%u.%u%%", (unsigned)(perf.asleepPermille / 10U),
+        (unsigned)(perf.asleepPermille % 10U)
+    );
+    s_drawDiagRow(
+        pGfx, pL, 5, "CORE ASLEEP", perf.bAsleep ? buf : kUnknown,
+        VMXDECK_COL_TEXT
+    );
+    (void)snprintf(
+        buf, sizeof buf, "%lu", (unsigned long)perf.wakeUpsPerSecond
+    );
+    s_drawDiagRow(
+        pGfx, pL, 6, "WAKE-UPS / s", perf.bIdle ? buf : kUnknown,
+        VMXDECK_COL_TEXT
+    );
+    (void)snprintf(
+        buf, sizeof buf, "%lu us  [5/5]", (unsigned long)perf.sleepUs
+    );
+    s_drawDiagRow(
+        pGfx, pL, 7, "TIME PER SLEEP", perf.bAsleep ? buf : "- [5/5]",
+        VMXDECK_COL_TEXT_DIM
+    );
 }
 
 static void
@@ -1507,9 +1598,13 @@ s_drawModeDiagnostics
     {
         s_drawDiagPageBoot(pGfx, pL, pDiag);
     }
-    else
+    else if (pApp->diagScroll == 3U)
     {
         s_drawDiagPageCpu(pGfx, pL, pDiag);
+    }
+    else
+    {
+        s_drawDiagPagePerf(pGfx, pL, pDiag);
     }
 }
 

@@ -437,6 +437,16 @@ def main() -> int:
         print(f"[e2e] CPU load with the Diagnostics page open: {load} %", flush=True)
         if capture_dir:
             save_rgb565_ppm(fb_cpu, LCD_W, LCD_H, capture_dir / "mode5_cpu.ppm")
+
+        # The page after it: how quick the deck is. All the turns until here were timed.
+        panel.turn_encoder(1, 1)
+        wait_virtual(clock, 1.0)
+        _, _, _, fb_perf = panel.snapshot()
+        assert load_percent(fb_perf) != load, "Diagnostics page 5 never came"
+        written = sum(fb_perf[i:i + 2] == LOAD_COLOR.to_bytes(2, "little") for i in range(0, len(fb_perf), 2))
+        assert written > 60, "Diagnostics page 5 shows no delay from the knob to the screen"  # More than a dash
+        if capture_dir:
+            save_rgb565_ppm(fb_perf, LCD_W, LCD_H, capture_dir / "mode5_perf.ppm")
         print(f"[e2e] PASS 6/10: All 5 application modes rendered distinct {LCD_W}x{LCD_H} RGB565 frames", flush=True)
 
         # 7. Long-press Encoder 1 (>= 700ms virtual time) -> Display Sleep (0% BL + all black), then wake

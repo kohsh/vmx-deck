@@ -1137,15 +1137,22 @@ TEST(
         vmxDeckClientAppHandleInput(&app, &proto, &diagDown, 256U).bUiDirty
     );
     EXPECT_EQ(app.diagScroll, 3U);
+    EXPECT_TRUE(
+        vmxDeckClientAppHandleInput(&app, &proto, &diagDown, 256U).bUiDirty
+    );
+    EXPECT_EQ(app.diagScroll, 4U);
     // The last page: further turns stay put.
     EXPECT_FALSE(
         vmxDeckClientAppHandleInput(&app, &proto, &diagDown, 257U).bUiDirty
     );
-    EXPECT_EQ(app.diagScroll, 3U);
+    EXPECT_EQ(app.diagScroll, 4U);
     const vmxDeckInputEvent_t diagUp{
         .kind  = VMXDECK_INPUT_NAV_DELTA,
         .delta = -1,
     };
+    EXPECT_TRUE(
+        vmxDeckClientAppHandleInput(&app, &proto, &diagUp, 257U).bUiDirty
+    );
     EXPECT_TRUE(
         vmxDeckClientAppHandleInput(&app, &proto, &diagUp, 258U).bUiDirty
     );

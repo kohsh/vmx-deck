@@ -9,6 +9,9 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
 
 - **firmware:** Diagnostics has a fourth page: how much of the CPU each task uses, on average over
   4 seconds and over a minute, the whole load, and the stack that each task has left.
+- **firmware:** A fifth page has the deck's performance: the delay from a knob to the screen, how
+  long the mixer's frames take and how many there are, how much of the time the CPU is idle and
+  its core stands still, and how often it wakes up.
 
 ### Changed
 
