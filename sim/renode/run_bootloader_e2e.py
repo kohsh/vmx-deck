@@ -43,6 +43,10 @@ and then the deck's own:
 Usage: python3 sim/renode/run_bootloader_e2e.py [--board BOARD]
            [--firmware-dir DIR] [--client-bin PATH] [--fwtool PATH]
            [--server PATH] [--release-key SEED]
+
+With --stack it measures instead how much of its stack the bootloader uses
+(embr.renode.boot_stack); half has to be left. Not for the ESP32s, whose update
+mode is an ESP-IDF app.
 """
 
 from __future__ import annotations
@@ -71,6 +75,7 @@ from embr.renode.boot_e2e import (  # noqa: E402
     run,
     wait_info,
 )
+from embr.renode.boot_stack import measure  # noqa: E402
 
 # vmxDeckHeader_t: version, then msgType (vmx_serial_if.h).
 MSG_CLIENT_HELLO = 0x01
@@ -245,6 +250,29 @@ def deck_scenarios(client_bin: Path, server: Path, board_name: str,
     return e10
 
 
+def boot_board(name: str, firmware: Path) -> BootBoard:
+    """Deck board @p name on Renode, with the bootloader and the test apps in @p firmware."""
+    board_id, load_address = deck_firmware.board_flash_params(name)
+    spec = deck_firmware.boards.board(name)
+    # On ESP32 Renode loads the bootloader's merged flash image (ESP-IDF's
+    # 2nd-stage bootloader, the partition table and update mode).
+    bootloader_elf = firmware / "bootloader/vmxdeck_bootloader.elf"
+    return BootBoard(
+        renode_script=f"{renode_path_add()}; {deck_firmware.board_renode_vars(name)}; "
+                      "include @sim/renode/vmxdeck_client_usb.resc",
+        bootloader_elf=deck_firmware.bootloader_image(bootloader_elf, name) if spec.is_esp else bootloader_elf,
+        test_app=lambda kind: firmware / f"test_app/vmxdeck_test_app_{kind}.bin",
+        key=deck_firmware.TEST_KEY,
+        board_id=board_id,
+        load_address=load_address,
+        name=name,
+        expected_option_bytes=spec.expected_option_bytes,
+        reset_cause_address=spec.reset_cause_address,
+        reset_cause_pin=spec.reset_cause_pin,
+        response_timeout_ms=spec.response_timeout_ms or EMULATOR_RESPONSE_TIMEOUT_MS,
+    )
+
+
 def main() -> int:
     repo = Path(__file__).resolve().parents[2]
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
@@ -257,6 +285,8 @@ def main() -> int:
     parser.add_argument("--server", default=str(repo / "build/host-debug/src/server/server"))
     parser.add_argument("--release-key", default=None,
                         help="the release signing seed, to also install a release-signed image")
+    parser.add_argument("--stack", action="store_true",
+                        help="measure the bootloader's stack instead")
     args = parser.parse_args()
 
     default_build = deck_firmware.default_build_dir(args.board, "release")
@@ -265,34 +295,13 @@ def main() -> int:
     if not client_bin.exists():
         print(f"missing: {client_bin}", file=sys.stderr)
         return 2
-    board_id, load_address = deck_firmware.board_flash_params(args.board)
-    renode_vars = deck_firmware.board_renode_vars(args.board)
-    spec = deck_firmware.boards.board(args.board)
-    response_timeout_ms = spec.response_timeout_ms or EMULATOR_RESPONSE_TIMEOUT_MS
-    # On ESP32 Renode loads the bootloader's merged flash image (ESP-IDF's
-    # 2nd-stage bootloader, the partition table and update mode).
-    bootloader_elf = firmware / "bootloader/vmxdeck_bootloader.elf"
-    board = BootBoard(
-        renode_script=f"{renode_path_add()}; {renode_vars}; include @sim/renode/vmxdeck_client_usb.resc",
-        bootloader_elf=(
-            deck_firmware.bootloader_image(bootloader_elf, args.board)
-            if spec.is_esp
-            else bootloader_elf
-        ),
-        test_app=lambda kind: firmware / f"test_app/vmxdeck_test_app_{kind}.bin",
-        key=repo / "tests/bootloader/keys/test_signing_seed.hex",
-        board_id=board_id,
-        load_address=load_address,
-        name=args.board,
-        expected_option_bytes=spec.expected_option_bytes,
-        reset_cause_address=spec.reset_cause_address,
-        reset_cause_pin=spec.reset_cause_pin,
-        response_timeout_ms=response_timeout_ms,
-    )
+    board = boot_board(args.board, firmware)
+    if args.stack:
+        return measure(repo, board, Path(args.fwtool))
     return run(repo, board, Path(args.fwtool),
                extra=deck_scenarios(client_bin, Path(args.server), args.board,
                                     Path(args.release_key) if args.release_key else None,
-                                    response_timeout_ms))
+                                    board.response_timeout_ms))
 
 
 if __name__ == "__main__":

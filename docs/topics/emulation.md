@@ -25,6 +25,7 @@ python3 sim/run_emulator.py --board <board> --mock-mixer \
 python3 sim/renode/run_e2e.py --board <board>              # the 10 headless end-to-end checks (uses embr.e2e)
 python3 sim/renode/run_e2e.py --board <board> --usb-only   # only the USB checks (8-10)
 python3 sim/renode/run_bootloader_e2e.py --board <board>   # the 14 bootloader e2e checks (E1-E14, built on embr.renode.boot_e2e)
+python3 sim/renode/run_install_rehearsal.py --board <board> # the one-time install over SWD, from v0.4.0 on the Black Pill (needs OpenOCD)
 ```
 
 All of this works on macOS, Linux and Windows. On Linux, `--no-server` with a server
