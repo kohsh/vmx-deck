@@ -3,6 +3,13 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## 0.7.6 - Unreleased
+
+### Fixed
+
+- **bootloader (Pico 2):** It reserves the stack that it uses. It used 3 KB of 2, which did no
+  harm, as nothing else is in that memory.
+
 ## 0.7.5 - 2026-12-28
 
 ### Changed
