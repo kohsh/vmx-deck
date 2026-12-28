@@ -10,7 +10,8 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
 - **bootloader (Pico 2):** It reserves the stack that it uses. It used 3 KB of 2, which did no
   harm, as nothing else is in that memory.
 - **install (WeAct G474):** The new option bytes take effect at once, not at the next power
-  cycle. Until then the bootloader had no write protection, and a second install failed.
+  cycle. Until then the bootloader had no write protection and refused every update, and after
+  it a second install failed.
 
 ### Changed
 
