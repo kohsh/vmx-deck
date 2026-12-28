@@ -8,7 +8,7 @@
  * - Everything else (code, read-only data, data) is copied to SRAM at reset
  *   so flash sector erase / page program never stalls XIP execution or USB.
  * - The top 64 bytes of 520 KB SRAM (0x20081FC0) are the mailbox, untouched by
- *   startup; SCRATCH_Y holds the stack just below it.
+ *   startup; the two scratch banks hold the stack just below it.
  */
 ENTRY(_entry_point)
 
@@ -16,8 +16,7 @@ MEMORY
 {
     FLASH (rx)     : ORIGIN = 0x10000000, LENGTH = 0x00010000
     RAM (rwx)      : ORIGIN = 0x20000000, LENGTH = 512k
-    SCRATCH_X(rwx) : ORIGIN = 0x20080000, LENGTH = 4k
-    SCRATCH_Y(rwx) : ORIGIN = 0x20081000, LENGTH = 4k - 64
+    SCRATCH(rwx)   : ORIGIN = 0x20080000, LENGTH = 8k - 64
     MAILBOX (rw)   : ORIGIN = 0x20081FC0, LENGTH = 64
 }
 
@@ -173,7 +172,7 @@ SECTIONS
         *(.scratch_x.*)
         . = ALIGN(4);
         __scratch_x_end__ = .;
-    } > SCRATCH_X AT > FLASH
+    } > SCRATCH AT > FLASH
     __scratch_x_source__ = LOADADDR(.scratch_x);
 
     .scratch_y : {
@@ -181,16 +180,20 @@ SECTIONS
         *(.scratch_y.*)
         . = ALIGN(4);
         __scratch_y_end__ = .;
-    } > SCRATCH_Y AT > FLASH
+    } > SCRATCH AT > FLASH
     __scratch_y_source__ = LOADADDR(.scratch_y);
 
-    .stack1_dummy (NOLOAD) : {
-        *(.stack1*)
-    } > SCRATCH_X
-
+    /* The first core's stack is all that is left of both small banks: the second core never
+     * leaves the boot ROM. A signature check takes 3 KB, and half has to be left. The SDK's
+     * own sizes, for each core, don't count here. */
     .stack_dummy (NOLOAD) : {
-        KEEP(*(.stack*))
-    } > SCRATCH_Y
+        . = ALIGN(8);
+        __StackBottom = .;
+        . = . + 0x1C00;
+    } > SCRATCH
+    /DISCARD/ : {
+        *(.stack*)
+    }
 
     .mailbox (NOLOAD) : {
         KEEP(*(.vmxdeck_mailbox))
@@ -204,10 +207,9 @@ SECTIONS
     .ARM.attributes 0 : { *(.ARM.attributes) }
 
     __StackLimit = ORIGIN(RAM) + LENGTH(RAM);
-    __StackOneTop = ORIGIN(SCRATCH_X) + LENGTH(SCRATCH_X);
-    __StackTop = ORIGIN(SCRATCH_Y) + LENGTH(SCRATCH_Y);
-    __StackOneBottom = __StackOneTop - SIZEOF(.stack1_dummy);
-    __StackBottom = __StackTop - SIZEOF(.stack_dummy);
+    __StackTop = ORIGIN(SCRATCH) + LENGTH(SCRATCH);
+    __StackOneTop = __StackTop;
+    __StackOneBottom = __StackTop;
     PROVIDE(__stack = __StackTop);
 
     PROVIDE(__heap_start = __end__);
