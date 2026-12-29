@@ -921,8 +921,11 @@ def recipe_macos_app(open_app: bool = False) -> int:
                     found_pkgs.append((b.release_tag, pkg))
             if found_pkgs:
                 staged_dir = tempfile.TemporaryDirectory(prefix="vmxdeck-fw-bundle-")
+                # As a release's assets are called.
+                version = re.search(r"project\([^)]*VERSION\s+([0-9.]+)", (REPO_ROOT / "CMakeLists.txt").read_text())
+                stem = f"vmxdeck-firmware-{version.group(1) if version else '0.0.0'}"
                 for tag, pkg in found_pkgs:
-                    shutil.copy2(pkg, Path(staged_dir.name) / f"vmxdeck-firmware-{tag}.embr")
+                    shutil.copy2(pkg, Path(staged_dir.name) / f"{stem}-{tag}.embr")
                 os.environ["VMXDECK_FIRMWARE_DIR"] = staged_dir.name
                 tags = ", ".join(tag for tag, _ in found_pkgs)
                 print(c_cyan(f"  Bundling deck firmware packages ({len(found_pkgs)}): {tags}"))
