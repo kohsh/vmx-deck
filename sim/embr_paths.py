@@ -64,10 +64,27 @@ def renode_path_add() -> str:
     return f"path add @{embr_source_dir().as_posix()}"
 
 
+def describe(src: Path) -> str:
+    """Which Embr @p src holds: its tag or commit, and whether it has changes."""
+    found = subprocess.run(
+        ["git", "-C", str(src), "describe", "--tags", "--always", "--dirty"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
+    return found.stdout.strip() if found.returncode == 0 else "not a git checkout"
+
+
 def import_embr() -> Path:
-    """Puts Embr's Python (python/embr) on sys.path; Embr's source directory."""
+    """Puts Embr's Python (python/embr) on sys.path; Embr's source directory.
+
+    Says once, on stderr, which Embr that is: its runners and models come from
+    there, not from the build (EMBR_SOURCE_DIR or the pinned tag).
+    """
     src = embr_source_dir()
     python = str(src / "python")
     if python not in sys.path:
         sys.path.insert(0, python)
+        how = "EMBR_SOURCE_DIR" if os.environ.get("EMBR_SOURCE_DIR") else "the pinned tag"
+        print(f"[embr] Embr {describe(src)} from {src} ({how})", file=sys.stderr, flush=True)
     return src
