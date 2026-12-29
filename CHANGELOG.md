@@ -3,21 +3,16 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
-## Unreleased
-
-### Changed
-
-- **emulator:** The emulated deck's panel, serial port and USB sockets, and the test server, take
-  any free port and say which, so that two emulators or test runs can go side by side.
-  `run_emulator.py` finds the panel's port itself; `--panel-port` is gone. The Python tools say
-  which Embr they took (`EMBR_SOURCE_DIR` or the pinned tag), and an ESP32 board's missing mask
-  ROM is named with the command that fetches it.
-
 ## 0.8.2 - 2026-12-29
 
 ### Changed
 
 - **deps:** Update to Embr `v4.3.0`.
+- **emulator:** The emulated deck's panel, serial port and USB sockets, and the test server, take
+  any free port and say which, so that two emulators or test runs can go side by side.
+  `run_emulator.py` finds the panel's port itself; `--panel-port` is gone. The Python tools say
+  which Embr they took (`EMBR_SOURCE_DIR` or the pinned tag), and an ESP32 board's missing mask
+  ROM is named with the command that fetches it.
 
 ### Fixed
 
