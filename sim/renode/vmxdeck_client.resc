@@ -13,6 +13,9 @@
 #               load_bootloader_slot.resc also loads $fullHex, the deck's app in
 #               the bootloader's slot, as sim/renode/deck_firmware.py sets up)
 #   $uartPort - TCP port bridging emulated USART1 (default: 9001, or attach to server)
+#   $uartResc - The script that serves the UART on TCP (default: vmxdeck_uart_terminal.resc,
+#               on $uartPort; the test runners give one that takes any free port,
+#               sim/renode/run_ports.py)
 #
 
 $elf?=@build/firmware-debug/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf
@@ -22,8 +25,8 @@ $uartPeriph?=sysbus.usart1
 
 include $boardResc
 
-emulation CreateServerSocketTerminal $uartPort "usart1_sock" false
-connector Connect $uartPeriph usart1_sock
+$uartResc?=@sim/renode/vmxdeck_uart_terminal.resc
+include $uartResc
 
 $loader?=@sim/renode/load_elf.resc
 include $loader

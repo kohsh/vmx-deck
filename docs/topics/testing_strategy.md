@@ -238,7 +238,7 @@ digraph renode_hil {
         elf -> hw [label="SPI/DMA/GPIO/PWM", dir=both];
     }
 
-    panel [label="client_front_panel_sim (SDL2 GUI)\nor run_e2e.py (Headless 10-Check Suite)\n127.0.0.1:9100", fillcolor="#d1fae5", color="#059669", URL="\ref client_front_panel_sim/main.cpp"];
+    panel [label="client_front_panel_sim (SDL2 GUI)\nor run_e2e.py (Headless 10-Check Suite)\nany free port (Renode logs it)", fillcolor="#d1fae5", color="#059669", URL="\ref client_front_panel_sim/main.cpp"];
 
     srv -> usart [label="COBS + CRC-16\n(TCP relay)", dir=both];
     hw -> panel [label="RGB565 + BL + LED ->\n<- Knob detents & SW", dir=both];

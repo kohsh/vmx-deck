@@ -1,0 +1,7 @@
+#
+# vmxdeck_uart_terminal.resc — The deck's UART ($uartPeriph) on TCP port $uartPort, for
+# vmxdeck_client.resc: what a person connects to, on a port they know.
+#
+
+emulation CreateServerSocketTerminal $uartPort "usart1_sock" false
+connector Connect $uartPeriph usart1_sock

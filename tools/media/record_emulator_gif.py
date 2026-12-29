@@ -31,6 +31,7 @@ from embr_paths import renode_path_add  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sim/renode"))
 import deck_firmware  # noqa: E402
+from run_ports import RENODE, SERVER, Listening, uart_socket_script  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 VENV_PYTHON = REPO_ROOT / "build/.media-venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python3")
@@ -95,12 +96,6 @@ def find_renode(repo: Path) -> str:
     )
 
 
-def find_free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
-
-
 def recv_exact(sock: socket.socket, n: int) -> bytes:
     buf = bytearray()
     while len(buf) < n:
@@ -109,17 +104,6 @@ def recv_exact(sock: socket.socket, n: int) -> bytes:
             raise ConnectionError("Socket closed")
         buf.extend(chunk)
     return bytes(buf)
-
-
-def wait_tcp(host: str, port: int, timeout_s: float = 20.0) -> bool:
-    deadline = time.monotonic() + timeout_s
-    while time.monotonic() < deadline:
-        try:
-            with socket.create_connection((host, port), timeout=0.3):
-                return True
-        except OSError:
-            time.sleep(0.1)
-    return False
 
 
 def rgb565_to_image(fb: bytes) -> Image.Image:
@@ -444,12 +428,8 @@ def main() -> int:
         return 1
 
     renode_bin = find_renode(REPO_ROOT)
-    srv_port = find_free_port()
-    uart_port = find_free_port()
-    panel_port = 9100
-
     procs: list[subprocess.Popen] = []
-    relay = UartRelay(srv_port, uart_port)
+    relay: UartRelay | None = None
     rec: PanelRecorder | None = None
 
     try:
@@ -457,31 +437,41 @@ def main() -> int:
             [
                 str(server_bin),
                 "--mock-mixer",
-                "--tcp", str(srv_port),
+                "--tcp", "0",
                 "--bind", "127.0.0.1",
                 "--peakSamplingPeriod", "120",
                 "--heartbeatTimeout", "15000",
             ],
             cwd=REPO_ROOT,
-            stdout=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
+            text=True,
+            errors="replace",
         )
         procs.append(srv)
-        if not wait_tcp("127.0.0.1", srv_port, 10.0):
+        srv_port = Listening(SERVER).read(srv.stdout).wait("LISTENING", 10.0)
+        if not srv_port:
             raise RuntimeError("Host server failed to bind TCP port")
 
         firmware = deck_firmware.renode_vars(fwtool, client_bin, bootloader_elf, Path(work.name))
-        resc = f"{renode_path_add()}; {firmware}; $uartPort={uart_port}; include @sim/renode/vmxdeck_client.resc"
+        uart = uart_socket_script(Path(work.name), deck_firmware.boards.board(deck_firmware.DEFAULT_BOARD).renode_uart)
+        resc = (f"{renode_path_add()}; {firmware}; $uartResc=@{uart.as_posix()}; "
+                "include @sim/renode/vmxdeck_client.resc")
         renode = subprocess.Popen(
             [renode_bin, "--disable-xwt", "--console", "-e", resc],
             cwd=REPO_ROOT,
             stdin=subprocess.PIPE,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            errors="replace",
         )
         procs.append(renode)
-        if not wait_tcp("127.0.0.1", panel_port, 30.0):
-            raise RuntimeError("Renode EmbrPanelBridge bridge failed to bind port 9100")
+        ports = Listening(RENODE).read(renode.stdout)
+        panel_port, uart_port = ports.wait("EmbrPanelBridge", 30.0), ports.wait("EmbrUartSocket", 10.0)
+        if not panel_port or not uart_port:
+            raise RuntimeError("Renode's panel bridge or UART socket failed to bind")
+        relay = UartRelay(srv_port, uart_port)
 
         rec = PanelRecorder("127.0.0.1", panel_port)
         if not rec.wait_for(
@@ -612,7 +602,8 @@ def main() -> int:
         rec.save_gif(out_gif)
         return 0
     finally:
-        relay.stop()
+        if relay is not None:
+            relay.stop()
         if rec is not None:
             rec.close()
         for p in reversed(procs):
