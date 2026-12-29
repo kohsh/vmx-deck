@@ -3,6 +3,12 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## Unreleased
+
+### Changed
+
+- **deps:** Update to Embr `v4.3.0`.
+
 ## 0.8.1 - 2026-12-28
 
 ### Changed
