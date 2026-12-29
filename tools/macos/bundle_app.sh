@@ -14,9 +14,10 @@
 # With $VMXDECK_FIRMWARE_DIR (a directory of board *.embr packages), the app
 # bundles them under Contents/Resources/firmware/ and populates
 # Contents/Resources/Licenses/ (before signing) from the host, Emscripten, and
-# firmware *-licenses.zip archives. With $VMXDECK_FIRMWARE_PACKAGE (a single
-# client.embr from a local single-board build), the app also bundles it as
-# Contents/Resources/client.embr.
+# firmware *-licenses.zip archives. Without those, as in a local build, there is
+# no Licenses folder, and the release tools refuse the app. With
+# $VMXDECK_FIRMWARE_PACKAGE (a single client.embr from a local single-board
+# build), the app also bundles it as Contents/Resources/client.embr.
 set -euo pipefail
 
 bin_dir="$1"
@@ -39,7 +40,13 @@ if [[ -n "${VMXDECK_FIRMWARE_DIR:-}" && -d "$VMXDECK_FIRMWARE_DIR" ]]; then
   if (( ${#embr_files[@]} > 0 )); then
     cp "${embr_files[@]}" "$app/Contents/Resources/firmware/"
   fi
-  python3 -B "$repo/tools/release/package.py" macos-licenses --out "$app/Contents/Resources/Licenses"
+  # The firmware's licenses come with a release's assets. An app with local builds has none, and
+  # package.py refuses to package it.
+  if compgen -G "$VMXDECK_FIRMWARE_DIR/*-licenses.zip" >/dev/null; then
+    python3 -B "$repo/tools/release/package.py" macos-licenses --out "$app/Contents/Resources/Licenses"
+  else
+    echo "bundle_app.sh: no *-licenses.zip beside the firmware: a local app, not one to give away." >&2
+  fi
 fi
 if [[ -n "${VMXDECK_FIRMWARE_PACKAGE:-}" ]]; then
   cp "$VMXDECK_FIRMWARE_PACKAGE" "$app/Contents/Resources/client.embr"
