@@ -431,6 +431,12 @@ class LicenseCollectionTest(unittest.TestCase):
         self.assertEqual(package.check_notices_dir(out_rv, kind="firmware", board="rp2350_pico2_riscv"), [])
 
     def test_windows_nuget_and_merged_firmware_collection(self) -> None:
+        # The packages come from the test's folder only: the packager also looks in
+        # ~/.nuget/packages, which on a machine that built the Windows app has the very
+        # package this test takes away below.
+        home = mock.patch.object(Path, "home", return_value=self.root / "home")
+        home.start()
+        self.addCleanup(home.stop)
         self._make_fake_host_deps("windows-app")
         em = self._make_fake_emscripten()
         nuget = self.root / "nuget"
