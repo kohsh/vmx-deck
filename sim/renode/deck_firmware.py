@@ -12,6 +12,7 @@ Any other ELF for the board (the bootloader alone, say) runs with
 `plain_elf_vars(elf)` instead.
 """
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -69,9 +70,39 @@ def bootloader_image(bootloader_elf: Path, board: str = DEFAULT_BOARD) -> Path:
 
 def missing(fwtool: Path, client_bin: Path, bootloader_elf: Path,
             board: str = DEFAULT_BOARD) -> list[Path]:
-    """The inputs that don't exist (the bootloader's image sits beside its ELF)."""
+    """The inputs that don't exist (the bootloader's image sits beside its ELF), the ESP32
+    boards' mask ROM included (missing_rom())."""
     needed = [fwtool, client_bin, bootloader_elf, bootloader_image(bootloader_elf, board)]
-    return [p for p in needed if not p.is_file()]
+    return [p for p in needed if not p.is_file()] + missing_rom(board)
+
+
+#: A board script's default for one of the ROM's files ($rom, $drom, $romelf).
+_ROM_FILE = re.compile(r"^\$(?:rom|drom|romelf)\?=@(\S+)", re.MULTILINE)
+
+
+def missing_rom(board: str = DEFAULT_BOARD) -> list[Path]:
+    """The files of an ESP32 board's mask ROM that its board script names and that aren't here
+    (none for the other boards). Renode would only say that the machine didn't start; they come
+    from `python -m embr.renode.esp_rom --chip <chip>` (not_found())."""
+    script = REPO / boards.board(board).renode_board.removeprefix("@")
+    if not script.is_file():
+        return []
+    # Renode looks for an @ path here and in Embr's directory (renode_path_add()).
+    sys.path.insert(0, str(REPO / "sim"))
+    from embr_paths import embr_source_dir  # noqa: E402 (only when asked: it may fetch Embr)
+
+    roots = (REPO, embr_source_dir())
+    return [roots[-1] / path for path in _ROM_FILE.findall(script.read_text(encoding="utf-8"))
+            if not any((root / path).is_file() for root in roots)]
+
+
+def not_found(absent: list[Path], board: str = DEFAULT_BOARD) -> str:
+    """What to say about the inputs missing() found absent, with where an ESP32 ROM comes from."""
+    text = f"not found: {', '.join(map(str, absent))}"
+    chip = boards.board(board).esp_chip
+    if chip and any(path in missing_rom(board) for path in absent):
+        text += f" (the mask ROM: python -m embr.renode.esp_rom --chip {chip}, with Embr's python/ on the path)"
+    return text
 
 
 def make_full_hex(fwtool: Path, client_bin: Path, bootloader_elf: Path, out: Path,
