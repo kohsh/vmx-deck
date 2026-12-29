@@ -86,12 +86,12 @@ def main() -> int:
         def deck_runs() -> bool:
             renode.open_port()
             want = e2e.CAP_BOOTLOADER | e2e.CAP_CONFIRMED
-            caps = e2e.wait_caps(want, 240)
+            caps = e2e.wait_caps(want, 240, renode.data_port)
             return caps >= 0 and (caps & want) == want
 
         def old_deck_runs() -> bool:
             renode.open_port()
-            hello = e2e.read_hello()
+            hello = e2e.read_hello(port=renode.data_port)
             return bool(hello) and (max(0, e2e.hello_caps(hello)) & e2e.CAP_BOOTLOADER) == 0
 
         rehearse(bench, renode, mcu, image.resolve(), deck_runs,
