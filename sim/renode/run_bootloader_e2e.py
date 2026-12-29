@@ -52,11 +52,14 @@ mode is an ESP-IDF app.
 from __future__ import annotations
 
 import argparse
+import re
 import socket
 import subprocess
 import sys
 import time
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -76,6 +79,7 @@ from embr.renode.boot_e2e import (  # noqa: E402
     wait_info,
 )
 from embr.renode.boot_stack import measure  # noqa: E402
+from embr.renode.openocd_probe import LOG_MESSAGE  # noqa: E402
 
 # vmxDeckHeader_t: version, then msgType (vmx_serial_if.h).
 MSG_CLIENT_HELLO = 0x01
@@ -101,14 +105,17 @@ def cobs_decode(data: bytes) -> bytes:
     return bytes(out)
 
 
-def read_hello(timeout_s: float = 60) -> bytes:
+def read_hello(timeout_s: float = 60, connected: Event | None = None) -> bytes:
     """The first deck packet (COBS-decoded, CRC included) whose header says
-    CLIENT_HELLO, or b"" if none arrives within @p timeout_s."""
+    CLIENT_HELLO, or b"" if none arrives within @p timeout_s. Sets @p connected
+    once nothing can be missed any more."""
     deadline = time.time() + timeout_s
     buf = b""
     try:
         with socket.create_connection(("127.0.0.1", DATA_PORT), timeout=2) as s:
             s.settimeout(1)
+            if connected is not None:
+                connected.set()
             while time.time() < deadline:
                 try:
                     chunk = s.recv(512)
@@ -125,6 +132,56 @@ def read_hello(timeout_s: float = 60) -> bytes:
     except OSError:
         pass
     return b""
+
+
+def run_for(renode: Renode, seconds: float) -> None:
+    """Lets the paused emulation run for @p seconds of its own time."""
+    run_for.calls = getattr(run_for, "calls", 0) + 1
+    mark = f"ran-{run_for.calls}"
+    start = len(renode.log)
+    renode.monitor(f'emulation RunFor "{seconds}"')
+    renode.monitor(f'echo "{mark}"')
+    deadline = time.time() + 120
+    while time.time() < deadline:
+        # Alone on its line: the monitor also prints its input. Its log may come in between.
+        if re.search(rf"^\s*{mark}\s*$", LOG_MESSAGE.sub("", "".join(renode.log[start:])), re.M):
+            return
+        time.sleep(0.01)
+    raise RuntimeError("the emulation didn't stop")
+
+
+def hello_at_start(renode: Renode) -> bytes:
+    """Opens the port as soon as the app is on the bus; its first CLIENT_HELLO.
+
+    The app confirms itself after 10 s. After an update the emulator may be behind the real
+    time, and then makes up for it, some ten times as fast: those 10 s were over in one, or
+    before this script had looked. So here the emulation only runs while the script waits.
+    """
+    renode.monitor("pause")
+    try:
+        with ThreadPoolExecutor(2) as pool:
+
+            def until_done(task: Future, seconds: float) -> None:
+                """Runs the emulation in short steps until @p task is done, @p seconds at most."""
+                for _ in range(round(seconds / 0.05)):
+                    if task.done():
+                        return
+                    run_for(renode, 0.05)
+
+            for _ in range(80):
+                state = pool.submit(renode.usb, "state")
+                until_done(state, 1)
+                if state.result().get("configured") == 1:
+                    break
+                run_for(renode, 0.05)
+            connected = Event()
+            hello = pool.submit(read_hello, 30, connected)
+            connected.wait(30)
+            until_done(pool.submit(renode.usb, "open"), 1)
+            until_done(hello, 3)
+            return hello.result()
+    finally:
+        renode.monitor("start")
 
 
 def hello_caps(packet: bytes) -> int:
@@ -178,12 +235,12 @@ def deck_scenarios(client_bin: Path, server: Path, board_name: str,
                     info["_text"])
         result = bench.update(client)
         bench.check("E10 update", result.get("result") == "ok", result["_text"])
-        renode.open_port()
-        bench.check("E10 the deck's app runs: CLIENT_HELLO over USB", bool(read_hello()),
+        hello = hello_at_start(renode)
+        bench.check("E10 the deck's app runs: CLIENT_HELLO over USB", bool(hello),
                     "no CLIENT_HELLO frame")
 
         print("E11 the deck's app feeds the watchdog and confirms itself")
-        caps = hello_caps(read_hello())
+        caps = hello_caps(hello)
         bench.check("E11 running under the bootloader, on trial",
                     caps >= 0 and (caps & CAP_BOOTLOADER) != 0 and (caps & CAP_CONFIRMED) == 0,
                     f"caps={caps}")
