@@ -34,6 +34,13 @@ target_include_directories(vmxdeck_bootloader_board
 target_link_libraries(vmxdeck_bootloader_board
   PUBLIC embr::boot_core
 )
+# The ESP32 boards program 256 bytes at once, and their state words 4 bytes
+# apart: boot_core 2.1.2 programs each state word with its own 4 bytes
+# (embrBootSlotStateProgramBytes()); an older one would write a page over the
+# next words.
+if(VMXDECK_BOOTLOADER_BOARD_PACKAGE_DIR MATCHES "esp32_common$")
+  embr_require(boot_core 2.1.2)
+endif()
 
 # ==== Compile Features & Options ==============================================
 

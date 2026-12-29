@@ -9,6 +9,15 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
 
 - **deps:** Update to Embr `v4.3.0`.
 
+### Fixed
+
+- **bootloader:** On the ESP32 boards the bootloader programs an update in 256-byte pages, not
+  4 bytes at a time (`programGranuleBytes` 256; the state words stay 4 bytes apart, as on the
+  decks in the field). Each 4 bytes cost a read before, a program and a read after, each an
+  ESP-IDF flash operation that parks the other core: 64 times fewer flash operations per byte
+  now. Needs Embr's `boot_core` 2.1.2, which programs each state word with its own 4 bytes. Not
+  measured on a chip.
+
 ## 0.8.1 - 2026-12-28
 
 ### Changed

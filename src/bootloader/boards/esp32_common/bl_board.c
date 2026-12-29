@@ -43,6 +43,22 @@ _Static_assert(
     "the body starts the ota_0 partition"
 );
 
+/**
+ * @brief What Embr Boot programs at once: the SPI NOR flash's 256-byte page.
+ *        A state word is still programmed with its own 4 bytes (stride 4,
+ *        as in the field). With 4, an update took 64 times the flash
+ *        operations, each of which parks the other core.
+ */
+enum
+{
+    BlProgramGranule = 256,
+};
+
+_Static_assert(
+    (VMXDECK_BL_SLOT_ADDRESS % BlProgramGranule) == 0U,
+    "the slot's header is programmed in whole granules: align the slot to one"
+);
+
 /* ==== Private Variables =================================================== */
 
 static embrBootSector_t s_sectors[VMXDECK_BL_SECTOR_COUNT];
@@ -56,7 +72,7 @@ static const embrBootLayout_t kLayout = {
     .slotSize            = VMXDECK_BL_SLOT_SIZE,
     .stateAddress        = VMXDECK_BL_STATE_ADDRESS,
     .stateSectorIndex    = VMXDECK_BL_STATE_SECTOR_INDEX,
-    .programGranuleBytes = 4U,
+    .programGranuleBytes = BlProgramGranule,
     .stateWordStride     = 4U,
     .bStrictEcc          = false,
     .arch                = VMXDECK_BL_ARCH,
