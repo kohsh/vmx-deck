@@ -116,7 +116,7 @@ def main() -> int:
             )
             absent = deck_firmware.missing(fwtool, client_bin, bootloader_elf, board=args.board)
             if absent:
-                print(f"[emu] ERROR: not found: {', '.join(map(str, absent))}", file=sys.stderr)
+                print(f"[emu] ERROR: {deck_firmware.not_found(absent, args.board)}", file=sys.stderr)
                 return 1
             work = Path(args.packages)
             work.mkdir(parents=True, exist_ok=True)

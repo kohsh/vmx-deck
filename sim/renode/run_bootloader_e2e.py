@@ -353,6 +353,10 @@ def main() -> int:
     if not client_bin.exists():
         print(f"missing: {client_bin}", file=sys.stderr)
         return 2
+    absent = deck_firmware.missing_rom(args.board)
+    if absent:
+        print(deck_firmware.not_found(absent, args.board), file=sys.stderr)
+        return 2
     board = boot_board(args.board, firmware)
     if args.stack:
         return measure(repo, board, Path(args.fwtool))

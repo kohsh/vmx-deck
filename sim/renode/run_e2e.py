@@ -258,7 +258,7 @@ def main() -> int:
     )
     absent = deck_firmware.missing(fwtool, client_bin, bootloader_elf, board=args.board)
     if absent:
-        print(f"[e2e] ERROR: not found: {', '.join(map(str, absent))}", file=sys.stderr)
+        print(f"[e2e] ERROR: {deck_firmware.not_found(absent, args.board)}", file=sys.stderr)
         return 1
     firmware = deck_firmware.renode_vars(fwtool, client_bin, bootloader_elf, Path(work.name), board=args.board)
     print(f"[e2e] Board {args.board}: the bootloader, with {client_bin.name} in its slot", flush=True)
