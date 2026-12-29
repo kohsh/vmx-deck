@@ -105,14 +105,14 @@ def cobs_decode(data: bytes) -> bytes:
     return bytes(out)
 
 
-def read_hello(timeout_s: float = 60, connected: Event | None = None) -> bytes:
+def read_hello(timeout_s: float = 60, connected: Event | None = None, port: int = DATA_PORT) -> bytes:
     """The first deck packet (COBS-decoded, CRC included) whose header says
     CLIENT_HELLO, or b"" if none arrives within @p timeout_s. Sets @p connected
-    once nothing can be missed any more."""
+    once nothing can be missed any more. @p port: the deck's USB data socket."""
     deadline = time.time() + timeout_s
     buf = b""
     try:
-        with socket.create_connection(("127.0.0.1", DATA_PORT), timeout=2) as s:
+        with socket.create_connection(("127.0.0.1", port), timeout=2) as s:
             s.settimeout(1)
             if connected is not None:
                 connected.set()
@@ -191,13 +191,13 @@ def hello_caps(packet: bytes) -> int:
     return int.from_bytes(packet[HELLO_CAPS_OFFSET:HELLO_CAPS_OFFSET + 4], "little")
 
 
-def wait_caps(want: int, timeout_s: float) -> int:
+def wait_caps(want: int, timeout_s: float, port: int = DATA_PORT) -> int:
     """Reads CLIENT_HELLOs (one every 500 ms while no host answers) until
     their capabilities include @p want; returns the last seen."""
     deadline = time.time() + timeout_s
     caps = -1
     while time.time() < deadline:
-        caps = hello_caps(read_hello(timeout_s=10))
+        caps = hello_caps(read_hello(timeout_s=10, port=port))
         if caps >= 0 and (caps & want) == want:
             break
     return caps
