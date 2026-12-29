@@ -35,11 +35,12 @@ from embr_paths import import_embr, renode_path_add  # noqa: E402
 
 import_embr()
 from embr.e2e import find_renode, wait_tcp  # noqa: E402
-from embr.emulator import SerialBridge, open_usb_port, start_renode  # noqa: E402
+from embr.emulator import SerialBridge, open_usb_port  # noqa: E402
 import bootloader_packages  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "renode"))
 import deck_firmware  # noqa: E402
+from run_ports import RENODE, Listening  # noqa: E402
 
 
 def main() -> int:
@@ -56,7 +57,6 @@ def main() -> int:
     parser.add_argument("--no-server", action="store_true", help="Connect to an already-running server")
     parser.add_argument("--server-port", type=int, default=9000)
     parser.add_argument("--uart-port", type=int, default=9001)
-    parser.add_argument("--panel-port", type=int, default=9100)
     parser.add_argument("--uart", action="store_true", help="Run the deck on USART1 instead of USB-C")
     parser.add_argument("--usb-data-port", type=int, default=9011)
     parser.add_argument("--usb-cmd-port", type=int, default=9012)
@@ -132,14 +132,20 @@ def main() -> int:
                 f'{renode_path_add()}; {firmware}; $usbDataPort={args.usb_data_port}; '
                 f'$usbCmdPort={args.usb_cmd_port}; include @sim/renode/vmxdeck_client_usb.resc'
             )
-        procs.append(start_renode(renode_bin, resc_cmd, repo_root))
-
-        if not wait_tcp("127.0.0.1", args.panel_port, 20.0):
-            print("[emu] ERROR: Renode EmbrPanelBridge did not open port", args.panel_port, file=sys.stderr)
+        renode = subprocess.Popen(
+            [renode_bin, "--disable-xwt", "--console", "-e", resc_cmd],
+            cwd=repo_root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, errors="replace",
+        )
+        procs.append(renode)
+        # The panel bridge takes any free port, and says which on Renode's output.
+        panel_port = Listening(RENODE).read(renode.stdout).wait("EmbrPanelBridge", 20.0)
+        if not panel_port:
+            print("[emu] ERROR: Renode's EmbrPanelBridge did not open a port", file=sys.stderr)
             return 1
 
         bridge.start()
-        panel_cmd = [args.panel, "--host", "127.0.0.1", "--port", str(args.panel_port)]
+        panel_cmd = [args.panel, "--host", "127.0.0.1", "--port", str(panel_port)]
         if not args.uart:
             panel_cmd += ["--usb-port", str(args.usb_cmd_port), "--usb-data-port", str(args.usb_data_port)]
             try:
@@ -159,7 +165,7 @@ def main() -> int:
                 daemon=True,
             ).start()
         panel_cmd += args.panel_arg
-        print(f"[emu] Launching SDL2 Virtual Front Panel (127.0.0.1:{args.panel_port})")
+        print(f"[emu] Launching SDL2 Virtual Front Panel (127.0.0.1:{panel_port})")
         panel_proc = subprocess.Popen(panel_cmd, cwd=repo_root)
         procs.append(panel_proc)
         return panel_proc.wait()

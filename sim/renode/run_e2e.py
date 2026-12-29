@@ -41,11 +41,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/board"))
 from board_spec import DEFAULT_BOARD, read_display_spec  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deck_firmware  # noqa: E402
+from run_ports import ANY_PORT, RENODE, SERVER, Listening, uart_socket_script  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from embr_paths import import_embr, renode_path_add  # noqa: E402
 
 import_embr()
+from embr.emulator import own_settings  # noqa: E402
 from embr.e2e import (  # noqa: E402
     PanelClient,
     Processes,
@@ -54,7 +56,6 @@ from embr.e2e import (  # noqa: E402
     UsbHostControl,
     find_renode,
     save_rgb565_ppm,
-    wait_tcp,
     wait_until,
 )
 
@@ -134,17 +135,20 @@ def log_machine_state(run: Processes, board: str) -> None:
     time.sleep(3.0)
 
 
-def run_usb_phase(repo: Path, renode_bin: str, firmware: str, server_path: Path) -> bool:
+def start_renode(run: Processes, repo: Path, renode_bin: str, script: str, settings: Path) -> None:
+    """Renode as "renode" in @p run, with settings of its own in @p settings, so that runs can go
+    side by side (embr.emulator.own_settings())."""
+    run.start("renode", [renode_bin, *own_settings(settings), "--disable-xwt", "--console", "-e", script])
+
+
+def run_usb_phase(repo: Path, renode_bin: str, firmware: str, server_path: Path, work: Path) -> bool:
     """Checks 8-10: the deck on USB-C, and the computer suspending the bus."""
-    srv_port = 19020
-    data_port = 19021
-    cmd_port = 19022
     # Wall-clock time on the server, against the deck's pings every 500 ms of
     # emulated time: the session holds while the emulator runs above 1/12 of
     # real time (CI runners manage about 1/3), and check 10 sees it drop.
     heartbeat_ms = 6000
     run = Processes(repo)
-    relay = TcpRelay(srv_port, data_port)
+    relay: TcpRelay | None = None
     usb = None
     clock: RenodeClock | None = None
     ok = False
@@ -156,18 +160,22 @@ def run_usb_phase(repo: Path, renode_bin: str, firmware: str, server_path: Path)
         # A short heartbeat timeout, so the host drops the session while the
         # computer sleeps, as it does on a real laptop.
         run.start("server", [
-            str(server_path), "--mock-mixer", "--tcp", str(srv_port), "--bind", "127.0.0.1",
+            str(server_path), "--mock-mixer", "--tcp", "0", "--bind", "127.0.0.1",
             "--heartbeatTimeout", str(heartbeat_ms),
         ])
-        assert wait_tcp("127.0.0.1", srv_port, 15.0), "server failed to bind"
+        srv_port = Listening(SERVER).follow(run, "server").wait("LISTENING", 15.0)
+        assert srv_port, "server failed to bind"
         resc = (
-            f"{renode_path_add()}; {firmware}; $usbDataPort={data_port}; $usbCmdPort={cmd_port}; "
+            f"{renode_path_add()}; {firmware}; $usbDataPort={ANY_PORT}; $usbCmdPort={ANY_PORT}; "
             "include @sim/renode/vmxdeck_client_usb.resc"
         )
-        run.start("renode", [renode_bin, "--disable-xwt", "--console", "-e", resc])
+        start_renode(run, repo, renode_bin, resc, work / "renode-usb")
         clock = RenodeClock(run, "renode")
-        assert wait_tcp("127.0.0.1", cmd_port, 60.0), "Renode USB command port failed to bind"
+        ports = Listening(RENODE).follow(run, "renode")
+        cmd_port, data_port = ports.wait("EmbrUsbCommand", 60.0), ports.wait("EmbrUsbData", 5.0)
+        assert cmd_port and data_port, "Renode USB ports failed to bind"
         usb = UsbHostControl(cmd_port)
+        relay = TcpRelay(srv_port, data_port)
 
         # 8. The firmware finds the OTG_FS core (CID) and enumerates.
         assert wait_until(lambda: usb.send("state")["configured"], 30.0, clock=clock), (
@@ -212,7 +220,8 @@ def run_usb_phase(repo: Path, renode_bin: str, firmware: str, server_path: Path)
                     print(f"\n--- {title} log tail (USB phase) ---", file=sys.stderr)
                     for line in run.tail(title):
                         print(line, file=sys.stderr)
-        relay.stop()
+        if relay is not None:
+            relay.stop()
         if usb is not None:
             usb.close()
         run.stop_all()
@@ -259,17 +268,13 @@ def main() -> int:
 
     renode_bin = find_renode(repo)
     if args.usb_only:
-        return 0 if run_usb_phase(repo, renode_bin, firmware, server_path) else 1
-    srv_port = 19000
-    uart_port = 19001
-    panel_port = 9100
-
+        return 0 if run_usb_phase(repo, renode_bin, firmware, server_path, Path(work.name)) else 1
     run = Processes(repo)
 
     def has_log(substr: str) -> bool:
         return run.count("server", substr) > 0
 
-    relay = TcpRelay(srv_port, uart_port)
+    relay: TcpRelay | None = None
     panel = None
     passed = False
     clock: RenodeClock | None = None
@@ -281,20 +286,28 @@ def main() -> int:
             [
                 str(server_path),
                 "--mock-mixer",
-                "--tcp", str(srv_port),
+                "--tcp", "0",
                 "--bind", "127.0.0.1",
                 "--peakSamplingPeriod", "200",
                 "--heartbeatTimeout", "30000",
             ],
         )
-        assert wait_tcp("127.0.0.1", srv_port, 15.0), "server failed to bind"
+        srv_port = Listening(SERVER).follow(run, "server").wait("LISTENING", 15.0)
+        assert srv_port, "server failed to bind"
 
         # 2. Start Renode: the bootloader, which starts the client from its slot
-        resc = f"{renode_path_add()}; {firmware}; $uartPort={uart_port}; include @sim/renode/vmxdeck_client.resc"
-        renode = run.start("renode", [renode_bin, "--disable-xwt", "--console", "-e", resc])
+        uart = uart_socket_script(Path(work.name), deck_firmware.boards.board(args.board).renode_uart)
+        resc = (f"{renode_path_add()}; {firmware}; $uartResc=@{uart.as_posix()}; "
+                "include @sim/renode/vmxdeck_client.resc")
+        start_renode(run, repo, renode_bin, resc, Path(work.name) / "renode")
+        renode = run.by_name["renode"]
         # Emulated time, for the log: how fast this host ran the machine.
         clock = RenodeClock(run, "renode")
-        assert wait_tcp("127.0.0.1", panel_port, 60.0), "Renode panel bridge failed to bind"
+        ports = Listening(RENODE).follow(run, "renode")
+        panel_port, uart_port = ports.wait("EmbrPanelBridge", 60.0), ports.wait("EmbrUartSocket", 10.0)
+        assert panel_port, "Renode panel bridge failed to bind"
+        assert uart_port, "Renode UART socket failed to bind"
+        relay = TcpRelay(srv_port, uart_port)
 
         panel = PanelClient("127.0.0.1", panel_port, LCD_W, LCD_H, clock=clock)
 
@@ -462,13 +475,13 @@ def main() -> int:
         print("[e2e] PASS 7/10: Long-press Sleep (0% PWM + blackout) and Wake (70% PWM) verified!", flush=True)
         print(f"[e2e] Emulator speed: {clock.speed()}", flush=True)
 
-        # The USB phase boots its own Renode (same panel port): stop this one.
+        # The USB phase boots its own Renode: stop this one.
         relay.stop()
         panel.close()
         panel = None
         renode.terminate()
         renode.wait(timeout=10.0)
-        if not run_usb_phase(repo, renode_bin, firmware, server_path):
+        if not run_usb_phase(repo, renode_bin, firmware, server_path, Path(work.name)):
             return 1
         print("\nALL 10 FULL-ELF RENODE E2E CHECKS PASSED!", flush=True)
         passed = True
@@ -483,7 +496,8 @@ def main() -> int:
                     print(f"\n--- {title} log tail ---", file=sys.stderr)
                     for line in run.tail(title):
                         print(line, file=sys.stderr)
-        relay.stop()
+        if relay is not None:
+            relay.stop()
         if panel is not None:
             panel.close()
         run.stop_all()

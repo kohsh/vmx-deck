@@ -5,8 +5,9 @@
 //  - two knobs (EmbrQuadEncoder.cs) whose A/B edges drive GPIO pads the PCNT
 //    twin decodes: K1 (NAV/SEL, encoder1) on GPIO15/14 with its switch on
 //    GPIO6; K2 (VOL/MUTE, encoder2) on GPIO17/16 with its switch on GPIO18;
-//  - EmbrPanelBridge.cs on TCP port 9100: the GPIO54 active-high LED, and the
-//    backlight duty from the LEDC twin's channel 0 mirror (GPIO27, 0..100%).
+//  - EmbrPanelBridge.cs on any free TCP port (its log line says which): the
+//    GPIO54 active-high LED, and the backlight duty from the LEDC twin's
+//    channel 0 mirror (GPIO27, 0..100%).
 //
 
 panel: Miscellaneous.EmbrSt7789 @ spi2
@@ -29,7 +30,7 @@ knob_vol: Miscellaneous.EmbrQuadEncoder @ none
 
 panel_bridge: Miscellaneous.EmbrPanelBridge @ none
     display: panel
-    port: 9100
+    port: -1
     encoder1: knob_nav
     encoder2: knob_vol
     backlightAddress: 0x500D3F00  // LEDC channel 0 duty mirror (0..100 %)

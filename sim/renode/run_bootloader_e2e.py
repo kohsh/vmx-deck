@@ -76,6 +76,7 @@ from embr.renode.boot_e2e import (  # noqa: E402
     BootBoard,
     Renode,
     run,
+    suite_ports,
     wait_info,
 )
 from embr.renode.boot_stack import measure  # noqa: E402
@@ -175,7 +176,7 @@ def hello_at_start(renode: Renode) -> bytes:
                     break
                 run_for(renode, 0.05)
             connected = Event()
-            hello = pool.submit(read_hello, 30, connected)
+            hello = pool.submit(read_hello, 30, connected, renode.data_port)
             connected.wait(30)
             until_done(pool.submit(renode.usb, "open"), 1)
             until_done(hello, 3)
@@ -193,7 +194,7 @@ def hello_caps(packet: bytes) -> int:
 
 def wait_caps(want: int, timeout_s: float, port: int = DATA_PORT) -> int:
     """Reads CLIENT_HELLOs (one every 500 ms while no host answers) until
-    their capabilities include @p want; returns the last seen."""
+    their capabilities include @p want, on the USB data socket @p port; returns the last seen."""
     deadline = time.time() + timeout_s
     caps = -1
     while time.time() < deadline:
@@ -244,7 +245,7 @@ def deck_scenarios(client_bin: Path, server: Path, board_name: str,
         bench.check("E11 running under the bootloader, on trial",
                     caps >= 0 and (caps & CAP_BOOTLOADER) != 0 and (caps & CAP_CONFIRMED) == 0,
                     f"caps={caps}")
-        caps = wait_caps(CAP_BOOTLOADER | CAP_CONFIRMED, 240)
+        caps = wait_caps(CAP_BOOTLOADER | CAP_CONFIRMED, 240, renode.data_port)
         bench.check("E11 confirmed after 10 s healthy",
                     caps >= 0 and (caps & (CAP_BOOTLOADER | CAP_CONFIRMED))
                     == (CAP_BOOTLOADER | CAP_CONFIRMED), f"caps={caps}")
@@ -269,7 +270,7 @@ def deck_scenarios(client_bin: Path, server: Path, board_name: str,
         bench.check("E13 server --update-firmware succeeds",
                     out.returncode == 0 and "Updated to 11.0.0" in text, text)
         renode.open_port()
-        bench.check("E13 the new image runs: CLIENT_HELLO over USB", bool(read_hello()),
+        bench.check("E13 the new image runs: CLIENT_HELLO over USB", bool(read_hello(port=renode.data_port)),
                     "no CLIENT_HELLO frame")
         renode.touch()
         info = wait_info(bench, renode, "requested", 90)
@@ -302,7 +303,7 @@ def deck_scenarios(client_bin: Path, server: Path, board_name: str,
                     result.get("result") == "ok", result["_text"])
         renode.open_port()
         bench.check("E14 the release-signed image runs: CLIENT_HELLO over USB",
-                    bool(read_hello()), "no CLIENT_HELLO frame")
+                    bool(read_hello(port=renode.data_port)), "no CLIENT_HELLO frame")
 
     return e10
 
@@ -355,10 +356,12 @@ def main() -> int:
     board = boot_board(args.board, firmware)
     if args.stack:
         return measure(repo, board, Path(args.fwtool))
+    # Any free ports for the USB sockets, so that suites can run side by side.
     return run(repo, board, Path(args.fwtool),
                extra=deck_scenarios(client_bin, Path(args.server), args.board,
                                     Path(args.release_key) if args.release_key else None,
-                                    board.response_timeout_ms))
+                                    board.response_timeout_ms),
+               ports=suite_ports())
 
 
 if __name__ == "__main__":
