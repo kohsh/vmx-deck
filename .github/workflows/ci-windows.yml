@@ -18,7 +18,7 @@ on:
       - 'README.md'
       - '.github/workflows/docs.yml'
   # Nightly, so every deck board builds and runs in Renode on Windows even on
-  # a quiet day (pull requests run the Black Pill only).
+  # a quiet day (pull requests leave out the ESP32s).
   schedule:
     - cron: '0 9 * * *'
   workflow_dispatch:
@@ -63,8 +63,9 @@ jobs:
       run_tests: true
       upload_server_artifact: vmxdeck-server-windows
 
-  # The Black Pill on a pull request; every deck board on main, nightly and
-  # by hand (LPT-ordered, slowest first). Firmware + Renode run in one job
+  # The STM32 boards and the Pico 2 on a pull request, all but the slow ESP32s: a
+  # fault that only the Pico 2's twin on Windows had came out with 0.8.0. Every
+  # deck board on main, nightly and by hand (LPT-ordered, slowest first). Firmware + Renode run in one job
   # per board — eliminating the serial boards job, the all-board barrier, and
   # 6 firmware artifact transfers.
   firmware:
@@ -72,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        board: ${{ fromJSON(github.event_name == 'pull_request' && '["stm32f411ce_blackpill"]' || '["esp32p4_pico", "esp32s3_feather", "rp2350_pico2_riscv", "rp2350_pico2_arm", "stm32g474ce_weact", "stm32f411ce_blackpill"]') }}
+        board: ${{ fromJSON(github.event_name == 'pull_request' && '["rp2350_pico2_riscv", "rp2350_pico2_arm", "stm32g474ce_weact", "stm32f411ce_blackpill"]' || '["esp32p4_pico", "esp32s3_feather", "rp2350_pico2_riscv", "rp2350_pico2_arm", "stm32g474ce_weact", "stm32f411ce_blackpill"]') }}
     uses: ./.github/workflows/_reusable-firmware.yml
     with:
       os: windows-latest
