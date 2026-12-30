@@ -38,12 +38,23 @@ macro(vmxdeck_load_board)
     "${CMAKE_CURRENT_SOURCE_DIR}/src/bootloader/boards/${VMXDECK_BOARD_PACKAGE}")
 endmacro()
 
-# Gives <target> the board's flash map (flash_map.cmake) as PRIVATE
+# Sets <var> to the board's flash map (flash_map.cmake) as
 # `VMXDECK_FLASH_<NAME>=<value>UL` definitions, each the map sets.
-function(vmxdeck_target_flash_map target)
+function(vmxdeck_flash_map_definitions var)
+  set(definitions "")
   foreach(name SLOT_ADDRESS SLOT_SIZE RAM_ADDRESS RAM_SIZE INFO_BLOCK_ADDRESS STATE_ADDRESS BOARD_ID)
     if(DEFINED VMXDECK_FLASH_${name})
-      target_compile_definitions(${target} PRIVATE VMXDECK_FLASH_${name}=${VMXDECK_FLASH_${name}}UL)
+      list(APPEND definitions VMXDECK_FLASH_${name}=${VMXDECK_FLASH_${name}}UL)
     endif()
   endforeach()
+  set(${var} "${definitions}" PARENT_SCOPE)
+endfunction()
+
+# Gives <target> the board's flash map as PRIVATE definitions
+# (vmxdeck_flash_map_definitions()).
+function(vmxdeck_target_flash_map target)
+  vmxdeck_flash_map_definitions(definitions)
+  if(definitions)
+    target_compile_definitions(${target} PRIVATE ${definitions})
+  endif()
 endfunction()
