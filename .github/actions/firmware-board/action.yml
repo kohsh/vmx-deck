@@ -346,6 +346,15 @@ runs:
               --firmware-dir ci-fw/boot --client-bin ci-fw/boot/client.bin --fwtool "${tool}" ;;
         esac
 
+    - name: Update a deck with the first bootloader (v0.5.0's, on the Black Pill)
+      if: inputs.run_renode == 'true' && inputs.board == 'stm32f411ce_blackpill'
+      shell: bash
+      run: |
+        tool="${{ inputs.tools_dir }}/embr_boot_tool"
+        [[ "$RUNNER_OS" == "Windows" ]] && tool="${tool}.exe"
+        $PY sim/renode/run_old_bootloader.py --firmware-dir ci-fw/boot \
+          --client-bin ci-fw/boot/client.bin --fwtool "${tool}"
+
     - name: Rehearse the one-time install (from v0.4.0 on the Black Pill)
       if: inputs.run_renode == 'true' && runner.os == 'Linux' && startsWith(inputs.board, 'stm32')
       shell: bash

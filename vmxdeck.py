@@ -735,6 +735,26 @@ def recipe_bootloader_install(host_preset: str, fw_preset: str, board: str = "")
     return run_cmd_live(cmd, env=build_child_env())
 
 
+def recipe_old_bootloader(host_preset: str, fw_preset: str) -> int:
+    """Today's firmware on a deck with v0.5.0's bootloader, in Renode (sim/renode/run_old_bootloader.py)."""
+    client_bin = find_built_binary(fw_preset, "src/client", "client.bin")
+    fwtool = find_built_binary(host_preset, "_embr/src/boot/tool", "embr_boot_tool")
+    if not client_bin or not fwtool:
+        print(c_red(f"  The old-bootloader test needs `{fw_preset}` (client.bin) and `{host_preset}` (embr_boot_tool)."))
+        return 1
+    cmd = [
+        sys.executable,
+        str(REPO_ROOT / "sim/renode/run_old_bootloader.py"),
+        "--firmware-dir",
+        str(REPO_ROOT / "build" / fw_preset / "src" / "bootloader" / "firmware"),
+        "--client-bin",
+        str(client_bin),
+        "--fwtool",
+        str(fwtool),
+    ]
+    return run_cmd_live(cmd, env=build_child_env())
+
+
 def bootloader_checks(host_preset: str, fw_release: str, board: str) -> list[tuple[str, Callable[[], int]]]:
     """The gate's steps for @p board's bootloader."""
     steps: list[tuple[str, Callable[[], int]]] = [
@@ -742,6 +762,8 @@ def bootloader_checks(host_preset: str, fw_release: str, board: str) -> list[tup
     ]
     if not board.startswith("esp32"):
         steps.append(("The bootloader's stack", lambda: recipe_bootloader_e2e(host_preset, fw_release, board=board, stack=True)))
+    if board == "stm32f411ce_blackpill":
+        steps.append(("Today's firmware with the first bootloader", lambda: recipe_old_bootloader(host_preset, fw_release)))
     if board.startswith("stm32"):
         if shutil.which("openocd", path=build_child_env().get("PATH")):
             steps.append(("The one-time install", lambda: recipe_bootloader_install(host_preset, fw_release, board=board)))

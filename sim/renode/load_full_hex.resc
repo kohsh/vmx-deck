@@ -1,0 +1,11 @@
+#
+# load_full_hex.resc — A loader for vmxdeck_client_usb.resc: a full image alone (the bootloader,
+# with an app in its slot), as a release ships it, then start. The CPU takes its stack and reset
+# vector from the image's own vector table, so this also starts an older release's bootloader,
+# whose code is laid out differently from $elf's.
+#
+# Variables (set before `include`):
+#   $fullHex - The full image (.hex)
+#
+sysbus LoadHEX $fullHex
+start
