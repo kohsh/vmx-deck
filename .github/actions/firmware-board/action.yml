@@ -126,6 +126,17 @@ runs:
         cmake --preset "$FW_RELEASE" $FW_GENERATOR $VMXDECK_FW_REUSE_ARGS
         cmake --build --preset "$FW_RELEASE"
 
+    # A bootloader that changed since the last release has a new version, or
+    # is listed as behaving the same (tools/firmware/check_bootloader_version.py).
+    # Only on Linux: the releases are built there, and the same sources give
+    # other bytes on Windows.
+    - name: The bootloader's version moved with its bytes
+      if: runner.os == 'Linux'
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: python3 -B tools/firmware/check_bootloader_version.py --board "${{ inputs.board }}" --build-dir "build/$FW_RELEASE"
+
     # Skip when the debug preset already uses Ninja (e.g. ESP-IDF boards),
     # avoiding a 100% duplicate build.
     - name: Build the debug preset (Ninja)
