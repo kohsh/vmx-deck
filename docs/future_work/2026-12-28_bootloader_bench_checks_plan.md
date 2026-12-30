@@ -2,7 +2,8 @@
 
 **Status:** in progress (2026-12-30). HW-07 passed, and the mid-upload part of HW-05/HW-06, on the
 maintainer's Black Pill with VMX Deck 0.8.3, its bootloader (which reports 0.1.0) and the 0.8.3
-macOS app. Left: the rest of HW-05/HW-06 (the cable pulled at the consent prompt and during
+macOS app. After the reinstall over USB the new image confirmed itself ("Bootloader: image
+confirmed" on the debug console, which works through the ST-Link). Left: the rest of HW-05/HW-06 (the cable pulled at the consent prompt and during
 `FINISH`), HW-13 (no time recorded yet), HW-09, HW-08, HW-10, HW-11, HW-12, HW-14, HW-01, and
 HW-04 at a Windows PC. It needs a deck, and somebody at it: nothing here can be done in simulation.
 
