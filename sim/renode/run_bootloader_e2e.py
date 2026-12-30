@@ -259,6 +259,8 @@ def deck_scenarios(client_bin: Path, server: Path, board_name: str,
                     info.get("app_status") == "1" and info.get("app_version") == "10.0.0",
                     info.get("_text", ""))
 
+        # The server has no emulated clock (embr_boot_tool has --emulator-clock): its waits and
+        # this limit count the computer's time.
         print("E13 server --update-firmware")
         client11 = bench.pack("client", "11.0.0", body=client_bin)
         out = subprocess.run(
