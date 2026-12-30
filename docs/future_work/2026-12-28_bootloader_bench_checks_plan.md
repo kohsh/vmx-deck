@@ -8,6 +8,9 @@ at 99 % and during `FINISH`), the cold boot of HW-13, HW-09, HW-08, HW-10, HW-11
 HW-01, and HW-04 at a Windows PC. It needs a deck, and somebody at it: nothing here can be done in
 simulation.
 
+That deck's bootloader says 0.1.0 but is 0.8.3's, with every fix up to then; releases from 0.8.4
+carry bootloader 0.1.1 ([Releasing](../topics/releasing.md#the-bootloaders-version)).
+
 On 2026-12-30, also: a reinstall of 0.8.3 over 0.8.3 from the 0.8.3 macOS app's Devices tab
 worked, with "Bootloader: image confirmed" on the debug console, which works through the ST-Link.
 Over the same image the update resumes the finished one (no erase, the same bytes again), so it
