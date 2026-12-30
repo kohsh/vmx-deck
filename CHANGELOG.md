@@ -5,6 +5,25 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
 
 ## Unreleased
 
+### Changed
+
+- **bootloader:** The bootloader is 0.1.1. Every release from 0.5.0 to 0.8.3 has a bootloader that
+  says 0.1.0, though they differ, so a deck whose bootloader says 0.1.0 may well have all of the
+  fixes below. From now on a release whose bootloader changed raises its version
+  ([Releasing](docs/topics/releasing.md#the-bootloaders-version)), and CI refuses one that
+  doesn't. What it has that 0.5.0's has not, from Embr Boot and VMX Deck:
+  - going back to the installed version works after power was lost in the first moments of an
+    update; on the Black Pill such an update could fail with `FINISH failed` every time (0.6.3);
+  - a version that used up its three trial starts can be installed again (0.6.3);
+  - waking up from the app's power-off uses none of the trial starts (0.7.6);
+  - the Pico 2's reserves the stack that it uses (0.7.6);
+  - the ESP32 boards program an update in 256-byte pages, more than three times as fast in the
+    simulator (0.8.2);
+  - its code is laid out in name order, so that Ninja and Makefiles give the same image (0.8.3).
+
+  A bootloader stays as it was installed: a deck in use keeps its own, which works with this
+  version as before.
+
 ### Fixed
 
 - **firmware:** The ESP32 firmware builds on Windows again: 0.8.3's board package lost its
