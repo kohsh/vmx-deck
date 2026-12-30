@@ -1,0 +1,5 @@
+# Bootloader images that differ from the last release's but behave exactly as it does, so they
+# keep its version (tools/firmware/check_bootloader_version.py; docs/topics/releasing.md).
+#
+# One line each: <board> <SHA-256 of the built bootloader image, padded to its share> <why>
+# The check prints the line to add. Clear the file when the version changes.

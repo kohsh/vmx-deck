@@ -229,8 +229,8 @@ if (VMXDECK_BUILD_SERVER_TEST_CLIENT)
 endif()
 
 # The release and firmware tooling's own tests (CHANGELOG.md upkeep, the
-# full image and the one-time install, the multi-board release packaging,
-# the board table and the wiring diagrams' pins).
+# full image and the one-time install, the bootloader's version check, the
+# multi-board release packaging, the board table and the wiring diagrams' pins).
 find_package(Python3 COMPONENTS Interpreter)
 if (Python3_FOUND)
   add_test(
@@ -243,6 +243,11 @@ if (Python3_FOUND)
     COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/test_firmware_tools.py
   )
   set_tests_properties(Tools.FirmwareTools PROPERTIES LABELS "unit" TIMEOUT 30)
+  add_test(
+    NAME Tools.BootloaderVersion
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/test_bootloader_version.py
+  )
+  set_tests_properties(Tools.BootloaderVersion PROPERTIES LABELS "unit" TIMEOUT 30)
   add_test(
     NAME Tools.ReleasePackage
     COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/test_release_package.py

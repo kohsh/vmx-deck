@@ -21,7 +21,7 @@ this file to match.
 | [`docs/topics/build_architecture.md`](docs/topics/build_architecture.md) | CMake pipeline, target inventory, header visibility walls, **CMake file layout and warning helpers** |
 | [`docs/topics/testing_strategy.md`](docs/topics/testing_strategy.md) | Test tiers, what each test covers, CI workflows |
 | [`docs/topics/security.md`](docs/topics/security.md) | Who may connect: pairing, tokens, the web mixer's checks; keep it current when changing any of them |
-| [`docs/topics/releasing.md`](docs/topics/releasing.md) | The version, the manual Release workflow, packaging and installers, the app icon, signing |
+| [`docs/topics/releasing.md`](docs/topics/releasing.md) | The version and **the bootloader's own version**, the manual Release workflow, packaging and installers, the app icon, signing |
 | [`docs/future_work/`](docs/future_work/) | Plans to do or in progress |
 | [`docs/agent_archive/`](docs/agent_archive/) | Finished plans (history only; may be stale) |
 
@@ -48,6 +48,11 @@ this file to match.
 - **Public vs private headers.** Public headers live in
   `include/vmxdeck/<lib>/`; private ones sit next to their `.cpp` and are
   included with quotes.
+- **The bootloader has its own version.** A change to the bootloader's image
+  bumps `VMXDECK_BL_VERSION_*` once per release (patch: fixes; minor:
+  compatible additions; major: a broken contract); CI fails a changed image
+  with the last release's version. See
+  [`docs/topics/releasing.md`](docs/topics/releasing.md#the-bootloaders-version).
 
 ## Host C++ File Organization
 

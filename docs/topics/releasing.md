@@ -34,6 +34,35 @@ started by hand. Nothing is released on a push.
    `v<version>`, attests each file's build provenance and creates the release.
    It refuses a version whose tag already exists.
 
+### The Bootloader's Version
+
+The bootloader has a version of its own, `VMXDECK_BL_VERSION_*` in
+[`src/bootloader/firmware/CMakeLists.txt`](../../src/bootloader/firmware/CMakeLists.txt),
+one for every board. A deck keeps the bootloader it was installed with, and
+shows its version (the apps' Devices settings, the bootloader's screen), so the
+version is how to tell which one a deck has. When a release's bootloader is
+not the last release's, its version goes up once in that release, by the
+biggest change in it:
+
+| Bump | When |
+| :-- | :-- |
+| patch (0.1.0 to 0.1.1) | It fixes something; what the apps and packages see stays the same |
+| minor (0.1.x to 0.2.0) | It adds something the apps or packages can use, and works with what came before: a capability bit, a command, a board |
+| major (0.x to 1.0.0) | It breaks the contract: the info block, the update protocol, the flash map, the packages it accepts |
+
+An update of Embr counts when it changes the bootloader's image. CI compares
+the bootloader each Linux firmware build makes with the one in the last
+release's full image
+([`tools/firmware/check_bootloader_version.py`](../../tools/firmware/check_bootloader_version.py)):
+other bytes need a higher version. An image that differs but behaves exactly as
+before (a toolchain that only moves code) keeps the version when its line is in
+[`src/bootloader/firmware/same_behaviour.txt`](../../src/bootloader/firmware/same_behaviour.txt);
+the check prints the line. Clear that file when the version changes.
+
+Before 0.1.1 this rule didn't exist: every release from 0.5.0 to 0.8.3 has a
+bootloader that says 0.1.0, and they differ. A deck whose bootloader says 0.1.0
+may well have every fix up to 0.8.3.
+
 ## What a Release Contains
 
 | Asset | Made from | Packaging |
