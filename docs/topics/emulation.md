@@ -26,6 +26,7 @@ python3 sim/renode/run_e2e.py --board <board>              # the 10 headless end
 python3 sim/renode/run_e2e.py --board <board> --usb-only   # only the USB checks (8-10)
 python3 sim/renode/run_bootloader_e2e.py --board <board>   # the 14 bootloader e2e checks (E1-E14, built on embr.renode.boot_e2e)
 python3 sim/renode/run_install_rehearsal.py --board <board> # the one-time install over SWD, from v0.4.0 on the Black Pill (needs OpenOCD)
+python3 sim/renode/run_old_bootloader.py                    # today's firmware on a Black Pill with v0.5.0's bootloader (load_full_hex.resc)
 ```
 
 All of this works on macOS, Linux and Windows. On Linux, `--no-server` with a server
