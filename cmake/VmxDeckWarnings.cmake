@@ -130,13 +130,18 @@ function(vmxdeck_enable_strict_c_warnings target)
   vmxdeck_enable_fatal_link_warnings(${target})
 endfunction()
 
-# vmxdeck_enable_strict_c_warnings_on_sources(<source>...)
+# vmxdeck_enable_strict_c_warnings_on_sources(<source>... [DIRECTORY <dir>])
 #   Applies VMXDECK_STRICT_C_WARNING_FLAGS to individual sources only, for targets
 #   that also compile vendor or runtime-stub files that must stay unflagged.
-#   Like set_source_files_properties(), it affects the calling directory.
+#   Like set_source_files_properties(), it affects the calling directory, or <dir>
+#   (where the targets that compile them are made).
 function(vmxdeck_enable_strict_c_warnings_on_sources)
-  set_source_files_properties(${ARGN}
-    DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+  cmake_parse_arguments(PARSE_ARGV 0 arg "" "DIRECTORY" "")
+  if(NOT arg_DIRECTORY)
+    set(arg_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+  endif()
+  set_source_files_properties(${arg_UNPARSED_ARGUMENTS}
+    DIRECTORY "${arg_DIRECTORY}"
     PROPERTIES
       COMPILE_OPTIONS "${VMXDECK_STRICT_C_WARNING_FLAGS}"
   )
