@@ -3,10 +3,11 @@
 # - bootloader (`vmxdeck_bootloader`): the bootloader image, sectors 0-2
 # - test_app (`vmxdeck_test_app_<kind>`): five test apps at 0x08010200
 
-# The bootloader's version, as major << 24 | minor << 16 | patch.
+# The bootloader's version, as major << 24 | minor << 16 | patch. A changed image needs a
+# higher one, once per release (docs/topics/releasing.md, "The Bootloader's Version").
 set(VMXDECK_BL_VERSION_MAJOR 0)
 set(VMXDECK_BL_VERSION_MINOR 1)
-set(VMXDECK_BL_VERSION_PATCH 0)
+set(VMXDECK_BL_VERSION_PATCH 1)
 
 option(VMXDECK_BL_DISPLAY
   "The bootloader shows its status on the deck's LCD (embr::boot_port_stm32f4_display)" ON)
