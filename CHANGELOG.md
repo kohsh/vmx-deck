@@ -3,6 +3,19 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## 0.8.3 - 2026-12-29
+
+### Changed
+
+- **deps:** Update to Embr `v4.4.0`.
+- **firmware:** Ninja and Makefiles give the same firmware, byte for byte, on the F411, the G474
+  and the Pico 2 in Arm and RISC-V: the bootloaders' code and data go in by name, not in the order
+  of the link line, and the board package's files compile into each image. Nothing that an
+  installed deck relies on moves: a bootloader stays as it was installed, and works with this
+  version as before.
+- **emulator:** The update tests count their limits in the simulated deck's time as well as the
+  computer's, so a busy computer no longer makes a deck look like one that doesn't answer.
+
 ## 0.8.2 - 2026-12-29
 
 ### Changed
