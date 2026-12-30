@@ -85,15 +85,18 @@ SECTIONS
     . = ALIGN(4);
     _sdata = .;
     *(.text)
-    *(.text*)
+    *(SORT_BY_NAME(.text*))
     *(.glue_7)
     *(.glue_7t)
     KEEP (*(.init))
     KEEP (*(.fini))
     *(.rodata)
-    *(.rodata*)
+    /* Merged strings first, so that the merged block has one place: the linker merges them
+       into the first it meets. Inside it, their order is still the link line's. */
+    *(SORT_BY_NAME(.rodata.*str1.*))
+    *(SORT_BY_NAME(.rodata*))
     *(.data)
-    *(.data*)
+    *(SORT_BY_NAME(.data*))
     . = ALIGN(4);
     _edata = .;
   } >RAM AT> FLASH
@@ -106,7 +109,7 @@ SECTIONS
     _sbss = .;
     __bss_start__ = _sbss;
     *(.bss)
-    *(.bss*)
+    *(SORT_BY_NAME(.bss*))
     *(COMMON)
     . = ALIGN(4);
     _ebss = .;

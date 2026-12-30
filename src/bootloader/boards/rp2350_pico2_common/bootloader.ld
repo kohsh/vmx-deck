@@ -53,6 +53,10 @@ SECTIONS
 
         . = ALIGN(4);
         PROVIDE_HIDDEN (__preinit_array_start = .);
+        /* The Pico SDK's boot_lock.c and runtime_init.c both use priority 01000: those two
+           by file, in the order they always had. */
+        KEEP (*(SORT(.preinit_array.00*)))
+        KEEP (*boot_lock.c.o*(.preinit_array.01000))
         KEEP (*(SORT(.preinit_array.*)))
         KEEP (*(.preinit_array*))
         PROVIDE_HIDDEN (__preinit_array_end = .);
@@ -111,15 +115,26 @@ SECTIONS
         . = ALIGN(4);
         __data_start__ = .;
         *(vtable)
-        *(.time_critical*)
-        *(.text*)
+        *(SORT_BY_NAME(.time_critical*))
+        /* Names that more than one file has, by file: libgcc's assembly (no section of its
+           own), and on RISC-V crt0's plain .text. */
+        *libgcc.a:_aeabi_uldivmod.o(.text)
+        *libgcc.a:_dvmd_tls.o(.text)
+        *crt0_riscv.S.o*(.text)
+        *(SORT_BY_NAME(.text*))
         . = ALIGN(4);
-        *(.rodata*)
-        *(.srodata*)
+        /* Merged strings first, so that the merged block has one place: the linker merges them
+           into the first it meets. Inside it, their order is still the link line's. */
+        *(SORT_BY_NAME(.rodata.*str1.*))
+        *(SORT_BY_NAME(.rodata*))
+        *(SORT_BY_NAME(.srodata*))
         *(SORT_BY_ALIGNMENT(SORT_BY_NAME(.flashdata*)))
         . = ALIGN(4);
-        *(.data*)
-        *(.sdata*)
+        /* The assembly files' plain .data, by file: the sort can't order one name. */
+        *crt0*.S.o*(.data)
+        *irq_handler_chain.S.o*(.data)
+        *(SORT_BY_NAME(.data*))
+        *(SORT_BY_NAME(.sdata*))
         . = ALIGN(4);
         *(.after_data.*)
         . = ALIGN(4);
@@ -155,7 +170,8 @@ SECTIONS
         *(SORT_BY_ALIGNMENT(SORT_BY_NAME(.bss*)))
         *(COMMON)
         PROVIDE(__global_pointer$ = . + 2K);
-        *(.sbss*)
+        /* RISC-V's small zeroed data, sorted like .bss. */
+        *(SORT_BY_ALIGNMENT(SORT_BY_NAME(.sbss*)))
         . = ALIGN(4);
         __bss_end__ = .;
     } > RAM
