@@ -3,6 +3,13 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## Unreleased
+
+### Fixed
+
+- **firmware:** The ESP32 firmware builds on Windows again: 0.8.3's board package lost its
+  include folders there. The 0.8.3 downloads aren't affected.
+
 ## 0.8.3 - 2026-12-29
 
 ### Changed
