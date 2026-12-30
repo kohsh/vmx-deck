@@ -59,14 +59,34 @@ if(VMXDECK_BOOT_APP_PORT_TARGET)
   )
 endif()
 
+# The folders go in as -I options, not as the files' INCLUDE_DIRECTORIES: CMake on
+# Windows writes those with backslashes, and GCC reads a backslash in a response
+# file as an escape, so on the ESP32 boards (whose long command lines go through
+# one) every folder was lost. Options keep their forward slashes. A target's
+# folders are a list, maybe empty: each gets its own -I, read once (CMake gives
+# an interface property only once in an expression), and a lone -I is dropped.
+set(vmxdeck_board_include_options)
+foreach(dir IN LISTS vmxdeck_board_includes)
+  if(dir MATCHES "^\\$<")
+    list(APPEND vmxdeck_board_include_options
+      "$<FILTER:-I$<JOIN:${dir},$<SEMICOLON>-I>,EXCLUDE,^-I$>")
+  else()
+    list(APPEND vmxdeck_board_include_options "-I${dir}")
+  endif()
+endforeach()
+
 set_source_files_properties(${vmxdeck_board_strict_sources}
   DIRECTORY "${vmxdeck_board_image_dir}"
   PROPERTIES
-    INCLUDE_DIRECTORIES "${vmxdeck_board_includes}"
     COMPILE_DEFINITIONS "${vmxdeck_board_definitions}"
 )
+# The strict warnings set the files' COMPILE_OPTIONS: the folders come after.
 vmxdeck_enable_strict_c_warnings_on_sources(${vmxdeck_board_strict_sources}
   DIRECTORY "${vmxdeck_board_image_dir}")
+set_property(SOURCE ${vmxdeck_board_strict_sources}
+  DIRECTORY "${vmxdeck_board_image_dir}"
+  APPEND PROPERTY COMPILE_OPTIONS ${vmxdeck_board_include_options}
+)
 
 # ==== Link Libraries ==========================================================
 
