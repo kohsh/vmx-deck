@@ -7,6 +7,7 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
 
 ### Changed
 
+- **deps:** Update to Embr `v5.0.0`.
 - **bootloader:** The bootloader is 0.1.1. Every release from 0.5.0 to 0.8.3 has a bootloader that
   says 0.1.0, though they differ, so a deck whose bootloader says 0.1.0 may well have all of the
   fixes below. From now on a release whose bootloader changed raises its version
