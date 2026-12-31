@@ -32,11 +32,20 @@ DEFAULT_BOOTLOADER_ELF = FIRMWARE_DEBUG / "src/bootloader/firmware/bootloader/vm
 DEFAULT_FWTOOL = REPO / "build/host-debug/_embr/src/boot/tool/embr_boot_tool"
 
 
-def default_build_dir(board: str = DEFAULT_BOARD, config: str = "debug") -> Path:
-    """The board's firmware build: on Windows the inner Ninja build of its Visual Studio one,
-    which copies out only client.elf and client.bin."""
-    build = REPO / f"build/{boards.board(board).preset_prefix}-{config}"
+def preset_build_dir(board: str = DEFAULT_BOARD, config: str = "debug") -> Path:
+    """The board's firmware preset's build folder."""
+    return REPO / f"build/{boards.board(board).preset_prefix}-{config}"
+
+
+def firmware_files_dir(build: Path) -> Path:
+    """Where @p build's files are: in its inner Ninja build when it is a Visual Studio one, which
+    copies out only client.elf and client.bin."""
     return build / "ninja" if (build / "ninja/CMakeCache.txt").is_file() else build
+
+
+def default_build_dir(board: str = DEFAULT_BOARD, config: str = "debug") -> Path:
+    """The folder that holds the board's firmware files."""
+    return firmware_files_dir(preset_build_dir(board, config))
 
 
 def default_client_bin(board: str = DEFAULT_BOARD, config: str = "debug") -> Path:

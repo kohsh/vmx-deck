@@ -253,7 +253,7 @@ class DeckFirmwareEspTest(unittest.TestCase):
         self.assertIn("$usbResc=@sim/renode/vmxdeck_usb_esp32p4.resc", renode)
         self.assertIn("$uartPeriph=sysbus.uart0", renode)
         self.assertIn("$loader=@sim/renode/load_flash_esp32.resc", renode)
-        self.assertEqual(deck_firmware.default_build_dir("esp32p4_pico", "release").name,
+        self.assertEqual(deck_firmware.preset_build_dir("esp32p4_pico", "release").name,
                          "firmware-esp32p4-release")
 
     def test_esp32s3_loads_one_flash_image(self) -> None:
@@ -271,8 +271,20 @@ class DeckFirmwareEspTest(unittest.TestCase):
         self.assertIn("$usbResc=@sim/renode/vmxdeck_usb_esp32s3.resc", renode)
         self.assertIn("$uartPeriph=sysbus.uart0", renode)
         self.assertIn("$loader=@sim/renode/load_flash_esp32.resc", renode)
-        self.assertEqual(deck_firmware.default_build_dir("esp32s3_feather", "release").name,
+        self.assertEqual(deck_firmware.preset_build_dir("esp32s3_feather", "release").name,
                          "firmware-esp32s3-release")
+
+    def test_a_visual_studio_build_keeps_its_files_in_its_ninja_build(self) -> None:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sim" / "renode"))
+        import deck_firmware  # noqa: E402
+
+        with tempfile.TemporaryDirectory() as work:
+            build = Path(work) / "firmware-release"
+            build.mkdir()
+            self.assertEqual(deck_firmware.firmware_files_dir(build), build)
+            (build / "ninja").mkdir()
+            (build / "ninja/CMakeCache.txt").write_text("")
+            self.assertEqual(deck_firmware.firmware_files_dir(build), build / "ninja")
 
 
 class InstallBootloaderWrapperTest(unittest.TestCase):
