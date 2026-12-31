@@ -33,7 +33,10 @@ DEFAULT_FWTOOL = REPO / "build/host-debug/_embr/src/boot/tool/embr_boot_tool"
 
 
 def default_build_dir(board: str = DEFAULT_BOARD, config: str = "debug") -> Path:
-    return REPO / f"build/{boards.board(board).preset_prefix}-{config}"
+    """The board's firmware build: on Windows the inner Ninja build of its Visual Studio one,
+    which copies out only client.elf and client.bin."""
+    build = REPO / f"build/{boards.board(board).preset_prefix}-{config}"
+    return build / "ninja" if (build / "ninja/CMakeCache.txt").is_file() else build
 
 
 def default_client_bin(board: str = DEFAULT_BOARD, config: str = "debug") -> Path:
