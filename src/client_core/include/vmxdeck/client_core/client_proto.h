@@ -118,12 +118,14 @@ typedef struct vmxDeckClientDiag
      * Populated by embedded RTOS runtime (0 / NULL when running in host
      * tests).
      */
-    uint32_t    rtosFreeHeapBytes;
-    uint32_t    rtosMinHeapBytes;
-    uint16_t    rtosProtoStackHwm;
-    uint16_t    rtosInputStackHwm;
-    uint16_t    rtosDisplayStackHwm;
-    uint16_t    rtosHealthStackHwm;
+    /** The heap's free bytes, now and at the least; both 0 where nothing has used it. */
+    uint32_t rtosFreeHeapBytes;
+    uint32_t rtosMinHeapBytes;
+    /** The least stack that each task has had left, in bytes. */
+    uint32_t    rtosProtoStackLeftBytes;
+    uint32_t    rtosInputStackLeftBytes;
+    uint32_t    rtosDisplayStackLeftBytes;
+    uint32_t    rtosHealthStackLeftBytes;
     const char *pBoardName;
     /** The tasks' shares of the processor; NULL where nobody measures them. */
     const vmxDeckCpuStats_t *pCpu;

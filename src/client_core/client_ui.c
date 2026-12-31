@@ -1326,6 +1326,57 @@ s_drawDiagRow
     );
 }
 
+/** @brief A row whose value is a number of bytes. */
+static void
+s_drawDiagBytes
+(
+    vmxDeckGfx_t            *pGfx,
+    const vmxDeckUiLayout_t *pL,
+    int32_t                  row,
+    const char              *pKey,
+    uint32_t                 bytes,
+    uint16_t                 valCol
+)
+{
+    char buf[16];
+    (void)snprintf(buf, sizeof buf, "%lu B", (unsigned long)bytes);
+    s_drawDiagRow(pGfx, pL, row, pKey, buf, valCol);
+}
+
+/**
+ * @brief The pages' scroll bar, inside the card's right edge: one piece for each page, the
+ *        shown one lit.
+ */
+static void
+s_drawDiagScrollBar
+(
+    vmxDeckGfx_t            *pGfx,
+    const vmxDeckUiLayout_t *pL,
+    int32_t                  cardY,
+    int32_t                  cardH,
+    uint32_t                 page
+)
+{
+    enum
+    {
+        BAR_W   = 4,
+        BAR_X   = 18, /* From the panel's right edge: right of every value */
+        BAR_PAD = 8,
+        GAP     = 4,
+        PAGES   = VMXDECK_UI_DIAG_PAGES,
+    };
+    const int32_t pieceH =
+        (cardH - (2 * BAR_PAD) - ((PAGES - 1) * GAP)) / PAGES;
+    for (int32_t i = 0; i < PAGES; ++i)
+    {
+        vmxDeckGfxFillRect(
+            pGfx, pL->width - BAR_X, cardY + BAR_PAD + (i * (pieceH + GAP)),
+            BAR_W, pieceH,
+            ((uint32_t)i == page) ? VMXDECK_COL_CYAN : VMXDECK_COL_BORDER
+        );
+    }
+}
+
 static void
 s_drawDiagPageLink
 (
@@ -1380,9 +1431,7 @@ s_drawDiagPageLink
         (pDiag->nacks == 0U) ? VMXDECK_COL_TEXT : VMXDECK_COL_AMBER
     );
 
-    (void)snprintf(
-        buf, sizeof(buf), "%lu   [PAGE 1/5]", (unsigned long)pDiag->reconnects
-    );
+    (void)snprintf(buf, sizeof(buf), "%lu", (unsigned long)pDiag->reconnects);
     s_drawDiagRow(pGfx, pL, 7, "RECONNECTS", buf, VMXDECK_COL_TEXT_DIM);
 }
 
@@ -1397,30 +1446,43 @@ s_drawDiagPageSystem
 {
     char buf[32];
 
-    (void)snprintf(
-        buf, sizeof(buf), "%lu B", (unsigned long)pDiag->rtosFreeHeapBytes
-    );
-    s_drawDiagRow(pGfx, pL, 0, "RTOS FREE HEAP", buf, VMXDECK_COL_GREEN);
+    if ((pDiag->rtosFreeHeapBytes == 0U) && (pDiag->rtosMinHeapBytes == 0U))
+    {
+        /* FreeRTOS counts its heap from the first allocation on. The STM32 and Pico 2 decks
+         * make none: "0 B" would look like a deck that has run out of memory. */
+        s_drawDiagRow(
+            pGfx, pL, 0, "RTOS FREE HEAP", "not used", VMXDECK_COL_TEXT_DIM
+        );
+        s_drawDiagRow(
+            pGfx, pL, 1, "MIN FREE HEAP", "not used", VMXDECK_COL_TEXT_DIM
+        );
+    }
+    else
+    {
+        s_drawDiagBytes(
+            pGfx, pL, 0, "RTOS FREE HEAP", pDiag->rtosFreeHeapBytes,
+            VMXDECK_COL_GREEN
+        );
+        s_drawDiagBytes(
+            pGfx, pL, 1, "MIN FREE HEAP", pDiag->rtosMinHeapBytes,
+            VMXDECK_COL_CYAN
+        );
+    }
 
-    (void)snprintf(
-        buf, sizeof(buf), "%lu B", (unsigned long)pDiag->rtosMinHeapBytes
+    s_drawDiagBytes(
+        pGfx, pL, 2, "PROTO STACK HWM", pDiag->rtosProtoStackLeftBytes,
+        VMXDECK_COL_TEXT
     );
-    s_drawDiagRow(pGfx, pL, 1, "MIN FREE HEAP", buf, VMXDECK_COL_CYAN);
 
-    (void)snprintf(
-        buf, sizeof(buf), "%u words", (unsigned)pDiag->rtosProtoStackHwm
+    s_drawDiagBytes(
+        pGfx, pL, 3, "INPUT STACK HWM", pDiag->rtosInputStackLeftBytes,
+        VMXDECK_COL_TEXT
     );
-    s_drawDiagRow(pGfx, pL, 2, "PROTO STACK HWM", buf, VMXDECK_COL_TEXT);
 
-    (void)snprintf(
-        buf, sizeof(buf), "%u words", (unsigned)pDiag->rtosInputStackHwm
+    s_drawDiagBytes(
+        pGfx, pL, 4, "DISP STACK HWM", pDiag->rtosDisplayStackLeftBytes,
+        VMXDECK_COL_TEXT
     );
-    s_drawDiagRow(pGfx, pL, 3, "INPUT STACK HWM", buf, VMXDECK_COL_TEXT);
-
-    (void)snprintf(
-        buf, sizeof(buf), "%u words", (unsigned)pDiag->rtosDisplayStackHwm
-    );
-    s_drawDiagRow(pGfx, pL, 4, "DISP STACK HWM", buf, VMXDECK_COL_TEXT);
 
     (void)snprintf(
         buf, sizeof(buf), "%u dev / %u sess", (unsigned)pState->deviceCount,
@@ -1437,8 +1499,7 @@ s_drawDiagPageSystem
         ((pDiag->pBoardName != NULL) && (pDiag->pBoardName[0] != '\0'))
             ? pDiag->pBoardName
             : "Embedded";
-    (void)snprintf(buf, sizeof(buf), "%s [2/5]", pBoard);
-    s_drawDiagRow(pGfx, pL, 7, "BOARD", buf, VMXDECK_COL_TEXT_DIM);
+    s_drawDiagRow(pGfx, pL, 7, "BOARD", pBoard, VMXDECK_COL_TEXT_DIM);
 }
 
 /** @brief Page 3: the bootloader, the image's state and the last reset. */
@@ -1488,10 +1549,10 @@ s_drawDiagPageBoot
         VMXDECK_COL_TEXT
     );
 
-    (void)snprintf(
-        buf, sizeof(buf), "%u words [3/5]", (unsigned)pDiag->rtosHealthStackHwm
+    s_drawDiagBytes(
+        pGfx, pL, 3, "HEALTH STACK HWM", pDiag->rtosHealthStackLeftBytes,
+        VMXDECK_COL_TEXT
     );
-    s_drawDiagRow(pGfx, pL, 3, "HEALTH STACK HWM", buf, VMXDECK_COL_TEXT_DIM);
 }
 
 /** @brief A share in percent, with one decimal, 5 characters wide. */
@@ -1535,13 +1596,13 @@ s_drawDiagPageCpu
     vmxDeckCpuRow_t load  = {0};
     const size_t    count = vmxDeckCpuStatsRows(pDiag->pCpu, rows, ROWS, &load);
     const int32_t   top   = pL->bodyY + 12;
-    const int32_t   xStack = pL->width - 20 - STACK_W;
+    const int32_t   xStack = pL->width - 24 - STACK_W;
     const int32_t   barW   = xStack - X_BAR - 8;
 
     if (count == 0U)
     {
         s_drawDiagRow(
-            pGfx, pL, 0, "CPU LOAD", "not measured [4/5]", VMXDECK_COL_TEXT_DIM
+            pGfx, pL, 0, "CPU LOAD", "not measured", VMXDECK_COL_TEXT_DIM
         );
         return;
     }
@@ -1585,11 +1646,7 @@ s_drawDiagPageCpu
                 1, BAR_H, VMXDECK_COL_TEXT
             );
         }
-        if (bSum)
-        {
-            (void)snprintf(buf, sizeof buf, "  [4/5]");
-        }
-        else if (pRow->stackLeftBytes > 0U)
+        if (!bSum && (pRow->stackLeftBytes > 0U))
         {
             (void)snprintf(
                 buf, sizeof buf, "%7lu", (unsigned long)pRow->stackLeftBytes
@@ -1597,7 +1654,7 @@ s_drawDiagPageCpu
         }
         else
         {
-            buf[0] = '\0'; /* "other" */
+            buf[0] = '\0'; /* "other", and the sum */
         }
         vmxDeckGfxDrawText(pGfx, xStack, y, buf, 7U, VMXDECK_COL_TEXT_DIM, 1U);
     }
@@ -1679,11 +1736,9 @@ s_drawDiagPagePerf
         pGfx, pL, 6, "WAKE-UPS / s", perf.bIdle ? buf : kUnknown,
         VMXDECK_COL_TEXT
     );
-    (void)snprintf(
-        buf, sizeof buf, "%lu us  [5/5]", (unsigned long)perf.sleepUs
-    );
+    (void)snprintf(buf, sizeof buf, "%lu us", (unsigned long)perf.sleepUs);
     s_drawDiagRow(
-        pGfx, pL, 7, "TIME PER SLEEP", perf.bAsleep ? buf : "- [5/5]",
+        pGfx, pL, 7, "TIME PER SLEEP", perf.bAsleep ? buf : kUnknown,
         VMXDECK_COL_TEXT_DIM
     );
 }
@@ -1706,6 +1761,7 @@ s_drawModeDiagnostics
     vmxDeckGfxDrawRect(
         pGfx, 10, cardY, pL->width - 20, cardH, VMXDECK_COL_BORDER
     );
+    s_drawDiagScrollBar(pGfx, pL, cardY, cardH, pApp->diagScroll);
 
     if (pApp->diagScroll == 0U)
     {
