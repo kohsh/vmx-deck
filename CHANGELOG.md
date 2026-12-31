@@ -3,7 +3,7 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
-## Unreleased
+## 0.8.5 - 2026-12-30
 
 ### Changed
 
