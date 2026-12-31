@@ -8,8 +8,13 @@ at 99 % and during `FINISH`), the cold boot of HW-13, HW-09, HW-08, HW-10, HW-11
 HW-01, and HW-04 at a Windows PC. It needs a deck, and somebody at it: nothing here can be done in
 simulation.
 
-That deck's bootloader says 0.1.0 but is 0.8.3's, with every fix up to then; releases from 0.8.4
-carry bootloader 0.1.1 ([Releasing](../topics/releasing.md#the-bootloaders-version)).
+That deck's bootloader said 0.1.0 but was 0.8.3's, with every fix up to then; releases from 0.8.4
+carry bootloader 0.1.1 ([Releasing](../topics/releasing.md#the-bootloaders-version)). The results
+below are for that bootloader. Later on 2026-12-30 the whole flash was erased and the deck got
+bootloader 0.1.1 and the firmware that became 0.8.5 (a local build of `feat/diagnostics-pages`,
+on Embr 5.0.0) over the ST-Link; the read-back matched and the image is confirmed. The new
+Diagnostics pages (scroll bar, stacks in bytes, the heap "not used") were seen on it. None of the
+interrupted updates has been repeated with 0.1.1 yet.
 
 On 2026-12-30, also: a reinstall of 0.8.3 over 0.8.3 from the 0.8.3 macOS app's Devices tab
 worked, with "Bootloader: image confirmed" on the debug console, which works through the ST-Link.
