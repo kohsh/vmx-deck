@@ -125,6 +125,8 @@ if(VMXDECK_BOOTLOADER_LINKER_SCRIPT)
   endif()
   set_target_properties(vmxdeck_bootloader PROPERTIES
     EMBR_OWN_LINKER_SCRIPT ON)
+  # Its map, for the layout check (Embr's python/embr/layout.py, .github/workflows/layout.yml).
+  embr_link_map(vmxdeck_bootloader)
 endif()
 
 # ==== Compile Features & Options ==============================================
