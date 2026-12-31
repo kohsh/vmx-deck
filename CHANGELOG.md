@@ -3,6 +3,17 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## Unreleased
+
+### Fixed
+
+- **bootloader:** The STM32 bootloader's script places the C library's and libgcc's assembly
+  (`memcpy`, `strlen`) sorted by member. It kept the order of `libc.a`'s members, which
+  differs between Arm's Linux and Windows packages of the same toolchain, so a bootloader built
+  on Windows had another layout than the released one, built on Linux. The F411's and the
+  G474's bootloaders built on Linux move `memcpy` before `strlen` once and keep version 0.1.1:
+  the same code, listed in `same_behaviour.txt`.
+
 ## 0.8.5 - 2026-12-30
 
 ### Changed

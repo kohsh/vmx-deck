@@ -84,6 +84,13 @@ SECTIONS
   {
     . = ALIGN(4);
     _sdata = .;
+    /* The C library's and libgcc's assembly has no section of its own, and each host's
+       package holds those archives' members in another order (Arm's Linux and Windows
+       13.2.rel1): sorted by member, so that every host gives the same layout. */
+    SORT_BY_NAME(*libc.a:*)(.text)
+    SORT_BY_NAME(*libc_nano.a:*)(.text)
+    SORT_BY_NAME(*libm.a:*)(.text)
+    SORT_BY_NAME(*libgcc.a:*)(.text)
     *(.text)
     *(SORT_BY_NAME(.text*))
     *(.glue_7)

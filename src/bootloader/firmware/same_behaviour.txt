@@ -3,3 +3,5 @@
 #
 # One line each: <board> <SHA-256 of the built bootloader image, padded to its share> <why>
 # The check prints the line to add. Clear the file when the version changes.
+stm32f411ce_blackpill b462fab45aa3bb1d196b004909c6f53c3df5698b46e0e2fb5040d1617a0578f0 the same code; memcpy and strlen swap places in RAM, now in one order on every host (Embr 5.0.1's sort)
+stm32g474ce_weact 0e30dc6ad1bc74bb5c15e97bfe496444bb01fca05f0f5c79a526fef3426e3814 the same code; memcpy and strlen swap places in RAM, now in one order on every host (Embr 5.0.1's sort)
