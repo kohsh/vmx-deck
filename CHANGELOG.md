@@ -5,6 +5,12 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
 
 ## Unreleased
 
+### Changed
+
+- **deps:** Update to Embr `v5.0.1`. Its STM32 app template sorts the C library's assembly the same
+  way, so the F411's and the G474's clients built on Linux move `memcpy` before `strlen` once,
+  and a client built on Windows has the same layout as one built on Linux.
+
 ### Fixed
 
 - **bootloader:** The STM32 bootloader's script places the C library's and libgcc's assembly
