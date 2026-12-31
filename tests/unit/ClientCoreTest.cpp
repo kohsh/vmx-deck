@@ -1447,13 +1447,20 @@ TEST(
     EXPECT_EQ(proto.linkState, VMXDECK_LINK_READY);
 
     // On waking it pings as usual; the host's goodbye sends it back through
-    // the handshake, and the session is live again.
-    for (int i = 0; (i < 20) && (server.sessionEpoch() < 2U); ++i)
+    // the handshake, and the session is live again. Each wait ends as soon as
+    // it is: the client says nothing more, and after the host's 300 ms
+    // heartbeat timeout it would drop the new session too.
+    const auto reconnected = [&]
+    {
+        return (server.sessionEpoch() >= 2U) &&
+               (proto.linkState == VMXDECK_LINK_READY);
+    };
+    for (int i = 0; (i < 20) && !reconnected(); ++i)
     {
         clockMs += VMXDECK_CLIENT_PING_INTERVAL_MS;
         vmxDeckClientProtoTick(&proto, clockMs);
         waitFor = 100ms;
-        (void)pumpUntil([&] { return false; });
+        (void)pumpUntil(reconnected);
         waitFor = 2000ms;
     }
     EXPECT_EQ(server.sessionEpoch(), 2U);
