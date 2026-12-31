@@ -144,7 +144,7 @@ endif()
 
 project(
   vmx-deck
-  VERSION 0.8.4
+  VERSION 0.8.5
   LANGUAGES ${_vmxdeck_languages}
 )
 
