@@ -276,18 +276,18 @@ vmxDeckClientDiag_t
 makeReadyDiag()
 {
     vmxDeckClientDiag_t diag{};
-    diag.linkState           = VMXDECK_LINK_READY;
-    diag.sessionEpoch        = 7U;
-    diag.activePeakPeriodMs  = 40U;
-    diag.lastRttMs           = 3U;
-    diag.rxFrames            = 4321U;
-    diag.txFrames            = 1234U;
-    diag.rtosFreeHeapBytes   = 24576U;
-    diag.rtosMinHeapBytes    = 16384U;
-    diag.rtosProtoStackHwm   = 210U;
-    diag.rtosInputStackHwm   = 140U;
-    diag.rtosDisplayStackHwm = 260U;
-    diag.pBoardName          = "BlackPill";
+    diag.linkState                 = VMXDECK_LINK_READY;
+    diag.sessionEpoch              = 7U;
+    diag.activePeakPeriodMs        = 40U;
+    diag.lastRttMs                 = 3U;
+    diag.rxFrames                  = 4321U;
+    diag.txFrames                  = 1234U;
+    diag.rtosFreeHeapBytes         = 24576U;
+    diag.rtosMinHeapBytes          = 16384U;
+    diag.rtosProtoStackLeftBytes   = 840U;
+    diag.rtosInputStackLeftBytes   = 560U;
+    diag.rtosDisplayStackLeftBytes = 1040U;
+    diag.pBoardName                = "BlackPill";
     return diag;
 }
 
@@ -495,20 +495,25 @@ TEST(
     // Diagnostics: link, system and boot pages.
     {
         vmxDeckClientApp_t app = makeApp(VMXDECK_APP_MODE_DIAGNOSTICS);
-        add("diag_link", app, richState, ready, 0x61fa61a8c5a575fcULL);
+        add("diag_link", app, richState, ready, 0x566c8abf5bd1a3efULL);
         app.diagScroll = 1U;
-        add("diag_system", app, richState, ready, 0x1263455ea618e427ULL);
+        add("diag_system", app, richState, ready, 0x4deb9def27a2a327ULL);
+        vmxDeckClientDiag_t noHeap = ready;
+        noHeap.rtosFreeHeapBytes   = 0U;
+        noHeap.rtosMinHeapBytes    = 0U;
+        add("diag_system_no_heap", app, richState, noHeap,
+            0x77a23b9c1753742eULL);
         app.diagScroll = 2U;
-        add("diag_boot", app, richState, ready, 0x5c3885186750d832ULL);
+        add("diag_boot", app, richState, ready, 0x8d0ed3c6abf94598ULL);
         app.diagScroll = 3U;
-        add("diag_cpu_unknown", app, richState, ready, 0x1bdb85b0527eaed0ULL);
+        add("diag_cpu_unknown", app, richState, ready, 0xcf4421728ededc78ULL);
         vmxDeckClientDiag_t measured = ready;
         measured.pCpu                = &sampleCpuStats();
-        add("diag_cpu", app, richState, measured, 0xa6f24e66437044ccULL);
+        add("diag_cpu", app, richState, measured, 0xee816e2bc47573c8ULL);
         app.diagScroll = 4U;
-        add("diag_perf_unknown", app, richState, ready, 0x79675aa582ae60b2ULL);
+        add("diag_perf_unknown", app, richState, ready, 0x124415181dcceed9ULL);
         measured.pPerf = &samplePerfStats();
-        add("diag_perf", app, richState, measured, 0xfe82050aa9d4d2fcULL);
+        add("diag_perf", app, richState, measured, 0x061f2584ac21005fULL);
     }
 
     // Display sleep.

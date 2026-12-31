@@ -21,7 +21,7 @@
 /* ==== Forward Declarations ================================================ */
 
 static const char *s_resetCauseName(uint32_t cause);
-static uint16_t    s_stackLeftWords(embrOsTaskRef_t task);
+static uint32_t    s_stackLeftBytes(embrOsTaskRef_t task);
 static void        s_sampleTasks(vmxDeckSystem_t *pSys);
 
 static void s_lcdFlushAdapter(
@@ -205,17 +205,16 @@ s_resetCauseName
     return NULL;
 }
 
-/** @brief In words of 32 bits, as the diagnostics page shows it. */
-static uint16_t
-s_stackLeftWords
+/** @brief The least that @p task has had left, in bytes; 0 if nobody knows. */
+static uint32_t
+s_stackLeftBytes
 (
     embrOsTaskRef_t task
 )
 {
     uint32_t bytes = 0U;
     (void)embrOsTaskStackLeft(task, &bytes);
-    const uint32_t words = bytes / 4U;
-    return words < UINT16_MAX ? (uint16_t)words : UINT16_MAX;
+    return bytes;
 }
 
 /** @brief Adds each task's share of the time since the last call to `core.cpuStats`. */
@@ -358,14 +357,14 @@ s_renderDirtyStrips
 
     pSys->core.renderDiag.rtosFreeHeapBytes = heap.freeBytes;
     pSys->core.renderDiag.rtosMinHeapBytes  = heap.leastFreeBytes;
-    pSys->core.renderDiag.rtosProtoStackHwm =
-        s_stackLeftWords(embrOsTaskRef(&pSys->os.protocolTask));
-    pSys->core.renderDiag.rtosInputStackHwm =
-        s_stackLeftWords(embrOsTaskRef(&pSys->os.inputTask));
-    pSys->core.renderDiag.rtosDisplayStackHwm =
-        s_stackLeftWords(embrOsTaskSelf());
-    pSys->core.renderDiag.rtosHealthStackHwm =
-        s_stackLeftWords(embrOsTaskRef(&pSys->os.healthTask));
+    pSys->core.renderDiag.rtosProtoStackLeftBytes =
+        s_stackLeftBytes(embrOsTaskRef(&pSys->os.protocolTask));
+    pSys->core.renderDiag.rtosInputStackLeftBytes =
+        s_stackLeftBytes(embrOsTaskRef(&pSys->os.inputTask));
+    pSys->core.renderDiag.rtosDisplayStackLeftBytes =
+        s_stackLeftBytes(embrOsTaskSelf());
+    pSys->core.renderDiag.rtosHealthStackLeftBytes =
+        s_stackLeftBytes(embrOsTaskRef(&pSys->os.healthTask));
     pSys->core.renderDiag.pBoardName =
         (pSys->pBoard != NULL) ? pSys->pBoard->pName : NULL;
 

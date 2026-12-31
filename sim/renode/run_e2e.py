@@ -91,7 +91,7 @@ QUIET_S = 0.6
 
 #: The bars on the last Diagnostics page (s_drawDiagPageCpu() in client_ui.c): where they start, what is right of them,
 #: and the colour of the last one, the whole load (VMXDECK_COL_GREEN).
-BAR_X, RIGHT_OF_BAR, LOAD_COLOR = 176, 70, 0x3693
+BAR_X, RIGHT_OF_BAR, LOAD_COLOR = 176, 74, 0x3693
 
 
 def load_percent(fb: bytes) -> int:

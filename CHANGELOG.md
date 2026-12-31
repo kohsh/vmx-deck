@@ -3,6 +3,20 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## Unreleased
+
+### Changed
+
+- **deck:** The Diagnostics pages have a scroll bar at the right, with one piece for each of the
+  five pages, in place of "[2/5]" behind the last value. The stack that each task has left is
+  in bytes, as on the CPU page, not in words.
+
+### Fixed
+
+- **deck:** Diagnostics says that the heap is "not used" where the firmware takes nothing from it
+  (the Black Pill, the G474 and the Pico 2). It showed "0 B", as if the deck had run out of
+  memory.
+
 ## 0.8.4 - 2026-12-30
 
 ### Changed

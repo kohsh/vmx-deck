@@ -410,15 +410,15 @@ TEST(
 
     // Connected Diagnostics Mode: Link Page (scroll 0), System Page (scroll 1
     // -> s_drawDiagPageSystem) and Boot Page (scroll 2).
-    const auto sampleState   = makeSampleState();
-    app.mode                 = VMXDECK_APP_MODE_DIAGNOSTICS;
-    diag.linkState           = VMXDECK_LINK_READY;
-    diag.rtosFreeHeapBytes   = 24576U;
-    diag.rtosMinHeapBytes    = 16384U;
-    diag.rtosProtoStackHwm   = 210U;
-    diag.rtosInputStackHwm   = 140U;
-    diag.rtosDisplayStackHwm = 260U;
-    diag.pBoardName          = "BlackPill";
+    const auto sampleState         = makeSampleState();
+    app.mode                       = VMXDECK_APP_MODE_DIAGNOSTICS;
+    diag.linkState                 = VMXDECK_LINK_READY;
+    diag.rtosFreeHeapBytes         = 24576U;
+    diag.rtosMinHeapBytes          = 16384U;
+    diag.rtosProtoStackLeftBytes   = 840U;
+    diag.rtosInputStackLeftBytes   = 560U;
+    diag.rtosDisplayStackLeftBytes = 1040U;
+    diag.pBoardName                = "BlackPill";
 
     app.diagScroll = 0U;
     EXPECT_EQ(
@@ -465,6 +465,46 @@ TEST(
 
     EXPECT_NE(linkPageFb, sysPageFb);
     EXPECT_GE(disp.uniqueColors(), 4U);
+}
+
+TEST(
+    ClientUiTest,
+    DiagnosticsScrollBarLightsThePageShown
+)
+{
+    MockDisplay         disp;
+    const auto          state = makeSampleState();
+    vmxDeckClientDiag_t diag{};
+    vmxDeckClientApp_t  app{};
+    vmxDeckClientAppInit(&app);
+    app.mode       = VMXDECK_APP_MODE_DIAGNOSTICS;
+    diag.linkState = VMXDECK_LINK_READY;
+
+    // The bar's column, right of every value, from the top of the body to the footer.
+    constexpr size_t kBarX = 303U;
+    for (uint8_t page = 0U; page < VMXDECK_UI_DIAG_PAGES; ++page)
+    {
+        app.diagScroll = page;
+        (void)renderInto(
+            &disp, kRefSpec, app, state, diag, vmxDeckUiAllStripsMask(&kRefSpec)
+        );
+        std::vector<bool> pieces;
+        uint16_t          above = VMXDECK_COL_CARD;
+        for (size_t y = 32U; y < 208U; ++y)
+        {
+            const uint16_t px = disp.fb.at((y * kRefSpec.width) + kBarX);
+            if ((px != above) && (px != VMXDECK_COL_CARD))
+            {
+                pieces.push_back(px == VMXDECK_COL_CYAN);
+            }
+            above = px;
+        }
+        ASSERT_EQ(pieces.size(), VMXDECK_UI_DIAG_PAGES) << "page " << +page;
+        for (size_t i = 0U; i < pieces.size(); ++i)
+        {
+            EXPECT_EQ(pieces.at(i), i == page) << "page " << +page << ", " << i;
+        }
+    }
 }
 
 /* ==== Other Panel Sizes =================================================== */
