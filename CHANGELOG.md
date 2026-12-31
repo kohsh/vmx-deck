@@ -28,6 +28,9 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
 
 - **firmware:** The ESP32 firmware builds on Windows again: 0.8.3's board package lost its
   include folders there. The 0.8.3 downloads aren't affected.
+- **tools (`vmxdeck.py`):** On Windows the Renode suites find the bootloader and the other files
+  a firmware build makes in its inner Ninja build; the Visual Studio build copies out only
+  `client.elf` and `client.bin`, so `gate-all-boards` stopped at the first board's suite.
 
 ## 0.8.3 - 2026-12-29
 

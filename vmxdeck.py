@@ -448,7 +448,7 @@ def inspect_workspace(host_preset: str, fw_preset: str, statuses: list[PrereqSta
         test_client_bin=find_built_binary(host_preset, "src/server_test_client", "server_test_client"),
         unit_tests_bin=unit_bin,
         front_panel_bin=find_built_binary(host_preset, "src/client_front_panel_sim", "client_front_panel_sim"),
-        client_elf=find_built_binary(fw_preset, "src/client", "client.elf"),
+        client_elf=find_built_binary(fw_dir_of(fw_preset), "src/client", "client.elf"),
         ctest_ready=bool(unit_bin and ctest_file.is_file()),
         docs_html=docs_idx if docs_idx.is_file() else None,
     )
@@ -591,9 +591,16 @@ def _preset_specs(host_preset: str, fw_preset: str, statuses: list[PrereqStatus]
 # ==============================================================================
 
 
+def fw_dir_of(fw_preset: str) -> str:
+    """Where under build/ a firmware preset's outputs are: on Windows its Visual Studio build
+    copies out only client.elf and client.bin, and the rest stays in its inner Ninja build."""
+    inner = f"{fw_preset}/ninja"
+    return inner if (REPO_ROOT / "build" / inner / "CMakeCache.txt").is_file() else fw_preset
+
+
 def deck_firmware_args(host_preset: str, fw_preset: str, board: str = "") -> Optional[list[str]]:
-    client_bin = find_built_binary(fw_preset, "src/client", "client.bin")
-    bootloader = find_built_binary(fw_preset, "src/bootloader/firmware/bootloader", "vmxdeck_bootloader.elf")
+    client_bin = find_built_binary(fw_dir_of(fw_preset), "src/client", "client.bin")
+    bootloader = find_built_binary(fw_dir_of(fw_preset), "src/bootloader/firmware/bootloader", "vmxdeck_bootloader.elf")
     fwtool = find_built_binary(host_preset, "_embr/src/boot/tool", "embr_boot_tool")
     if not client_bin or not bootloader or not fwtool:
         print(
@@ -683,10 +690,10 @@ def recipe_renode_e2e(
 def recipe_bootloader_e2e(host_preset: str, fw_preset: str, board: str = "", stack: bool = False) -> int:
     """The bootloader's scenarios, or with @p stack how much of its stack it uses."""
     target_board = board or board_for_firmware_preset(fw_preset).name
-    client_bin = find_built_binary(fw_preset, "src/client", "client.bin")
+    client_bin = find_built_binary(fw_dir_of(fw_preset), "src/client", "client.bin")
     fwtool = find_built_binary(host_preset, "_embr/src/boot/tool", "embr_boot_tool")
     srv = find_built_binary(host_preset, "src/server", "server")
-    fw_dir = REPO_ROOT / "build" / fw_preset / "src" / "bootloader" / "firmware"
+    fw_dir = REPO_ROOT / "build" / fw_dir_of(fw_preset) / "src" / "bootloader" / "firmware"
     if not client_bin or not fwtool or not srv or not fw_dir.is_dir():
         print(
             c_red(
@@ -715,7 +722,7 @@ def recipe_bootloader_e2e(host_preset: str, fw_preset: str, board: str = "", sta
 
 def recipe_bootloader_install(host_preset: str, fw_preset: str, board: str = "") -> int:
     """The one-time install, rehearsed in Renode (sim/renode/run_install_rehearsal.py)."""
-    client_bin = find_built_binary(fw_preset, "src/client", "client.bin")
+    client_bin = find_built_binary(fw_dir_of(fw_preset), "src/client", "client.bin")
     fwtool = find_built_binary(host_preset, "_embr/src/boot/tool", "embr_boot_tool")
     if not client_bin or not fwtool:
         print(c_red(f"  The install rehearsal needs `{fw_preset}` (bootloader + client.bin) and `{host_preset}` (embr_boot_tool)."))
@@ -726,7 +733,7 @@ def recipe_bootloader_install(host_preset: str, fw_preset: str, board: str = "")
         "--board",
         board or board_for_firmware_preset(fw_preset).name,
         "--firmware-dir",
-        str(REPO_ROOT / "build" / fw_preset / "src" / "bootloader" / "firmware"),
+        str(REPO_ROOT / "build" / fw_dir_of(fw_preset) / "src" / "bootloader" / "firmware"),
         "--client-bin",
         str(client_bin),
         "--fwtool",
@@ -737,7 +744,7 @@ def recipe_bootloader_install(host_preset: str, fw_preset: str, board: str = "")
 
 def recipe_old_bootloader(host_preset: str, fw_preset: str) -> int:
     """Today's firmware on a deck with v0.5.0's bootloader, in Renode (sim/renode/run_old_bootloader.py)."""
-    client_bin = find_built_binary(fw_preset, "src/client", "client.bin")
+    client_bin = find_built_binary(fw_dir_of(fw_preset), "src/client", "client.bin")
     fwtool = find_built_binary(host_preset, "_embr/src/boot/tool", "embr_boot_tool")
     if not client_bin or not fwtool:
         print(c_red(f"  The old-bootloader test needs `{fw_preset}` (client.bin) and `{host_preset}` (embr_boot_tool)."))
@@ -746,7 +753,7 @@ def recipe_old_bootloader(host_preset: str, fw_preset: str) -> int:
         sys.executable,
         str(REPO_ROOT / "sim/renode/run_old_bootloader.py"),
         "--firmware-dir",
-        str(REPO_ROOT / "build" / fw_preset / "src" / "bootloader" / "firmware"),
+        str(REPO_ROOT / "build" / fw_dir_of(fw_preset) / "src" / "bootloader" / "firmware"),
         "--client-bin",
         str(client_bin),
         "--fwtool",
@@ -938,7 +945,7 @@ def recipe_macos_app(open_app: bool = False) -> int:
         if not prev_fw_dir and not os.environ.get("VMXDECK_FIRMWARE_PACKAGE"):
             found_pkgs: list[tuple[str, Path]] = []
             for b in deck_boards.BOARDS:
-                pkg = find_built_binary(b.release_preset, "src/client", "client.embr")
+                pkg = find_built_binary(fw_dir_of(b.release_preset), "src/client", "client.embr")
                 if pkg:
                     found_pkgs.append((b.release_tag, pkg))
             if found_pkgs:
@@ -1012,7 +1019,7 @@ def recipe_macos_test() -> int:
 
 
 def _pack_client(host_preset: str, fw_preset: str, out: Path, board: str = "") -> Optional[Path]:
-    slot_bin = find_built_binary(fw_preset, "src/client", "client.bin")
+    slot_bin = find_built_binary(fw_dir_of(fw_preset), "src/client", "client.bin")
     fwtool = find_built_binary(host_preset, "_embr/src/boot/tool", "embr_boot_tool")
     if not slot_bin or not fwtool:
         print(c_red(f"  Needs client.bin from `{fw_preset}` and embr_boot_tool from `{host_preset}`: build both first."))
@@ -1068,7 +1075,7 @@ def recipe_flash_bootloader(
                 )
             )
             return 1
-    bootloader = find_built_binary(fw_preset, "src/bootloader/firmware/bootloader", "vmxdeck_bootloader.bin")
+    bootloader = find_built_binary(fw_dir_of(fw_preset), "src/bootloader/firmware/bootloader", "vmxdeck_bootloader.bin")
     if not bootloader:
         print(c_red(f"  vmxdeck_bootloader.bin not found for preset `{fw_preset}`. Build `{fw_preset}` first."))
         return 1
@@ -1123,7 +1130,7 @@ def _flash_esp(host_preset: str, fw_preset: str, board: str, dry_run: bool = Fal
     """The whole flash of an ESP32 deck over USB/UART download mode: ESP-IDF's
     2nd-stage bootloader (Embr Boot's decision), the partition table, the info
     block, update mode and the client installed in the slot."""
-    merged = find_built_binary(fw_preset, "src/bootloader/firmware/bootloader", "vmxdeck_bootloader-full.bin")
+    merged = find_built_binary(fw_dir_of(fw_preset), "src/bootloader/firmware/bootloader", "vmxdeck_bootloader-full.bin")
     if not merged:
         print(c_red(f"  vmxdeck_bootloader-full.bin not found for preset `{fw_preset}`. Build `{fw_preset}` first."))
         return 1
