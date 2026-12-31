@@ -7,9 +7,17 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
 
 ### Changed
 
-- **deps:** Update to Embr `v5.0.1`. Its STM32 app template sorts the C library's assembly the same
-  way, so the F411's and the G474's clients built on Linux move `memcpy` before `strlen` once,
-  and a client built on Windows has the same layout as one built on Linux.
+- **deps:** Update to Embr `v5.2.0`. Its STM32 app template sorts the C library's assembly and
+  constants by member, so the F411's and the G474's clients built on Linux move `memcpy` before
+  `strlen` (and printf's padding tables) once, and a client built on Windows has the same layout
+  as one built on Linux.
+
+### Added
+
+- **ci:** `layout.yml` checks that the bootloader, its test apps and the client have the same
+  layout on every host and with every build tool, and that the linker scripts leave nothing to
+  the order of a toolchain archive's members (Embr's `layout.py`). The bootloader writes its
+  linker map (`embr_link_map()`); its bytes are unchanged.
 
 ### Fixed
 

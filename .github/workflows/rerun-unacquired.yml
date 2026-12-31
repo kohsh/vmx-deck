@@ -8,7 +8,7 @@ name: Rerun Unacquired Jobs
 # attempts. workflow_run always runs this file from main.
 on:
   workflow_run:
-    workflows: [ "macOS CI", "Ubuntu CI", "Windows CI", "Windows App CI", "Release" ]
+    workflows: [ "macOS CI", "Ubuntu CI", "Windows CI", "Windows App CI", "Release", "Layout" ]
     types: [ completed ]
 
 permissions:
