@@ -137,6 +137,13 @@ jobs:
           merge-multiple: true
           path: layouts
 
+      # No configure here, so no .embr/src: Embr at the pinned tag, for its layout.py.
+      - name: Embr at the pinned tag
+        shell: bash
+        run: |
+          tag=$(sed -n 's/^set(VMXDECK_EMBR_TAG "\(.*\)")$/\1/p' cmake/VmxDeckEmbr.cmake)
+          git clone -q --depth 1 --branch "$tag" https://github.com/kohsh/embr.git .embr/src
+
       - name: Compare each host with Linux
         shell: bash
         run: |
