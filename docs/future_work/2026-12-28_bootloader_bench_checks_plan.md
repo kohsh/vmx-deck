@@ -33,7 +33,7 @@ HW-02 and HW-03 passed on 2026-12-14. All of it is for the deck's Black Pill, wi
 | :-- | :-- | :-- | :-- |
 | HW-01 | Recovery: reach the ROM bootloader over USART1 and USB DFU | A USB-serial adapter on PA9/PA10 | |
 | HW-04 | Update from the Windows tray app, twice; no driver install | A Windows PC | |
-| HW-05, HW-06 | Pull the cable at the consent prompt, mid-upload, and during `FINISH` | | With a reset, not a cable pull or power cut (2026-12-30, 0.8.3; `halt; mww 0x2001FFC0 0 16; reset run` from OpenOCD): cut while erasing, the deck says no app (the design expects "update not finished") and the next update starts over; cut at 20, 50 and 90 % of the write and early in the verify, it says the update is unfinished and the next one resumes. Each ended with the app confirmed. A real cable pull or power cut, at the prompt, at 99 % and during `FINISH`: to do |
+| HW-05, HW-06 | Pull the cable at the consent prompt, mid-upload, and during `FINISH` | | With a reset, not a cable pull or power cut (2026-12-30, 0.8.3; `halt; mww 0x2001FFC0 0 16; reset run` from OpenOCD): cut while erasing, the deck says no app and the next update starts over, as the table of cuts in Embr's design (§4.5) has it; the HW-05 row left that case out, fixed in Embr on 2026-12-31; cut at 20, 50 and 90 % of the write and early in the verify, it says the update is unfinished and the next one resumes. Each ended with the app confirmed. A real cable pull or power cut, at the prompt, at 99 % and during `FINISH`: to do |
 | HW-07 | Hold the knob while plugging in: update mode, then back after 30 s | | Passed, 2026-12-30, 0.8.3 |
 | HW-08 | The hang test build: three resets, then update mode | The `HANG` test app, signed with the test key | |
 | HW-09 | Ten updates in a row | | |
