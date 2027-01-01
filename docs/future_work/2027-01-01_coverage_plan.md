@@ -30,7 +30,9 @@ And some tests skip in the coverage job: `Integration.WebMixer` (it needs the
 `web` preset built first, with Emscripten), `PortAccessTest` on Windows and as
 root, and the pseudo-terminal cases of `ClientHostTest` on Windows.
 
-**Target:** lines above 88 %, branches above 60 %, and the apps measured.
+Branches are counted as decisions in the source since 2027-01-01: GCC on Linux, without the exception paths it adds to calls or the branches it proves unreachable (macOS and Windows add lines only). The figures before that date counted about half exception paths; the targets below are on the new measure. On it, branches were at 62.7 % (4,790 of 7,639) when this measure started.
+
+**Target:** lines above 88 %, branches above 72 %, and the apps measured.
 
 ## Contents
 
@@ -207,7 +209,7 @@ several agents can take one each. Don't test `assert`s or unreachable
 `default:`s; mark them `// GCOVR_EXCL_LINE` with a reason only when they
 really can't run.
 
-Done when: branches above 60 % merged.
+Done when: branches above 72 % merged.
 
 ### D8. The host side of the Renode suites
 
