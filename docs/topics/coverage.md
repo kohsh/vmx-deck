@@ -51,7 +51,7 @@ On Linux or macOS, with gcovr installed (`python3 -m pip install gcovr`):
 cmake --preset host-coverage
 cmake --build --preset host-coverage
 ctest --preset host-coverage
-gcovr --root . --filter src/ --html-nested build/coverage/index.html build/host-coverage
+gcovr --root . --filter src/ --merge-lines --html-nested build/coverage/index.html build/host-coverage
 ```
 
 On macOS add `--gcov-executable "xcrun llvm-cov gcov"`.
