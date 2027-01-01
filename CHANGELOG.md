@@ -3,6 +3,15 @@
 What changed in each release of VMX Deck. Newest first; the downloads are on
 [GitHub Releases](https://github.com/kohsh/vmx-deck/releases).
 
+## 0.8.7 - 2026-12-31
+
+### Changed
+
+- **windows app:** The flyout slides up from behind the taskbar when it opens and drops back when
+  it closes, as the volume and network flyouts do, and it is acrylic from its first frame (it used
+  to show dark grey until it had the focus). With Windows' animation effects off, as over Remote
+  Desktop, it appears at once, as the system's own do.
+
 ## 0.8.6 - 2026-12-31
 
 ### Changed
