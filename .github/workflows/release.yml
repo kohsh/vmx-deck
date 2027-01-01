@@ -383,13 +383,19 @@ jobs:
       - name: Install Ninja
         run: sudo apt-get update && sudo apt-get install -y ninja-build libpulse-dev libx11-dev libxext-dev
 
+      # ESP-IDF's Python environment is named for the Python that made it, so its cache is kept
+      # for each one.
+      - name: The Python version
+        if: startsWith(matrix.board, 'esp32')
+        run: python3 -c 'import sys; print("PY_MINOR=%d.%d" % sys.version_info[:2])' >> "$GITHUB_ENV"
+
       - name: Cache ESP-IDF v5.4.5
         if: startsWith(matrix.board, 'esp32')
         id: cache-espidf
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .espidf
-          key: espidf-v5.4.5-esp32p4-esp32s3-${{ runner.os }}-${{ runner.arch }}-v1
+          key: espidf-v5.4.5-esp32p4-esp32s3-${{ runner.os }}-${{ runner.arch }}-py${{ env.PY_MINOR }}-v1
 
       - name: Install ESP-IDF v5.4.5
         if: startsWith(matrix.board, 'esp32') && steps.cache-espidf.outputs.cache-hit != 'true'

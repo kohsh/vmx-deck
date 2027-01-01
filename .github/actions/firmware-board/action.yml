@@ -40,6 +40,9 @@ runs:
         if [[ "$RUNNER_OS" == Windows ]]; then PY=python; else PY=python3; fi
         echo "PY=$PY" >> "$GITHUB_ENV"
         $PY -B tools/board/boards.py presets "${{ inputs.board }}" >> "$GITHUB_ENV"
+        # ESP-IDF's Python environment is named for the Python that made it
+        # (idf5.4_py3.14_env), so its cache is kept for each one.
+        $PY -c 'import sys; print("PY_MINOR=%d.%d" % sys.version_info[:2])' >> "$GITHUB_ENV"
 
     - name: Ensure Ninja is installed
       shell: bash
@@ -62,7 +65,7 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .espidf
-        key: espidf-v5.4.5-esp32p4-esp32s3-${{ runner.os }}-${{ runner.arch }}-v1
+        key: espidf-v5.4.5-esp32p4-esp32s3-${{ runner.os }}-${{ runner.arch }}-py${{ env.PY_MINOR }}-v1
 
     # Embr's workbench installer (Embr's Python, from sim/embr_paths.py):
     # ESP-IDF into .espidf/esp-idf, the ESP32-P4 and ESP32-S3 tools into
