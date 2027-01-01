@@ -4,7 +4,10 @@
 opens a flyout like the Windows 11 volume flyout: the output device, its
 master volume and every app playing on it, each with volume, mute (click its
 icon) and a live level meter, then the connections and links to Settings,
-**Add Device…** (the pairing code in a window of its own) and Quit. A network
+**Add Device…** (the pairing code in a window of its own) and Quit. Like
+the system's flyouts it slides up from behind the taskbar and drops back when
+it closes, in acrylic throughout, and just appears when Windows' animation
+effects are off (as over Remote Desktop). A network
 client waiting to be approved is listed with **Approve**, which pairs it
 without a code. A deck running older firmware than the app bundles
 (`firmware/` beside the executable, containing packages for all six supported

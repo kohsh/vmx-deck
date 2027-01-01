@@ -3,6 +3,7 @@
 
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -33,6 +34,21 @@ public sealed partial class FlyoutWindow : Window
     private bool _closing;
     private bool _pickingDevice;
     private DateTime _hiddenAt = DateTime.MinValue;
+    // The slide from the taskbar's edge (FlyoutSlide): where the window
+    // stands when open, where the work area ends, and the one under way.
+    private RectInt32 _openRect;
+    private int _clipBottom;
+    private Slide _slide;
+    private readonly OverlappedPresenter _presenter;
+    private bool _slideDrawn;
+    private readonly Stopwatch _slideClock = new();
+
+    private enum Slide
+    {
+        None,
+        Opening,
+        Closing,
+    }
 
     /// <summary>Builds the (hidden) flyout over <paramref name="model"/>.</summary>
     public FlyoutWindow(VmxDeckModel model, Action openSettings, Action addDevice, Action quit)
@@ -45,9 +61,9 @@ public sealed partial class FlyoutWindow : Window
         _panel = new MixerPanel(model);
 
         // Above other windows, as the system's own tray flyouts are.
-        var presenter = OverlappedPresenter.CreateForContextMenu();
-        presenter.IsAlwaysOnTop = true;
-        AppWindow.SetPresenter(presenter);
+        _presenter = OverlappedPresenter.CreateForContextMenu();
+        _presenter.IsAlwaysOnTop = true;
+        AppWindow.SetPresenter(_presenter);
         AppWindow.IsShownInSwitchers = false;
         AppWindow.Closing += (_, e) =>
         {
@@ -99,11 +115,13 @@ public sealed partial class FlyoutWindow : Window
     }
 
     /// <summary>Opens the flyout in the corner of the work area next to the
-    /// notification area, and starts its meters.</summary>
+    /// notification area, sliding up from the taskbar's edge when Windows
+    /// animates, and starts its meters.</summary>
     public void ShowNearTray()
     {
         _model.SetPeaksActive(true);
         _peakTimer.Start();
+        StartSlide(KeepOpen || !WindowChrome.AnimationsEnabled() ? Slide.None : Slide.Opening);
         PlaceNearTray();
         AppWindow.Show();
         Activate();
@@ -124,13 +142,24 @@ public sealed partial class FlyoutWindow : Window
         _hiddenAt = DateTime.UtcNow;
         _peakTimer.Stop();
         _model.SetPeaksActive(false);
-        AppWindow.Hide();
+        // Closed while still opening: it goes at once, rather than first
+        // jumping up to slide back down.
+        if (AppWindow.IsVisible && _slide == Slide.None && !KeepOpen && WindowChrome.AnimationsEnabled())
+        {
+            StartSlide(Slide.Closing);
+        }
+        else
+        {
+            StartSlide(Slide.None);
+            AppWindow.Hide();
+        }
     }
 
     /// <summary>Closes the window when the app quits.</summary>
     public void CloseForGood()
     {
         _closing = true;
+        StartSlide(Slide.None);
         _peakTimer.Stop();
         _model.PropertyChanged -= OnModelChanged;
         _panel.Dispose();
@@ -149,11 +178,77 @@ public sealed partial class FlyoutWindow : Window
         var edge = (int)Math.Round(EdgeDip * scale);
         // Windows keeps the tray at the end of the taskbar: bottom right for
         // the usual taskbar, and the work area already leaves the taskbar out.
-        AppWindow.MoveAndResize(new RectInt32(
+        _openRect = new RectInt32(
             area.X + area.Width - width - edge,
             area.Y + area.Height - height - edge,
             width,
-            height));
+            height);
+        _clipBottom = area.Y + area.Height;
+        PlaceAt(SlideFraction());
+    }
+
+    // Starts, or stops, a slide: each frame then moves the window.
+    private void StartSlide(Slide slide)
+    {
+        if (_slide == Slide.None && slide != Slide.None)
+        {
+            CompositionTarget.Rendering += OnRendering;
+        }
+        else if (_slide != Slide.None && slide == Slide.None)
+        {
+            CompositionTarget.Rendering -= OnRendering;
+        }
+        _slide = slide;
+        _slideDrawn = false;
+        _slideClock.Restart();
+    }
+
+    // How far down from the open place the window is: 0 open, 1 hidden.
+    // Until the slide's first frame its clock hasn't started: it stays where
+    // it begins.
+    private double SlideFraction() => _slide switch
+    {
+        Slide.Opening => _slideDrawn ? FlyoutSlide.Opening(_slideClock.Elapsed) : 1.0,
+        Slide.Closing => _slideDrawn ? FlyoutSlide.Closing(_slideClock.Elapsed) : 0.0,
+        _ => 0.0,
+    };
+
+    private void OnRendering(object? sender, object e)
+    {
+        // Time the slide from its first frame: the first one after a cold
+        // start can take longer than the whole slide.
+        if (!_slideDrawn)
+        {
+            _slideDrawn = true;
+            _slideClock.Restart();
+        }
+        var fraction = SlideFraction();
+        PlaceAt(fraction);
+        if (_slide == Slide.Opening && fraction <= 0.0)
+        {
+            StartSlide(Slide.None);
+        }
+        else if (_slide == Slide.Closing && fraction >= 1.0)
+        {
+            StartSlide(Slide.None);
+            AppWindow.Hide();
+        }
+    }
+
+    // Puts the window fraction of the way down to the taskbar's edge. While
+    // it slides it isn't always on top, so the taskbar (which is) covers what
+    // is below its edge, as if the flyout came out from behind it. The window
+    // keeps its size and has no region: either would cost frames of its
+    // acrylic backdrop.
+    private void PlaceAt(double fraction)
+    {
+        var top = FlyoutSlide.Top(_openRect.Y, _clipBottom, fraction);
+        var onTop = fraction <= 0.0;
+        if (_presenter.IsAlwaysOnTop != onTop)
+        {
+            _presenter.IsAlwaysOnTop = onTop;
+        }
+        AppWindow.MoveAndResize(new RectInt32(_openRect.X, top, _openRect.Width, _openRect.Height));
     }
 
     private void OnActivated(object sender, WindowActivatedEventArgs args)

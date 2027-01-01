@@ -21,6 +21,7 @@ internal static class WindowChrome
 {
     private const int DwmwaWindowCornerPreference = 33;
     private const int DwmwcpRound = 2;
+    private const uint SpiGetClientAreaAnimation = 0x1042;
 
     /// <summary>Gives <paramref name="window"/> the best backdrop this
     /// Windows offers; with none, <paramref name="root"/> gets the theme's
@@ -71,6 +72,18 @@ internal static class WindowChrome
         var dpi = GetDpiForWindow(hwnd);
         return dpi == 0 ? 1.0 : dpi / 96.0;
     }
+
+    /// <summary>True if Windows animates its own windows and controls: the
+    /// "Animation effects" setting, which Remote Desktop turns off.</summary>
+    public static bool AnimationsEnabled()
+    {
+        var enabled = 1;
+        return !SystemParametersInfo(SpiGetClientAreaAnimation, 0, ref enabled, 0) || enabled != 0;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SystemParametersInfo(uint action, uint param, ref int value, uint winIni);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);
