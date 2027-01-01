@@ -8,6 +8,8 @@ the platform files (`_windows.cpp`, `_macos.cpp`, `_linux.cpp`) are measured by
 the runners that build them. It browses by folder, down to each file's source
 with syntax highlighting, covered lines in green and missed ones in red.
 
+Branch coverage counts decisions in the source: it comes from GCC on Linux, without the exception paths GCC adds to calls (gcovr `--exclude-throw-branches`) or the branches it proves unreachable. Apple's gcov doesn't mark exception paths, so macOS, like Windows, adds lines only.
+
 ## When It Runs
 
 The [Coverage workflow](https://github.com/kohsh/vmx-deck/actions/workflows/coverage.yml)
