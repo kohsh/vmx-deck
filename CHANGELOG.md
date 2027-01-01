@@ -21,6 +21,9 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
 
 ### Fixed
 
+- **windows app:** Quit can no longer leave a process behind with no tray icon or window, which
+  kept every later launch from opening: the app releases its single-instance lock before it stops
+  the audio backend, and ends itself if stopping takes more than 10 s.
 - **bootloader:** The STM32 bootloader's script places the C library's and libgcc's assembly
   (`memcpy`, `strlen`) sorted by member. It kept the order of `libc.a`'s members, which
   differs between Arm's Linux and Windows packages of the same toolchain, so a bootloader built
