@@ -22,6 +22,7 @@ EXPECTED = [
     "project_topics.html",
     "project_targets.html",
     "topic_architecture.html",
+    "topic_coverage.html",
     "target_src_server.html",
     "macos_menu_bar.png",
     "group__vmxdeck__wire__protocol.html",
