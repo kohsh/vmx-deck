@@ -120,7 +120,9 @@ jobs:
           cmake --build --preset host-debug
 
       # Only the build's own modules are instrumented (not ctest, Python or the
-      # runtime), and only sources under the checkout are reported.
+      # runtime), and only sources under the checkout are reported. One test at
+      # a time: OpenCppCoverage sets up every test's process on its own, and
+      # some 200 of them at once ran past their time limits.
       - name: Test under OpenCppCoverage (host-debug)
         id: test
         shell: pwsh
@@ -129,7 +131,7 @@ jobs:
           OpenCppCoverage.exe --quiet --cover_children `
             --modules "$root\build" --sources "$root\src" `
             --export_type "cobertura:coverage-windows-raw.xml" `
-            -- ctest --preset host-debug
+            -- ctest --preset host-debug --parallel 1
           if ($LASTEXITCODE -ne 0) { Add-Content $env:GITHUB_OUTPUT "failed=true" }
           exit 0
 
