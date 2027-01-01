@@ -21,8 +21,9 @@ public sealed class VmxDeckCoreTests : IDisposable
 
     public void Dispose() => _core.Dispose();
 
-    /// <summary>Settings that start nothing but the mixer.</summary>
-    private static Settings Quiet() => new() { SerialEnabled = false };
+    /// <summary>Settings that start nothing but the mixer: no serial port,
+    /// and no web mixer, whose default port (8080) a running VMX Deck holds.</summary>
+    private static Settings Quiet() => new() { SerialEnabled = false, WebEnabled = false };
 
     /// <summary>Polls <paramref name="done"/> for up to three seconds.</summary>
     private static bool WaitUntil(Func<bool> done)
