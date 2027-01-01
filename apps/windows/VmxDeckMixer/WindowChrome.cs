@@ -34,7 +34,7 @@ internal static class WindowChrome
         }
         if (DesktopAcrylicController.IsSupported())
         {
-            window.SystemBackdrop = new DesktopAcrylicBackdrop();
+            window.SystemBackdrop = kind == BackdropKind.Flyout ? new FlyoutAcrylicBackdrop() : new DesktopAcrylicBackdrop();
             return true;
         }
         if (root is Microsoft.UI.Xaml.Controls.Panel panel
