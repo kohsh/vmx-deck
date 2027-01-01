@@ -24,6 +24,9 @@ public partial class App : Application
     private FlyoutWindow? _flyout;
     private SettingsWindow? _settingsWindow;
     private AddDeviceWindow? _addDeviceWindow;
+    // Armed by Quit and kept until the process ends: Exit() only asks the app to stop.
+    private ShutdownWatchdog? _quitWatchdog;
+    private static readonly TimeSpan QuitTimeout = TimeSpan.FromSeconds(10);
 
     /// <summary>Creates the app.</summary>
     public App()
@@ -141,15 +144,25 @@ public partial class App : Application
 
     private void Quit()
     {
+        // Let the next launch start at once, even if stopping the audio below
+        // hangs; and if it does, end the process rather than leave one with
+        // no tray icon or window.
+        _instance?.Dispose();
+        _instance = null;
+        _quitWatchdog ??= new ShutdownWatchdog(QuitTimeout, () =>
+        {
+            CrashLog.WriteLine($"Quit took longer than {QuitTimeout.TotalSeconds} s; ending the process");
+            Environment.Exit(1);
+        });
         _addDeviceWindow?.Close();
         _settingsWindow?.Close();
         _flyout?.CloseForGood();
         _tray?.Dispose();
         _model?.Stop();
         _model?.Dispose();
-        _instance?.Dispose();
         Exit();
     }
+
 
     private bool HasFlag(string flag) => _args.Contains(flag, StringComparer.OrdinalIgnoreCase);
 
