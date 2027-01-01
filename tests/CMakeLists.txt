@@ -259,6 +259,11 @@ if (Python3_FOUND)
     COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/test_boards.py
   )
   set_tests_properties(Tools.Boards PROPERTIES LABELS "unit" TIMEOUT 30)
+  add_test(
+    NAME Tools.CoverageReport
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/test_coverage_report.py
+  )
+  set_tests_properties(Tools.CoverageReport PROPERTIES LABELS "unit" TIMEOUT 30)
 endif()
 
 # The web mixer page against a real `server --web` (Node 22+ plays the

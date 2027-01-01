@@ -1,0 +1,57 @@
+# Code Coverage
+
+**[Open the coverage report](https://kohsh.github.io/vmx-deck/coverage/)**
+
+The report shows which lines of `src/` the host tests run, merged from Linux,
+macOS and Windows: a line counts as covered if a test ran it on any of them, so
+the platform files (`_windows.cpp`, `_macos.cpp`, `_linux.cpp`) are measured by
+the runners that build them. It browses by folder, down to each file's source
+with syntax highlighting, covered lines in green and missed ones in red.
+
+## When It Runs
+
+The [Coverage workflow](https://github.com/kohsh/vmx-deck/actions/workflows/coverage.yml)
+(`.github/workflows/coverage.yml`) runs every Monday, and by hand; never on
+every commit or pull request. A pull request runs it only when it changes the
+coverage tooling itself, and then publishes nothing. To run it now, use **Run
+workflow** on that page, or:
+
+```console
+gh workflow run coverage.yml -R kohsh/vmx-deck
+```
+
+When it finishes on `main` it deploys the docs, which take the newest report
+(the [Docs workflow](https://github.com/kohsh/vmx-deck/actions/workflows/docs.yml)
+does so on every deploy). The report's title names the platforms it has and the
+commit it measured. A platform whose tests fail still adds its coverage, and
+the run fails so that the failure is seen.
+
+## How It Is Measured
+
+| Platform | Build | Tool |
+| :-- | :-- | :-- |
+| Linux (`ubuntu-latest`) | `host-coverage`: GCC with `--coverage` | gcovr, to JSON |
+| macOS (`macos-26`) | `host-coverage`: Apple Clang with `--coverage` | gcovr with `xcrun llvm-cov gcov`, to JSON |
+| Windows (`windows-latest`) | `host-debug`: the MSVC build CI ships | OpenCppCoverage, to Cobertura; `tools/coverage/coverage_report.py` makes its paths relative to the repository |
+
+A last job merges them with gcovr into the HTML report, a Cobertura file
+(`coverage.xml`) and a summary (`summary.json`), kept as the run's
+`coverage-html` artifact for 90 days.
+
+Only files a host build compiles appear: code built only for the deck (the
+board packages, the firmware's tasks) isn't in the report, and neither are the
+tests, fetched dependencies such as Embr and VMX (each has its own report), or
+the apps' C# and Swift.
+
+## Measuring Locally
+
+On Linux or macOS, with gcovr installed (`python3 -m pip install gcovr`):
+
+```console
+cmake --preset host-coverage
+cmake --build --preset host-coverage
+ctest --preset host-coverage
+gcovr --root . --filter src/ --html-nested build/coverage/index.html build/host-coverage
+```
+
+On macOS add `--gcov-executable "xcrun llvm-cov gcov"`.

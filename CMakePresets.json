@@ -50,6 +50,20 @@
       }
     },
     {
+      "name": "host-coverage",
+      "inherits": "host-base",
+      "displayName": "Host Coverage (GCC or Clang; Server + Test Client + Tests)",
+      "description": "Line coverage of the host tests, read by gcovr: the weekly Coverage workflow's Linux and macOS builds. Windows measures host-debug with OpenCppCoverage.",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_C_FLAGS": "--coverage -O0 -g",
+        "CMAKE_CXX_FLAGS": "--coverage -O0 -g",
+        "CMAKE_EXE_LINKER_FLAGS": "--coverage",
+        "CMAKE_SHARED_LINKER_FLAGS": "--coverage",
+        "CMAKE_MODULE_LINKER_FLAGS": "--coverage"
+      }
+    },
+    {
       "name": "host-tsan",
       "inherits": "host-base",
       "displayName": "Host TSan (Server + Test Client + Tests)",
@@ -206,6 +220,7 @@
     { "name": "host-release", "configurePreset": "host-release", "configuration": "Release" },
     { "name": "host-asan", "configurePreset": "host-asan" },
     { "name": "host-tsan", "configurePreset": "host-tsan" },
+    { "name": "host-coverage", "configurePreset": "host-coverage" },
     { "name": "host-fuzz", "configurePreset": "host-fuzz", "configuration": "Debug" },
     { "name": "firmware-debug", "configurePreset": "firmware-debug", "configuration": "Debug" },
     {
@@ -299,6 +314,12 @@
       "inherits": "test-base",
       "configurePreset": "host-tsan",
       "execution": { "jobs": 4 }
+    },
+    {
+      "name": "host-coverage",
+      "inherits": "test-base",
+      "configurePreset": "host-coverage",
+      "execution": { "jobs": 0 }
     },
     { "name": "web", "inherits": "test-base", "configurePreset": "web" },
     { "name": "macos-app", "inherits": "test-base", "configurePreset": "macos-app" },
