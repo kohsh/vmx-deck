@@ -7,6 +7,9 @@ What changed in each release of VMX Deck. Newest first; the downloads are on
 
 ### Changed
 
+- **deps:** Update to VMX `v0.6.2`, which fixes a deadlock on Windows: when an output went away
+  (a monitor's HDMI audio or a USB device on waking, say), the device list stopped changing,
+  sometimes empty, and Quit hung. Native Windows volume controls were unaffected.
 - **deps:** Update to Embr `v5.2.0`. Its STM32 app template sorts the C library's assembly and
   constants by member, so the F411's and the G474's clients built on Linux move `memcpy` before
   `strlen` (and printf's padding tables) once, and a client built on Windows has the same layout
