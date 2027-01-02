@@ -4,13 +4,15 @@
 gcovr writes each platform's results with paths relative to the repository and
 merges them into one HTML report. Three things it needs help with:
 
-  relative   OpenCppCoverage (Windows) writes Cobertura XML with absolute paths
-             (D:\\a\\repo\\repo\\src\\x.cpp) and covers every file a module
-             touched. This rewrites each path relative to the checkout, with
-             forward slashes, and keeps only the files under --include. With
-             --code-lines (gcovr JSON from the other platforms), a file those
-             measured keeps only the lines they count as code: MSVC also counts
-             braces and declarations, which would show as missed lines.
+  relative   OpenCppCoverage and .NET's Microsoft.CodeCoverage (Windows) write
+             Cobertura XML with absolute paths (D:\\a\\repo\\repo\\src\\x.cpp),
+             and Microsoft.CodeCoverage omits <sources>. This rewrites each
+             path relative to the checkout, with forward slashes, records
+             <sources>, keeps only the files under --include (and not
+             --exclude), and optionally appends extra Cobertura files (--add).
+             With --code-lines (gcovr JSON from the other platforms), a file
+             those measured keeps only the lines they count as code: MSVC also
+             counts braces and declarations, which would show as missed lines.
 
   placeholder
              Writes the page the docs site serves at coverage/ until the first
@@ -23,8 +25,8 @@ merges them into one HTML report. Three things it needs help with:
              emits a non-failing workflow warning when total lines drop by more
              than 1 point.
 
-  python3 tools/coverage/coverage_report.py relative IN.xml OUT.xml --root DIR --include src/ [--exclude P] [--source DIR]
-                                               [--code-lines JSON ...]
+  python3 tools/coverage/coverage_report.py relative IN.xml OUT.xml --root DIR --include src/ [--add EXTRA.xml ...]
+                                               [--exclude P] [--source DIR] [--code-lines JSON ...]
   python3 tools/coverage/coverage_report.py placeholder DIR
   python3 tools/coverage/coverage_report.py compare CURRENT.json [PREVIOUS.json] [--summary FILE] [--github-warning]
 """
@@ -81,20 +83,15 @@ def code_lines(tracefiles: list[Path]) -> dict[str, set[int]]:
     return lines
 
 
-def make_relative(
-    src: Path,
-    dst: Path,
+def _rewrite_tree(
+    top: ET.Element,
     root: str,
     include: list[str],
     exclude: list[str],
-    source_dir: str = ".",
     code: dict[str, set[int]] | None = None,
 ) -> int:
-    """Rewrites a Cobertura file's paths relative to @p root, and its source
-    directory to @p source_dir; returns how many files it kept. A file in
-    @p code keeps only the lines listed there."""
-    tree = ET.parse(src)
-    top = tree.getroot()
+    """Rewrites one Cobertura document's paths relative to @p root and drops
+    excluded classes; returns how many classes it kept."""
     sources = [s.text or "" for s in top.iter("source")]
     kept = 0
     for packages in top.iter("packages"):
@@ -114,7 +111,42 @@ def make_relative(
                 kept += 1
             if classes is None or len(classes) == 0:
                 packages.remove(package)
-    for holder in top.iter("sources"):
+    return kept
+
+
+def make_relative(
+    src: Path,
+    dst: Path,
+    root: str,
+    include: list[str],
+    exclude: list[str],
+    source_dir: str = ".",
+    code: dict[str, set[int]] | None = None,
+    extra: list[Path] | None = None,
+) -> int:
+    """Rewrites a Cobertura file's paths relative to @p root, and its source
+    directory to @p source_dir (creating <sources> when absent, as .NET's
+    Microsoft.CodeCoverage omits it); returns how many files it kept. A file in
+    @p code keeps only the lines listed there. Any files in @p extra are
+    rewritten with their own sources and appended."""
+    tree = ET.parse(src)
+    top = tree.getroot()
+    kept = _rewrite_tree(top, root, include, exclude, code)
+    if extra:
+        packages = top.find("packages")
+        if packages is None:
+            packages = ET.SubElement(top, "packages")
+        for extra_src in extra:
+            extra_top = ET.parse(extra_src).getroot()
+            kept += _rewrite_tree(extra_top, root, include, exclude, code)
+            for extra_packages in extra_top.iter("packages"):
+                for package in list(extra_packages):
+                    packages.append(package)
+    holders = list(top.iter("sources"))
+    if not holders:
+        holders = [ET.Element("sources")]
+        top.insert(0, holders[0])
+    for holder in holders:
         for source in list(holder):
             holder.remove(source)
         ET.SubElement(holder, "source").text = source_dir
@@ -396,6 +428,13 @@ def main(argv: list[str]) -> int:
         "--source", default=".", help="the source directory to record (gcovr joins it to each path: give the checkout's)"
     )
     rel.add_argument(
+        "--add",
+        action="append",
+        default=[],
+        type=Path,
+        help="additional Cobertura file to rewrite and append into the output",
+    )
+    rel.add_argument(
         "--code-lines",
         action="append",
         default=[],
@@ -440,7 +479,9 @@ def main(argv: list[str]) -> int:
 
     if args.command == "relative":
         code = code_lines(args.code_lines) if args.code_lines else None
-        kept = make_relative(args.input, args.output, args.root, args.include, args.exclude, args.source, code)
+        kept = make_relative(
+            args.input, args.output, args.root, args.include, args.exclude, args.source, code, args.add
+        )
         print(f"{args.output}: {kept} files")
         if kept == 0:
             print("error: no file is under the included paths", file=sys.stderr)

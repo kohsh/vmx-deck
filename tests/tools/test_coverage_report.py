@@ -104,6 +104,94 @@ class MakeRelativeTest(unittest.TestCase):
             }
         self.assertEqual(lines, {"src/a.h": [4, 9], "src/b_windows.cpp": [1]})
 
+    def test_missing_sources_element_is_created(self) -> None:
+        xml = (
+            '<?xml version="1.0"?><coverage><packages><package name="VmxDeckKit"><classes>'
+            r'<class name="VmxDeck.Kit.FlyoutSlide" filename="D:\a\repo\repo\apps\windows\VmxDeckKit\FlyoutSlide.cs">'
+            '<lines><line number="10" hits="1"/></lines></class>'
+            r'<class name="VmxDeck.Kit.Tests.FlyoutSlideTests" filename="D:\a\repo\repo\apps\windows\VmxDeckKit.Tests\FlyoutSlideTests.cs">'
+            '<lines><line number="11" hits="1"/></lines></class>'
+            "</classes></package></packages></coverage>"
+        )
+        kept, files, sources = self.rewrite(
+            xml,
+            r"D:\a\repo\repo",
+            include=["apps/windows/"],
+            exclude=[r"apps/windows/.*\.Tests/"],
+            source="/home/runner/work/repo/repo",
+        )
+        self.assertEqual(kept, 1)
+        self.assertEqual(files, ["apps/windows/VmxDeckKit/FlyoutSlide.cs"])
+        self.assertEqual(sources, ["/home/runner/work/repo/repo"])
+
+    def test_add_combines_multiple_cobertura_files(self) -> None:
+        bridge = (
+            '<?xml version="1.0"?><coverage><packages><package name="VmxDeckBridge"><classes>'
+            r'<class name="Utf8" filename="D:\a\repo\repo\apps\windows\VmxDeckBridge\Utf8.cpp">'
+            '<lines><line number="16" hits="1"/></lines></class>'
+            "</classes></package></packages></coverage>"
+        )
+        kit = (
+            '<?xml version="1.0"?><coverage><packages><package name="VmxDeckKit"><classes>'
+            r'<class name="FlyoutSlide" filename="D:\a\repo\repo\apps\windows\VmxDeckKit\FlyoutSlide.cs">'
+            '<lines><line number="10" hits="1"/></lines></class>'
+            r'<class name="FlyoutSlideTests" filename="D:\a\repo\repo\apps\windows\VmxDeckKit.Tests\FlyoutSlideTests.cs">'
+            '<lines><line number="11" hits="1"/></lines></class>'
+            "</classes></package></packages></coverage>"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            bridge_path = Path(tmp) / "bridge.xml"
+            kit_path = Path(tmp) / "kit.xml"
+            out_path = Path(tmp) / "out.xml"
+            bridge_path.write_text(bridge, encoding="utf-8")
+            kit_path.write_text(kit, encoding="utf-8")
+            rc = coverage_report.main(
+                [
+                    "relative",
+                    str(bridge_path),
+                    str(out_path),
+                    "--add",
+                    str(kit_path),
+                    "--root",
+                    r"D:\a\repo\repo",
+                    "--include",
+                    "apps/windows/",
+                    "--exclude",
+                    r"apps/windows/.*\.Tests/",
+                ]
+            )
+            self.assertEqual(rc, 0)
+            top = ET.parse(out_path).getroot()
+            self.assertEqual(
+                [c.get("filename") for c in top.iter("class")],
+                [
+                    "apps/windows/VmxDeckBridge/Utf8.cpp",
+                    "apps/windows/VmxDeckKit/FlyoutSlide.cs",
+                ],
+            )
+            self.assertEqual([s.text for s in top.iter("source")], ["."])
+
+    def test_add_keeps_extra_files_when_primary_filters_empty(self) -> None:
+        only_tests = cobertura(["."], ["apps/windows/VmxDeckBridge.Tests/T.cs"])
+        kit = cobertura(["D:"], [r"\repo\apps\windows\VmxDeckKit\FlyoutSlide.cs"])
+        with tempfile.TemporaryDirectory() as tmp:
+            p1, p2, out = Path(tmp) / "p1.xml", Path(tmp) / "p2.xml", Path(tmp) / "out.xml"
+            p1.write_text(only_tests, encoding="utf-8")
+            p2.write_text(kit, encoding="utf-8")
+            kept = coverage_report.make_relative(
+                p1,
+                out,
+                r"D:\repo",
+                ["apps/windows/"],
+                [r"apps/windows/.*\.Tests/"],
+                "/checkout",
+                extra=[p2],
+            )
+            top = ET.parse(out).getroot()
+            self.assertEqual(kept, 1)
+            self.assertEqual([c.get("filename") for c in top.iter("class")], ["apps/windows/VmxDeckKit/FlyoutSlide.cs"])
+            self.assertEqual([s.text for s in top.iter("source")], ["/checkout"])
+
     def test_code_lines_read_gcovr_json(self) -> None:
         trace = {"files": [{"file": "src/a.c", "lines": [
             {"line_number": 2, "count": 1}, {"line_number": 5, "count": 0, "gcovr/noncode": True}]}]}
