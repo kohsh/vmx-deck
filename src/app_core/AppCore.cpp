@@ -698,6 +698,10 @@ AppCore::cancelPairing() noexcept
 std::string
 AppCore::hostKeyFingerprint() const noexcept
 {
+    if (!m_pImpl)
+    {
+        return {};
+    }
     try
     {
         const std::scoped_lock lock(m_pImpl->mutex);
