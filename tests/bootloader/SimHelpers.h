@@ -1,13 +1,12 @@
 /**
  * @file SimHelpers.h
- * @brief Packages and update runs for the simulator tests.
+ * @brief The deck on Embr's simulated board (`embr::boot_sim`): its layout,
+ *        board ID and app bodies, packages and update runs.
  */
 #pragma once
 
-/* ==== Application Includes ================================================ */
-#include "SimDevice.h"
-
 /* ==== Library Includes ==================================================== */
+#include <embr/boot/sim/SimDevice.h>
 #include <embr/boot/update/PackageBuilder.h>
 #include <embr/boot/update/Updater.h>
 #include <vmxdeck/bootloader_board/bl_board.h>
@@ -17,6 +16,10 @@
 
 namespace vmxdeck::bltest
 {
+
+using embr::boot::sim::AppKind;
+using embr::boot::sim::SimDevice;
+using embr::boot::sim::SimTransport;
 
 namespace fu = embr::boot;
 
@@ -41,7 +44,9 @@ deviceOptions(
 )
 {
     SimDevice::Options options;
-    options.seed = seed;
+    options.seed    = seed;
+    options.pLayout = vmxDeckBlBoardLayout();
+    options.boardId = VMXDECK_BL_BOARD_ID;
     options.keys.emplace_back(0, testKey().publicKey);
     return options;
 }
@@ -62,7 +67,11 @@ makePackage(
     info.loadAddress = VMXDECK_BL_APP_LOAD_ADDRESS;
     info.version     = version;
     return fu::PackageBuilder::build(
-        makeAppBody(bodySize, kind, salt), info, key, keyId
+        embr::boot::sim::makeAppBody(
+            bodySize, kind, salt, VMXDECK_BL_APP_LOAD_ADDRESS,
+            VMXDECK_BL_RAM_START
+        ),
+        info, key, keyId
     );
 }
 

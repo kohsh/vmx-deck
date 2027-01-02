@@ -8,7 +8,9 @@ bootloader host integration tests:
 - `DeckFirmwareUpdateTest` / `DeckFirmwareUpdateNames`: VMX Deck's `VXD-` /
   `VXB-` identity and busy hint wired into
   [Embr Boot Update](https://github.com/kohsh/embr/blob/main/src/boot/update/README.md)'s
-  `DeviceUpdater`, against the deck's board layout on `sim/SimDevice`
+  `DeviceUpdater`, against the deck's board layout on Embr's simulated board
+  (`embr::boot_sim`; `SimHelpers.h` gives it the deck's layout, board ID and
+  app bodies)
 - `ClientHostFirmwareUpdate` (D08): `ClientHost::updateFirmware()` pausing the
   serial source, updating the simulated deck, and resuming
 

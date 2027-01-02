@@ -9,7 +9,7 @@
  */
 
 /* ==== Application Includes ================================================ */
-#include "sim/SimHelpers.h"
+#include "SimHelpers.h"
 
 /* ==== Library Includes ==================================================== */
 #include <gtest/gtest.h>
