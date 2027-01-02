@@ -32,7 +32,7 @@ the run fails so that the failure is seen.
 
 | Platform | Build | Tool |
 | :-- | :-- | :-- |
-| Linux (`ubuntu-latest`) | `host-coverage`: GCC with `--coverage` | gcovr, to JSON |
+| Linux (`ubuntu-latest`) | `host-coverage`: GCC with `--coverage`, including the host `server` driven by the Renode full-ELF e2e (`sim/renode/run_e2e.py`) and bootloader e2e (`sim/renode/run_bootloader_e2e.py`) on the emulated Black Pill | gcovr, to JSON |
 | macOS (`macos-26`) | `host-coverage`: Apple Clang with `--coverage` | gcovr with `xcrun llvm-cov gcov`, to JSON |
 | Windows (`windows-latest`) | `host-debug`: the MSVC build CI ships | OpenCppCoverage, to Cobertura; `tools/coverage/coverage_report.py` makes its paths relative to the repository |
 
@@ -41,7 +41,8 @@ A last job merges them with gcovr into the HTML report, a Cobertura file
 `coverage-html` artifact for 90 days.
 
 Only files a host build compiles appear: code built only for the deck (the
-board packages, the firmware's tasks) isn't in the report, and neither are the
+board packages, the firmware's tasks — including the emulated firmware the
+Renode suites run) isn't in the report, and neither are the
 tests, fetched dependencies such as Embr and VMX (each has its own report), or
 the apps' C# and Swift.
 

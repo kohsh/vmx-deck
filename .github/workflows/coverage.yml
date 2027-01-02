@@ -79,6 +79,81 @@ jobs:
         id: test
         run: ctest --preset host-coverage || echo "failed=true" >> "$GITHUB_OUTPUT"
 
+      # The full-ELF Renode e2e and the bootloader e2e drive the coverage-built
+      # server (and server --update-firmware) against the emulated Black Pill
+      # firmware; the firmware isn't measured, and server's counters join the
+      # host-test run above.
+      - name: Cache Renode v1.17.1 portable runtime
+        if: runner.os == 'Linux'
+        id: cache-renode
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .renode-portable
+          key: renode-1.17.1-${{ runner.os }}-${{ runner.arch }}-portable-v1
+
+      - name: Install Renode v1.17.1 portable runtime (Linux)
+        if: runner.os == 'Linux' && steps.cache-renode.outputs.cache-hit != 'true'
+        run: |
+          curl -fSL -o /tmp/renode-portable.tar.gz \
+            https://github.com/renode/renode/releases/download/v1.17.1/renode-1.17.1.linux-portable.tar.gz
+          mkdir -p .renode-portable
+          tar -xzf /tmp/renode-portable.tar.gz --strip-components=1 -C .renode-portable
+          rm -f /tmp/renode-portable.tar.gz
+
+      # Build the Black Pill firmware (not measured) for the Renode suites:
+      # firmware-debug fetches the pinned Arm GNU Toolchain and SDKs via
+      # FetchContent, and firmware-release reuses those downloads.
+      - name: Build firmware (stm32f411ce_blackpill, for Renode)
+        if: runner.os == 'Linux'
+        run: |
+          export CMAKE_BUILD_PARALLEL_LEVEL="$(nproc)"
+          cmake --preset firmware-debug
+          cmake --build --preset firmware-debug --target client
+
+          cache="build/firmware-debug/CMakeCache.txt"
+          for var in STM32_TOOLCHAIN_PATH EMBR_ARM_TOOLCHAIN_PATH; do
+            val=$(sed -n "s/^${var}:[A-Z]*=//p" "$cache")
+            if [[ -n "$val" ]]; then
+              export "${var}=${val}"
+            fi
+          done
+          deps=$(sed -n 's/^FETCHCONTENT_BASE_DIR:[A-Z]*=//p' "$cache")
+          reuse_args=()
+          if [[ -n "$deps" && -d "$deps" ]]; then
+            for dir in "$deps"/*-src; do
+              [[ -d "$dir" ]] || continue
+              dep=$(basename "$dir" -src)
+              name=$(echo "$dep" | tr '[:lower:]' '[:upper:]')
+              reuse_args+=( "-DFETCHCONTENT_SOURCE_DIR_${name}=$dir" )
+            done
+          fi
+          cmake --preset firmware-release "${reuse_args[@]}"
+          cmake --build --preset firmware-release
+
+      - name: Test (Renode e2e)
+        if: runner.os == 'Linux'
+        id: renode-e2e
+        run: |
+          python sim/renode/run_e2e.py \
+            --board stm32f411ce_blackpill \
+            --client-bin build/firmware-debug/src/client/client.bin \
+            --bootloader-elf build/firmware-release/src/bootloader/firmware/bootloader/vmxdeck_bootloader.elf \
+            --fwtool build/host-coverage/_embr/src/boot/tool/embr_boot_tool \
+            --server build/host-coverage/src/server/server \
+            || echo "failed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Test (Renode bootloader e2e)
+        if: runner.os == 'Linux'
+        id: renode-bootloader-e2e
+        run: |
+          python sim/renode/run_bootloader_e2e.py \
+            --board stm32f411ce_blackpill \
+            --firmware-dir build/firmware-release/src/bootloader/firmware \
+            --client-bin build/firmware-release/src/client/client.bin \
+            --fwtool build/host-coverage/_embr/src/boot/tool/embr_boot_tool \
+            --server build/host-coverage/src/server/server \
+            || echo "failed=true" >> "$GITHUB_OUTPUT"
+
       # A count above 2^32 can be real (a hot loop in a long test), not
       # the corruption gcovr guards against: the preset's counters are atomic,
       # and a negative count still fails.
@@ -99,9 +174,12 @@ jobs:
           retention-days: 7
 
       - name: Fail if a test failed
-        if: steps.test.outputs.failed == 'true'
+        if: >-
+          steps.test.outputs.failed == 'true' ||
+          steps.renode-e2e.outputs.failed == 'true' ||
+          steps.renode-bootloader-e2e.outputs.failed == 'true'
         run: |
-          echo "::error::A host test failed in the coverage build; its coverage is in the report"
+          echo "::error::A host test or Renode suite failed in the coverage build; its coverage is in the report"
           exit 1
 
   # Windows: the MSVC build CI ships (host-debug), run under OpenCppCoverage,
