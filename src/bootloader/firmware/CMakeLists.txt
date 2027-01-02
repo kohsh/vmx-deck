@@ -7,7 +7,7 @@
 # higher one, once per release (docs/topics/releasing.md, "The Bootloader's Version").
 set(VMXDECK_BL_VERSION_MAJOR 0)
 set(VMXDECK_BL_VERSION_MINOR 1)
-set(VMXDECK_BL_VERSION_PATCH 1)
+set(VMXDECK_BL_VERSION_PATCH 2)
 
 option(VMXDECK_BL_DISPLAY
   "The bootloader shows its status on the deck's LCD (embr::boot_port_stm32f4_display)" ON)
