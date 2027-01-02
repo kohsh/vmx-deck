@@ -228,3 +228,139 @@ TEST(
     EXPECT_EQ(dec.frame.framesOk, 0U);
     EXPECT_TRUE(ctx.packets.empty());
 }
+
+TEST(
+    FrameTest,
+    EncodeRejectsOutOfRangeLengthAndInvalidArgs
+)
+{
+    const auto validPacket = makeDummyPacket(40U, 4U);
+    std::array<uint8_t, VMXDECK_MAX_ENCODED_FRAME_SIZE> frame{};
+    size_t                                              frameLen = 0U;
+
+    // Packet shorter than VMXDECK_HEADER_SIZE
+    EXPECT_FALSE(vmxDeckFrameEncode(
+        validPacket.data(), 0U, frame.data(), frame.size(), &frameLen
+    ));
+    EXPECT_FALSE(vmxDeckFrameEncode(
+        validPacket.data(), VMXDECK_HEADER_SIZE - 1U, frame.data(),
+        frame.size(), &frameLen
+    ));
+
+    // Packet longer than VMXDECK_HEADER_SIZE + VMXDECK_MAX_PAYLOAD_SIZE
+    const std::vector<uint8_t> oversizePacket(
+        VMXDECK_HEADER_SIZE + VMXDECK_MAX_PAYLOAD_SIZE + 1U, 0x11U
+    );
+    EXPECT_FALSE(vmxDeckFrameEncode(
+        oversizePacket.data(), oversizePacket.size(), frame.data(),
+        frame.size(), &frameLen
+    ));
+
+    // NULL arguments and insufficient output buffer capacity
+    EXPECT_FALSE(vmxDeckFrameEncode(
+        nullptr, validPacket.size(), frame.data(), frame.size(), &frameLen
+    ));
+    EXPECT_FALSE(vmxDeckFrameEncode(
+        validPacket.data(), validPacket.size(), nullptr, frame.size(), &frameLen
+    ));
+    EXPECT_FALSE(vmxDeckFrameEncode(
+        validPacket.data(), validPacket.size(), frame.data(), frame.size(),
+        nullptr
+    ));
+    EXPECT_FALSE(vmxDeckFrameEncode(
+        validPacket.data(), validPacket.size(), frame.data(), 0U, &frameLen
+    ));
+    EXPECT_FALSE(vmxDeckFrameEncode(
+        validPacket.data(), validPacket.size(), frame.data(), 4U, &frameLen
+    ));
+}
+
+TEST(
+    FrameTest,
+    DecoderNullPointersAreNoOps
+)
+{
+    const std::array<uint8_t, 4U> bytes = {0x01U, 0x02U, 0x03U, 0x00U};
+    CaptureContext                ctx;
+
+    vmxDeckFrameDecoderInit(nullptr);
+    vmxDeckFrameDecoderReset(nullptr);
+    vmxDeckFrameDecoderFeed(
+        nullptr, bytes.data(), bytes.size(), &onFrame, &ctx
+    );
+
+    EXPECT_TRUE(ctx.packets.empty());
+}
+
+TEST(
+    FrameTest,
+    DecoderResetDropsPartialFrameAndKeepsCounters
+)
+{
+    const auto pkt1 = makeDummyPacket(50U, 6U);
+    const auto pkt2 = makeDummyPacket(51U, 8U);
+
+    std::array<uint8_t, VMXDECK_MAX_ENCODED_FRAME_SIZE> frame1{};
+    size_t                                              frame1Len = 0U;
+    ASSERT_TRUE(vmxDeckFrameEncode(
+        pkt1.data(), pkt1.size(), frame1.data(), frame1.size(), &frame1Len
+    ));
+
+    std::array<uint8_t, VMXDECK_MAX_ENCODED_FRAME_SIZE> frame2{};
+    size_t                                              frame2Len = 0U;
+    ASSERT_TRUE(vmxDeckFrameEncode(
+        pkt2.data(), pkt2.size(), frame2.data(), frame2.size(), &frame2Len
+    ));
+
+    vmxDeckFrameDecoder_t dec{};
+    vmxDeckFrameDecoderInit(&dec);
+    CaptureContext ctx;
+
+    // Receive one good frame, then start a second frame without its delimiter.
+    vmxDeckFrameDecoderFeed(&dec, frame1.data(), frame1Len, &onFrame, &ctx);
+    ASSERT_EQ(dec.frame.framesOk, 1U);
+    ASSERT_EQ(ctx.packets.size(), 1U);
+
+    vmxDeckFrameDecoderFeed(
+        &dec, frame2.data(), frame2Len / 2U, &onFrame, &ctx
+    );
+    vmxDeckFrameDecoderReset(&dec);
+
+    // Counters stay intact; a delimiter after reset must not emit an error.
+    EXPECT_EQ(dec.frame.framesOk, 1U);
+    expectNoErrors(dec);
+
+    const uint8_t delimiter = VMXDECK_FRAME_DELIMITER;
+    vmxDeckFrameDecoderFeed(&dec, &delimiter, 1U, &onFrame, &ctx);
+    EXPECT_EQ(dec.frame.framesOk, 1U);
+    expectNoErrors(dec);
+
+    // A complete frame after reset decodes cleanly.
+    vmxDeckFrameDecoderFeed(&dec, frame2.data(), frame2Len, &onFrame, &ctx);
+    EXPECT_EQ(dec.frame.framesOk, 2U);
+    expectNoErrors(dec);
+    ASSERT_EQ(ctx.packets.size(), 2U);
+    EXPECT_EQ(ctx.packets[0], pkt1);
+    EXPECT_EQ(ctx.packets[1], pkt2);
+}
+
+TEST(
+    FrameTest,
+    DecoderNullCallbackStillCountsFrames
+)
+{
+    const auto packet = makeDummyPacket(60U, 4U);
+
+    std::array<uint8_t, VMXDECK_MAX_ENCODED_FRAME_SIZE> frame{};
+    size_t                                              frameLen = 0U;
+    ASSERT_TRUE(vmxDeckFrameEncode(
+        packet.data(), packet.size(), frame.data(), frame.size(), &frameLen
+    ));
+
+    vmxDeckFrameDecoder_t dec{};
+    vmxDeckFrameDecoderInit(&dec);
+    vmxDeckFrameDecoderFeed(&dec, frame.data(), frameLen, nullptr, nullptr);
+
+    EXPECT_EQ(dec.frame.framesOk, 1U);
+    expectNoErrors(dec);
+}
