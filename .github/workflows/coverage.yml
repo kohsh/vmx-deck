@@ -182,8 +182,9 @@ jobs:
           echo "::error::A host test or Renode suite failed in the coverage build; its coverage is in the report"
           exit 1
 
-  # Windows: the MSVC build CI ships (host-debug), run under OpenCppCoverage,
-  # whose Cobertura output gets repository-relative paths.
+  # Windows: the MSVC build CI ships (host-debug) under OpenCppCoverage, plus
+  # the Windows app's C++/CLI bridge and C# library under Microsoft.CodeCoverage,
+  # whose Cobertura outputs get repository-relative paths.
   windows:
     name: windows
     runs-on: windows-latest
@@ -194,6 +195,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
 
       - name: Install OpenCppCoverage
         shell: pwsh
@@ -237,11 +242,70 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Fail if a test failed
-        if: steps.test.outputs.failed == 'true'
+      # Windows app: build VmxDeckBridge.dll in Debug so its PDBs are present
+      # for Microsoft.CodeCoverage (bundled with Microsoft.NET.Test.Sdk), which
+      # then covers both VmxDeckKit (C#) and VmxDeckBridge (C++/CLI).
+      - name: Build Windows app bridge (windows-app)
         shell: bash
         run: |
-          echo "::error::A host test failed under OpenCppCoverage; its coverage is in the report"
+          cmake --preset windows-app
+          cmake --build build/windows-app --target vmxdeck_bridge --config Debug --parallel
+
+      - name: Test Windows app (VmxDeckBridge.Tests, VmxDeckKit.Tests)
+        id: app_test
+        shell: pwsh
+        run: |
+          $bridgeDir = ($env:GITHUB_WORKSPACE -replace '\\', '/') + "/build/windows-app/app_sdk/bin/"
+          $covDir = Join-Path $env:GITHUB_WORKSPACE "build\windows-app\coverage"
+          Remove-Item -Recurse -Force $covDir -ErrorAction SilentlyContinue
+          foreach ($suite in @("VmxDeckBridge", "VmxDeckKit")) {
+            dotnet test "apps/windows/$suite.Tests" `
+              -c Debug `
+              "-p:VmxDeckBridgeDir=$bridgeDir" `
+              --results-directory (Join-Path $covDir $suite) `
+              --collect:"Code Coverage;Format=cobertura" `
+              --logger "console;verbosity=normal"
+            if ($LASTEXITCODE -ne 0) { Add-Content $env:GITHUB_OUTPUT "failed=true" }
+          }
+          exit 0
+
+      - name: Collect (windows-app)
+        shell: bash
+        run: |
+          shopt -s globstar nullglob
+          files=( build/windows-app/coverage/**/*.cobertura.xml )
+          if (( ${#files[@]} == 0 )); then
+            echo "::error::No Windows app Cobertura report was written"
+            exit 1
+          fi
+          add=()
+          for f in "${files[@]:1}"; do
+            add+=( --add "$f" )
+          done
+          python tools/coverage/coverage_report.py relative \
+            "${files[0]}" coverage-windows-app.xml "${add[@]}" \
+            --root "$GITHUB_WORKSPACE" \
+            --include "apps/windows/" \
+            --exclude 'apps/windows/.*\.Tests/' \
+            --exclude 'apps/windows/[^/]+/obj/'
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-windows-app
+          path: coverage-windows-app.xml
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Fail if a test failed
+        if: steps.test.outputs.failed == 'true' || steps.app_test.outputs.failed == 'true'
+        shell: bash
+        run: |
+          if [[ "${{ steps.test.outputs.failed }}" == "true" ]]; then
+            echo "::error::A host test failed under OpenCppCoverage; its coverage is in the report"
+          fi
+          if [[ "${{ steps.app_test.outputs.failed }}" == "true" ]]; then
+            echo "::error::A Windows app test failed; its coverage is in the report"
+          fi
           exit 1
 
   # One report from every platform that produced results: a line is covered if
@@ -293,6 +357,14 @@ jobs:
             args+=( --cobertura-add-tracefile cov/windows.xml )
             platforms+=( windows )
           fi
+          # The Windows app's C# library and C++/CLI bridge, from the windows job.
+          apps=""
+          if [[ -f cov/coverage-windows-app.xml ]]; then
+            python tools/coverage/coverage_report.py relative cov/coverage-windows-app.xml cov/windows-app.xml \
+              --root "$PWD" --include "apps/windows/" --source "$PWD"
+            args+=( --cobertura-add-tracefile cov/windows-app.xml )
+            apps=" and the Windows app"
+          fi
           if (( ${#platforms[@]} == 0 )); then
             echo "::error::No platform produced coverage"
             exit 1
@@ -308,7 +380,7 @@ jobs:
           python -m gcovr --root . "${args[@]}" --merge-lines \
             --html-nested build/coverage/index.html \
             --html-theme github.green \
-            --html-title "VMX Deck: host-test coverage ($names, ${GITHUB_SHA::7})" \
+            --html-title "VMX Deck: host-test coverage ($names)${apps}, ${GITHUB_SHA::7}" \
             --cobertura build/coverage/coverage.xml \
             --json-summary-pretty --json-summary build/coverage/summary.json \
             --markdown-summary "$GITHUB_STEP_SUMMARY" \

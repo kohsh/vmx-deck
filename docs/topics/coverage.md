@@ -35,6 +35,7 @@ the run fails so that the failure is seen.
 | Linux (`ubuntu-latest`) | `host-coverage`: GCC with `--coverage`, including the host `server` driven by the Renode full-ELF e2e (`sim/renode/run_e2e.py`) and bootloader e2e (`sim/renode/run_bootloader_e2e.py`) on the emulated Black Pill | gcovr, to JSON |
 | macOS (`macos-26`) | `host-coverage`: Apple Clang with `--coverage` | gcovr with `xcrun llvm-cov gcov`, to JSON |
 | Windows (`windows-latest`) | `host-debug`: the MSVC build CI ships | OpenCppCoverage, to Cobertura; `tools/coverage/coverage_report.py` makes its paths relative to the repository |
+| Windows app (`windows-latest`) | `windows-app`: `vmxdeck_bridge` (Debug) and the xUnit suites (`VmxDeckBridge.Tests`, `VmxDeckKit.Tests`) | `dotnet test --collect:"Code Coverage;Format=cobertura"` (`Microsoft.CodeCoverage`, covering `apps/windows/VmxDeckKit/` and `apps/windows/VmxDeckBridge/`); `tools/coverage/coverage_report.py` makes its paths relative to the repository and combines both suites |
 
 A last job merges them with gcovr into the HTML report, a Cobertura file
 (`coverage.xml`) and a summary (`summary.json`), kept as the run's
@@ -47,8 +48,10 @@ workflow warning rather than failing the job.
 Only files a host build compiles appear: code built only for the deck (the
 board packages, the firmware's tasks — including the emulated firmware the
 Renode suites run) isn't in the report, and neither are the
-tests, fetched dependencies such as Embr and VMX (each has its own report), or
-the apps' C# and Swift.
+tests, fetched dependencies such as Embr and VMX (each has its own report),
+the WinUI shell (`apps/windows/VmxDeckMixer/`), or the macOS Swift app. The
+Windows app's `VmxDeckKit` (C#) and `VmxDeckBridge` (C++/CLI) are measured by
+their xUnit suites (lines only, as on Windows).
 
 ## Measuring Locally
 
