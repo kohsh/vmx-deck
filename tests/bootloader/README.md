@@ -13,6 +13,14 @@ bootloader host integration tests:
   app bodies)
 - `ClientHostFirmwareUpdate` (D08): `ClientHost::updateFirmware()` pausing the
   serial source, updating the simulated deck, and resuming
+- `PortListingTest` / `FirmwareUpdateCommandTest`
+  (`FirmwareUpdateCommandTest.cpp`): `server --list-ports` (`PortListing.h`)
+  and `server --update-firmware` (`FirmwareUpdateCommand.h`) with fake port
+  discovery (no deck, one deck, two decks, explicit port) and against
+  `embr::boot_sim` (whole update with stage and percentage progress text,
+  unsigned-package consent prompt, refused bad-signature / wrong-board
+  packages, a dropped link mid-write, and `TcpSimServer` over the default
+  `StreamTransport`)
 
 Generic Embr Boot image, protocol, boot-decision (B01-B12), update-flow
 (H01-H17), power-cut (X01-X04), and `DeviceUpdater` host tests run in

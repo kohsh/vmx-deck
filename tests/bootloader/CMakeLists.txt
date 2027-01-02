@@ -1,7 +1,8 @@
 # VMX Deck-specific bootloader host integration tests: USB identity checks
 # (`VXD-` / `VXB-`), `DeckFirmwareUpdate` wiring onto `embr::boot::DeviceUpdater`
-# on Embr's simulated board (`embr::boot_sim`) with the deck's layout, and
-# `ClientHost::updateFirmware()` (D08).
+# on Embr's simulated board (`embr::boot_sim`) with the deck's layout,
+# `ClientHost::updateFirmware()` (D08), and `server --list-ports` /
+# `--update-firmware` (`PortListing`, `FirmwareUpdateCommand`).
 # Generic Embr Boot core, protocol, image, power-cut, transport, and
 # `DeviceUpdater` tests live in Embr (`embr_boot_tests`).
 
@@ -9,6 +10,7 @@
 
 set(vmxdeck_bootloader_test_sources
   DeckFirmwareUpdateTest.cpp
+  FirmwareUpdateCommandTest.cpp
   SimHelpers.h
   TestKeys.h
 )
@@ -23,6 +25,7 @@ add_executable(vmxdeck_bootloader_tests ${vmxdeck_bootloader_test_sources})
 # through embr::boot_sim, which links it publicly: naming it here as well lists
 # the archive twice, which Apple's ld turns into an error.
 target_link_libraries(vmxdeck_bootloader_tests
+  PRIVATE vmxdeck_server_app
   PRIVATE vmxdeck::bootloader_board
   PRIVATE vmxdeck::host_service
   PRIVATE vmx::mock
@@ -32,7 +35,10 @@ target_link_libraries(vmxdeck_bootloader_tests
 
 # usb_identity.h only: wire_protocol's archive already comes, once, through
 # host_service, and listing it again is a duplicate-library link warning.
+# src/server holds the private headers of vmxdeck_server_app (as in
+# tests/CMakeLists.txt).
 target_include_directories(vmxdeck_bootloader_tests
+  PRIVATE ${PROJECT_SOURCE_DIR}/src/server
   PRIVATE $<TARGET_PROPERTY:vmxdeck::wire_protocol,INTERFACE_INCLUDE_DIRECTORIES>
 )
 
