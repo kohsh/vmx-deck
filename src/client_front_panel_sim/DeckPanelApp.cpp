@@ -97,6 +97,15 @@ class DeckPanelSession
             pSdlRenderer =
                 SDL_CreateRenderer(pWindow, -1, SDL_RENDERER_SOFTWARE);
         }
+        if (pSdlRenderer == nullptr)
+        {
+            std::fprintf(
+                stderr, "SDL_CreateRenderer failed: %s\n", SDL_GetError()
+            );
+            SDL_DestroyWindow(pWindow);
+            SDL_Quit();
+            return 1;
+        }
         SDL_SetRenderDrawBlendMode(pSdlRenderer, SDL_BLENDMODE_BLEND);
 
         SDL_RendererInfo rendererInfo{};
@@ -108,6 +117,16 @@ class DeckPanelSession
             pSdlRenderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING,
             static_cast<int>(kLcdWidth), static_cast<int>(kLcdHeight)
         );
+        if (pLcdTex == nullptr)
+        {
+            std::fprintf(
+                stderr, "SDL_CreateTexture failed: %s\n", SDL_GetError()
+            );
+            SDL_DestroyRenderer(pSdlRenderer);
+            SDL_DestroyWindow(pWindow);
+            SDL_Quit();
+            return 1;
+        }
 
         m_client.start();
         if (m_pBenchHost != nullptr)

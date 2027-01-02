@@ -170,10 +170,14 @@ drawSidebarWidget
                     .w = ((rect.w - 4) * std::min(w.percent, 100)) / 100,
                     .h = rect.h - 4,
                 };
-                fillRect(
-                    pRenderer, fill,
-                    SDL_Color{.r = 22, .g = 101, .b = 52, .a = 255}
-                );
+                // SDL 2 draws a rectangle of no width as one column.
+                if (fill.w > 0)
+                {
+                    fillRect(
+                        pRenderer, fill,
+                        SDL_Color{.r = 22, .g = 101, .b = 52, .a = 255}
+                    );
+                }
             }
             std::string label = w.text;
             if (w.percent >= 0)
