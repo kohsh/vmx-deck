@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <system_error>
 #include <vector>
 
 /* ==== Tests =============================================================== */
@@ -42,6 +43,9 @@ TEST(
     const auto refused = port("refused", true, false);
     if (std::ifstream(refused.port).is_open())
     {
+        std::error_code ec;
+        fs::permissions(refused.port, fs::perms::owner_all, ec);
+        fs::remove_all(folder, ec);
         GTEST_SKIP() << "nothing refuses this user (root, or Windows)";
     }
     auto unplugged  = refused;
@@ -58,4 +62,44 @@ TEST(
         ),
         std::vector<std::string>{refused.port}
     );
+
+    std::error_code ec;
+    fs::permissions(refused.port, fs::perms::owner_all, ec);
+    fs::remove_all(folder, ec);
+}
+
+TEST(
+    PortAccessTest,
+    ReportsNothingWhenNoDeckRefuses
+)
+{
+    namespace fs = std::filesystem;
+    const fs::path folder =
+        fs::path(testing::TempDir()) / "vmxdeck_port_access_open";
+    fs::remove_all(folder);
+    fs::create_directories(folder);
+    const fs::path openPath = folder / "open";
+    std::ofstream(openPath) << "port";
+
+    embr::link::SerialPortInfo openDeck;
+    openDeck.port         = openPath.string();
+    openDeck.manufacturer = VMXDECK_USB_MANUFACTURER_STR;
+    openDeck.product      = VMXDECK_USB_PRODUCT_STR;
+
+    embr::link::SerialPortInfo other;
+    other.port         = (folder / "other").string();
+    other.manufacturer = "Other";
+    other.product      = "Gadget";
+
+    auto unplugged  = openDeck;
+    unplugged.port += "-gone";
+
+    EXPECT_TRUE(vmxdeck::server::decksWithoutAccess({}).empty());
+    EXPECT_TRUE(
+        vmxdeck::server::decksWithoutAccess({openDeck, other, unplugged})
+            .empty()
+    );
+
+    std::error_code ec;
+    fs::remove_all(folder, ec);
 }
