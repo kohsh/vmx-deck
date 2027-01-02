@@ -250,15 +250,16 @@ normalizeNewlines
 }
 
 /**
- * @brief @p text with FTXUI's fractional block characters (U+2589 to U+258F)
- *        as spaces.
+ * @brief @p text with the block elements (U+2580 to U+259F) the gauges are
+ *        drawn with as spaces.
  *
- * FTXUI draws a gauge's last, partly filled cell with one of them, except on
- * Windows, whose terminals it doesn't trust with them: there the cell is
- * blank. The snapshots are the same on every platform this way.
+ * FTXUI draws gauges one way on Windows (full and half blocks) and another
+ * elsewhere (eighths), and the bars' cells differ between them. The snapshots
+ * check the layout and the printed percentages on every platform; the bars'
+ * cells are left to the gauge itself.
  */
 std::string
-blankPartialBlocks
+blankBlockElements
 (
     const std::string &text
 )
@@ -272,8 +273,8 @@ blankPartialBlocks
             return static_cast<unsigned char>(text[at]);
         };
         if ((i + 2 < text.size()) && (byte(i) == 0xE2U) &&
-            (byte(i + 1) == 0x96U) && (byte(i + 2) >= 0x89U) &&
-            (byte(i + 2) <= 0x8FU))
+            (byte(i + 1) == 0x96U) && (byte(i + 2) >= 0x80U) &&
+            (byte(i + 2) <= 0x9FU))
         {
             out.push_back(' ');
             i += 2;
@@ -314,7 +315,7 @@ expectMatchesSnapshot
             std::istreambuf_iterator<char>()
         )
     );
-    EXPECT_EQ(blankPartialBlocks(actual), blankPartialBlocks(expected))
+    EXPECT_EQ(blankBlockElements(actual), blankBlockElements(expected))
         << "Snapshot mismatch for " << path.string()
         << " (run with VMXDECK_UPDATE_SNAPSHOTS=1 to update)";
 }
