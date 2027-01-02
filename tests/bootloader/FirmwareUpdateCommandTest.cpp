@@ -223,7 +223,7 @@ class FirmwareUpdateCommandTest : public ::testing::Test
         std::filesystem::remove_all(m_tempDir, ec);
     }
 
-    std::filesystem::path writeBytes(
+    [[nodiscard]] std::filesystem::path writeBytes(
         const std::string          &name,
         const std::vector<uint8_t> &bytes
     ) const
@@ -237,7 +237,7 @@ class FirmwareUpdateCommandTest : public ::testing::Test
         return path;
     }
 
-    std::filesystem::path writePackage(
+    [[nodiscard]] std::filesystem::path writePackage(
         const std::string &name,
         const fu::Package &package
     ) const
@@ -346,7 +346,7 @@ TEST(
     std::ostringstream out;
     listSerialPorts(
         &out,
-        []()
+        []
         {
             return std::vector<SerialPortInfo>{
                 makeOtherPort(kOtherPort, "STMicroelectronics", "STLink"),
@@ -373,7 +373,7 @@ TEST(
     std::ostringstream out;
     listSerialPorts(
         &out,
-        []()
+        []
         {
             return std::vector<SerialPortInfo>{
                 makeOtherPort(kOtherPort, "STMicroelectronics", "STLink"),
@@ -401,7 +401,7 @@ TEST(
         std::ostringstream out;
         listSerialPorts(
             &out,
-            []()
+            []
             {
                 return std::vector<SerialPortInfo>{
                     makeDeckAppPort(kAppPortB, kUidB),
@@ -430,7 +430,7 @@ TEST(
         std::ostringstream out;
         listSerialPorts(
             &out,
-            [&partial]()
+            [&partial]
             {
                 return std::vector<SerialPortInfo>{
                     partial,
@@ -508,7 +508,7 @@ TEST_F(
     std::ostringstream         out;
     std::ostringstream         err;
     FirmwareUpdateCommandHooks hooks;
-    hooks.updater.enumerator = []()
+    hooks.updater.enumerator = []
     {
         return std::vector<SerialPortInfo>{
             makeOtherPort(kOtherPort, "STMicroelectronics", "STLink"),
@@ -570,7 +570,7 @@ TEST_F(
     std::ostringstream         out;
     std::ostringstream         err;
     FirmwareUpdateCommandHooks hooks;
-    hooks.updater.enumerator = [this, &deckB]()
+    hooks.updater.enumerator = [this, &deckB]
     {
         std::vector<SerialPortInfo> ports;
         if (auto portB = deckB.currentPort())
@@ -635,7 +635,7 @@ TEST_F(
     std::ostringstream         out;
     std::ostringstream         err;
     FirmwareUpdateCommandHooks hooks;
-    hooks.updater.enumerator = [&deckA, &deckB]()
+    hooks.updater.enumerator = [&deckA, &deckB]
     {
         std::vector<SerialPortInfo> ports;
         if (auto portA = deckA.currentPort())
@@ -758,7 +758,7 @@ TEST_F(
     int percentLines = 0;
     for (const auto &line : splitLines(text))
     {
-        if (line.starts_with("    ") && line.ends_with("%"))
+        if (line.starts_with("    ") && line.ends_with('%'))
         {
             ++percentLines;
         }
@@ -887,7 +887,7 @@ TEST_F(
     std::string        endpoint;
     int                rc = EXIT_FAILURE;
     {
-        embr::boot::sim::TcpSimServer server(m_deck.device);
+        const embr::boot::sim::TcpSimServer server(m_deck.device);
         endpoint = "tcp:127.0.0.1:" + std::to_string(server.port());
 
         FirmwareUpdateCommandHooks hooks;
