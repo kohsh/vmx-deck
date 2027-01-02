@@ -38,7 +38,11 @@ the run fails so that the failure is seen.
 
 A last job merges them with gcovr into the HTML report, a Cobertura file
 (`coverage.xml`) and a summary (`summary.json`), kept as the run's
-`coverage-html` artifact for 90 days.
+`coverage-html` artifact for 90 days. It also compares `summary.json` with the
+last completed `main` run, appending the totals' change, any files whose line
+coverage fell by more than 2 points, and the ten files with the most missed
+lines to the job summary; a drop of more than 1 point in total lines emits a
+workflow warning rather than failing the job.
 
 Only files a host build compiles appear: code built only for the deck (the
 board packages, the firmware's tasks) isn't in the report, and neither are the

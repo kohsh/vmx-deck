@@ -2,10 +2,13 @@
 """Unit tests for the coverage report's helpers (tools/coverage/coverage_report.py),
 run by ctest as Tools.CoverageReport: Windows (OpenCppCoverage) and gcovr paths
 become repository-relative, files outside the included folders are dropped,
-and the placeholder page is written."""
+the placeholder page is written, and summary.json comparisons report totals'
+changes, file drops, the missed-lines watch list, and non-failing warnings."""
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import sys
 import tempfile
@@ -123,6 +126,181 @@ class CommandLineTest(unittest.TestCase):
             page = (Path(tmp) / "index.html").read_text(encoding="utf-8")
             self.assertIn("A &amp; B", page)
             self.assertIn("No report yet", page)
+
+
+def make_summary(
+    *,
+    line: tuple[int, int] = (80, 100),
+    function: tuple[int, int] = (9, 10),
+    branch: tuple[int, int] = (30, 50),
+    files: list[tuple[str, int, int]] | None = None,
+) -> dict[str, object]:
+    """Builds a gcovr --json-summary dict from (covered, total) pairs."""
+
+    def pct(cov: int, tot: int) -> float | None:
+        return round(100.0 * cov / tot, 1) if tot > 0 else None
+
+    file_entries = []
+    for name, cov, tot in files or []:
+        file_entries.append(
+            {
+                "filename": name,
+                "line_covered": cov,
+                "line_total": tot,
+                "line_percent": pct(cov, tot),
+            }
+        )
+    return {
+        "gcovr/summary_format_version": "0.6",
+        "root": ".",
+        "line_covered": line[0],
+        "line_total": line[1],
+        "line_percent": pct(*line),
+        "function_covered": function[0],
+        "function_total": function[1],
+        "function_percent": pct(*function),
+        "branch_covered": branch[0],
+        "branch_total": branch[1],
+        "branch_percent": pct(*branch),
+        "files": file_entries,
+    }
+
+
+class CompareSummariesTest(unittest.TestCase):
+    def test_totals_change_and_file_drop_threshold(self) -> None:
+        prev = make_summary(
+            line=(800, 1000),
+            function=(88, 100),
+            branch=(60, 100),
+            files=[
+                ("src/a.cpp", 90, 100),  # drops 10.0 pp -> listed first
+                ("src/b.cpp", 80, 100),  # drops 2.1 pp (779/1000) -> listed
+                ("src/c.cpp", 80, 100),  # drops exactly 2.0 pp -> NOT listed
+                ("src/d.cpp", 50, 100),  # improves -> NOT listed
+                ("src/removed.cpp", 100, 100),  # removed -> NOT listed
+                ("src/empty.h", 0, 0),  # zero lines -> NOT listed
+            ],
+        )
+        curr = make_summary(
+            line=(805, 1000),
+            function=(88, 100),
+            branch=(59, 100),
+            files=[
+                ("src/a.cpp", 80, 100),
+                ("src/b.cpp", 779, 1000),
+                ("src/c.cpp", 78, 100),
+                ("src/d.cpp", 70, 100),
+                ("src/new.cpp", 10, 100),  # new file -> NOT listed as a drop
+                ("src/empty.h", 0, 0),
+            ],
+        )
+        comp = coverage_report.compare_summaries(curr, prev)
+        self.assertTrue(comp.has_previous)
+        self.assertIsNone(comp.warning)
+        self.assertAlmostEqual(comp.totals[0].delta or 0.0, 0.5)
+        self.assertAlmostEqual(comp.totals[1].delta or 0.0, 0.0)
+        self.assertAlmostEqual(comp.totals[2].delta or 0.0, -1.0)
+        self.assertEqual([f.filename for f in comp.dropped_files], ["src/a.cpp", "src/b.cpp"])
+        self.assertAlmostEqual(comp.dropped_files[0].delta, -10.0)
+        self.assertEqual(comp.dropped_files[0].missed, 20)
+
+        md = coverage_report.format_comparison(comp)
+        self.assertIn("| Lines | 80.0% | 80.5% | +0.5 pp | 805 / 1000 |", md)
+        self.assertIn("| Functions | 88.0% | 88.0% | 0.0 pp | 88 / 100 |", md)
+        self.assertIn("| Branches | 60.0% | 59.0% | -1.0 pp | 59 / 100 |", md)
+        self.assertIn("`src/a.cpp`", md)
+        self.assertIn("`src/b.cpp`", md)
+        self.assertNotIn("`src/c.cpp` | 80.0%", md)
+        self.assertNotIn("[!WARNING]", md)
+
+    def test_top_ten_most_missed_files_watch_list(self) -> None:
+        files = [(f"src/f{i:02d}.cpp", 100 - (i * 5), 100) for i in range(1, 13)]
+        files.append(("src/perfect.cpp", 50, 50))
+        files.append(("src/tie_lower_pct.cpp", 0, 60))  # 60 missed, 0.0%
+        files.append(("src/tie_higher_pct.cpp", 40, 100))  # 60 missed, 40.0%
+        curr = make_summary(files=files)
+        comp = coverage_report.compare_summaries(curr)
+        self.assertFalse(comp.has_previous)
+        self.assertEqual(len(comp.most_missed), 10)
+        self.assertEqual(comp.most_missed[0].filename, "src/tie_lower_pct.cpp")
+        self.assertEqual(comp.most_missed[1].filename, "src/f12.cpp")
+        self.assertEqual(comp.most_missed[2].filename, "src/tie_higher_pct.cpp")
+        names = [f.filename for f in comp.most_missed]
+        self.assertNotIn("src/perfect.cpp", names)
+        self.assertNotIn("src/f01.cpp", names)
+
+    def test_warning_threshold_boundary_and_drop(self) -> None:
+        # Exact 1.0 point drop (including a repeating fraction 5/300 -> 2/300) does not warn.
+        prev_exact = make_summary(line=(5, 300))
+        curr_exact = make_summary(line=(2, 300))
+        self.assertIsNone(coverage_report.compare_summaries(curr_exact, prev_exact).warning)
+
+        # More than 1.0 point drop warns with a clear message.
+        prev = make_summary(line=(800, 1000))
+        curr = make_summary(line=(785, 1000))
+        comp = coverage_report.compare_summaries(curr, prev)
+        self.assertIsNotNone(comp.warning)
+        self.assertIn("1.5 points", comp.warning or "")
+        self.assertIn("80.0% -> 78.5%", comp.warning or "")
+
+    def test_zero_totals_and_no_missed_lines(self) -> None:
+        prev = make_summary(line=(10, 10), function=(0, 0), branch=(0, 0), files=[("src/a.cpp", 10, 10)])
+        curr = make_summary(line=(10, 10), function=(0, 0), branch=(0, 0), files=[("src/a.cpp", 10, 10)])
+        comp = coverage_report.compare_summaries(curr, prev)
+        self.assertIsNone(comp.totals[1].delta)
+        self.assertEqual(comp.most_missed, [])
+        md = coverage_report.format_comparison(comp)
+        self.assertIn("| Functions | n/a | n/a | n/a | 0 / 0 |", md)
+        self.assertIn("No file fell by more than 2 points.", md)
+        self.assertIn("No missed lines.", md)
+
+    def test_cli_compare_writes_summary_and_emits_non_failing_warning(self) -> None:
+        prev = make_summary(line=(800, 1000), files=[("src/a.cpp", 90, 100)])
+        curr = make_summary(line=(780, 1000), files=[("src/a.cpp", 70, 100)])
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            prev_path = p / "prev.json"
+            curr_path = p / "curr.json"
+            summary_path = p / "step_summary.md"
+            prev_path.write_text(json.dumps(prev), encoding="utf-8")
+            curr_path.write_text(json.dumps(curr), encoding="utf-8")
+            summary_path.write_text("# Existing gcovr summary\n", encoding="utf-8")
+
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                rc = coverage_report.main(
+                    [
+                        "compare",
+                        str(curr_path),
+                        str(prev_path),
+                        "--summary",
+                        str(summary_path),
+                        "--github-warning",
+                    ]
+                )
+            self.assertEqual(rc, 0)
+            out = stdout.getvalue()
+            self.assertIn("::warning::Total line coverage fell by 2.0 points (80.0% -> 78.0%)", out)
+
+            md = summary_path.read_text(encoding="utf-8")
+            self.assertTrue(md.startswith("# Existing gcovr summary\n\n### Change since last `main` run\n"))
+            self.assertIn("> [!WARNING]", md)
+            self.assertIn("`src/a.cpp`", md)
+            self.assertNotIn("::warning::", md)
+
+    def test_cli_compare_without_previous(self) -> None:
+        curr = make_summary(line=(50, 100), files=[("src/a.cpp", 50, 100)])
+        with tempfile.TemporaryDirectory() as tmp:
+            curr_path = Path(tmp) / "curr.json"
+            curr_path.write_text(json.dumps(curr), encoding="utf-8")
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                rc = coverage_report.main(["compare", str(curr_path), "--github-warning"])
+            self.assertEqual(rc, 0)
+            out = stdout.getvalue()
+            self.assertIn("No previous `main` run was available to compare with.", out)
+            self.assertIn("`src/a.cpp`", out)
+            self.assertNotIn("::warning::", out)
 
 
 if __name__ == "__main__":

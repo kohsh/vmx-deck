@@ -174,6 +174,9 @@ jobs:
     needs: [ gcov, windows ]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # the last main run's summary.json, for the weekly trend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -232,6 +235,39 @@ jobs:
             --json-summary-pretty --json-summary build/coverage/summary.json \
             --markdown-summary "$GITHUB_STEP_SUMMARY" \
             --txt-summary
+
+      # Compare this run with the last completed main run's summary.json
+      # (downloaded like docs.yml does), add the weekly trend and the ten files
+      # with the most missed lines to the step summary, and warn — never fail —
+      # if total line coverage fell by more than 1 point.
+      - name: Compare with the last main run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=""
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/coverage.yml/runs?branch=main&status=completed&per_page=20" \
+                        -q '.workflow_runs[] | select(.event != "pull_request") | .id' 2>/dev/null || true); do
+            if [[ "$id" == "$GITHUB_RUN_ID" ]]; then
+              continue
+            fi
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" \
+                 -q '.artifacts[] | select(.name == "coverage-html" and (.expired | not)) | .id' 2>/dev/null | grep -q .; then
+              run=$id
+              break
+            fi
+          done
+          args=( build/coverage/summary.json )
+          if [[ -n "$run" ]] && gh run download "$run" -R "$GITHUB_REPOSITORY" -n coverage-html -D prev; then
+            echo "Comparing with run $run"
+            if [[ -f prev/summary.json ]]; then
+              args+=( prev/summary.json )
+            fi
+          else
+            echo "No previous main coverage report found"
+          fi
+          python tools/coverage/coverage_report.py compare "${args[@]}" \
+            --summary "$GITHUB_STEP_SUMMARY" \
+            --github-warning
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
