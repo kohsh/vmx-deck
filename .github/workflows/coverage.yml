@@ -563,7 +563,17 @@ jobs:
             fi
           done
           args=( build/coverage/summary.json )
-          if [[ -n "$run" ]] && gh run download "$run" -R "$GITHUB_REPOSITORY" -n coverage-html -D prev; then
+          # A rerun leaves one coverage-html per attempt, and gh run download may
+          # take an older attempt's: fetch the newest by its id instead.
+          fetch_report() {
+            local art
+            art=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/artifacts?per_page=100" \
+                    -q '[.artifacts[] | select(.name == "coverage-html" and (.expired | not))] | sort_by(.created_at) | last | .id // empty') &&
+              [[ -n "$art" ]] &&
+              gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$art/zip" > "$RUNNER_TEMP/coverage-html.zip" &&
+              mkdir -p "$2" && unzip -q -o "$RUNNER_TEMP/coverage-html.zip" -d "$2"
+          }
+          if [[ -n "$run" ]] && fetch_report "$run" prev; then
             echo "Comparing with run $run"
             if [[ -f prev/summary.json ]]; then
               args+=( prev/summary.json )
