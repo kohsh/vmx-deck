@@ -275,14 +275,55 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # macOS app: the app SDK (the C++ the Swift package binds to), then the
+      # package's tests with Swift's own coverage. swift test leaves one merged
+      # profile; llvm-cov writes it as LCOV, which gcovr can't read. Only the
+      # Swift: the C++ helpers it calls are inlined without their counters.
+      - name: Build the macOS app's SDK (macos-app)
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: |
+          cmake --preset macos-app
+          cmake --build --preset macos-app --target vmxdeck_app_core_sdk
+
+      - name: Test macOS app (VmxDeckKitTests)
+        id: app_test
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        env:
+          VMXDECK_APP_SDK: ${{ github.workspace }}/build/macos-app/app_sdk
+        run: |
+          swift=( tools/macos/swift.sh test --package-path apps/macos
+                  --scratch-path build/macos-app/swift-coverage --enable-code-coverage )
+          "${swift[@]}" -Xswiftc -warnings-as-errors || echo "failed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Collect (macos-app)
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: |
+          bin=build/macos-app/swift-coverage/debug
+          # Named after the package or the test target, depending on the toolchain.
+          tests=( "$bin"/*.xctest/Contents/MacOS/* )
+          xcrun llvm-cov export -format=lcov \
+            -instr-profile "$bin/codecov/default.profdata" \
+            "${tests[@]}" > macos-app.lcov
+          python tools/coverage/coverage_report.py lcov macos-app.lcov coverage-macos-app.xml \
+            --root "$GITHUB_WORKSPACE" --include "apps/macos/Sources/VmxDeckKit/"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        with:
+          name: coverage-macos-app
+          path: coverage-macos-app.xml
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Fail if a test failed
         if: >-
           steps.test.outputs.failed == 'true' ||
+          steps.app_test.outputs.failed == 'true' ||
           steps.port_access.outputs.failed == 'true' ||
           steps.renode-e2e.outputs.failed == 'true' ||
           steps.renode-bootloader-e2e.outputs.failed == 'true'
         run: |
-          echo "::error::A host test or Renode suite failed in the coverage build; its coverage is in the report"
+          echo "::error::A host test, a Renode suite or a macOS app test failed in the coverage build; its coverage is in the report"
           exit 1
 
   # Windows: the MSVC build CI ships (host-debug) under OpenCppCoverage, plus
@@ -460,14 +501,26 @@ jobs:
             args+=( --cobertura-add-tracefile cov/windows.xml )
             platforms+=( windows )
           fi
-          # The Windows app's C# library and C++/CLI bridge, from the windows job.
-          apps=""
+          # The apps' own code: the macOS app's Swift from the macos job, the
+          # Windows app's C# library and C++/CLI bridge from the windows job.
+          app_names=()
+          if [[ -f cov/coverage-macos-app.xml ]]; then
+            python tools/coverage/coverage_report.py relative cov/coverage-macos-app.xml cov/macos-app.xml \
+              --root "$PWD" --include "apps/macos/" --source "$PWD"
+            args+=( --cobertura-add-tracefile cov/macos-app.xml )
+            app_names+=( macOS )
+          fi
           if [[ -f cov/coverage-windows-app.xml ]]; then
             python tools/coverage/coverage_report.py relative cov/coverage-windows-app.xml cov/windows-app.xml \
               --root "$PWD" --include "apps/windows/" --source "$PWD"
             args+=( --cobertura-add-tracefile cov/windows-app.xml )
-            apps=" and the Windows app"
+            app_names+=( Windows )
           fi
+          case ${#app_names[@]} in
+            0) apps="" ;;
+            1) apps=" and the ${app_names[0]} app" ;;
+            *) apps=" and the macOS and Windows apps" ;;
+          esac
           if (( ${#platforms[@]} == 0 )); then
             echo "::error::No platform produced coverage"
             exit 1

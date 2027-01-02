@@ -2,7 +2,7 @@
 """Helpers for the weekly coverage report (.github/workflows/coverage.yml).
 
 gcovr writes each platform's results with paths relative to the repository and
-merges them into one HTML report. Three things it needs help with:
+merges them into one HTML report. Four things it needs help with:
 
   relative   OpenCppCoverage and .NET's Microsoft.CodeCoverage (Windows) write
              Cobertura XML with absolute paths (D:\\a\\repo\\repo\\src\\x.cpp),
@@ -13,6 +13,10 @@ merges them into one HTML report. Three things it needs help with:
              With --code-lines (gcovr JSON from the other platforms), a file
              those measured keeps only the lines they count as code: MSVC also
              counts braces and declarations, which would show as missed lines.
+
+  lcov       llvm-cov (the macOS app's Swift) writes LCOV, which gcovr writes
+             but doesn't read. This turns its lines into Cobertura XML, with
+             the paths made relative and filtered as above.
 
   placeholder
              Writes the page the docs site serves at coverage/ until the first
@@ -27,6 +31,7 @@ merges them into one HTML report. Three things it needs help with:
 
   python3 tools/coverage/coverage_report.py relative IN.xml OUT.xml --root DIR --include src/ [--add EXTRA.xml ...]
                                                [--exclude P] [--source DIR] [--code-lines JSON ...]
+  python3 tools/coverage/coverage_report.py lcov IN.lcov OUT.xml --root DIR --include apps/macos/ [--exclude P]
   python3 tools/coverage/coverage_report.py placeholder DIR
   python3 tools/coverage/coverage_report.py compare CURRENT.json [PREVIOUS.json] [--summary FILE] [--github-warning]
 """
@@ -151,6 +156,47 @@ def make_relative(
             holder.remove(source)
         ET.SubElement(holder, "source").text = source_dir
     tree.write(dst, encoding="utf-8", xml_declaration=True)
+    return kept
+
+
+def lcov_lines(text: str) -> dict[str, dict[int, int]]:
+    """Each file's line counts in an LCOV tracefile. A file, or a line of it,
+    listed more than once (one record per test binary) adds up."""
+    files: dict[str, dict[int, int]] = {}
+    lines: dict[int, int] | None = None
+    for record in text.splitlines():
+        tag, _, value = record.partition(":")
+        if tag == "SF":
+            lines = files.setdefault(value, {})
+        elif tag == "DA" and lines is not None:
+            number, hits = value.split(",")[:2]
+            lines[int(number)] = lines.get(int(number), 0) + int(hits)
+        elif tag == "end_of_record":
+            lines = None
+    return files
+
+
+def lcov_to_cobertura(
+    src: Path, dst: Path, root: str, include: list[str], exclude: list[str], source_dir: str = "."
+) -> int:
+    """Writes an LCOV tracefile's lines as Cobertura XML with paths relative to
+    @p root; returns how many files it kept."""
+    top = ET.Element("coverage")
+    ET.SubElement(ET.SubElement(top, "sources"), "source").text = source_dir
+    package = ET.SubElement(ET.SubElement(top, "packages"), "package", name="lcov")
+    classes = ET.SubElement(package, "classes")
+    kept = 0
+    for name, lines in sorted(lcov_lines(src.read_text(encoding="utf-8")).items()):
+        rel = resolve(name, [], root)
+        if rel is None or not keep(rel, include, exclude):
+            continue
+        cls = ET.SubElement(classes, "class", name=Path(rel).stem, filename=rel)
+        ET.SubElement(cls, "methods")
+        holder = ET.SubElement(cls, "lines")
+        for number, hits in sorted(lines.items()):
+            ET.SubElement(holder, "line", number=str(number), hits=str(hits))
+        kept += 1
+    ET.ElementTree(top).write(dst, encoding="utf-8", xml_declaration=True)
     return kept
 
 
@@ -441,6 +487,13 @@ def main(argv: list[str]) -> int:
         type=Path,
         help="gcovr JSON: a file it measured keeps only the lines it counts as code",
     )
+    lcov = sub.add_parser("lcov", help="turn an LCOV tracefile into Cobertura with repository-relative paths")
+    lcov.add_argument("input", type=Path)
+    lcov.add_argument("output", type=Path)
+    lcov.add_argument("--root", required=True, help="the checkout the paths are under")
+    lcov.add_argument("--include", action="append", required=True, help="as for relative")
+    lcov.add_argument("--exclude", action="append", default=[], help="as for relative")
+    lcov.add_argument("--source", default=".", help="as for relative")
     ph = sub.add_parser("placeholder", help="write the page shown before the first report")
     ph.add_argument("directory", type=Path)
     ph.add_argument("--title", default="Code coverage")
@@ -477,11 +530,14 @@ def main(argv: list[str]) -> int:
     )
     args = parser.parse_args(argv)
 
-    if args.command == "relative":
-        code = code_lines(args.code_lines) if args.code_lines else None
-        kept = make_relative(
-            args.input, args.output, args.root, args.include, args.exclude, args.source, code, args.add
-        )
+    if args.command in ("relative", "lcov"):
+        if args.command == "lcov":
+            kept = lcov_to_cobertura(args.input, args.output, args.root, args.include, args.exclude, args.source)
+        else:
+            code = code_lines(args.code_lines) if args.code_lines else None
+            kept = make_relative(
+                args.input, args.output, args.root, args.include, args.exclude, args.source, code, args.add
+            )
         print(f"{args.output}: {kept} files")
         if kept == 0:
             print("error: no file is under the included paths", file=sys.stderr)

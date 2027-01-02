@@ -2,6 +2,7 @@
 """Unit tests for the coverage report's helpers (tools/coverage/coverage_report.py),
 run by ctest as Tools.CoverageReport: Windows (OpenCppCoverage) and gcovr paths
 become repository-relative, files outside the included folders are dropped,
+llvm-cov's LCOV becomes Cobertura,
 the placeholder page is written, and summary.json comparisons report totals'
 changes, file drops, the missed-lines watch list, and non-failing warnings."""
 
@@ -199,6 +200,37 @@ class MakeRelativeTest(unittest.TestCase):
             path = Path(tmp) / "t.json"
             path.write_text(json.dumps(trace), encoding="utf-8")
             self.assertEqual(coverage_report.code_lines([path, path]), {"src/a.c": {2}})
+
+class LcovTest(unittest.TestCase):
+    LCOV = (
+        "SF:/w/repo/apps/macos/Sources/Kit/A.swift\nFN:3,f\nFNDA:2,f\nDA:3,2\nDA:5,0\nend_of_record\n"
+        "SF:/w/repo/apps/macos/Tests/T.swift\nDA:1,1\nend_of_record\n"
+        "SF:/elsewhere/apps/macos/Sources/Kit/B.swift\nDA:1,1\nend_of_record\n"
+        "SF:/w/repo/apps/macos/Sources/Kit/A.swift\nDA:5,4\nDA:6,0,checksum\nend_of_record\n"
+    )
+
+    def convert(self, *extra: str) -> tuple[int, ET.Element]:
+        with tempfile.TemporaryDirectory() as tmp:
+            src, dst = Path(tmp) / "in.lcov", Path(tmp) / "out.xml"
+            src.write_text(self.LCOV, encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                code = coverage_report.main(["lcov", str(src), str(dst), "--root", "/w/repo", *extra])
+            return code, ET.parse(dst).getroot()
+
+    def test_lines_are_kept_and_repeated_records_add_up(self) -> None:
+        code, top = self.convert("--include", "apps/macos/Sources/", "--source", "/w/repo")
+        self.assertEqual(code, 0)
+        files = {
+            c.get("filename"): {ln.get("number"): ln.get("hits") for ln in c.iter("line")} for c in top.iter("class")
+        }
+        self.assertEqual(files, {"apps/macos/Sources/Kit/A.swift": {"3": "2", "5": "4", "6": "0"}})
+        self.assertEqual([s.text for s in top.iter("source")], ["/w/repo"])
+
+    def test_excludes_and_nothing_kept_is_an_error(self) -> None:
+        code, top = self.convert("--include", "apps/macos/", "--exclude", "apps/macos/Sources/")
+        self.assertEqual((code, [c.get("filename") for c in top.iter("class")]), (0, ["apps/macos/Tests/T.swift"]))
+        self.assertEqual(self.convert("--include", "src/")[0], 1)
+
 
 class CommandLineTest(unittest.TestCase):
     def test_nothing_kept_is_an_error(self) -> None:
