@@ -91,4 +91,8 @@ protocol, and `vmxdeck::server::ServerSession` is one client's protocol state
 machine over Embr Link's `embr::link_transport`, checking a network client's
 token or pairing code with Embr's [pairing store](https://github.com/kohsh/embr/blob/main/src/link/pairing/README.md)
 (`embr::link_pairing`) before letting the client in. `vmxdeck_server_app` also
-links Embr Link's `embr::link_serial` for `--list-ports`. API: [`vmxdeck_server`](https://kohsh.github.io/vmx-deck/group__vmxdeck__server.html).
+links Embr Link's `embr::link_serial` for `--list-ports` (`PortListing.h`) and
+`--update-firmware` (`FirmwareUpdateCommand.h`), both of which accept optional
+discovery, transport, and output-stream hooks (defaulting to the real serial
+ports, transport, and standard streams) so host tests can drive them against
+Embr's simulated board. API: [`vmxdeck_server`](https://kohsh.github.io/vmx-deck/group__vmxdeck__server.html).
