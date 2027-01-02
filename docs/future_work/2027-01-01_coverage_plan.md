@@ -1,7 +1,7 @@
 # Host-Test Coverage Plan: VMX Deck
 
-**Status:** to do (written 2027-01-01). Nothing started. Its siblings:
-[Embr's](https://github.com/kohsh/embr/blob/main/docs/future_work/2027-01-01_coverage_plan.md) (D3 and D6 need its E1) and [VMX's](https://github.com/kohsh/vmx/blob/main/docs/agent_archive/2027-01-01_coverage_plan.md).
+**Status:** in progress (started 2027-01-02). Its siblings, both done:
+[Embr's](https://github.com/kohsh/embr/blob/main/docs/agent_archive/2027-01-01_coverage_plan.md) (its E1, which D3 and D6 need, ships in Embr 5.4.0) and [VMX's](https://github.com/kohsh/vmx/blob/main/docs/agent_archive/2027-01-01_coverage_plan.md).
 
 The weekly coverage report (<https://kohsh.github.io/vmx-deck/coverage/>, from
 `.github/workflows/coverage.yml`) measures what the host tests run on Linux,
