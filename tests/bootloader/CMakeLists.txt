@@ -19,14 +19,13 @@ add_executable(vmxdeck_bootloader_tests ${vmxdeck_bootloader_test_sources})
 
 # ==== Link Libraries ==========================================================
 
-# Monocypher's Ed25519 (signing test images) comes through
-# embr::boot_update, which signs packages; linking it here again would list the
-# archive twice.
+# embr::boot_update (signing test packages, with Monocypher's Ed25519) comes
+# through embr::boot_sim, which links it publicly: naming it here as well lists
+# the archive twice, which Apple's ld turns into an error.
 target_link_libraries(vmxdeck_bootloader_tests
   PRIVATE vmxdeck::bootloader_board
   PRIVATE vmxdeck::host_service
   PRIVATE vmx::mock
-  PRIVATE embr::boot_update
   PRIVATE embr::boot_sim
   PRIVATE GTest::gtest_main
 )
