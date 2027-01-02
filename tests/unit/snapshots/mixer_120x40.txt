@@ -1,0 +1,40 @@
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ VMX Deck   CONNECTED   endpoint=tcp://127.0.0.1:9000  epoch=3  peak=125ms  rtt=4ms                                   │
+│ TX:42  RX:108  PEAKS:19  SNAP:2  ACK:11  NACK:1  CRC_ERR:0  COBS_ERR:0                                               │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭ Audio Mixer (2 devices, 3 sessions) ─────────────────────────────────────────────────────────────────────────────────╮
+│  [DEV #1 ] Studio Monitors *              [ ON ] Vol ████████████      75% (0x6000) Peak ███████████   90%           │
+│▶   └─ [SES #10] Spotify                   [ ON ] Vol █████████▌        60% (0x4CCD) Peak ███▌          30%           │
+│    └─ [SES #11] System Sounds [SYS] [RO]  [ ON ] Vol ████████████████ 100% (0x8000) Peak                0%           │
+│  [DEV #2 ] USB Headset                    [MUTE] Vol ████████          50% (0x4000) Peak ████████      65%           │
+│    └─ [SES #12] Discord Voice Cha...      [MUTE] Vol ████              25% (0x2000) Peak                0%           │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭ Live Serial Protocol Feed (7 events) ────────────────────────────────────────────────────────────────────────────────╮
+│12:00:00.001 SYS CONNECT            tcp://127.0.0.1:9000                                                              │
+│12:00:00.005 TX  CLIENT_HELLO       peak=125ms                                                                        │
+│12:00:00.008 RX  SNAPSHOT_BEGIN     id=1                                                                              │
+│12:00:00.012 RX  SNAPSHOT_END       devices=2 sessions=3                                                              │
+│12:00:00.020 RX  ACK                cmd=SET_DEVICE_VOLUME                                                             │
+│12:00:00.025 RX  NACK               status=UNSUPPORTED                                                                │
+│12:00:00.030 RX  PONG               rtt=4ms                                                                           │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ > UI ready — arrow keys adjust volume, 'h' simulates MCU reboot                                                        
+ ↑/↓(j/k): Select  ←/→(-/+): Vol ±5%  [/]: Vol ±1%  m/Space: Mute  q: Quit                                              
+ r: Resync  h: Re-handshake  p: Ping  t: Peak rate  c: Drop/Reconnect  l: Pause log                                     

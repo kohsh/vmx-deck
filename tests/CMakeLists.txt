@@ -46,9 +46,21 @@ set(vmxdeck_unit_test_sources
 if (VMXDECK_BUILD_SERVER_TEST_CLIENT)
   list(APPEND vmxdeck_unit_test_sources
     unit/ClientHostTest.cpp
-  unit/ClientModelTest.cpp
+    unit/ClientModelTest.cpp
+    unit/InteractiveViewTest.cpp
     unit/TestClientOptionsTest.cpp
   )
+  # Snapshot directory for InteractiveViewTest; silence MSVC CRT deprecation
+  # for std::getenv("VMXDECK_UPDATE_SNAPSHOTS") without adding platform #ifs.
+  set_source_files_properties(unit/InteractiveViewTest.cpp
+    PROPERTIES
+      COMPILE_DEFINITIONS "VMXDECK_SNAPSHOTS_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/unit/snapshots\""
+  )
+  if (MSVC)
+    set_property(SOURCE unit/InteractiveViewTest.cpp APPEND
+      PROPERTY COMPILE_DEFINITIONS _CRT_SECURE_NO_WARNINGS
+    )
+  endif()
 endif()
 
 if (VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM)
