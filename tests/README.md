@@ -6,7 +6,7 @@ tiers and lists every suite.
 
 | Folder | What |
 | :-- | :-- |
-| `unit/` | `vmxdeck_unit_tests`: GoogleTest suites for every library, with fakes such as `MockWireClient.h` (the mixer fakes come from `vmx::mock`; generic Embr Link/Boot/Panel suites live in Embr) |
+| `unit/` | `vmxdeck_unit_tests`: GoogleTest suites for every library, with fakes such as `MockWireClient.h` (the mixer fakes come from `vmx::mock`; generic Embr Link/Boot/Panel suites live in Embr). `DeckPanel*Test.cpp` are a program of their own, `vmxdeck_front_panel_tests`, as only they need SDL2. `snapshots/` holds the drawings that tests compare with |
 | `fuzz/` | LibFuzzer harnesses (`df01_decode`..`df17_app_core`) built in `host-fuzz`, plus `<name>_replay` targets that replay `tests/fuzz/corpus/<name>/` under `ctest -L fuzz-corpus` in every host preset |
 | `bootloader/` | `vmxdeck_bootloader_tests`: VMX Deck's bootloader host integration tests (`DeckFirmwareUpdate`, `ClientHost::updateFirmware()`, USB identity; see [tests/bootloader](bootloader/README.md)) |
 | `integration/` | Two-process tests in Python and Node: server and test client over TCP and pseudo-terminals, and browsers against `server --web` |

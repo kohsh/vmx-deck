@@ -26,6 +26,9 @@ scripting (`PanelCli`), USB host link (`UsbHostLink`), firmware bench
 [digital twin](https://github.com/kohsh/embr/blob/main/docs/topics/digital_twins.md)
 drop-ins ([`embr::sim_panel`](https://github.com/kohsh/embr/blob/main/src/sim/panel/README.md)
 and [`embr::boot_bench`](https://github.com/kohsh/embr/blob/main/src/boot/bench/README.md)).
-The `client_front_panel_sim` executable adds only the SDL2 drawing and window
-loop (`SdlDraw`, `DeckPanelRenderer`, `DeckPanelApp`, thin `main.cpp`). API:
+`vmxdeck_client_front_panel_sim_app` adds the SDL2 drawing and window loop
+(`SdlDraw`, `DeckPanelRenderer`, `DeckPanelApp`), and the
+`client_front_panel_sim` executable is a thin `main.cpp` on it, so that
+`vmxdeck_front_panel_tests` can draw the panel and run the loop without a
+display. API:
 [`vmxdeck_client_front_panel_sim`](https://kohsh.github.io/vmx-deck/group__vmxdeck__client__front__panel__sim.html).
