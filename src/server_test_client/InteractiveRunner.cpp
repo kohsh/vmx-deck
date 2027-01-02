@@ -80,8 +80,8 @@ runInteractive
         }
     );
 
-    InteractiveState ui;
-    const auto       requestExit = [&]
+    InteractiveState            ui;
+    const std::function<void()> requestExit = [&]
     {
         bUiAlive.store(false, std::memory_order_release);
         model.setCallbacks({});
@@ -159,9 +159,9 @@ runInteractiveOffscreen
         }
     );
 
-    InteractiveState ui;
-    bool             bExited     = false;
-    const auto       requestExit = [&]
+    InteractiveState            ui;
+    bool                        bExited     = false;
+    const std::function<void()> requestExit = [&]
     {
         bUiAlive.store(false, std::memory_order_release);
         model.setCallbacks({});
@@ -273,7 +273,7 @@ makeInteractiveApp
 )
 {
     const auto root = ftxui::Renderer(
-        [&model, pTcpTransport, &ui, &bUiAlive, requestExit]
+        [&model, &pTcpTransport, &ui, &bUiAlive, &requestExit]
         {
             if (!ui.bModelStarted)
             {
@@ -303,7 +303,7 @@ makeInteractiveApp
 
     return ftxui::CatchEvent(
         root,
-        [&model, pTcpTransport, &ui, requestExit](const ftxui::Event &event)
+        [&model, &pTcpTransport, &ui, &requestExit](const ftxui::Event &event)
         {
             if (event == ftxui::Event::Custom)
             {

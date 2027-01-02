@@ -249,6 +249,41 @@ normalizeNewlines
     return out;
 }
 
+/**
+ * @brief @p text with FTXUI's fractional block characters (U+2589 to U+258F)
+ *        as spaces.
+ *
+ * FTXUI draws a gauge's last, partly filled cell with one of them, except on
+ * Windows, whose terminals it doesn't trust with them: there the cell is
+ * blank. The snapshots are the same on every platform this way.
+ */
+std::string
+blankPartialBlocks
+(
+    const std::string &text
+)
+{
+    std::string out;
+    out.reserve(text.size());
+    for (size_t i = 0; i < text.size(); ++i)
+    {
+        const auto byte = [&text](size_t at)
+        {
+            return static_cast<unsigned char>(text[at]);
+        };
+        if ((i + 2 < text.size()) && (byte(i) == 0xE2U) &&
+            (byte(i + 1) == 0x96U) && (byte(i + 2) >= 0x89U) &&
+            (byte(i + 2) <= 0x8FU))
+        {
+            out.push_back(' ');
+            i += 2;
+            continue;
+        }
+        out.push_back(text[i]);
+    }
+    return out;
+}
+
 void
 expectMatchesSnapshot
 (
@@ -279,7 +314,7 @@ expectMatchesSnapshot
             std::istreambuf_iterator<char>()
         )
     );
-    EXPECT_EQ(actual, expected)
+    EXPECT_EQ(blankPartialBlocks(actual), blankPartialBlocks(expected))
         << "Snapshot mismatch for " << path.string()
         << " (run with VMXDECK_UPDATE_SNAPSHOTS=1 to update)";
 }
@@ -1017,9 +1052,11 @@ TEST(
     InteractiveRunnerHandlesAllQuitKeysAndStartFailure
 )
 {
-    for (const InteractiveEvent &quitEv :
-         {InteractiveEvent::character('Q'), InteractiveEvent::escape(),
-          InteractiveEvent::ctrlC()})
+    for (const InteractiveEvent &quitEv : {
+             InteractiveEvent::character('Q'),
+             InteractiveEvent::escape(),
+             InteractiveEvent::ctrlC(),
+         })
     {
         MockHostRig rig;
         ASSERT_TRUE(rig.pServer->start());
