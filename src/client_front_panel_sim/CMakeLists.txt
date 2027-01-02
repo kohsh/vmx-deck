@@ -3,7 +3,9 @@
 #   VMX Deck panel spec (board geometry, two-knob definitions, sidebar labels
 #   and CLI validation) on Embr's embr::sim_panel and embr::boot_bench digital
 #   twin drop-ins, always built on host so it is unit-tested on every preset.
-# - client_front_panel_sim: thin SDL2 desktop application wrapping it.
+# - vmxdeck_client_front_panel_sim_app: the SDL2 window, its event loop and the
+#   drawing, apart from main() so that the tests run them without a display.
+# - client_front_panel_sim: the desktop application, main() on that library.
 
 # ==== Dependencies (FetchContent / find_package) ==============================
 
@@ -117,7 +119,6 @@ set(vmxdeck_client_front_panel_sim_app_sources
   DeckPanelRenderer.h
   SdlDraw.cpp
   SdlDraw.h
-  main.cpp
 )
 
 # ==== Target Definition =======================================================
@@ -127,8 +128,12 @@ add_library(vmxdeck_client_front_panel_sim_core STATIC
 )
 add_library(vmxdeck::client_front_panel_sim ALIAS vmxdeck_client_front_panel_sim_core)
 
-add_executable(client_front_panel_sim
+add_library(vmxdeck_client_front_panel_sim_app STATIC
   ${vmxdeck_client_front_panel_sim_app_sources}
+)
+
+add_executable(client_front_panel_sim
+  main.cpp
 )
 
 # ==== Include Directories =====================================================
@@ -136,6 +141,13 @@ add_executable(client_front_panel_sim
 target_include_directories(vmxdeck_client_front_panel_sim_core
   PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+# The app library's headers are private to this directory; the tests reach them
+# through its include path.
+target_include_directories(vmxdeck_client_front_panel_sim_app
+  PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
 # ==== Link Libraries ==========================================================
@@ -149,11 +161,15 @@ target_link_libraries(vmxdeck_client_front_panel_sim_core
     Threads::Threads
 )
 
+target_link_libraries(vmxdeck_client_front_panel_sim_app
+  PUBLIC
+    vmxdeck::client_front_panel_sim
+    ${_vmxdeck_sdl2_target}
+)
 
 target_link_libraries(client_front_panel_sim
   PRIVATE
-    vmxdeck::client_front_panel_sim
-    ${_vmxdeck_sdl2_target}
+    vmxdeck_client_front_panel_sim_app
 )
 
 if(TARGET SDL2::SDL2main)
@@ -164,6 +180,9 @@ endif()
 
 target_compile_features(vmxdeck_client_front_panel_sim_core PUBLIC cxx_std_20)
 vmxdeck_enable_strict_cxx_warnings(vmxdeck_client_front_panel_sim_core)
+
+target_compile_features(vmxdeck_client_front_panel_sim_app PUBLIC cxx_std_20)
+vmxdeck_enable_strict_cxx_warnings(vmxdeck_client_front_panel_sim_app)
 
 # BASIC: SDL's main() redefinition is a free function without a prior
 # declaration.

@@ -167,6 +167,53 @@ gtest_discover_tests(vmxdeck_unit_tests
     TIMEOUT 30
 )
 
+# The front-panel simulator's drawing and event loop, without a display: its own
+# program, so that only it needs SDL2 (on Windows, SDL2.dll beside it).
+if (VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM)
+  add_executable(vmxdeck_front_panel_tests
+    support/PanelTestSupport.cpp
+    support/PanelTestSupport.h
+    unit/DeckPanelAppTest.cpp
+    unit/DeckPanelRendererTest.cpp
+  )
+  target_include_directories(vmxdeck_front_panel_tests
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support
+  )
+  target_compile_definitions(vmxdeck_front_panel_tests
+    PRIVATE
+      VMXDECK_SNAPSHOTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/unit/snapshots"
+      $<$<CXX_COMPILER_ID:MSVC>:_CRT_SECURE_NO_WARNINGS>
+  )
+  target_link_libraries(vmxdeck_front_panel_tests
+    PRIVATE
+      vmxdeck_client_front_panel_sim_app
+      embr::sim_test_support
+      GTest::gtest_main
+      GTest::gmock
+  )
+  target_compile_features(vmxdeck_front_panel_tests PRIVATE cxx_std_20)
+  vmxdeck_enable_strict_cxx_warnings(vmxdeck_front_panel_tests BASIC)
+
+  # Before the tests are listed, which already runs the program.
+  if (WIN32)
+    add_custom_command(TARGET vmxdeck_front_panel_tests POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E
+        $<IF:$<BOOL:$<TARGET_RUNTIME_DLLS:vmxdeck_front_panel_tests>>,copy_if_different,true>
+        $<TARGET_RUNTIME_DLLS:vmxdeck_front_panel_tests>
+        $<TARGET_FILE_DIR:vmxdeck_front_panel_tests>
+      COMMAND_EXPAND_LISTS
+      COMMENT "Copying runtime DLLs (SDL2.dll) next to vmxdeck_front_panel_tests"
+    )
+  endif()
+
+  gtest_discover_tests(vmxdeck_front_panel_tests
+    DISCOVERY_TIMEOUT 60
+    PROPERTIES
+      LABELS "unit"
+      TIMEOUT 30
+  )
+endif()
+
 # Two-process integration tests (server + server_test_client over TCP / PTY).
 if (VMXDECK_BUILD_SERVER_TEST_CLIENT)
   find_package(Python3 COMPONENTS Interpreter)
