@@ -52,6 +52,7 @@ if (WIN32)
     LocalTime_windows.cpp
     PortAccess_windows.cpp
     ShutdownSignal_windows.cpp
+    ShutdownSignal_windows.h
   )
 else()
   list(APPEND vmxdeck_server_app_sources
