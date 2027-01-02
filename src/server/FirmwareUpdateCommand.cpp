@@ -10,15 +10,18 @@
 /* ==== Library Includes ==================================================== */
 #include <embr/boot/update/Package.h>
 #include <embr/link/serial/SerialDiscovery.h>
-#include <fmt/core.h>
+#include <fmt/format.h>
 #include <vmxdeck/host_service/DeckFirmwareUpdate.h>
 
 /* ==== Standard Library Includes =========================================== */
 #include <chrono>
-#include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <functional>
+#include <iostream>
 #include <optional>
+#include <ostream>
+#include <vector>
 
 namespace vmxdeck::server
 {
@@ -28,8 +31,10 @@ namespace vmxdeck::server
 namespace
 {
 
-std::optional<std::string> findDeckPort();
-const char                *stageText(const host_service::DeckUpdateProgress &p);
+std::optional<std::string> findDeckPort(
+    const std::function<std::vector<embr::link::SerialPortInfo>()> &enumerator
+);
+const char *stageText(const host_service::DeckUpdateProgress &progress);
 
 } // namespace
 
@@ -38,14 +43,18 @@ const char                *stageText(const host_service::DeckUpdateProgress &p);
 int
 runFirmwareUpdate
 (
-    const std::string &packagePath,
-    const std::string &port,
-    uint32_t           responseTimeoutMs
+    const std::string                &packagePath,
+    const std::string                &port,
+    uint32_t                          responseTimeoutMs,
+    const FirmwareUpdateCommandHooks &hooks
 )
 {
     using vmxdeck::host_service::DeckFirmwareUpdate;
     using vmxdeck::host_service::DeckFirmwareUpdateConfig;
     using vmxdeck::host_service::DeckUpdateProgress;
+
+    std::ostream &out = (hooks.pOut != nullptr) ? *hooks.pOut : std::cout;
+    std::ostream &err = (hooks.pErr != nullptr) ? *hooks.pErr : std::cerr;
 
     std::optional<embr::boot::Package> package;
     try
@@ -54,43 +63,41 @@ runFirmwareUpdate
     }
     catch (const std::exception &e)
     {
-        fmt::print(stderr, "Cannot read {}: {}\n", packagePath, e.what());
+        err << fmt::format("Cannot read {}: {}\n", packagePath, e.what());
         return EXIT_FAILURE;
     }
 
-    DeckFirmwareUpdateConfig cfg;
-    cfg.port                   = port;
-    cfg.client.responseTimeout = std::chrono::milliseconds(responseTimeoutMs);
+    DeckFirmwareUpdateConfig cfg = hooks.updater;
+    cfg.port                     = port;
+    cfg.client.responseTimeout   = std::chrono::milliseconds(responseTimeoutMs);
     if (cfg.port.empty())
     {
-        const auto found = findDeckPort();
+        const auto found = findDeckPort(cfg.enumerator);
         if (!found)
         {
-            fmt::print(
-                stderr, "No VMX Deck found; plug one in or name its port with "
-                        "--serial\n"
-            );
+            err << "No VMX Deck found; plug one in or name its port with "
+                   "--serial\n";
             return EXIT_FAILURE;
         }
         cfg.port = *found;
     }
-    fmt::print(
+    out << fmt::format(
         "Installing firmware {} on the deck at {}\n", package->versionString(),
         cfg.port
     );
-    (void)std::fflush(stdout);
+    out.flush();
 
     const char        *pLastStage  = nullptr;
     uint32_t           lastPercent = 0U;
     DeckFirmwareUpdate job(cfg);
     const auto         result = job.run(
         *package,
-        [&pLastStage, &lastPercent](const DeckUpdateProgress &progress)
+        [&out, &pLastStage, &lastPercent](const DeckUpdateProgress &progress)
         {
             const char *pStage = stageText(progress);
             if (pStage != pLastStage)
             {
-                fmt::print("  {}\n", pStage);
+                out << fmt::format("  {}\n", pStage);
                 pLastStage  = pStage;
                 lastPercent = 0U;
             }
@@ -101,19 +108,19 @@ runFirmwareUpdate
                     (100U * progress.update.done) / progress.update.total;
                 if (percent >= lastPercent + 10U)
                 {
-                    fmt::print("    {}%\n", percent);
+                    out << fmt::format("    {}%\n", percent);
                     lastPercent = percent;
                 }
             }
-            (void)std::fflush(stdout);
+            out.flush();
         }
     );
     if (!result.bOk)
     {
-        fmt::print(stderr, "{}\n", result.message);
+        err << fmt::format("{}\n", result.message);
         return EXIT_FAILURE;
     }
-    fmt::print(
+    out << fmt::format(
         "{}{}\n", result.message,
         result.appPort.empty() ? "" : " (running on " + result.appPort + ")"
     );
@@ -126,11 +133,14 @@ namespace
 {
 
 std::optional<std::string>
-findDeckPort()
+findDeckPort
+(
+    const std::function<std::vector<embr::link::SerialPortInfo>()> &enumerator
+)
 {
-    return vmxdeck::host_service::DeckFirmwareUpdate::findDeckPort(
-        embr::link::enumerateSerialPorts()
-    );
+    const auto ports =
+        enumerator ? enumerator() : embr::link::enumerateSerialPorts();
+    return vmxdeck::host_service::DeckFirmwareUpdate::findDeckPort(ports);
 }
 
 const char *

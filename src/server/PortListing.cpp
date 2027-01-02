@@ -9,8 +9,12 @@
 
 /* ==== Library Includes ==================================================== */
 #include <embr/link/serial/SerialDiscovery.h>
-#include <fmt/core.h>
+#include <fmt/format.h>
 #include <vmxdeck/host_service/ClientHost.h>
+
+/* ==== Standard Library Includes =========================================== */
+#include <iostream>
+#include <ostream>
 
 namespace vmxdeck::server
 {
@@ -18,21 +22,27 @@ namespace vmxdeck::server
 /* ==== Public Function Implementations ===================================== */
 
 void
-listSerialPorts()
+listSerialPorts
+(
+    std::ostream               *pOut,
+    const SerialPortEnumerator &enumerator
+)
 {
-    const auto ports    = embr::link::enumerateSerialPorts();
+    std::ostream &out = (pOut != nullptr) ? *pOut : std::cout;
+    const auto    ports =
+        enumerator ? enumerator() : embr::link::enumerateSerialPorts();
     const auto criteria = vmxdeck::host_service::vmxDeckDeviceCriteria();
     const auto best     = embr::link::findBestSerialPort(ports, criteria);
     if (ports.empty())
     {
-        fmt::print("No serial ports detected.\n");
+        out << "No serial ports detected.\n";
         return;
     }
     for (const auto &port : ports)
     {
         const int  score   = embr::link::scoreSerialPort(port, criteria);
         const bool bIsBest = best.has_value() && (best->port == port.port);
-        fmt::print(
+        out << fmt::format(
             "{}  score={:<3}{}\n", embr::link::formatSerialPortInfo(port),
             score, bIsBest ? "  <-- auto-select" : ""
         );
