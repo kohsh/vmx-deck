@@ -1,6 +1,7 @@
 # VMX Deck-specific bootloader host integration tests: USB identity checks
 # (`VXD-` / `VXB-`), `DeckFirmwareUpdate` wiring onto `embr::boot::DeviceUpdater`
-# on a simulated deck (`sim/`), and `ClientHost::updateFirmware()` (D08).
+# on Embr's simulated board (`embr::boot_sim`) with the deck's layout, and
+# `ClientHost::updateFirmware()` (D08).
 # Generic Embr Boot core, protocol, image, power-cut, transport, and
 # `DeviceUpdater` tests live in Embr (`embr_boot_tests`).
 
@@ -8,12 +9,8 @@
 
 set(vmxdeck_bootloader_test_sources
   DeckFirmwareUpdateTest.cpp
+  SimHelpers.h
   TestKeys.h
-  sim/FakeFlash.cpp
-  sim/FakeFlash.h
-  sim/SimDevice.cpp
-  sim/SimDevice.h
-  sim/SimHelpers.h
 )
 
 # ==== Target Definition =======================================================
@@ -30,6 +27,7 @@ target_link_libraries(vmxdeck_bootloader_tests
   PRIVATE vmxdeck::host_service
   PRIVATE vmx::mock
   PRIVATE embr::boot_update
+  PRIVATE embr::boot_sim
   PRIVATE GTest::gtest_main
 )
 

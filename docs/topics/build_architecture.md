@@ -296,7 +296,7 @@ Every component below can only `#include` headers from its own private paths plu
 | `vmxdeck_client_front_panel_sim_core` | `vmxdeck::client_front_panel_sim` | `STATIC` | C++20 | `host` | `PUBLIC vmxdeck::board_spec`, `embr::sim_panel`, `embr::boot_bench` | `src/client_front_panel_sim/` |
 | `client_front_panel_sim` | — | `EXECUTABLE` | C++20 | `host` | `PRIVATE vmxdeck::client_front_panel_sim`, `SDL2::SDL2` / `SDL2::SDL2-static`, `SDL2::SDL2main` | `src/client_front_panel_sim/` |
 | `vmxdeck_unit_tests` | — | `EXECUTABLE` | C++20 | `host` | `PRIVATE vmxdeck::server_core`, `vmxdeck::app_core`, `vmxdeck::host_service`, `vmxdeck::mixer_model`, `vmxdeck::web_service`, `vmxdeck::web_assets`, `vmxdeck::web_client`, `vmx::mock`, `vmxdeck_server_app`, `embr::link_secure`, `embr::link_serial`, `embr::boot_update`, `embr::boot_protocol`, `embr::sim_test_support`, `vmxdeck::secure_identity`, `vmxdeck::wire_protocol`, `vmxdeck::client_core`, `asio_standalone`, `GTest::gtest_main`, `GTest::gmock`, optional `vmxdeck::server_test_client` + `vmxdeck_server_test_client_app` / `vmxdeck::client_front_panel_sim` | `tests/` |
-| `vmxdeck_bootloader_tests` | — | `EXECUTABLE` | C++20 | `host` (`VMXDECK_BUILD_BOOTLOADER`) | `PRIVATE vmxdeck::bootloader_board`, `vmxdeck::host_service`, `vmxdeck::wire_protocol`, `embr::boot_update`, `embr::sim_test_support`, `vmx::mock`, `GTest::gtest_main` | `tests/bootloader/` |
+| `vmxdeck_bootloader_tests` | — | `EXECUTABLE` | C++20 | `host` (`VMXDECK_BUILD_BOOTLOADER`) | `PRIVATE vmxdeck::bootloader_board`, `vmxdeck::host_service`, `vmxdeck::wire_protocol`, `embr::boot_update`, `embr::boot_sim`, `embr::sim_test_support`, `vmx::mock`, `GTest::gtest_main` | `tests/bootloader/` |
 
 ### External `FetchContent` & System Dependencies
 
