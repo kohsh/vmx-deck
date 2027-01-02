@@ -8,6 +8,8 @@
 
 /* ==== Library Includes ==================================================== */
 #include <fmt/format.h>
+#include <ftxui/dom/node.hpp>
+#include <ftxui/screen/screen.hpp>
 #include <vmxdeck/wire_protocol/codec.h>
 #include <vmxdeck/wire_protocol/vmx_serial_if.h>
 
@@ -253,6 +255,96 @@ renderFooter
     rows.push_back(text(line1) | color(Color::GrayLight));
     rows.push_back(text(line2) | color(Color::GrayDark));
     return vbox(std::move(rows));
+}
+
+ftxui::Element
+renderInteractiveFrame
+(
+    const ClientSnapshot        &snap,
+    const std::vector<MixerRow> &rows,
+    size_t                       selectedIndex,
+    const InteractiveState      &ui,
+    bool                         bHasTcpTransport
+)
+{
+    return ftxui::vbox(
+        {
+            renderHeader(snap, ui.bManuallyDisconnected),
+            renderMixerPanel(snap, rows, selectedIndex),
+            renderProtocolLogPanel(snap, ui.bLogFrozen),
+            renderFooter(ui.statusMessage, bHasTcpTransport),
+        }
+    );
+}
+
+std::string
+screenToPlainText
+(
+    const ftxui::Screen &screen
+)
+{
+    const std::string raw = screen.ToString();
+    std::string       out;
+    out.reserve(raw.size() + 1U);
+
+    for (size_t i = 0U; i < raw.size(); ++i)
+    {
+        if ((raw[i] == '\x1B') && ((i + 1U) < raw.size()) &&
+            (raw[i + 1U] == '['))
+        {
+            i += 2U;
+            while (i < raw.size())
+            {
+                const auto byte = static_cast<unsigned char>(raw[i]);
+                if ((byte >= 0x40U) && (byte <= 0x7EU))
+                {
+                    break;
+                }
+                ++i;
+            }
+            continue;
+        }
+        if (raw[i] == '\r')
+        {
+            continue;
+        }
+        out.push_back(raw[i]);
+    }
+
+    if (out.empty() || (out.back() != '\n'))
+    {
+        out.push_back('\n');
+    }
+    return out;
+}
+
+std::string
+renderInteractiveScreenText
+(
+    const ClientSnapshot &snap,
+    InteractiveState     &ui,
+    bool                  bHasTcpTransport,
+    int                   width,
+    int                   height
+)
+{
+    ClientSnapshot effective = snap;
+    if (ui.bLogFrozen)
+    {
+        effective.recentEvents = ui.frozenEvents;
+    }
+    const auto rows  = buildMixerRows(effective);
+    ui.selectedIndex = resolveSelection(rows, ui.selection, ui.selectedIndex);
+
+    auto screen = ftxui::Screen::Create(
+        ftxui::Dimension::Fixed(width), ftxui::Dimension::Fixed(height)
+    );
+    ftxui::Render(
+        screen, renderInteractiveFrame(
+                    effective, rows, ui.selectedIndex, ui, bHasTcpTransport
+                )
+    );
+    return screenToPlainText(screen);
 }
 
 /* ==== Static Function Implementations ===================================== */
