@@ -1,12 +1,11 @@
 # Host-Test Coverage Plan: VMX Deck
 
-**Status:** in progress (started 2027-01-02). Done and merged: D1 (PR 94), D3 (99), D4 (96),
-D5 (92), D6 (98, on Embr 5.4.0: 95), D7 for `wire_protocol` (102) and `app_core` (103, with a
-fix for an empty handle's `hostKeyFingerprint()`), D8 (97), D9's Windows half (101) and D10 (93).
-On 2027-01-02 (run 53301382458) the report read **86.6 % of lines** (10,566 of 12,201), 92.7 %
-of functions and **75.7 % of branches** (5,888 of 7,777), past D7's 72 %. Left: D2 (the
-front-panel simulator, 14 % of its branches) and D9's macOS half (the Swift app), both on a Mac.
-Its siblings, both done:
+**Status:** done 2027-01-02. D1 (PR 94), D2 (105), D3 (99), D4 (96), D5 (92), D6 (98, on
+Embr 5.4.0: 95), D7 for `wire_protocol` (102) and `app_core` (103, with a fix for an empty
+handle's `hostKeyFingerprint()`), D8 (97), D9 (Windows 101, macOS 104) and D10 (93). On main's
+final run (53315745855, 9a4959f) the report, with the macOS and Windows apps, read **89.8 % of
+lines** (11,523 of 12,831), 94.5 % of functions and **79.1 % of branches** (6,163 of 7,792),
+from 79.5 % of lines before the plan. Its siblings, both done:
 [Embr's](https://github.com/kohsh/embr/blob/main/docs/agent_archive/2027-01-01_coverage_plan.md) (its E1, which D3 and D6 need, ships in Embr 5.4.0) and [VMX's](https://github.com/kohsh/vmx/blob/main/docs/agent_archive/2027-01-01_coverage_plan.md).
 
 The weekly coverage report (<https://kohsh.github.io/vmx-deck/coverage/>, from
