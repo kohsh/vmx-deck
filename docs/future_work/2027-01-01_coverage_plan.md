@@ -155,12 +155,37 @@ tests named below.
    and Node (as the web CI job does), and build the `web` preset before
    `host-coverage`, so the test runs. If that adds more than about 10
    minutes, run it only in the weekly schedule, not on dispatch.
+   *(Done: the Linux `gcov` job installs Node 24 and cached Emscripten
+   `7.0.5`, configures `host-coverage` with `-DVMXDECK_BUILD_WEB_CLIENT=ON`
+   so the inner build embeds `vmxdeck_web_client.wasm` directly—adding well
+   under 10 minutes—and fails if `Integration.WebMixer` or
+   `WebAssetsTest.TheModuleIsEmbeddedWhenBuilt` skips.)*
 2. **Pseudo-terminal cases of `ClientHostTest` on Windows:** they skip for
    lack of a pseudo-terminal. Look at a named-pipe or ConPTY stand-in in
    `tests/support/` (a `_windows.cpp` beside the POSIX one), so the same cases
    run. If the transport under test can't use it, record why here.
+   *(Decision: keep skipping on Windows. `ClientHost` opens serial ports
+   through `embr::link::SerialTransport`, which wraps `asio::serial_port`
+   with no transport-factory seam in `SerialSourceConfig`. On Windows,
+   `asio::detail::win_iocp_serial_port_service::open()` unconditionally calls
+   `GetCommState()`, `SetCommState()`, and `SetCommTimeouts()` on the opened
+   handle and closes it on failure, and `SerialPortControl_windows.cpp`
+   rejects all `set_option()` errors (`isIgnorableSerialOptionError` returns
+   `!ec`). Neither a named pipe (`\\.\pipe\...`, which does not implement
+   `IOCTL_SERIAL_*` and fails `GetCommState`) nor ConPTY
+   (`CreatePseudoConsole`, which has no filesystem path for `CreateFileA` and
+   uses anonymous pipes) satisfies Win32 Communications APIs; only a kernel or
+   UMDF virtual COM port driver such as `com0com` does, which is unavailable
+   in user-mode test support and on `windows-latest`. Because
+   `src/host_service/ClientHost.cpp` is shared across platforms, Linux and
+   macOS already cover both PTY cases' lines in the merged coverage report.)*
 3. **`PortAccessTest`:** it needs a user the port refuses. On Linux CI, run it
    as a second, unprivileged user (`sudo -u`), in the coverage job only.
+   *(Done: the Linux `gcov` job runs `PortAccessTest.*` under `sudo -u nobody`
+   in a scratch directory with its own `TEST_TMPDIR`/`TMPDIR` and
+   `GCOV_PREFIX`, fails if any case skips, and merges its coverage JSON into
+   `coverage-linux.json`. Added `PortAccessTest.ReportsNothingWhenNoDeckRefuses`
+   so `PortAccess_windows.cpp` is also exercised on Windows without skipping.)*
 
 Done when: none of these skips in the weekly Linux job, and the Windows
 decision is written down.

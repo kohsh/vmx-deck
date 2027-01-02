@@ -24,6 +24,7 @@ permissions:
 
 env:
   GCOVR_VERSION: "8.9"
+  EMSDK_VERSION: "7.0.5"
   # The code the report covers, as repository-relative prefixes. Only files a
   # host build compiles appear; tests and fetched dependencies never do.
   COVERAGE_INCLUDE: src/
@@ -69,15 +70,103 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends libpulse-dev libx11-dev libxext-dev \
             pulseaudio pulseaudio-utils pipewire pipewire-bin pipewire-pulse wireplumber dbus
 
+      # Integration.WebMixer needs Node 22+ (global WebSocket) and the web
+      # client's .wasm built with Emscripten, matching ci-ubuntu.yml's web job.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: runner.os == 'Linux'
+        with:
+          node-version: 24
+
+      - name: Cache Emscripten ${{ env.EMSDK_VERSION }}
+        id: cache-emsdk
+        if: runner.os == 'Linux'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .emsdk
+          key: emsdk-${{ env.EMSDK_VERSION }}-${{ runner.os }}-${{ runner.arch }}-v1
+
+      - name: Install Emscripten ${{ env.EMSDK_VERSION }}
+        if: runner.os == 'Linux'
+        run: |
+          if [[ "${{ steps.cache-emsdk.outputs.cache-hit }}" != "true" ]]; then
+            git clone --depth 1 https://github.com/emscripten-core/emsdk.git .emsdk
+            .emsdk/emsdk install "$EMSDK_VERSION"
+            .emsdk/emsdk activate "$EMSDK_VERSION"
+          fi
+          echo "EMSDK=$PWD/.emsdk" >> "$GITHUB_ENV"
+
       - name: Build (host-coverage)
         run: |
-          cmake --preset host-coverage
+          extra=()
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            # ON: fail rather than fall back to skipping Integration.WebMixer
+            # and WebAssetsTest.TheModuleIsEmbeddedWhenBuilt.
+            extra+=( -DVMXDECK_BUILD_WEB_CLIENT=ON )
+          fi
+          cmake --preset host-coverage "${extra[@]}"
           cmake --build --preset host-coverage
 
       # A failing test still leaves its coverage: collect it, then fail the job.
       - name: Test (host-coverage)
         id: test
-        run: ctest --preset host-coverage || echo "failed=true" >> "$GITHUB_OUTPUT"
+        run: |
+          set -o pipefail
+          ctest --preset host-coverage | tee ctest.log || echo "failed=true" >> "$GITHUB_OUTPUT"
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            if ! grep -q 'Integration\.WebMixer' ctest.log || \
+               ! grep -q 'WebAssetsTest\.TheModuleIsEmbeddedWhenBuilt' ctest.log || \
+               grep -Eq '(Integration\.WebMixer|WebAssetsTest\.TheModuleIsEmbeddedWhenBuilt).*(Skipped|Not Run)' ctest.log; then
+              echo "::error::A web mixer test did not run on Linux"
+              echo "failed=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+      # PortAccessTest.ReportsOnlyDecksThatRefuse needs a user the filesystem
+      # refuses (root bypasses chmod 000). Run it as `nobody` in a scratch
+      # directory with its own TMPDIR and GCOV_PREFIX so it never skips even
+      # under elevated privileges and never collides with runner-owned .gcda
+      # files.
+      - name: Test PortAccessTest as an unprivileged user
+        id: port_access
+        if: runner.os == 'Linux'
+        run: |
+          set -o pipefail
+          tmp=$(mktemp -d)
+          trap 'sudo rm -rf "$tmp"' EXIT
+          chmod 0755 "$tmp"
+          cp build/host-coverage/tests/vmxdeck_unit_tests "$tmp/vmxdeck_unit_tests"
+          chmod 0755 "$tmp/vmxdeck_unit_tests"
+          mkdir -p "$tmp/tmp" "$tmp/gcov"
+          sudo chown "$(id -u nobody):$(id -g nobody)" "$tmp/tmp" "$tmp/gcov"
+          if ! sudo -u nobody env \
+            TEST_TMPDIR="$tmp/tmp" TMPDIR="$tmp/tmp" GCOV_PREFIX="$tmp/gcov" \
+            "$tmp/vmxdeck_unit_tests" --gtest_filter='PortAccessTest.*' | tee "$tmp/portaccess.log"; then
+            echo "failed=true" >> "$GITHUB_OUTPUT"
+          fi
+          if grep -Eq '\[  SKIPPED \]|0 tests from 0 test suites' "$tmp/portaccess.log"; then
+            echo "::error::PortAccessTest skipped or matched no tests under nobody"
+            echo "failed=true" >> "$GITHUB_OUTPUT"
+          fi
+          sudo chown -R "$(id -u):$(id -g)" "$tmp/gcov"
+          gcov_dir="$tmp/gcov$PWD/build/host-coverage"
+          if [[ -d "$gcov_dir" ]]; then
+            while IFS= read -r -d '' gcda; do
+              rel="${gcda#"$gcov_dir/"}"
+              gcno="build/host-coverage/${rel%.gcda}.gcno"
+              if [[ -f "$gcno" ]]; then
+                cp "$gcno" "${gcda%.gcda}.gcno"
+              fi
+            done < <(find "$gcov_dir" -name '*.gcda' -print0)
+            python -m gcovr --root . --filter "$COVERAGE_INCLUDE" \
+              --gcov-executable "${{ matrix.gcov }}" \
+              ${{ matrix.branches }} \
+              --gcov-ignore-parse-errors suspicious_hits.warn_once_per_file \
+              --json coverage-linux-portaccess.json \
+              "$gcov_dir"
+          else
+            echo "::error::PortAccessTest under nobody produced no .gcda files in $gcov_dir"
+            echo "failed=true" >> "$GITHUB_OUTPUT"
+          fi
 
       # The full-ELF Renode e2e and the bootloader e2e drive the coverage-built
       # server (and server --update-firmware) against the emulated Black Pill
@@ -158,13 +247,26 @@ jobs:
       # the corruption gcovr guards against: the preset's counters are atomic,
       # and a negative count still fails.
       - name: Collect
-        run: >
-          python -m gcovr --root . --filter "$COVERAGE_INCLUDE"
-          --gcov-executable "${{ matrix.gcov }}"
-          ${{ matrix.branches }}
-          --gcov-ignore-parse-errors suspicious_hits.warn_once_per_file
-          --json "coverage-${{ matrix.platform }}.json" --txt-summary
-          build/host-coverage
+        run: |
+          if [[ -f coverage-linux-portaccess.json ]]; then
+            python -m gcovr --root . --filter "$COVERAGE_INCLUDE" \
+              --gcov-executable "${{ matrix.gcov }}" \
+              ${{ matrix.branches }} \
+              --gcov-ignore-parse-errors suspicious_hits.warn_once_per_file \
+              --json coverage-linux-ctest.json \
+              build/host-coverage
+            python -m gcovr --root . \
+              --json-add-tracefile coverage-linux-ctest.json \
+              --json-add-tracefile coverage-linux-portaccess.json \
+              --json "coverage-${{ matrix.platform }}.json" --txt-summary
+          else
+            python -m gcovr --root . --filter "$COVERAGE_INCLUDE" \
+              --gcov-executable "${{ matrix.gcov }}" \
+              ${{ matrix.branches }} \
+              --gcov-ignore-parse-errors suspicious_hits.warn_once_per_file \
+              --json "coverage-${{ matrix.platform }}.json" --txt-summary \
+              build/host-coverage
+          fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -176,6 +278,7 @@ jobs:
       - name: Fail if a test failed
         if: >-
           steps.test.outputs.failed == 'true' ||
+          steps.port_access.outputs.failed == 'true' ||
           steps.renode-e2e.outputs.failed == 'true' ||
           steps.renode-bootloader-e2e.outputs.failed == 'true'
         run: |

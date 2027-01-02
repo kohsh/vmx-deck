@@ -32,7 +32,7 @@ the run fails so that the failure is seen.
 
 | Platform | Build | Tool |
 | :-- | :-- | :-- |
-| Linux (`ubuntu-latest`) | `host-coverage`: GCC with `--coverage`, including the host `server` driven by the Renode full-ELF e2e (`sim/renode/run_e2e.py`) and bootloader e2e (`sim/renode/run_bootloader_e2e.py`) on the emulated Black Pill | gcovr, to JSON |
+| Linux (`ubuntu-latest`) | `host-coverage`: GCC with `--coverage`, plus Node and Emscripten (`-DVMXDECK_BUILD_WEB_CLIENT=ON`) so `Integration.WebMixer` and `WebAssetsTest.TheModuleIsEmbeddedWhenBuilt` run; `PortAccessTest` also runs as an unprivileged user (`nobody`); and the host `server` driven by the Renode full-ELF e2e (`sim/renode/run_e2e.py`) and bootloader e2e (`sim/renode/run_bootloader_e2e.py`) on the emulated Black Pill | gcovr, to JSON |
 | macOS (`macos-26`) | `host-coverage`: Apple Clang with `--coverage` | gcovr with `xcrun llvm-cov gcov`, to JSON |
 | Windows (`windows-latest`) | `host-debug`: the MSVC build CI ships | OpenCppCoverage, to Cobertura; `tools/coverage/coverage_report.py` makes its paths relative to the repository |
 
