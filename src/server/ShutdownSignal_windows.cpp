@@ -5,6 +5,7 @@
  */
 
 /* ==== Application Includes ================================================ */
+#include "ShutdownSignal_windows.h"
 #include "ShutdownSignal.h"
 
 /* ==== System Includes ===================================================== */
@@ -27,8 +28,7 @@ namespace
 
 std::atomic<bool> bShutdownRequested{false};
 
-void        handleSignal(int sig);
-BOOL WINAPI handleConsoleCtrl(DWORD ctrlType);
+void handleSignal(int sig);
 
 } // namespace
 
@@ -55,20 +55,6 @@ isShutdownRequested()
     return bShutdownRequested.load(std::memory_order_acquire);
 }
 
-/* ==== Static Function Implementations ===================================== */
-
-namespace
-{
-
-void
-handleSignal
-(
-    int /*sig*/
-)
-{
-    bShutdownRequested.store(true, std::memory_order_release);
-}
-
 BOOL WINAPI
 handleConsoleCtrl
 (
@@ -86,6 +72,20 @@ handleConsoleCtrl
             return TRUE;
         default: return FALSE;
     }
+}
+
+/* ==== Static Function Implementations ===================================== */
+
+namespace
+{
+
+void
+handleSignal
+(
+    int /*sig*/
+)
+{
+    bShutdownRequested.store(true, std::memory_order_release);
 }
 
 } // namespace
