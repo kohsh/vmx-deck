@@ -6,6 +6,7 @@
 #pragma once
 
 /* ==== Application Includes ================================================ */
+#include "InteractiveState.h"
 #include "MixerRows.h"
 
 /* ==== Library Includes ==================================================== */
@@ -16,6 +17,11 @@
 #include <cstddef>
 #include <string>
 #include <vector>
+
+namespace ftxui
+{
+class Screen;
+} // namespace ftxui
 
 namespace vmxdeck::server_test_client
 {
@@ -38,5 +44,32 @@ renderProtocolLogPanel(const ClientSnapshot &snap, bool bLogFrozen);
 /** @brief Key help and the latest status message. */
 ftxui::Element
 renderFooter(const std::string &statusMessage, bool bHasTcpTransport);
+
+/** @brief Composes the complete interactive frame (header, mixer, log, footer). */
+ftxui::Element renderInteractiveFrame(
+    const ClientSnapshot        &snap,
+    const std::vector<MixerRow> &rows,
+    size_t                       selectedIndex,
+    const InteractiveState      &ui,
+    bool                         bHasTcpTransport
+);
+
+/**
+ * @brief Converts an FTXUI `ftxui::Screen` to plain UTF-8 text by stripping
+ *        ANSI escape sequences and carriage returns from `Screen::ToString()`.
+ */
+std::string screenToPlainText(const ftxui::Screen &screen);
+
+/**
+ * @brief Renders one interactive frame into an offscreen `ftxui::Screen` of
+ *        fixed size (@p width x @p height) and returns its plain UTF-8 text.
+ */
+std::string renderInteractiveScreenText(
+    const ClientSnapshot &snap,
+    InteractiveState     &ui,
+    bool                  bHasTcpTransport,
+    int                   width,
+    int                   height
+);
 
 } // namespace vmxdeck::server_test_client

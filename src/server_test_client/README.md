@@ -53,4 +53,8 @@ client's protocol state machine and mirror, without the terminal UI:
 `ClientModel` and its `ClientSnapshot` over Embr Link's `embr::link_transport`.
 The unit tests use it too. The program (`vmxdeck_server_test_client_app`) adds
 Embr Link's `embr::link_secure` and `embr::link_serial` transports, the FTXUI
-interface (`runInteractive()`), and the headless mode (`runHeadless()`). API: [`vmxdeck_server_test_client`](https://kohsh.github.io/vmx-deck/group__vmxdeck__server__test__client.html).
+interface (`runInteractive()`), offscreen frame rendering and scripted driver
+entry points (`renderInteractiveText()`, `dispatchInteractiveInput()`,
+`runInteractiveOffscreen()`) used by `InteractiveViewTest` (snapshots in
+`tests/unit/snapshots/`, regenerated with `VMXDECK_UPDATE_SNAPSHOTS=1`), and
+the headless mode (`runHeadless()`). API: [`vmxdeck_server_test_client`](https://kohsh.github.io/vmx-deck/group__vmxdeck__server__test__client.html).

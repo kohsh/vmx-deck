@@ -1,7 +1,8 @@
 /**
  * @file InteractiveRunner.cpp
  * @brief Implementation of `vmxdeck::server_test_client::runInteractive()`
- *        rendering live `vmxdeck::server_test_client::ClientSnapshot` state.
+ *        and offscreen test entry points rendering live
+ *        `vmxdeck::server_test_client::ClientSnapshot` state.
  */
 
 /* ==== Application Includes ================================================ */
@@ -16,16 +17,44 @@
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/event.hpp>
 #include <ftxui/component/screen_interactive.hpp>
+#include <ftxui/dom/node.hpp>
+#include <ftxui/screen/screen.hpp>
 
 /* ==== Standard Library Includes =========================================== */
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <functional>
 #include <memory>
+#include <mutex>
+#include <string>
 #include <utility>
 
 namespace vmxdeck::server_test_client
 {
+
+/* ==== Forward Declarations ================================================ */
+
+namespace
+{
+
+ftxui::Event toFtxuiEvent(const InteractiveEvent &event);
+void         installInteractiveCallbacks(
+    ClientModel                 &model,
+    const std::function<void()> &notifyUi
+);
+ftxui::Component makeInteractiveApp(
+    ClientModel                                           &model,
+    const std::shared_ptr<embr::link::TcpClientTransport> &pTcpTransport,
+    InteractiveState                                      &ui,
+    std::atomic<bool>                                     &bUiAlive,
+    const std::function<void()>                           &requestExit
+);
+
+} // namespace
 
 /* ==== Public Function Implementations ===================================== */
 
@@ -40,14 +69,179 @@ runInteractive
     screen.ForceHandleCtrlC(false);
 
     std::atomic<bool> bUiAlive{false};
-    const auto        notifyUi = [&screen, &bUiAlive]
-    {
-        if (bUiAlive.load(std::memory_order_acquire))
+    installInteractiveCallbacks(
+        model,
+        [&screen, &bUiAlive]
         {
-            screen.PostEvent(ftxui::Event::Custom);
+            if (bUiAlive.load(std::memory_order_acquire))
+            {
+                screen.PostEvent(ftxui::Event::Custom);
+            }
         }
+    );
+
+    InteractiveState ui;
+    const auto       requestExit = [&]
+    {
+        bUiAlive.store(false, std::memory_order_release);
+        model.setCallbacks({});
+        screen.Exit();
     };
 
+    const auto app =
+        makeInteractiveApp(model, pTcpTransport, ui, bUiAlive, requestExit);
+    screen.Loop(app);
+
+    bUiAlive.store(false, std::memory_order_release);
+    model.setCallbacks({});
+    model.stop();
+    return ui.bStartFailed ? EXIT_FAILURE : EXIT_SUCCESS;
+}
+
+std::string
+renderInteractiveText
+(
+    const ClientSnapshot &snap,
+    InteractiveState     &ui,
+    bool                  bHasTcpTransport,
+    int                   width,
+    int                   height
+)
+{
+    return renderInteractiveScreenText(
+        snap, ui, bHasTcpTransport, width, height
+    );
+}
+
+bool
+dispatchInteractiveInput
+(
+    const InteractiveEvent                                &event,
+    ClientModel                                           &model,
+    const std::shared_ptr<embr::link::TcpClientTransport> &pTcpTransport,
+    InteractiveState                                      &ui
+)
+{
+    const ftxui::Event ftxEvent = toFtxuiEvent(event);
+    if (handleNavigationEvent(ftxEvent, model, ui))
+    {
+        return true;
+    }
+    return handleCommandEvent(ftxEvent, model, pTcpTransport, ui);
+}
+
+int
+runInteractiveOffscreen
+(
+    ClientModel                                           &model,
+    const std::shared_ptr<embr::link::TcpClientTransport> &pTcpTransport,
+    const std::function<void(const InteractiveOffscreenDriver &)> &drive
+)
+{
+    std::atomic<bool>       bUiAlive{false};
+    std::mutex              notifyMutex;
+    std::condition_variable notifyCv;
+    uint64_t                updateCount = 0U;
+    uint64_t                seenUpdates = 0U;
+
+    installInteractiveCallbacks(
+        model,
+        [&]
+        {
+            if (bUiAlive.load(std::memory_order_acquire))
+            {
+                {
+                    const std::scoped_lock lock(notifyMutex);
+                    ++updateCount;
+                }
+                notifyCv.notify_all();
+            }
+        }
+    );
+
+    InteractiveState ui;
+    bool             bExited     = false;
+    const auto       requestExit = [&]
+    {
+        bUiAlive.store(false, std::memory_order_release);
+        model.setCallbacks({});
+        bExited = true;
+    };
+
+    const auto app =
+        makeInteractiveApp(model, pTcpTransport, ui, bUiAlive, requestExit);
+
+    const InteractiveOffscreenDriver driver{
+        .renderFrame =
+            [&app](int width, int height)
+        {
+            auto screen = ftxui::Screen::Create(
+                ftxui::Dimension::Fixed(width), ftxui::Dimension::Fixed(height)
+            );
+            ftxui::Render(screen, app->Render());
+            return screenToPlainText(screen);
+        },
+        .sendEvent = [&app](const InteractiveEvent &event)
+        { return app->OnEvent(toFtxuiEvent(event)); },
+        .waitForUpdate =
+            [&](std::chrono::milliseconds timeout)
+        {
+            std::unique_lock<std::mutex> lock(notifyMutex);
+            const bool                   bNotified = notifyCv.wait_for(
+                lock, timeout, [&] { return updateCount != seenUpdates; }
+            );
+            seenUpdates = updateCount;
+            return bNotified;
+        },
+        .exited = [&bExited] { return bExited; },
+        .state  = [&ui] { return ui; },
+    };
+
+    if (drive)
+    {
+        drive(driver);
+    }
+
+    bUiAlive.store(false, std::memory_order_release);
+    model.setCallbacks({});
+    model.stop();
+    return ui.bStartFailed ? EXIT_FAILURE : EXIT_SUCCESS;
+}
+
+/* ==== Static Function Implementations ===================================== */
+
+namespace
+{
+
+ftxui::Event
+toFtxuiEvent
+(
+    const InteractiveEvent &event
+)
+{
+    switch (event.key)
+    {
+        case InteractiveKey::ArrowUp: return ftxui::Event::ArrowUp;
+        case InteractiveKey::ArrowDown: return ftxui::Event::ArrowDown;
+        case InteractiveKey::ArrowLeft: return ftxui::Event::ArrowLeft;
+        case InteractiveKey::ArrowRight: return ftxui::Event::ArrowRight;
+        case InteractiveKey::Escape: return ftxui::Event::Escape;
+        case InteractiveKey::CtrlC: return ftxui::Event::CtrlC;
+        case InteractiveKey::Custom: return ftxui::Event::Custom;
+        case InteractiveKey::Resize:
+            return ftxui::Event::Special(std::string(1U, '\0'));
+        case InteractiveKey::Character:
+        default: return ftxui::Event::Character(event.ch);
+    }
+}
+
+void
+installInteractiveCallbacks
+(
+    ClientModel                 &model,
+    const std::function<void()> &notifyUi
+)
+{
     ClientCallbacks cbs;
     cbs.onStateChanged = [notifyUi](ClientState)
     {
@@ -66,18 +260,20 @@ runInteractive
         notifyUi();
     };
     model.setCallbacks(std::move(cbs));
+}
 
-    InteractiveState ui;
-
-    const auto requestExit = [&]
-    {
-        bUiAlive.store(false, std::memory_order_release);
-        model.setCallbacks({});
-        screen.Exit();
-    };
-
+ftxui::Component
+makeInteractiveApp
+(
+    ClientModel                                           &model,
+    const std::shared_ptr<embr::link::TcpClientTransport> &pTcpTransport,
+    InteractiveState                                      &ui,
+    std::atomic<bool>                                     &bUiAlive,
+    const std::function<void()>                           &requestExit
+)
+{
     const auto root = ftxui::Renderer(
-        [&]
+        [&model, pTcpTransport, &ui, &bUiAlive, requestExit]
         {
             if (!ui.bModelStarted)
             {
@@ -99,20 +295,15 @@ runInteractive
             ui.selectedIndex =
                 resolveSelection(rows, ui.selection, ui.selectedIndex);
 
-            return ftxui::vbox(
-                {
-                    renderHeader(snap, ui.bManuallyDisconnected),
-                    renderMixerPanel(snap, rows, ui.selectedIndex),
-                    renderProtocolLogPanel(snap, ui.bLogFrozen),
-                    renderFooter(ui.statusMessage, pTcpTransport != nullptr),
-                }
+            return renderInteractiveFrame(
+                snap, rows, ui.selectedIndex, ui, pTcpTransport != nullptr
             );
         }
     );
 
-    const auto app = ftxui::CatchEvent(
+    return ftxui::CatchEvent(
         root,
-        [&](const ftxui::Event &event)
+        [&model, pTcpTransport, &ui, requestExit](const ftxui::Event &event)
         {
             if (event == ftxui::Event::Custom)
             {
@@ -136,13 +327,8 @@ runInteractive
             return handleCommandEvent(event, model, pTcpTransport, ui);
         }
     );
-
-    screen.Loop(app);
-
-    bUiAlive.store(false, std::memory_order_release);
-    model.setCallbacks({});
-    model.stop();
-    return ui.bStartFailed ? EXIT_FAILURE : EXIT_SUCCESS;
 }
+
+} // namespace
 
 } // namespace vmxdeck::server_test_client
