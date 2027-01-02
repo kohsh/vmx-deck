@@ -55,6 +55,14 @@ if (VMXDECK_BUILD_CLIENT_FRONT_PANEL_SIM)
   list(APPEND vmxdeck_unit_test_sources unit/ClientFrontPanelSimTest.cpp)
 endif()
 
+if (WIN32)
+  list(APPEND vmxdeck_unit_test_sources unit/ShutdownSignalTest_windows.cpp)
+endif()
+
+if (NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  list(APPEND vmxdeck_unit_test_sources unit/InstallCommandTest_other.cpp)
+endif()
+
 # ==== Target Definition =======================================================
 
 add_executable(vmxdeck_unit_tests
